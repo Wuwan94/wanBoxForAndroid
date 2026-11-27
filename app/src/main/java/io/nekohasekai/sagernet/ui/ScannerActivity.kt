@@ -104,13 +104,14 @@ class ScannerActivity : ThemedActivity(),
     private suspend fun importResult(result: Result?, multi: Boolean) {
             try {
                 val text = result?.text ?: throw Exception("QR code not found")
-                val rawResults = RawUpdater.parseRaw(text)
+                val report = RawUpdater.parseRawReport(text)
+                val rawResults = report.proxies
                 val currentGroupId = DataStore.selectedGroupForImport()
                 val targetGroup = SagerDatabase.groupDao.getById(currentGroupId)
                 val currentGroup = DataStore.currentGroup()
                 val shouldDeduplicate = (targetGroup?.subscription?.deduplication == true) || (currentGroup.subscription?.deduplication == true)
-                val results = if (shouldDeduplicate) rawResults?.deduplicateProxies() else rawResults
-                if (!results.isNullOrEmpty()) {
+                val results = if (shouldDeduplicate) rawResults.deduplicateProxies() else rawResults
+                if (results.isNotEmpty()) {
                     if (DataStore.selectedGroup != currentGroupId) {
                         DataStore.selectedGroup = currentGroupId
                     }
@@ -121,7 +122,11 @@ class ScannerActivity : ThemedActivity(),
                     }
                 } else {
                     onMainDispatcher {
-                        Toast.makeText(app, R.string.action_import_err, Toast.LENGTH_SHORT).show()
+                        var message = getString(R.string.action_import_err)
+                        if (report.failures.isNotEmpty()) {
+                            message += "\n" + ImportReportDialog.failureLines(this@ScannerActivity, report.failures)
+                        }
+                        Toast.makeText(app, message, Toast.LENGTH_SHORT).show()
                     }
                 }
             } catch (e: SubscriptionFoundException) {

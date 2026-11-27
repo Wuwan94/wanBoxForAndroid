@@ -88,6 +88,7 @@ import io.nekohasekai.sagernet.databinding.LayoutProgressListBinding
 import io.nekohasekai.sagernet.fmt.AbstractBean
 import io.nekohasekai.sagernet.fmt.toUniversalLink
 import io.nekohasekai.sagernet.group.GroupUpdater
+import io.nekohasekai.sagernet.group.ImportFailure
 import io.nekohasekai.sagernet.group.RawUpdater
 import io.nekohasekai.sagernet.ktx.FixedLinearLayoutManager
 import io.nekohasekai.sagernet.ktx.FixedGridLayoutManager
@@ -1267,6 +1268,7 @@ class ConfigurationFragment @JvmOverloads constructor(
                                     .let(cursor::getString)
                             }
                     val proxies = mutableListOf<AbstractBean>()
+                    val failures = mutableListOf<ImportFailure>()
                     if (fileName != null && fileName.endsWith(".zip")) {
                         // try parse wireguard zip
                         val entries = mutableListOf<Pair<String, ByteArray>>()
@@ -1277,19 +1279,27 @@ class ConfigurationFragment @JvmOverloads constructor(
                             }
                         }
                         for ((name, bytes) in entries) {
-                            RawUpdater.parseRaw(bytes.toString(Charsets.UTF_8), name)?.let { proxies.addAll(it) }
+                            RawUpdater.parseRawReport(bytes.toString(Charsets.UTF_8), name).let {
+                                proxies.addAll(it.proxies)
+                                failures.addAll(it.failures)
+                            }
                         }
                     } else {
                         val fileText =
                             requireContext().contentResolver.openInputStream(file)!!.use {
                                 BoundedInput.text(it)
                             }
-                        RawUpdater.parseRaw(fileText, fileName ?: "")
-                            ?.let { pl -> proxies.addAll(pl) }
+                        RawUpdater.parseRawReport(fileText, fileName ?: "").let {
+                            proxies.addAll(it.proxies)
+                            failures.addAll(it.failures)
+                        }
                     }
                     if (proxies.isEmpty()) onMainDispatcher {
-                        safeSnackbar(R.string.no_proxies_found_in_file)
-                    } else import(proxies)
+                        val ctx = context
+                        if (ctx == null || !ImportReportDialog.showIfFailed(ctx, 0, failures)) {
+                            safeSnackbar(R.string.no_proxies_found_in_file)
+                        }
+                    } else import(proxies, failures)
                 } catch (e: SubscriptionFoundException) {
                     ((activity as? MainActivity) ?: (MessageStore.getCurrentActivity() as? MainActivity))?.importSubscription(e.link.toUri())
                 } catch (e: Exception) {
@@ -1301,7 +1311,7 @@ class ConfigurationFragment @JvmOverloads constructor(
             }
         }
 
-    suspend fun import(proxies: List<AbstractBean>) {
+    suspend fun import(proxies: List<AbstractBean>, failures: List<ImportFailure> = emptyList()) {
         val currentGroup = DataStore.currentGroup()
         val targetId = DataStore.selectedGroupForImport()
         val targetGroup = SagerDatabase.groupDao.getById(targetId)
@@ -1313,10 +1323,20 @@ class ConfigurationFragment @JvmOverloads constructor(
         onMainDispatcher {
             DataStore.editingGroup = targetId
             val res = (context ?: SagerNet.application).resources
-            val msg = res.getQuantityString(R.plurals.added, finalProxies.size, finalProxies.size)
-            safeSnackbar(msg)
+            val ctx = context
+            if (ctx == null || !ImportReportDialog.showIfFailed(ctx, finalProxies.size, failures)) {
+                val msg = res.getQuantityString(R.plurals.added, finalProxies.size, finalProxies.size)
+                safeSnackbar(msg)
+            }
         }
 
+    }
+
+    private fun previewFailures(failures: List<ImportFailure>): String {
+        val ctx = context ?: return ""
+        if (failures.isEmpty()) return ""
+        return "\n\n" + ctx.getString(R.string.import_report_failed_count, failures.size) +
+            "\n" + ImportReportDialog.failureLines(ctx, failures)
     }
 
     fun isCurrentAllGroups(): Boolean {
@@ -1338,22 +1358,27 @@ class ConfigurationFragment @JvmOverloads constructor(
                     snackbar(getString(R.string.clipboard_empty)).show()
                 } else runOnDefaultDispatcher {
                     try {
-                        val rawProxies = RawUpdater.parseRaw(text)
+                        val report = RawUpdater.parseRawReport(text)
+                        val rawProxies = report.proxies
                         val currentGroup = DataStore.currentGroup()
                         val targetId = DataStore.selectedGroupForImport()
                         val targetGroup = SagerDatabase.groupDao.getById(targetId)
                         val shouldDeduplicate = (targetGroup?.subscription?.deduplication == true) || (currentGroup.subscription?.deduplication == true)
-                        val proxies = if (shouldDeduplicate) rawProxies?.deduplicateProxies() else rawProxies
-                        if (proxies.isNullOrEmpty()) {
+                        val proxies = if (shouldDeduplicate) rawProxies.deduplicateProxies() else rawProxies
+                        if (proxies.isEmpty()) {
                             onMainDispatcher {
-                                safeSnackbar(R.string.no_proxies_found_in_clipboard)
+                                val ctx = context
+                                if (ctx == null || !ImportReportDialog.showIfFailed(ctx, 0, report.failures)) {
+                                    safeSnackbar(R.string.no_proxies_found_in_clipboard)
+                                }
                             }
                         } else {
                             onMainDispatcher {
                                 val previewList = proxies.take(8).joinToString("\n") {
                                     val proto = it.javaClass.simpleName.removeSuffix("Bean")
                                     "• [$proto] ${it.displayName()}"
-                                } + if (proxies.size > 8) "\n... (+${proxies.size - 8})" else ""
+                                } + (if (proxies.size > 8) "\n... (+${proxies.size - 8})" else "") +
+                                    previewFailures(report.failures)
 
                                 val ctx = context ?: MessageStore.getCurrentActivity()
                                 if (ctx != null) {
@@ -1362,7 +1387,7 @@ class ConfigurationFragment @JvmOverloads constructor(
                                         .setMessage(previewList)
                                         .setPositiveButton(R.string.import_preview_confirm) { _, _ ->
                                             runOnDefaultDispatcher {
-                                                import(proxies)
+                                                import(proxies, report.failures)
                                             }
                                         }
                                         .setNegativeButton(android.R.string.cancel, null)

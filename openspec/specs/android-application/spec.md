@@ -376,6 +376,24 @@ TUN 模式下，只要混合入站存在，VPN 服务 MUST 将系统 HTTP 代理
 - **AND** VPN 不调用系统 HTTP 代理设置
 - **AND** 代理端口、认证和绕过列表设置显示为不可用
 
+### Requirement: 手动批量导入逐项报告失败项
+
+剪贴板导入、扫码导入、文件导入（含 Clash `proxies` 与 zip 内多文件）与自动剪贴板提示导入 MUST 在结束时给出逐项结果：存在失败项时 MUST 显示成功条数、失败条数与每个失败项的序号、链接类型（scheme 或 Clash `type`）、可得的节点名及原因摘要（原因超过 120 字符截断，超过 10 条时折叠为「另有 N 条」）。无法识别 scheme 的 `xxx://` 项 MUST 计为失败「不支持的链接类型」，非链接文本行 MUST NOT 计入。失败项 MUST NOT 阻止成功项落库；全部失败时 MUST 显示失败明细而不是笼统的「未找到节点」。本要求 MUST NOT 改变任何协议的解析规则，订阅更新链路的解析结果 MUST 保持不变。
+
+#### Scenario: 混合成功与失败的分享链接
+
+- **GIVEN** 剪贴板含两条有效链接、一条端口非法的 vless 链接与一条未知 scheme 链接
+- **WHEN** 用户确认导入
+- **THEN** 两条有效节点落库
+- **AND** 结果显示「成功 2 条，失败 2 条」及两个失败项的序号、类型与原因
+
+#### Scenario: 全部失败
+
+- **GIVEN** 导入内容只含无法解析的链接
+- **WHEN** 用户导入
+- **THEN** 不新增节点，界面显示每个失败项的原因
+- **AND** `RawUpdater.parseRaw` 对同一内容仍返回 null
+
 ### Requirement: 桌面备份导入保持核心数据语义
 
 Android 应用 MUST 能导入 Throne 桌面 `.thrbackup`：解析 `THRN` QDataStream 与内嵌 SQLite，忽略图标，尽力导入配置档、分组、路由和可映射设置。sing-box outbound SHOULD 优先还原为原生 Bean，失败时回退 `ConfigBean`。导入完成后 MUST 触发完整重启。

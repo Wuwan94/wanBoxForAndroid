@@ -267,19 +267,26 @@ class MainActivity : ThemedActivity(),
                 .setPositiveButton(R.string.action_import) { _, _ ->
                     runOnDefaultDispatcher {
                         try {
-                            val rawProxies = io.nekohasekai.sagernet.group.RawUpdater.parseRaw(text)
+                            val report = io.nekohasekai.sagernet.group.RawUpdater.parseRawReport(text)
+                            val rawProxies = report.proxies
                             val currentGroup = DataStore.currentGroup()
                             val targetId = DataStore.selectedGroupForImport()
                             val targetGroup = io.nekohasekai.sagernet.database.SagerDatabase.groupDao.getById(targetId)
                             val shouldDeduplicate = (targetGroup?.subscription?.deduplication == true) || (currentGroup.subscription?.deduplication == true)
-                            val proxies = if (shouldDeduplicate) rawProxies?.deduplicateProxies() else rawProxies
-                            if (!proxies.isNullOrEmpty()) {
+                            val proxies = if (shouldDeduplicate) rawProxies.deduplicateProxies() else rawProxies
+                            if (proxies.isNotEmpty()) {
                                 proxies.forEach { profile ->
                                     ProfileManager.createProfile(targetId, profile)
                                 }
                                 onMainDispatcher {
                                     displayFragmentWithId(R.id.nav_configuration)
-                                    snackbar(resources.getQuantityString(R.plurals.added, proxies.size, proxies.size)).show()
+                                    if (!ImportReportDialog.showIfFailed(this@MainActivity, proxies.size, report.failures)) {
+                                        snackbar(resources.getQuantityString(R.plurals.added, proxies.size, proxies.size)).show()
+                                    }
+                                }
+                            } else if (report.failures.isNotEmpty()) {
+                                onMainDispatcher {
+                                    ImportReportDialog.showIfFailed(this@MainActivity, 0, report.failures)
                                 }
                             }
                         } catch (e: io.nekohasekai.sagernet.ktx.SubscriptionFoundException) {

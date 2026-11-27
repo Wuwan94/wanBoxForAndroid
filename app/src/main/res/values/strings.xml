@@ -927,6 +927,11 @@
     <string name="strict_route_sum">Prevent traffic from bypassing TUN, blocking leaks if connection drops</string>
     <string name="import_preview_title">Detected Nodes (%d found)</string>
     <string name="import_preview_confirm">Import All Nodes</string>
+    <string name="import_report_title">Import result</string>
+    <string name="import_report_summary">%1$d imported, %2$d failed</string>
+    <string name="import_report_failed_count">%d could not be imported:</string>
+    <string name="import_report_more">…and %d more</string>
+    <string name="import_report_unsupported">unsupported link type</string>
     <string name="tools_dns_leak">Network Reachability &amp; Fake-IP Check</string>
     <string name="tools_dns_leak_summary">Checks DNS resolution addresses and Cloudflare trace reachability; this is not a full DNS leak test</string>
     <string name="start_dns_leak_test">Run Check</string>

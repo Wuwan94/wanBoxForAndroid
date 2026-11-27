@@ -33,7 +33,9 @@ object CoreRuntime {
             runCatching { libcore.Libcore.nekoLogPrintln(message) }
             return
         }
-        Log.println(Log.INFO, TAG, message)
+        // JVM unit tests run against the stub android.jar, whose Log throws;
+        // logging must never change the outcome of the code that logs.
+        runCatching { Log.println(Log.INFO, TAG, message) }
     }
 
     /** 清空核心日志缓冲；瘦版无缓冲可清。 */

@@ -827,6 +827,11 @@
     <string name="strict_route_sum">阻止流量绕过 TUN 接口，连接异常或中断时阻断裸奔直连，杜绝 DNS 泄漏</string>
     <string name="import_preview_title">智能识别节点 (%d 个)</string>
     <string name="import_preview_confirm">确认导入全部节点</string>
+    <string name="import_report_title">导入结果</string>
+    <string name="import_report_summary">成功 %1$d 条，失败 %2$d 条</string>
+    <string name="import_report_failed_count">以下 %d 条无法导入：</string>
+    <string name="import_report_more">……另有 %d 条</string>
+    <string name="import_report_unsupported">不支持的链接类型</string>
     <string name="tools_dns_leak">网络连通与 Fake-IP 检查</string>
     <string name="tools_dns_leak_summary">查看 DNS 解析地址和 Cloudflare trace 连通性；不等同于完整 DNS 泄漏检测</string>
     <string name="start_dns_leak_test">开始检查</string>

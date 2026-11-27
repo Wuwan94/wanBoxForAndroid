@@ -441,9 +441,21 @@ object RawUpdater : GroupUpdater() {
 
     @Suppress("UNCHECKED_CAST")
 
-    suspend fun parseRaw(text: String, fileName: String = ""): List<AbstractBean>? {
+    suspend fun parseRaw(text: String, fileName: String = ""): List<AbstractBean>? =
+        parseRawReport(text, fileName).proxies.takeIf { it.isNotEmpty() }
+
+    /**
+     * @author 雾晚: same parse as [parseRaw], but also returns each item of a batch
+     * (share links, Clash `proxies`) that could not become a node, so manual imports
+     * can show a per-item result. Subscription updates keep using [parseRaw].
+     */
+    suspend fun parseRawReport(text: String, fileName: String = ""): ImportParseReport {
 
         val proxies = mutableListOf<AbstractBean>()
+        val clashFailures = mutableListOf<ImportFailure>()
+        var linkFailures: List<ImportFailure> = emptyList()
+        fun done(found: List<AbstractBean>, failures: List<ImportFailure> = emptyList()) =
+            ImportParseReport(found, failures)
 
         if (text.contains("proxies:")) {
 
@@ -457,9 +469,9 @@ object RawUpdater : GroupUpdater() {
 
                 val globalClientFingerprint = yaml["global-client-fingerprint"]?.toString() ?: ""
 
-                for (proxy in (yaml["proxies"] as? (List<Map<String, Any?>>) ?: error(
+                for ((clashIndex, proxy) in (yaml["proxies"] as? (List<Map<String, Any?>>) ?: error(
                     app.getString(R.string.no_proxies_found_in_file)
-                ))) {
+                )).withIndex()) {
                     try {
                         val proxyType = (proxy["type"] as? String)?.lowercase() ?: continue
                         when (proxyType) {
@@ -995,6 +1007,14 @@ object RawUpdater : GroupUpdater() {
                     }
                 } catch (e: Throwable) {
                     Logs.w(e)
+                    clashFailures.add(
+                        ImportFailure(
+                            clashIndex + 1,
+                            (proxy["type"] as? String)?.lowercase() ?: "clash",
+                            proxy["name"]?.toString()?.takeIf { it.isNotBlank() },
+                            e.readableMessage
+                        )
+                    )
                 }
             }
 
@@ -1014,7 +1034,7 @@ object RawUpdater : GroupUpdater() {
                     }
                 }
                 if (proxies.isNotEmpty()) {
-                    return proxies
+                    return done(proxies, clashFailures)
                 }
             } catch (e: Exception) {
                 Logs.w(e)
@@ -1030,7 +1050,7 @@ object RawUpdater : GroupUpdater() {
                     it
                 })
                 if (proxies.isNotEmpty()) {
-                    return proxies
+                    return done(proxies)
                 }
             } catch (e: Exception) {
                 Logs.w(e)
@@ -1041,31 +1061,34 @@ object RawUpdater : GroupUpdater() {
             val json = JSONTokener(text).nextValue()
             val jsonProxies = parseJSON(json)
             if (!jsonProxies.isNullOrEmpty()) {
-                return jsonProxies
+                return done(jsonProxies)
             }
         } catch (ignored: Exception) {
         }
 
         try {
             val base64Decoded = text.decodeBase64UrlSafe()
-            val parsed = parseProxies(base64Decoded)
-            if (!parsed.isNullOrEmpty()) {
+            val parsed = parseShareLinks(base64Decoded)
+            if (parsed.proxies.isNotEmpty()) {
                 return parsed
             }
+            linkFailures = parsed.failures
         } catch (ignored: Exception) {
         }
 
         try {
-            val parsed = parseProxies(text)
-            if (!parsed.isNullOrEmpty()) {
+            val parsed = parseShareLinks(text)
+            if (parsed.proxies.isNotEmpty()) {
                 return parsed
             }
+            if (parsed.failures.isNotEmpty()) linkFailures = parsed.failures
         } catch (e: SubscriptionFoundException) {
             throw e
         } catch (ignored: Exception) {
         }
 
-        return null
+        // Nothing parsed: keep the most specific reasons for the caller to show.
+        return done(emptyList(), clashFailures.ifEmpty { linkFailures })
     }
 
     fun clashCipher(cipher: String): String {
