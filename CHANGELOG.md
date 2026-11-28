@@ -4,6 +4,11 @@
 
 ## wanBox 3.0.x 发布记录
 
+### v3.0.20-preview.1（预览候选，未发布）
+
+- 候选未发布：3.0.20 预览线首版，收口 `v3.0.19-preview.4`（tag `cfb1e25c`）之后合入 main 的全部改动——构建输入 GeoSite 前移到 `20261127135030`（PR #121，合并提交 `27925ae7`），文档补记 PR #117 / #118 / #119 与正式版升版、回填 PR #122 / #125；PR #115 / #116 已在 preview.4 重发包中。`v3.0.19`（`40a493b0`）之后没有代码变更，本版二进制与正式版同源。PR #123（F4）、#124（借鉴总对照）、#126（F2）未合入，顺延 preview.2。
+- 元数据为模块 `2045` / APK `10226`（`tools/version_code.py` 派生，高于 `v3.0.19` 的 `2044 / 10220` 与 preview.4 的 `2043 / 10219`）；正式线 `3.0.19 / 2044` 与 `SINGBOX_VERSION` 不变。边界：Root 真机矩阵与 OpenSpec §3.2 真机任务未执行（CI 自标 `runtime_regression: not_verified`）。
+
 ### v3.0.19（正式版）
 
 - **晋升说明**：3.0.19 由预览线晋升为正式版，把 `v3.0.17` 之后的全部预览成果收进一个版本——智能选路的 TCP / UDP 分账与 UDP 真实回显、开机自启「下发 → 回读 → 落库」闭环、Root 模块静态 WebUI 与 KernelSU / APatch 桥接、AnyTLS 客户端证书、XHTTP 服务端入站与长上传稳定性、官方 Xray v26.11.9 互通硬门禁、VLESS 标签与手动 XHTTP 入口、edge-to-edge 与预测性返回、OEM Google 联网兼容，另含两项 AnyTLS 导入修复（PR #115 / #116）与 GeoSite 固定版本前移（PR #121）；逐项说明见 [RELEASE_NOTES.md](RELEASE_NOTES.md) 与 [PREVIEW_NOTES.md](PREVIEW_NOTES.md) 的历史归档。

@@ -23,8 +23,9 @@ STABLE_APK_CODE = "10220"
 # 303aa996，published_at 更新为 2026-11-27T10:18:51Z），tag 未移动；发布后 preview.3 已清理。
 PUBLISHED_PREVIEW = "v3.0.19-preview.4"
 PUBLISHED_PREVIEW_COMMIT = "cfb1e25c4b02f261dee17baa77a4fa4a1fa60565"
-# 正式版发布后源码预览线开新线 v3.0.20-preview.1（未发布占位）：发行说明当前区段必须
-# 明确标为「未发布候选」；已发布预览仍为 preview.4（正式发布不触发 prune，preview.4 保留）。
+# 正式版发布后源码预览线开新线 v3.0.20-preview.1，现为未发布候选（2045 由 tools/version_code.py
+# 派生 APK 10226）：发行说明当前区段必须明确标为「未发布候选」；已发布预览仍为 preview.4，
+# 本候选发布时 prune 才会清理它。
 SOURCE_PREVIEW = "v3.0.20-preview.1"
 SOURCE_PREVIEW_CODE = "2045"
 # v3.0.19-preview.3 的 Release/tag 已在 preview.4 发布后清理，只保留历史说明与资产快照。
