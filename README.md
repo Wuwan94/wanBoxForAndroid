@@ -137,7 +137,7 @@ flowchart TB
 |:--|:--|:--|
 | 版本 | [v3.0.19](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.19)（非 prerelease） | [v3.0.19-preview.4](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.19-preview.4)（prerelease） |
 | 版本码 | APK `10220` · 模块码 `2044` | APK `10219` · 模块码 `2043` |
-| 体积 | APK 约 6.09 MiB · 模块 约 17.5 MiB · 合一包 约 22.9 MiB（以发布页 `SHA256SUMS` 与 Release API 为准） | APK 6.09 MiB · 模块 17.48 MiB · 合一包 22.88 MiB |
+| 体积 | APK 6.09 MiB · 模块 17.48 MiB · 合一包 22.88 MiB | APK 6.09 MiB · 模块 17.48 MiB · 合一包 22.88 MiB |
 | 适合 | 稳定优先，日常使用 | 想先试新功能，可随时回退 |
 
 | 资产 | 用途 |

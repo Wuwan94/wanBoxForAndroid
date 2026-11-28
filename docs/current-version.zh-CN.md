@@ -4,25 +4,25 @@
 
 | 对象 | 版本与状态 | 版本码及来源 |
 |---|---|---|
-| 已发布正式版 | [v3.0.19](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.19)，非 prerelease；由 `v3.0.17` 之后的预览线晋升，升版 PR #122 合并提交 `<升版合并提交>`，`release.yml` 两阶段发布（候选 run `<候选 run>` → 正式 run `<正式 run>`） | APK / Root 模块 `10220 / 2044`（源码正式线 `VERSION_NAME=3.0.19`、`VERSION_CODE=2044`）；四件套字节与 SHA-256 见下文 |
+| 已发布正式版 | [v3.0.19](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.19)，非 prerelease（Latest）；由 `v3.0.17` 之后的预览线晋升，升版 PR #122 合并提交 `40a493b04110c3b604add0d989484c5328107d1c`，`release.yml` 两阶段发布（候选 run `46145795043` → 正式 run `46147428482`，2026-11-28T13:25:53Z 上架） | APK / Root 模块 `10220 / 2044`（源码正式线 `VERSION_NAME=3.0.19`、`VERSION_CODE=2044`）；四件套字节与 SHA-256 见下文 |
 | 已发布预览版 | [v3.0.19-preview.4](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.19-preview.4)，prerelease，轻量 tag/首发资产提交 `cfb1e25c4b02f261dee17baa77a4fa4a1fa60565`（升版 PR #113 合并提交，2026-11-26T20:25:16Z）；`Preview Build` run `45890957065` 四作业全绿，2026-11-26T20:54:52Z 首发（两次同标签重发后 `published_at` 为 2026-11-27T10:18:51Z，tag 未移动）；正式发布不触发 prune，本预览保留 | APK `versionCode=10219` / Root 模块码 `2043`（`PRE_VERSION_NAME=3.0.19-preview.4`、`PRE_VERSION_CODE=2043`）；四件套字节与 SHA-256 见下文 |
 | 上一正式版 | [v3.0.17](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.17)，非 prerelease（回退目标），升版 PR #75 合并提交 `d4e7c5d049d877660108ea11f7212a9f04824cd6`；另有 [v3.0.14](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.14) 与 [v3.0.11](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.11) 保留 | APK / Root 模块 `10175 / 2035`（`v3.0.14` 为 `10130 / 2026`、`v3.0.11` 为 `10065 / 2013`） |
 | 源码预览线 | `3.0.20-preview.1`（**未发布候选**占位；正式版发布后按规则开下一条预览线，尚无 tag/Release） | `PRE_VERSION_NAME=3.0.20-preview.1`、`PRE_VERSION_CODE=2045`；共享向量计算 APK `versionCode=10226`、Root 模块码 `2045` |
 
 源码元数据正式线为 `VERSION_NAME=3.0.19`、`VERSION_CODE=2044`；`v3.0.19` 由 `release.yml` 两阶段发布（阶段一候选 `publish_release=false` → 核对 `SHA256SUMS` → 阶段二 `publish_release=true` 带 `candidate_run_id` 与 `expected_checksums_sha256`），派生 APK `10220`、模块 `2044`，严格高于 `v3.0.19-preview.4`（`10219 / 2043`）、`v3.0.17`（`10175 / 2035`）与 `v3.0.14`（`10130 / 2026`）。正式发布不触发 `prune_prereleases.py`：`v3.0.17`、`v3.0.14`、`v3.0.11` 与预览 `v3.0.19-preview.4`（tag `cfb1e25c`、现行资产源提交 `303aa996`）均保留。`SINGBOX_VERSION=v1.15.0-alpha.13-reF1nd` 未改变。本版内容是 `v3.0.17` 之后全部预览的汇总——`v3.0.18-preview.1`–`.4`、`v3.0.19-preview.1`–`.4` 与 PR #115 / #116，另加构建输入 GeoSite 固定版本前移（PR #121，上游已删除 `20261108011013`）；逐项说明见 [RELEASE_NOTES.md](../RELEASE_NOTES.md)，逐版明细见 [CHANGELOG.md](../CHANGELOG.md)。预览线已前移到 `3.0.20-preview.1 / 2045`，状态为未发布占位，`PREVIEW_NOTES.md` 的当前区段即该占位说明。
 
-## v3.0.19 正式版四件套（发布回读，待回填）
+## v3.0.19 正式版四件套（发布回读）
 
-来源：[GitHub Release v3.0.19](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.19)；`release.yml` 阶段一候选 run `<候选 run>`、阶段二正式 run `<正式 run>`，tag 为升版 PR #122 合并提交 `<升版合并提交>`（tag / `targetCommitish` / APK 内 `version-control-info` / `APPROVED_SHA` 四处同源）。下表字节数与 SHA-256 来自 GitHub Release API 的 asset digest，本地 `sha256sum -c SHA256SUMS` 核验后回填。
+来源：[GitHub Release v3.0.19](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.19)；`release.yml` 阶段一候选 run `46145795043`、阶段二正式 run `46147428482`（2026-11-28T13:25:53Z 上架，`prerelease=false`、`draft=false`），tag 为升版 PR #122 合并提交 `40a493b04110c3b604add0d989484c5328107d1c`；回读 tag / `targetCommitish` / APK 内 `version-control-info` / 发布 job 的 `APPROVED_SHA` 四处同为 `40a493b`。下表字节数与 SHA-256 来自 GitHub Release API 的 asset digest，与阶段一候选清单逐项一致，本地 `sha256sum -c SHA256SUMS` 三件 OK。
 
 | 文件 | 字节数 | SHA-256 |
 |---|---:|---|
-| `wanBoxForAndroid-3.0.19-arm64-v8a.apk` | <待回填> | `<待回填>` |
-| `wanbox-root-module-arm64-v8a.zip` | <待回填> | `<待回填>` |
-| `wanbox-root-module-with-manager-arm64-v8a.zip` | <待回填> | `<待回填>` |
-| `SHA256SUMS` | <待回填> | `<待回填>` |
+| `wanBoxForAndroid-3.0.19-arm64-v8a.apk` | 6384919 | `0dc37e008dc518dca8319ada2b177a08d233dc60b176b325c1366bce979e867c` |
+| `wanbox-root-module-arm64-v8a.zip` | 18333487 | `86f172679856378a8c3e9166b2618eeba3e00e35505f6078589b93c97d756aa5` |
+| `wanbox-root-module-with-manager-arm64-v8a.zip` | 23994309 | `ced46f5b8906fb7221b3f18d129939bce84c5f60bf77a174db7a28f12cd3d8f7` |
+| `SHA256SUMS` | 315 | `0d9a403d9344c7ceec18e903a1e86e78a7570e22617a81a73afa9689326fe0c0` |
 
-APK + 普通 Root 模块合计须低于 26 MiB 上限 `27262976` B；APK 内 `lib/` 条目为 0、`versionCode=10220` / `versionName=3.0.19`、证书 SHA-256 `80ECEE1C42D861D59CDC460447335FC4BFDF80103D6225A17C1BDF83A33521F6`（与 `v3.0.17` 同源），模块 `module.prop` 为 `3.0.19` / `2044` 且含 4 个 `webroot/` 文件。正式版不触发 `prune_prereleases.py`，`v3.0.17`、`v3.0.14`、`v3.0.11` 与 `v3.0.19-preview.4` 均保留。
+APK + 普通 Root 模块合计 `24718406` B（23.57 MiB），低于 26 MiB 上限 `27262976` B（余量 `2544570` B，2.43 MiB），合一包 22.88 MiB；APK 内 `lib/` 条目为 0、`versionCode=10220` / `versionName=3.0.19`、证书 SHA-256 `80ECEE1C42D861D59CDC460447335FC4BFDF80103D6225A17C1BDF83A33521F6`（与 `v3.0.17` 同源），模块 `module.prop` 为 `3.0.19` / `2044` 且含 4 个 `webroot/` 文件。正式版不触发 `prune_prereleases.py`，`v3.0.17`、`v3.0.14`、`v3.0.11` 与 `v3.0.19-preview.4` 均保留。
 
 ## v3.0.19-preview.4 已发布预览四件套（第二次同标签重发后 GitHub Release API asset digest）
 

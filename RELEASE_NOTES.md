@@ -160,4 +160,13 @@ SHA256SUMS                                            上述三项的校验和
 sha256sum --check SHA256SUMS
 ```
 
-四个文件的字节数与 SHA-256 会在发布回读后同步到仓库的 `docs/current-version.zh-CN.md`，发布页资产本身以 `SHA256SUMS` 与 GitHub Release API 的 digest 为准。
+本页四件套实测（与阶段一候选清单逐项一致，本地 `sha256sum -c` 三件 OK）：
+
+| 文件 | 字节数 | SHA-256 |
+|---|---:|---|
+| `wanBoxForAndroid-3.0.19-arm64-v8a.apk` | 6384919 | `0dc37e008dc518dca8319ada2b177a08d233dc60b176b325c1366bce979e867c` |
+| `wanbox-root-module-arm64-v8a.zip` | 18333487 | `86f172679856378a8c3e9166b2618eeba3e00e35505f6078589b93c97d756aa5` |
+| `wanbox-root-module-with-manager-arm64-v8a.zip` | 23994309 | `ced46f5b8906fb7221b3f18d129939bce84c5f60bf77a174db7a28f12cd3d8f7` |
+| `SHA256SUMS` | 315 | `0d9a403d9344c7ceec18e903a1e86e78a7570e22617a81a73afa9689326fe0c0` |
+
+APK + 普通 Root 模块 `24718406` 字节（23.57 MiB），低于 26 MiB 上限 `27262976` 字节。发布与产物溯源：升版 PR #122 合并提交 `40a493b04110c3b604add0d989484c5328107d1c`，候选 run `46145795043` → 正式 run `46147428482`；tag、`targetCommitish`、APK 内 `version-control-info` 与 `APPROVED_SHA` 四处同为 `40a493b`。逐项回读见仓库的 `docs/current-version.zh-CN.md`。
