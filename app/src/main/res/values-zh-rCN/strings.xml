@@ -766,6 +766,7 @@
     <string name="speed_test_download_format">下载：%1$s（%2$s）</string>
     <string name="speed_test_upload_format">上传：%1$s（%2$s）</string>
     <string name="speed_test_rate_mbps">%1$.2f Mbps</string>
+    <string name="profile_test_exit_ip">出口 IP %1$s</string>
 
     <!-- Custom Icon Pack -->
     <string name="custom_icon">自定义图标</string>
