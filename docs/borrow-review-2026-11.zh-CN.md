@@ -9,7 +9,7 @@
 | F1 | 备份 / 插件可执行任意程序的同类面排查 | Husi v2.4.3（2026-11-27），GHSA-q6pm-rh93-9hr5，修复提交 `dfba1c44` | 备份导入、插件调用、订阅与分享链接三个面均**不可达**：Bean 类与字段逐键白名单；外部程序只有 4 个固定插件 ID，参数为常量加 App 生成的路径；详见 `docs/ghsa-q6pm-rh93-9hr5-audit.zh-CN.md` | 不可达，只记录证据，不改代码 | #119 |
 | F2 | 测速结果分列：延迟 / 出口 IP / 速度 | Throne 1.4.5（2026-11-26 发布） | 延迟和速度已经在 `ConfigurationFragment.bindTestResult()` 里分行显示；每个节点的出口 IP 在现有测试链路中没有数据来源（`libcore/speedtest.go` 的 `SpeedTestResult` 不含客户端 IP），只有当前节点的 `LandingIpCache`（60 秒） | 已评估，**等待用户在 A（只给当前节点显示）和 B（不借鉴）之间选择**；C 违反「不新增外部请求」，不建议 | 无（评估报告，等拍板） |
 | F3 | 订阅更新时保留本地自定义覆写，其余字段遵循订阅 | NekoBoxForAndroid 1.4.2（2026-02-09），提交 `01bf49f765` | **已等价**：`RawUpdater.kt` L277–L290 按「清洗后名称 + 去重哈希」匹配旧节点（找不到时退回只按名称），然后把旧节点的 `customOutboundJson` / `customConfigJson` 复制到新 Bean，其他字段一律取订阅。改动、代码和注释都与 NekoBox 1.4.2 一致；仓库从基线提交 `790f33e` 起就是这样 | 已等价，关闭，不改代码 | 无（本文记录） |
-| F4 | 分享链接 / 剪贴板 / 批量导入的失败逐项报告 | Throne 1.4.5 发布说明「Improve share link import」 | 修改前：`ktx/Formats.kt` `parseProxies()` 每个协议分支都是 `runCatching { … }.onFailure { Logs.w(it) }`，失败的链接只写日志；未知 scheme 直接忽略；剪贴板自动提示导入全部失败时界面无任何提示（`MainActivity.kt` L270–L284） | 评估后实施：结束时显示成功 N 条、失败 M 条及每项原因，失败项不阻止成功项落库，不改协议解析规则 | 分支 `feat/import-per-item-report`（PR 号待开） |
+| F4 | 分享链接 / 剪贴板 / 批量导入的失败逐项报告 | Throne 1.4.5 发布说明「Improve share link import」 | 修改前：`ktx/Formats.kt` `parseProxies()` 每个协议分支都是 `runCatching { … }.onFailure { Logs.w(it) }`，失败的链接只写日志；未知 scheme 直接忽略；剪贴板自动提示导入全部失败时界面无任何提示（`MainActivity.kt` L270–L284） | 评估后实施：结束时显示成功 N 条、失败 M 条及每项原因，失败项不阻止成功项落库，不改协议解析规则 | 分支 `feat/import-per-item-report`（PR #123） |
 | F5 | Shadowquic 出站与端口跳跃 | Husi v2.4.3（2026-11-27），要求 shadowquic v0.4.14+ | 内核与 App 都没有 shadowquic；端口跳跃与 Hysteria2 不同构（见下文） | **只评估，按当前前提不可做**，等用户确认 | 无 |
 
 ## F3 证据与边界
