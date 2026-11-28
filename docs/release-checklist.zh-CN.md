@@ -61,11 +61,13 @@ S6 收尾 PR：把候选/正式 run ID、实测字节与 SHA-256 回填到本清
 
 > Release 正文由 CI 从 `RELEASE_NOTES.md` 复制生成；发布后若需勘误，只编辑 Release 正文（`PATCH /repos/{owner}/{repo}/releases/{id}`），不覆盖 tag、不重发同名 Release。
 
-## 本次发布（v3.0.19）证据（待回填）
+## 本次发布（v3.0.19）证据
 
-- 前置：GeoSite 固定版本前移 PR #121（`buildScript/lib/geo-assets.lock.json`，`20261108011013` → `20261127135030`）`Verify Android Build` 全绿后合入 main。
-- 升版 PR #122：`Verify Android Build` run 待回填；合并提交 `<升版合并提交>`（即 `APPROVED_SHA`）。
-- 阶段一（候选 run 待回填）→ 阶段二（正式 run 待回填），四件套字节与 SHA-256 待回读。
+- 前置：GeoSite 固定版本前移 PR #121（`buildScript/lib/geo-assets.lock.json`，`20261108011013` → `20261127135030`）的 `Verify Android Build` run `46136782961` 首跑红在已知三项模拟器 UiAutomation 抖动，`gh run rerun --failed` 后全绿；2026-11-28T11:46:40Z 合入 main，合并提交 `27925ae71bf125908358a9dad2e90d4fad6a3092`。
+- 升版 PR #122：`Verify Android Build` run `46141511624` 首跑同样红在 `GroupDraftAbandonPersistenceTest` / `OutboundReferenceAlarmTest` / `SubscriptionGroupOwnershipTest`（`activeRootIsTarget=false`），重跑后 debug 与 release 两轮插桩全绿；2026-11-28T12:39:48Z 以 `--merge` 合入，合并提交 `40a493b04110c3b604add0d989484c5328107d1c`（即 `APPROVED_SHA`），分支已删除。本地另跑 tools 136 项、diagnostics 15 项、rootmodule 30 项、`test_geo_assets` 4 项、`check_current_version_docs`、`version_code --enforce`（`10220 / 2044 / upgrade feasible True`）、`--check-kotlin`、`--check-app-tag`、`git diff --check`，全部通过。
+- 阶段一（候选）：`Release Build` run `46145795043`（`tag=v3.0.19`、`publish_release=false`、`approved_sha=40a493b`、ref=main）四作业全 success，`Publish Release` skipped。候选 `SHA256SUMS` 自身 SHA-256 `0d9a403d9344c7ceec18e903a1e86e78a7570e22617a81a73afa9689326fe0c0`（315 B）；APK `6384919` B、普通模块 `18333487` B、合一包 `23994309` B，APK + 模块 `24718406` B（23.57 MiB）< `27262976` B。
+- 阶段二（正式）：`Release Build` run `46147428482` 带 `candidate_run_id=46145795043` 与 `expected_checksums_sha256=0d9a403d…6fe0c0`，四作业全 success，2026-11-28T13:25:53Z 上架。
+- 发布后回读：`prerelease=false`、`draft=false`、`isLatest=true`、资产 4 个且名称/大小/digest 与候选逐项一致；tag / `targetCommitish` / APK 内 `version-control-info` / `APPROVED_SHA` 四处同为 `40a493b`；APK 内 `lib/` 条目为 0，`assets/sing-box/geosite.version.txt` 为 `20261127135030`（GeoSite 前移生效）、`geoip.version.txt` 为 `20261012`；模块 `module.prop` 为 `3.0.19` / `2044` 且含 4 个 `webroot/` 文件；`v3.0.17`、`v3.0.14`、`v3.0.11` 与 `v3.0.19-preview.4` 均保留（正式版不触发 prune）。真机矩阵仍未执行。
 
 ## 历史：v3.0.17 正式版发布证据
 
