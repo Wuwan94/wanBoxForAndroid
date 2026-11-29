@@ -12,7 +12,19 @@ on:
         type: boolean
         default: false
       approved_sha:
-        description: '仅发布 main 上经审查的精确 40 位提交 SHA'
+        description: '仅发布 main 上经审查的精确 40 位提交 SHA；清理时填已发布预览的批准 SHA'
+        type: string
+        required: false
+      cleanup_preview:
+        description: '只运行旧预览清理门控（不构建、不发布）；须文档回填已合入 main'
+        type: boolean
+        default: false
+      cleanup_dry_run:
+        description: '清理门控只报告计划、不删除（默认开启）'
+        type: boolean
+        default: true
+      candidate_run_id:
+        description: '清理时核对的发布 run ID（取其 preview-candidate 工件）'
         type: string
         required: false
 
@@ -26,6 +38,8 @@ permissions:
 jobs:
   libcore:
     name: Native Build (LibCore)
+    # @author 雾晚: a cleanup-only dispatch builds nothing; build/benchmark/publish follow via needs.
+    if: github.event_name != 'workflow_dispatch' || inputs.cleanup_preview != true
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout
@@ -228,7 +242,7 @@ jobs:
           python3 tools/diagnostics/check_current_version_docs.py
           python3 tools/version_code.py --check-kotlin --check-app-tag
           git diff --exit-code -- nb4a.properties
-          python3 tools/size_budget.py --module module-artifacts/wanbox-root-module-arm64-v8a.zip --apk public-apks/*arm64-v8a*.apk --webui-source rootmodule/package/webroot --enforce-limit --json candidate-size-budget.json
+          python3 tools/size_budget.py --module module-artifacts/wanbox-root-module-arm64-v8a.zip --apk public-apks/*arm64-v8a*.apk --bundle module-artifacts/wanbox-root-module-with-manager-arm64-v8a.zip --webui-source rootmodule/package/webroot --enforce-limit --json candidate-size-budget.json
           mkdir candidate
           cp public-apks/*.apk module-artifacts/*.zip candidate/
           AAPT=$(find "${ANDROID_HOME}/build-tools" -name aapt | sort -V | tail -n 1)
@@ -405,7 +419,76 @@ jobs:
           fi
           test "$object_type" = commit
           test "$object_sha" = "$APPROVED_SHA"
+          echo "PUBLISHED_TAG_COMMIT=$object_sha" >> "$GITHUB_ENV"
+      # @author 雾晚: evidence -> reviewable docs patch/report as an artifact; never committed or pushed here.
+      - name: Prepare reviewable docs backfill (no push)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APPROVED_SHA: ${{ inputs.approved_sha }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/published" docs-backfill
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$PREVIEW_TAG" > "$RUNNER_TEMP/release.json"
+          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" > "$RUNNER_TEMP/releases.json"
+          gh release download "$PREVIEW_TAG" --repo "$GITHUB_REPOSITORY" --dir "$RUNNER_TEMP/published"
+          APK_CODE=$(python3 tools/version_code.py --properties nb4a.properties --channel preview --json | python3 -c 'import json,sys; print(json.load(sys.stdin)["apk_version_code"])')
+          python3 tools/diagnostics/sync_published_preview_docs.py record --tag "$PREVIEW_TAG" --approved-sha "$APPROVED_SHA" --run-id "$GITHUB_RUN_ID" --release-json "$RUNNER_TEMP/release.json" --releases-json "$RUNNER_TEMP/releases.json" --tag-commit "$PUBLISHED_TAG_COMMIT" --download-dir "$RUNNER_TEMP/published" --candidate-dir candidate --apk-version-code "$APK_CODE" --out docs-backfill/publication-record.json
+          python3 tools/diagnostics/sync_published_preview_docs.py sync --root . --record docs-backfill/publication-record.json --patch docs-backfill/docs-backfill.diff --report docs-backfill/docs-backfill-report.md
+          cat docs-backfill/docs-backfill-report.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: preview-docs-backfill
+          path: docs-backfill/
+          if-no-files-found: warn
+      # @author 雾晚: the docs at the approved SHA still record the previous preview, so this gate
+      # defers (exit 0) and keeps old previews; cleanup runs later via cleanup_preview after the backfill merges.
       - name: Verify published preview and retain only newest prerelease
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 tools/prune_prereleases.py --repo "$GITHUB_REPOSITORY" --keep-tag "$PREVIEW_TAG"
+          APPROVED_SHA: ${{ inputs.approved_sha }}
+        run: python3 tools/prune_prereleases.py --repo "$GITHUB_REPOSITORY" --keep-tag "$PREVIEW_TAG" --approved-sha "$APPROVED_SHA" --candidate-dir candidate --docs-root .
+
+  cleanup:
+    name: Gated cleanup of superseded previews
+    if: github.event_name == 'workflow_dispatch' && inputs.cleanup_preview == true && inputs.publish_release != true
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Require main with merged docs backfill
+        env:
+          APPROVED_SHA: ${{ inputs.approved_sha }}
+        run: |
+          set -euo pipefail
+          [[ "$APPROVED_SHA" =~ ^[0-9a-f]{40}$ ]]
+          test "$GITHUB_REF" = refs/heads/main
+          read -r PUBLISHED_TAG PUBLISHED_SHA < <(python3 tools/diagnostics/sync_published_preview_docs.py published)
+          test "$PUBLISHED_SHA" = "$APPROVED_SHA"
+          echo "PREVIEW_TAG=$PUBLISHED_TAG" >> "$GITHUB_ENV"
+      - name: Download the candidate the preview was published from
+        uses: actions/download-artifact@v4
+        with:
+          name: preview-candidate
+          path: candidate
+          run-id: ${{ inputs.candidate_run_id }}
+          github-token: ${{ github.token }}
+      - name: Gated cleanup (dry-run unless explicitly disabled)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APPROVED_SHA: ${{ inputs.approved_sha }}
+          DRY_RUN: ${{ inputs.cleanup_dry_run }}
+        run: |
+          set -euo pipefail
+          args=(--repo "$GITHUB_REPOSITORY" --keep-tag "$PREVIEW_TAG" --approved-sha "$APPROVED_SHA" --candidate-dir candidate --docs-root . --report cleanup-plan.json)
+          if [ "$DRY_RUN" != false ]; then args+=(--dry-run); fi
+          python3 tools/prune_prereleases.py "${args[@]}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: preview-cleanup-plan
+          path: cleanup-plan.json
+          if-no-files-found: warn

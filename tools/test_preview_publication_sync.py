@@ -1,0 +1,419 @@
+# @author 雾晚
+"""预览发布证据 → 文档回填补丁的离线回归测试（fixture 驱动，不访问网络）。
+
+公共接口（测试缝）：
+- ``verify_publication(record)``：判断一份发布证据是否可作为回填依据；
+- ``plan_sync(root, record)``：在仓库树上生成可审查的文档变更，不写盘；
+- 命令行 ``sync``：输出补丁/报告，``--apply`` 时才写入工作树；同一证据二次运行无差异。
+"""
+from __future__ import annotations
+
+import copy
+import hashlib
+import importlib.util
+import json
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+TOOL = ROOT / "tools" / "diagnostics" / "sync_published_preview_docs.py"
+FIXTURE = ROOT / "tools" / "fixtures" / "preview-publication" / "verified-record.json"
+
+spec = importlib.util.spec_from_file_location("sync_published_preview_docs", TOOL)
+assert spec and spec.loader
+sync = importlib.util.module_from_spec(spec)
+sys.modules[spec.name] = sync
+spec.loader.exec_module(sync)
+
+
+def base_record() -> dict:
+    return json.loads(FIXTURE.read_text(encoding="utf-8"))
+
+
+def asset(record: dict, name: str) -> dict:
+    return next(a for a in record["release"]["assets"] if a["name"] == name)
+
+
+def retag(record: dict, tag: str, listing: list[str]) -> dict:
+    """把基准证据改写成另一 tag 的完整一致证据（模拟并发的另一候选）。"""
+    record = copy.deepcopy(record)
+    old_apk = sync.apk_name(record["tag"])
+    new_apk = sync.apk_name(tag)
+    record["tag"] = tag
+    record["release"]["tag_name"] = tag
+    record["release"]["html_url"] = record["release"]["html_url"].rsplit("/", 1)[0] + "/" + tag
+    for item in record["release"]["assets"]:
+        if item["name"] == old_apk:
+            item["name"] = new_apk
+    for key in ("readback", "candidate"):
+        record[key][new_apk] = record[key].pop(old_apk)
+    record["sha256sums"] = record["sha256sums"].replace(old_apk, new_apk)
+    sums_bytes = record["sha256sums"].encode("utf-8")
+    digest = hashlib.sha256(sums_bytes).hexdigest()
+    record["readback"]["SHA256SUMS"] = {"size": len(sums_bytes), "sha256": digest}
+    sums_asset = asset(record, "SHA256SUMS")
+    sums_asset.update(size=len(sums_bytes), digest="sha256:" + digest)
+    record["module_prop"]["version"] = tag[1:]
+    record["published_previews"] = listing
+    return record
+
+
+APK = "wanBoxForAndroid-9.9.1-preview.2-arm64-v8a-release.apk"
+MODULE = "wanbox-root-module-arm64-v8a.zip"
+
+
+class VerifyPublicationTest(unittest.TestCase):
+    def test_verified_fixture_is_accepted(self):
+        verdict = sync.verify_publication(base_record())
+        self.assertEqual("verified", verdict.state, verdict.reasons)
+        self.assertEqual((), verdict.reasons)
+
+    def test_unpublished_or_draft_release_is_not_a_basis(self):
+        missing = base_record()
+        missing["release"] = None
+        draft = base_record()
+        draft["release"]["draft"] = True
+        no_date = base_record()
+        no_date["release"]["published_at"] = None
+        stable = base_record()
+        stable["release"]["prerelease"] = False
+        for record in (missing, draft, no_date, stable):
+            self.assertEqual("not_published", sync.verify_publication(record).state)
+
+    def test_wrong_tag_commit_is_rejected(self):
+        record = base_record()
+        record["tag_commit"] = "b" * 40
+        verdict = sync.verify_publication(record)
+        self.assertEqual("tag_mismatch", verdict.state)
+        self.assertTrue(any("b" * 40 in r for r in verdict.reasons), verdict.reasons)
+
+    def test_missing_unreadable_or_mismatched_assets_are_rejected(self):
+        missing = base_record()
+        missing["release"]["assets"] = [a for a in missing["release"]["assets"] if a["name"] != MODULE]
+        unreadable = base_record()
+        del unreadable["readback"][APK]
+        size = base_record()
+        asset(size, APK)["size"] += 1
+        digest = base_record()
+        asset(digest, MODULE)["digest"] = "sha256:" + "0" * 64
+        sums = base_record()
+        sums["sha256sums"] = sums["sha256sums"].replace(sums["readback"][APK]["sha256"], "1" * 64)
+        candidate = base_record()
+        candidate["candidate"][APK]["sha256"] = "2" * 64
+        candidate_size = base_record()
+        candidate_size["candidate"][MODULE]["size"] -= 1
+        not_uploaded = base_record()
+        asset(not_uploaded, MODULE)["state"] = "starter"
+        module_prop = base_record()
+        module_prop["module_prop"]["version"] = "9.9.1-preview.1"
+        for label, record in {
+            "missing": missing, "unreadable": unreadable, "size": size, "digest": digest,
+            "sums": sums, "candidate": candidate, "candidate_size": candidate_size,
+            "not_uploaded": not_uploaded, "module_prop": module_prop,
+        }.items():
+            with self.subTest(label):
+                self.assertEqual("asset_mismatch", sync.verify_publication(record).state)
+
+    def test_transient_api_failure_is_unknown_not_failure_or_success(self):
+        record = base_record()
+        record["api_error"] = "HTTP 502 from releases/tags"
+        self.assertEqual("unknown", sync.verify_publication(record).state)
+        no_tag = base_record()
+        no_tag["tag_commit"] = None
+        self.assertEqual("unknown", sync.verify_publication(no_tag).state)
+
+    def test_newer_published_preview_supersedes_record(self):
+        record = base_record()
+        record["published_previews"].append("v9.9.1-preview.3")
+        verdict = sync.verify_publication(record)
+        self.assertEqual("superseded", verdict.state)
+        self.assertTrue(any("v9.9.1-preview.3" in r for r in verdict.reasons))
+
+    def test_missing_candidate_manifest_is_a_warning_not_silence(self):
+        record = base_record()
+        record["candidate"] = None
+        verdict = sync.verify_publication(record)
+        self.assertEqual("verified", verdict.state)
+        self.assertTrue(verdict.warnings)
+
+
+CHECKER_REL = "tools/diagnostics/check_current_version_docs.py"
+CHANGELOG_REL_FOR_TEST = "CHANGELOG.md"
+TREE_FILES = (
+    "README.md", "docs/current-version.zh-CN.md", "docs/release-checklist.zh-CN.md", "PREVIEW_NOTES.md",
+    "docs/release-notes-next.zh-CN.md", "CHANGELOG.md", "nb4a.properties", CHECKER_REL,
+)
+
+
+def load_checker(root: Path):
+    spec = importlib.util.spec_from_file_location(f"checker_{id(root)}_{len(str(root))}", root / CHECKER_REL)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def make_candidate_tree(tag: str = "v9.9.1-preview.2", code: int = 9902) -> tuple[Path, tempfile.TemporaryDirectory]:
+    """复制真实文档，再模拟一次「升版 PR」：源码预览线前移到未发布候选 tag。"""
+    tmp = tempfile.TemporaryDirectory(prefix="wanbox-sync-")
+    root = Path(tmp.name)
+    for rel in TREE_FILES:
+        (root / rel).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(ROOT / rel, root / rel)
+    checker_path = root / CHECKER_REL
+    text = checker_path.read_text(encoding="utf-8")
+    published = re.search(r'^PUBLISHED_PREVIEW = "([^"]+)"$', text, re.M)[1]
+    text = re.sub(r'^SOURCE_PREVIEW = "[^"]+"$', f'SOURCE_PREVIEW = "{tag}"', text, flags=re.M)
+    text = re.sub(r'^SOURCE_PREVIEW_CODE = "[^"]+"$', f'SOURCE_PREVIEW_CODE = "{code}"', text, flags=re.M)
+    checker_path.write_text(text, encoding="utf-8")
+    props = root / "nb4a.properties"
+    props.write_text(
+        re.sub(r"(?m)^PRE_VERSION_CODE=.*$", f"PRE_VERSION_CODE={code}",
+               re.sub(r"(?m)^PRE_VERSION_NAME=.*$", f"PRE_VERSION_NAME={tag[1:]}", props.read_text(encoding="utf-8"))),
+        encoding="utf-8",
+    )
+    for rel in ("PREVIEW_NOTES.md", "docs/release-notes-next.zh-CN.md"):
+        path = root / rel
+        old = path.read_text(encoding="utf-8")
+        path.write_text(
+            f"# {tag} 发行说明（候选）\n\n**状态：未发布的稳定性预览版候选。** 合成候选，仅供测试。\n\n"
+            f"---\n\n## 历史归档\n\n### {published} 已发布说明\n\n" + old,
+            encoding="utf-8",
+        )
+    changelog = root / "CHANGELOG.md"
+    text = changelog.read_text(encoding="utf-8")
+    anchor = "## wanBox 3.0.x 发布记录\n\n"
+    changelog.write_text(text.replace(
+        anchor, anchor + f"### {tag}（预览候选，未发布）\n\n- 候选未发布：合成候选条目。\n\n", 1), encoding="utf-8")
+    current = root / "docs/current-version.zh-CN.md"
+    current.write_text(re.sub(
+        r"(?m)^\| 源码预览线 \|.*$",
+        f"| 源码预览线 | `{tag[1:]}`（**未发布候选**，尚无 tag/Release） | `PRE_VERSION_NAME={tag[1:]}`、`PRE_VERSION_CODE={code}` |",
+        current.read_text(encoding="utf-8")), encoding="utf-8")
+    return root, tmp
+
+
+def snapshot(root: Path) -> dict[str, str]:
+    return {rel: (root / rel).read_text(encoding="utf-8") for rel in TREE_FILES}
+
+
+def apply(root: Path, record: dict):
+    result = sync.plan_sync(root, record)
+    for rel, (_, new) in result.changes.items():
+        (root / rel).write_text(new, encoding="utf-8")
+    return result
+
+
+class PlanSyncTest(unittest.TestCase):
+    def setUp(self):
+        self.root, self._tmp = make_candidate_tree()
+        self.addCleanup(self._tmp.cleanup)
+        self.before = snapshot(self.root)
+        self.old = load_checker(self.root).PUBLISHED_PREVIEW
+        self.record = base_record()
+
+    def test_verified_record_backfills_badge_snapshot_table_and_checker(self):
+        result = apply(self.root, self.record)
+        self.assertEqual("verified", result.verdict.state)
+        tag = self.record["tag"]
+        readme = (self.root / "README.md").read_text(encoding="utf-8")
+        self.assertIn("img.shields.io/badge/Preview-v9.9.1--preview.2-", readme)
+        self.assertIn(f"已发布预览版为 [{tag}](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/{tag})", readme)
+        self.assertIn(f"preview {tag}.", readme)
+        self.assertIn(f"<summary><strong>尝鲜预览 · {tag}</strong>", readme)
+        self.assertNotIn(f"releases/tag/{self.old}", readme)
+        self.assertNotIn(f"releases/download/{self.old}/", readme)
+        checker = load_checker(self.root)
+        self.assertEqual(tag, checker.PUBLISHED_PREVIEW)
+        self.assertEqual("a" * 40, checker.PUBLISHED_PREVIEW_COMMIT)
+        self.assertEqual(self.old, checker.ARCHIVED_PREVIEW)
+        current = (self.root / "docs/current-version.zh-CN.md").read_text(encoding="utf-8")
+        head = current.split("\n## ", 1)[0]
+        self.assertIn(f"| 已发布预览版 | [{tag}]", head)
+        self.assertNotIn("未发布候选", head)
+        self.assertNotIn(f"releases/tag/{self.old}", head)
+        self.assertIn(f"## {tag} 已发布预览四件套", current)
+        self.assertIn(f"### {self.old} 已发布预览四件套", current)
+        self.assertEqual([], checker.failures(self.root))
+
+    def test_history_archive_is_not_rewritten(self):
+        apply(self.root, self.record)
+        for rel, old in self.before.items():
+            marker = old.find("历史归档")
+            if marker < 0 or rel == CHECKER_REL:
+                continue
+            new = (self.root / rel).read_text(encoding="utf-8")
+            history = old[marker:]
+            with self.subTest(rel):
+                self.assertTrue(new.endswith(history), f"{rel} 的历史归档被改写")
+        old_current = self.before["docs/current-version.zh-CN.md"]
+        old_block = old_current.split("<!-- wanbox:published-preview-assets:begin -->\n", 1)[1].split(
+            "<!-- wanbox:published-preview-assets:end -->", 1)[0]
+        new_current = (self.root / "docs/current-version.zh-CN.md").read_text(encoding="utf-8")
+        for line in old_block.splitlines()[1:]:
+            self.assertIn(line, new_current)
+
+    def test_notes_and_changelog_drop_only_the_candidate_marks(self):
+        apply(self.root, self.record)
+        tag = self.record["tag"]
+        for rel in ("PREVIEW_NOTES.md", "docs/release-notes-next.zh-CN.md"):
+            text = (self.root / rel).read_text(encoding="utf-8")
+            self.assertTrue(text.startswith(f"# {tag} 发行说明\n\n**状态：已发布的稳定性预览版。** 合成候选，仅供测试。"), text[:120])
+        changelog = (self.root / "CHANGELOG.md").read_text(encoding="utf-8")
+        self.assertIn(f"### {tag}（已发布预览）", changelog)
+        self.assertNotIn(f"### {tag}（预览候选，未发布）", changelog)
+        self.assertIn(f"run `{self.record['run_id']}`", changelog)
+
+    def test_second_run_with_same_record_has_no_diff(self):
+        apply(self.root, self.record)
+        once = snapshot(self.root)
+        again = sync.plan_sync(self.root, self.record)
+        self.assertEqual("verified", again.verdict.state)
+        self.assertEqual({}, again.changes)
+        self.assertEqual(once, snapshot(self.root))
+
+    def test_unverified_records_change_nothing(self):
+        cases = {}
+        draft = base_record(); draft["release"]["draft"] = True; cases["draft"] = draft
+        bad_sha = base_record(); bad_sha["tag_commit"] = "c" * 40; cases["tag"] = bad_sha
+        api = base_record(); api["api_error"] = "HTTP 503"; cases["api"] = api
+        asset_missing = base_record(); asset_missing["readback"].pop(MODULE); cases["asset"] = asset_missing
+        newer = base_record(); newer["published_previews"].append("v9.9.2-preview.1"); cases["superseded"] = newer
+        for label, record in cases.items():
+            with self.subTest(label):
+                result = sync.plan_sync(self.root, record)
+                self.assertNotEqual("verified", result.verdict.state)
+                self.assertEqual({}, result.changes)
+                self.assertTrue(result.verdict.reasons)
+        self.assertEqual(self.before, snapshot(self.root))
+
+    def test_concurrent_candidates_never_move_docs_backwards(self):
+        newer = base_record()
+        # 较旧候选在较新者发布前取证：它自身是一份完整、已验证的证据。
+        older = retag(base_record(), "v9.9.1-preview.1", ["v9.9.1-preview.1"])
+        self.assertEqual("verified", sync.verify_publication(older).state)
+        apply(self.root, newer)
+        settled = snapshot(self.root)
+        result = sync.plan_sync(self.root, older)
+        self.assertEqual("stale", result.state)
+        self.assertEqual({}, result.changes)
+        self.assertEqual(settled, snapshot(self.root))
+
+    def test_concurrent_candidates_in_either_order_settle_on_newest(self):
+        older = retag(base_record(), "v9.9.1-preview.1", ["v9.9.1-preview.1"])
+        changelog = self.root / "CHANGELOG.md"
+        changelog.write_text(changelog.read_text(encoding="utf-8").replace(
+            "### v9.9.1-preview.2（预览候选，未发布）",
+            "### v9.9.1-preview.2（预览候选，未发布）\n\n- 候选未发布：合成。\n\n### v9.9.1-preview.1（预览候选，未发布）", 1),
+            encoding="utf-8")
+        self.assertEqual({CHANGELOG_REL_FOR_TEST, "README.md", "docs/current-version.zh-CN.md", CHECKER_REL},
+                         set(apply(self.root, older).changes))
+        apply(self.root, base_record())
+        settled = snapshot(self.root)
+        self.assertEqual("v9.9.1-preview.2", load_checker(self.root).PUBLISHED_PREVIEW)
+        self.assertEqual("v9.9.1-preview.1", load_checker(self.root).ARCHIVED_PREVIEW)
+        self.assertEqual({}, sync.plan_sync(self.root, base_record()).changes)
+        self.assertEqual({}, sync.plan_sync(self.root, older).changes)
+        self.assertEqual(settled, snapshot(self.root))
+
+    def test_status_paragraph_reports_old_preview_presence_from_evidence(self):
+        gone = base_record()
+        result = sync.plan_sync(self.root, gone)
+        status = result.changes["docs/current-version.zh-CN.md"][1]
+        self.assertIn(f"取证时 GitHub 已发布预览中已无 `{self.old}`", status)
+        still = base_record()
+        still["published_previews"].append(self.old)
+        status = sync.plan_sync(self.root, still).changes["docs/current-version.zh-CN.md"][1]
+        self.assertIn(f"取证时 `{self.old}` 的 Release 仍在", status)
+
+    def test_docs_backfilled_gate(self):
+        self.assertFalse(sync.docs_backfilled(self.root, self.record["tag"], "a" * 40)[0])
+        apply(self.root, self.record)
+        self.assertTrue(sync.docs_backfilled(self.root, self.record["tag"], "a" * 40)[0])
+        self.assertFalse(sync.docs_backfilled(self.root, self.record["tag"], "b" * 40)[0])
+        self.assertFalse(sync.docs_backfilled(self.root, "v9.9.1-preview.3", "a" * 40)[0])
+
+
+class CliTest(unittest.TestCase):
+    def test_patch_report_apply_and_idempotent_rerun(self):
+        root, tmp = make_candidate_tree()
+        self.addCleanup(tmp.cleanup)
+        out = Path(tmp.name) / "out"
+        out.mkdir()
+        record_path = out / "record.json"
+        record_path.write_text(json.dumps(base_record(), ensure_ascii=False), encoding="utf-8")
+        before = snapshot(root)
+        cmd = [sys.executable, str(TOOL), "sync", "--root", str(root), "--record", str(record_path),
+               "--patch", str(out / "p.diff"), "--report", str(out / "r.md")]
+        first = subprocess.run(cmd, capture_output=True, text=True)
+        self.assertEqual(0, first.returncode, first.stderr)
+        self.assertEqual(before, snapshot(root), "未加 --apply 时不得改工作树")
+        patch = (out / "p.diff").read_text(encoding="utf-8")
+        self.assertIn("+++ b/README.md", patch)
+        self.assertIn("verified", (out / "r.md").read_text(encoding="utf-8"))
+        applied = subprocess.run(cmd + ["--apply"], capture_output=True, text=True)
+        self.assertEqual(0, applied.returncode, applied.stderr)
+        rerun = subprocess.run(cmd, capture_output=True, text=True)
+        self.assertEqual(0, rerun.returncode, rerun.stderr)
+        self.assertEqual("", (out / "p.diff").read_text(encoding="utf-8"))
+
+    def test_unverified_record_exits_nonzero_without_patch(self):
+        root, tmp = make_candidate_tree()
+        self.addCleanup(tmp.cleanup)
+        record = base_record()
+        record["release"]["draft"] = True
+        path = Path(tmp.name) / "record.json"
+        path.write_text(json.dumps(record), encoding="utf-8")
+        patch = Path(tmp.name) / "p.diff"
+        result = subprocess.run([sys.executable, str(TOOL), "sync", "--root", str(root), "--record", str(path),
+                                 "--patch", str(patch), "--report", str(Path(tmp.name) / "r.md"), "--apply"],
+                                capture_output=True, text=True)
+        self.assertNotEqual(0, result.returncode)
+        self.assertEqual("", patch.read_text(encoding="utf-8"))
+
+
+class CheckerOnSyncedTreeTest(unittest.TestCase):
+    """回填后的当前区：旧预览链接与候选字样必须被一致性检查拦下。"""
+
+    def setUp(self):
+        self.root, tmp = make_candidate_tree()
+        self.addCleanup(tmp.cleanup)
+        self.old = load_checker(self.root).PUBLISHED_PREVIEW
+        apply(self.root, base_record())
+        self.checker = load_checker(self.root)
+        self.assertEqual([], self.checker.failures(self.root))
+
+    def edit(self, rel: str, old: str, new: str):
+        path = self.root / rel
+        text = path.read_text(encoding="utf-8")
+        self.assertIn(old, text)
+        path.write_text(text.replace(old, new, 1), encoding="utf-8")
+
+    def test_superseded_preview_link_left_in_readme_is_flagged(self):
+        self.edit("README.md", "<!-- wanbox:published-preview-details:end -->",
+                  f"[旧预览](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/{self.old})\n"
+                  "<!-- wanbox:published-preview-details:end -->")
+        errors = self.checker.failures(self.root)
+        self.assertTrue(any("README.md" in e and self.old in e for e in errors), errors)
+
+    def test_superseded_preview_link_in_current_zone_is_flagged(self):
+        self.edit("docs/current-version.zh-CN.md", "<!-- wanbox:published-preview-status:end -->",
+                  f"见 [旧预览](https://github.com/Wuwan94/wanBoxForAndroid/releases/download/{self.old}/SHA256SUMS)。\n"
+                  "<!-- wanbox:published-preview-status:end -->")
+        errors = self.checker.failures(self.root)
+        self.assertTrue(any("current-version" in e and self.old in e for e in errors), errors)
+
+    def test_candidate_wording_anywhere_in_current_zone_is_flagged(self):
+        # 当前区不止前 14 行：状态段落落在表格之后，同样不得残留「未发布候选」。
+        self.edit("docs/current-version.zh-CN.md", "<!-- wanbox:published-preview-status:end -->",
+                  "本版仍是未发布候选。\n<!-- wanbox:published-preview-status:end -->")
+        errors = self.checker.failures(self.root)
+        self.assertTrue(any("未发布候选" in e for e in errors), errors)
+
+
+if __name__ == "__main__":
+    unittest.main()

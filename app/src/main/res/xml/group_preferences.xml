@@ -52,6 +52,15 @@
             app:title="@string/group_subscription_link"
             app:useSimpleSummaryProvider="true" />
 
+        <!-- @author 雾晚: E read-only "last update" result; never persisted, never triggers a refresh. -->
+        <io.nekohasekai.sagernet.widget.MultilineSummaryPreference
+            app:icon="@drawable/ic_line_gauge"
+            app:key="subscriptionLastUpdate"
+            app:persistent="false"
+            app:selectable="true"
+            app:singleLineTitle="false"
+            app:title="@string/subscription_last_update" />
+
         <SwitchPreference
             app:icon="@drawable/ic_minimal_search"
             app:key="subscriptionForceResolve"

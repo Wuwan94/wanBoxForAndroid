@@ -90,7 +90,9 @@ object GroupEditorService {
             val gson = com.google.gson.Gson()
             SagerDatabase.groupDao.allGroups().sortedBy { it.id }.forEach { bytes(gson.toJson(it).toByteArray()) }
             SagerDatabase.rulesDao.allRules().sortedBy { it.id }.forEach { bytes(gson.toJson(it).toByteArray()) }
-            PublicDatabase.kvPairDao.all().sortedBy { it.key }.forEach {
+            // @author 雾晚: a subscription refresh's "last update" record is not editor input.
+            PublicDatabase.kvPairDao.all().filterNot { io.nekohasekai.sagernet.group.SubscriptionUpdateRecordKeys.isRecordKey(it.key) }
+                .sortedBy { it.key }.forEach {
                 bytes(it.key.toByteArray()); data.writeInt(it.valueType); bytes(it.value)
             }
         }

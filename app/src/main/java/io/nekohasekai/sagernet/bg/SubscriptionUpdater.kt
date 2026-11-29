@@ -126,7 +126,8 @@ object SubscriptionUpdater {
      */
     fun checkPendingUpdates(onlyIfConnected: Boolean = false) {
         runOnDefaultDispatcher {
-            runCatching {
+            // @author 雾晚: cancellation propagates; only real failures are logged (by class only).
+            try {
                 val now = System.currentTimeMillis() / 1000L
                 var subscriptions = SagerDatabase.groupDao.subscriptions()
                     .filter { it.subscription?.autoUpdate == true && !it.subscription?.link.isNullOrBlank() }
@@ -160,8 +161,10 @@ object SubscriptionUpdater {
                     val ok = GroupUpdater.executeUpdate(profile, false)
                     recordUpdateResult(profile.id, ok)
                 }
-            }.onFailure { e ->
-                Logs.w("SubscriptionUpdater: checkPendingUpdates failed", e)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (e: Throwable) {
+                Logs.w("SubscriptionUpdater: checkPendingUpdates failed (${e.javaClass.simpleName})")
             }
         }
     }

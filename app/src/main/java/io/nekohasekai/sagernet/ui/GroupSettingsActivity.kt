@@ -27,6 +27,9 @@ import io.nekohasekai.sagernet.database.*
 import io.nekohasekai.sagernet.database.preference.OnPreferenceDataStoreChangeListener
 import io.nekohasekai.sagernet.group.GroupUpdater
 import io.nekohasekai.sagernet.group.RawUpdater
+import io.nekohasekai.sagernet.group.SubscriptionUpdateHistory
+import io.nekohasekai.sagernet.group.SubscriptionUpdateSummary
+import io.nekohasekai.sagernet.core.contracts.SubscriptionUpdateRecord
 import io.nekohasekai.sagernet.ktx.Logs
 import io.nekohasekai.sagernet.ktx.applyDefaultValues
 import io.nekohasekai.sagernet.ktx.onMainDispatcher
@@ -44,6 +47,32 @@ class GroupSettingsActivity(
     private lateinit var frontProxyPreference: OutboundPreference
     private lateinit var landingProxyPreference: OutboundPreference
     private var unsavedChangesCallback: OnBackPressedCallback? = null
+
+    // @author 雾晚: E read-only "last update" block; shows only a confirmed, stored result.
+    private var lastUpdatePreference: Preference? = null
+    private var lastUpdateRecord: SubscriptionUpdateRecord? = null
+    private var lastUpdateExpanded = false
+
+    private fun refreshLastUpdate() {
+        if (lastUpdatePreference == null) return
+        val groupId = DataStore.editingId
+        if (groupId <= 0L) return
+        runOnDefaultDispatcher {
+            val record = SubscriptionUpdateHistory.read(groupId)
+            onMainDispatcher {
+                lastUpdateRecord = record
+                renderLastUpdate()
+            }
+        }
+    }
+
+    private fun renderLastUpdate() {
+        val preference = lastUpdatePreference ?: return
+        val format = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT)
+        preference.summary = SubscriptionUpdateSummary.text(
+            lastUpdateRecord, lastUpdateExpanded, SubscriptionUpdateHistory.labels(this),
+        ) { millis -> format.format(java.util.Date(millis)) }
+    }
 
     fun ProxyGroup.init() {
         DataStore.groupName = name ?: ""
@@ -209,6 +238,18 @@ class GroupSettingsActivity(
         val groupSubscription = findPreference<PreferenceCategory>(Key.GROUP_SUBSCRIPTION)!!
         val subscriptionUpdate = findPreference<PreferenceCategory>(Key.SUBSCRIPTION_UPDATE)!!
 
+        lastUpdatePreference = findPreference<Preference>(KEY_SUBSCRIPTION_LAST_UPDATE)?.apply {
+            // A new group has never run; the stored result belongs to an existing group id.
+            isVisible = DataStore.editingId > 0L
+            setOnPreferenceClickListener {
+                lastUpdateExpanded = !lastUpdateExpanded
+                renderLastUpdate()
+                true
+            }
+        }
+        renderLastUpdate()
+        refreshLastUpdate()
+
         fun updateGroupType(groupType: Int = DataStore.groupType) {
             val isSubscription = groupType == GroupType.SUBSCRIPTION
             groupSubscription.isVisible = isSubscription
@@ -353,6 +394,7 @@ class GroupSettingsActivity(
     companion object {
         const val EXTRA_GROUP_ID = "id"
         const val EXTRA_FROM_CLIPBOARD = "fromClipboard"
+        const val KEY_SUBSCRIPTION_LAST_UPDATE = "subscriptionLastUpdate"
         const val EXTRA_GROUP_SUBSCRIPTION_LINK = "subscription_link"
     }
 
@@ -424,6 +466,7 @@ class GroupSettingsActivity(
     override fun onResume() {
         super.onResume()
         syncUnsavedChangesBackCallback()
+        refreshLastUpdate()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

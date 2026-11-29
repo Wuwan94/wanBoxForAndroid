@@ -146,7 +146,7 @@ test('WebUI event export summary keeps only time and code for the newest forty e
   assert.deepEqual(Object.keys(summary[0]).sort(), ['code', 'time']);
 });
 
-async function openWebUI(context, manager) {
+async function openWebUI(context, manager, overrides = {}) {
   const element = (dataset = {}) => ({
     disabled: false, dataset, textContent: '', children: [],
     addEventListener(type, listener) { this[type] = listener; },
@@ -165,6 +165,7 @@ async function openWebUI(context, manager) {
       return actionButtons;
     },
     createElement: () => element(),
+    ...overrides,
   };
   const originals = ['document', 'ksu'].map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]);
   context.after(() => {
@@ -210,4 +211,209 @@ test('WebUI uses the injected manager to load logs and releases each callback', 
   assert.deepEqual(commands, [`${cli} logs`, `${cli} logs`]);
   assert.equal(new Set(callbackNames).size, 2);
   assert.ok(callbackNames.every(name => !Object.hasOwn(globalThis, name)));
+});
+
+// ---- 生命周期：perform() 与 exportEvents() 双向交错 ----
+
+const OK_STATE = '{"schemaVersion":1,"ok":true,"state":{"phase":"running","events":[{"time":1,"code":"started","privateField":"secret-x"}]}}';
+const CALLBACK_PREFIX = '__wanboxWebUIExec';
+const flush = async () => { for (let i = 0; i < 5; i += 1) await new Promise(resolve => setImmediate(resolve)); };
+const leftoverCallbacks = () => Object.keys(globalThis).filter(key => key.startsWith(CALLBACK_PREFIX));
+
+// 可编排的管理器桥接 stub：每次 exec 依次取一个行为；默认挂起，由测试手动回调。
+// 回调方式模拟 KernelSU 的 evaluateJavascript：页面已删除回调时静默丢弃并记为迟到。
+function scriptedManager() {
+  const calls = [];
+  const plan = [];
+  const manager = {
+    calls,
+    plan,
+    exec(command, options, callbackName) {
+      const call = {
+        command,
+        callbackName,
+        late: false,
+        reply(errno, stdout = OK_STATE, stderr = '') {
+          if (typeof globalThis[callbackName] === 'function') globalThis[callbackName](errno, stdout, stderr);
+          else call.late = true;
+        },
+      };
+      calls.push(call);
+      const step = plan.shift() ?? 'defer';
+      if (step === 'sync-ok') call.reply(0);
+      else if (step === 'sync-fail') call.reply(1, '{"ok":false}', 'secret stderr token');
+      else if (step === 'throw') throw new Error('bridge exploded with secret token');
+    },
+  };
+  return manager;
+}
+
+async function openLifecycleWebUI(context) {
+  context.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: Date.UTC(2026, 10, 29, 8, 0, 0) });
+  const downloads = [];
+  const originalCreate = URL.createObjectURL;
+  const originalRevoke = URL.revokeObjectURL;
+  const revoked = [];
+  URL.createObjectURL = blob => { downloads.push({ blob }); return `blob:test-${downloads.length}`; };
+  URL.revokeObjectURL = url => { revoked.push(url); };
+  context.after(() => {
+    URL.createObjectURL = originalCreate;
+    URL.revokeObjectURL = originalRevoke;
+    for (const key of leftoverCallbacks()) delete globalThis[key];
+  });
+  const manager = scriptedManager();
+  manager.plan.push('sync-ok'); // 首屏 logs 立即成功
+  const page = await openWebUI(context, manager, {
+    createElement: () => ({
+      textContent: '', children: [], className: '',
+      append(...children) { this.children.push(...children); },
+      click() { downloads.at(-1).clicked = { href: this.href, download: this.download }; },
+    }),
+  });
+  manager.calls.length = 0;
+  const [logs, start, stop, restart, exportButton] = page.buttons;
+  return { ...page, manager, downloads, revoked, logs, start, stop, restart, exportButton };
+}
+
+const message = page => page.nodes.get('operation-message').textContent;
+const allDisabled = page => page.buttons.every(button => button.disabled);
+const allEnabled = page => page.buttons.every(button => !button.disabled);
+
+// 同步回调或抛错时，bridge 已在 exec 内结束；只需让 Promise 链跑完。
+async function settleImmediately(page) {
+  page.manager.calls.forEach(call => { call.done = true; });
+  await flush();
+}
+
+// 让当前进行中的操作按指定结果结束；返回时页面应已恢复。
+const outcomes = {
+  success: {
+    plan: [],
+    async settle(page) {
+      // perform(start) 需 start + logs 两步；exportEvents 只需 logs 一步。
+      while (page.manager.calls.some(call => !call.done)) {
+        const call = page.manager.calls.find(item => !item.done);
+        call.done = true;
+        call.reply(0);
+        await flush();
+      }
+    },
+    finalPattern: /已完成|已导出/,
+  },
+  nonzero: {
+    plan: [],
+    async settle(page) {
+      const call = page.manager.calls.find(item => !item.done);
+      call.done = true;
+      call.reply(1, '{"ok":false}', 'secret stderr token');
+      await flush();
+    },
+    finalPattern: /模块操作失败/,
+  },
+  'sync-callback-success': {
+    plan: ['sync-ok', 'sync-ok'],
+    settle: settleImmediately,
+    finalPattern: /已完成|已导出/,
+  },
+  'sync-callback-failure': {
+    plan: ['sync-fail'],
+    settle: settleImmediately,
+    finalPattern: /模块操作失败/,
+  },
+  throws: {
+    plan: ['throw'],
+    settle: settleImmediately,
+    finalPattern: /模块操作失败/,
+  },
+  timeout: {
+    plan: [],
+    async settle(page, context) {
+      context.mock.timers.tick(59_999);
+      await flush();
+      assert.ok(allDisabled(page), '59.999 秒时仍应保持忙态');
+      context.mock.timers.tick(1);
+      await flush();
+      const call = page.manager.calls.find(item => !item.done);
+      call.done = true;
+      call.reply(0); // 超时后迟到的回调不得复活旧操作
+      assert.equal(call.late, true);
+      await flush();
+    },
+    finalPattern: /模块操作失败/,
+  },
+};
+
+const directions = {
+  'perform 进行中点导出与其他动作': {
+    first: page => page.start,
+    others: page => [page.exportButton, page.logs, page.stop, page.restart, page.start],
+    firstCommand: `${cli} start`,
+    busyPattern: /正在启动/,
+  },
+  '导出进行中点启停与刷新': {
+    first: page => page.exportButton,
+    others: page => [page.start, page.stop, page.restart, page.logs, page.exportButton],
+    firstCommand: `${cli} logs`,
+    busyPattern: /正在读取有界事件/,
+  },
+};
+
+for (const [directionName, direction] of Object.entries(directions)) {
+  for (const [outcomeName, outcome] of Object.entries(outcomes)) {
+    test(`WebUI 生命周期：${directionName}（${outcomeName}）共享 busy 并恢复`, async context => {
+      const page = await openLifecycleWebUI(context);
+      assert.ok(allEnabled(page));
+      page.manager.plan.push(...outcome.plan);
+
+      const firstRun = direction.first(page).click();
+      // 不等待第一个操作：立即点击其余按钮（含自身），均须被拒绝且不触发桥接。
+      const reentrant = direction.others(page).map(button => button.click());
+      assert.deepEqual(page.manager.calls.map(call => call.command), [direction.firstCommand]);
+      assert.ok(allDisabled(page), '进行中所有按钮都应禁用');
+      assert.match(message(page), direction.busyPattern);
+
+      await outcome.settle(page, context);
+      await Promise.all([firstRun, ...reentrant]);
+
+      assert.ok(allEnabled(page), '结束后所有按钮应恢复可用');
+      assert.match(message(page), outcome.finalPattern);
+      assert.doesNotMatch(message(page), /secret|token|stderr/);
+      assert.deepEqual(leftoverCallbacks(), [], '结束后不得残留全局回调');
+      const expectedDownloads = outcomeName.includes('success') && direction.firstCommand.endsWith('logs') ? 1 : 0;
+      assert.equal(page.downloads.length, expectedDownloads);
+
+      // 恢复后另一类操作可以立即执行（busy 已释放），并同样清理回调。
+      const callsBefore = page.manager.calls.length;
+      page.manager.plan.length = 0;
+      page.manager.plan.push('sync-ok', 'sync-ok');
+      await direction.others(page)[0].click();
+      await flush();
+      assert.ok(page.manager.calls.length > callsBefore, '恢复后的下一次操作应调用桥接');
+      assert.ok(allEnabled(page));
+      assert.deepEqual(leftoverCallbacks(), []);
+    });
+  }
+}
+
+test('WebUI 导出只包含有界事件字段，并使用可控时钟的导出时间', async context => {
+  const page = await openLifecycleWebUI(context);
+  page.manager.plan.push('sync-ok');
+  await page.exportButton.click();
+  await flush();
+  assert.equal(page.downloads.length, 1);
+  const payload = JSON.parse(await page.downloads[0].blob.text());
+  assert.equal(payload.exportedAt, '2026-11-29T08:00:00.000Z');
+  assert.deepEqual(payload.events, [{ time: 1, code: 'started' }]);
+  assert.deepEqual(page.downloads[0].clicked, { href: 'blob:test-1', download: 'wanbox-events.json' });
+  assert.deepEqual(page.revoked, ['blob:test-1']);
+  assert.ok(allEnabled(page));
+});
+
+test('WebUI 桥接对象缺少 exec 时同样全部禁用且不调用任何命令', async context => {
+  const { nodes, buttons } = await openWebUI(context, { exec: 'not-a-function' });
+  assert.match(nodes.get('runtime-message').textContent, /未检测到兼容/);
+  assert.ok(buttons.every(button => button.disabled));
+  await Promise.all(buttons.map(button => button.click()));
+  assert.ok(buttons.every(button => button.disabled));
+  assert.deepEqual(leftoverCallbacks(), []);
 });

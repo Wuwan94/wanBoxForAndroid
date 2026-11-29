@@ -20,7 +20,9 @@ object BackupHelper {
                 if (profile) SagerDatabase.proxyDao.getAll() else null,
                 if (profile) SagerDatabase.groupDao.allGroups() else null,
                 if (rule) SagerDatabase.rulesDao.allRules() else null,
-                if (setting) PublicDatabase.kvPairDao.all() else null,
+                // @author 雾晚: per-group "last update" records are local display state, not settings.
+                if (setting) PublicDatabase.kvPairDao.all()
+                    .filterNot { io.nekohasekai.sagernet.group.SubscriptionUpdateRecordKeys.isRecordKey(it.key) } else null,
             )
         })
 
