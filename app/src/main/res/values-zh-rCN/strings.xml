@@ -1471,4 +1471,26 @@
     <string name="udp_probe_server_title">UDP 回显端点</string>
     <string name="udp_probe_server_summary">用于按优先级分层的策略组。请填写你控制的 UDP 回显端点（IPv4:端口或 [IPv6]:端口），留空则关闭 UDP 探测，重新应用配置后生效。</string>
     <string name="udp_probe_server_invalid">请输入数字 IP 的 UDP 回显端点（IPv4:端口或 [IPv6]:端口）。</string>
+    <!-- @author 雾晚: E 订阅组「上次更新」结果 -->
+    <string name="subscription_last_update">上次更新</string>
+    <string name="subscription_last_update_never">未更新</string>
+    <string name="subscription_last_update_success">成功</string>
+    <string name="subscription_last_update_partial">部分成功</string>
+    <string name="subscription_last_update_failed">失败</string>
+    <string name="subscription_last_update_headline">%1$s · %2$s</string>
+    <string name="subscription_last_update_counts">已更新 %1$d · 失败 %2$d · 跳过 %3$d</string>
+    <string name="subscription_last_update_expand">点按查看 %1$d 类原因</string>
+    <string name="subscription_last_update_reason_line">• %1$s ×%2$d</string>
+    <string name="subscription_reason_network_timeout">网络超时</string>
+    <string name="subscription_reason_network_unreachable">服务器不可达或域名解析失败</string>
+    <string name="subscription_reason_tls_error">TLS / 证书错误</string>
+    <string name="subscription_reason_insecure_link">订阅地址不是 HTTPS</string>
+    <string name="subscription_reason_invalid_link">订阅地址无效</string>
+    <string name="subscription_reason_no_nodes">订阅中没有可用节点</string>
+    <string name="subscription_reason_data_update_pending">已跳过：数据重置待完成</string>
+    <string name="subscription_reason_subscription_changed">已丢弃：更新期间订阅地址被修改</string>
+    <string name="subscription_reason_storage_error">无法写入本地数据库</string>
+    <string name="subscription_reason_node_parse_failed">节点无法解析</string>
+    <string name="subscription_reason_deletion_skipped">消失的节点过多，已保留现有节点</string>
+    <string name="subscription_reason_unknown">未知错误</string>
 </resources>

@@ -55,18 +55,26 @@ object RawUpdater : GroupUpdater() {
         subscription: SubscriptionBean,
         userInterface: GroupManager.Interface?,
         byUser: Boolean
-    ) {
+    ): SubscriptionUpdateCounts {
 
         val link = subscription.link
         var proxies: List<AbstractBean>
+        // @author 雾晚: E per-node parse failures of the strategy that produced the nodes.
+        val parseFailures = SubscriptionParseFailures()
         if (link.startsWith("content://")) {
             val contentText = app.contentResolver.openInputStream(link.toUri())
                 ?.use { BoundedInput.text(it) }
 
-            proxies = contentText?.let { parseRaw(contentText) }
-                ?: error(app.getString(R.string.no_proxies_found_in_subscription))
+            proxies = contentText?.let { kotlinx.coroutines.withContext(parseFailures) { parseRaw(contentText) } }
+                ?: throw SubscriptionUpdateException(SubscriptionFailureReason.NO_NODES)
         } else {
-            SecureNetwork.requireSecure(link.toHttpUrlOrNull() ?: error("无效订阅地址"))
+            val httpUrl = link.toHttpUrlOrNull()
+                ?: throw SubscriptionUpdateException(SubscriptionFailureReason.INVALID_LINK)
+            try {
+                SecureNetwork.requireSecure(httpUrl)
+            } catch (insecure: java.io.IOException) {
+                throw SubscriptionUpdateException(SubscriptionFailureReason.INSECURE_LINK)
+            }
 
             val preferredUa = subscription.customUserAgent?.takeIf { it.isNotBlank() }
                 ?: DataStore.defaultSubscriptionUserAgent
@@ -117,7 +125,7 @@ object RawUpdater : GroupUpdater() {
                         } catch (cancelled: kotlinx.coroutines.CancellationException) {
                             throw cancelled
                         } catch (proxyError: Throwable) {
-                            Logs.w("Subscription proxy fetch failed for UA $ua (${proxyError.readableMessage}), falling back to direct network...")
+                            Logs.w("Subscription proxy fetch failed for UA $ua (${SubscriptionFailureReason.classify(proxyError)}), falling back to direct network...")
                             executeRequest(ua, useProxy = false)
                         }
                     } else {
@@ -152,8 +160,10 @@ object RawUpdater : GroupUpdater() {
                     }
 
                     val contentStr = Util.getStringBox(response.contentString)
-                    val parsed = parseRaw(contentStr)
+                    val attemptFailures = SubscriptionParseFailures()
+                    val parsed = kotlinx.coroutines.withContext(attemptFailures) { parseRaw(contentStr) }
                     if (!parsed.isNullOrEmpty()) {
+                        parseFailures.commit(attemptFailures.count)
                         fetchedProxies = parsed
                         Logs.d("Subscription successfully parsed ${parsed.size} proxies with UA: $ua")
                         break
@@ -163,13 +173,13 @@ object RawUpdater : GroupUpdater() {
                 } catch (cancelled: kotlinx.coroutines.CancellationException) {
                     throw cancelled
                 } catch (e: Throwable) {
-                    Logs.w("Subscription download failed with UA: $ua: ${e.readableMessage}")
+                    Logs.w("Subscription download failed with UA: $ua (${SubscriptionFailureReason.classify(e)})")
                     lastException = e
                 }
             }
 
             if (fetchedProxies.isNullOrEmpty()) {
-                throw lastException ?: IllegalStateException(app.getString(R.string.no_proxies_found))
+                throw lastException ?: SubscriptionUpdateException(SubscriptionFailureReason.NO_NODES)
             }
 
             proxies = fetchedProxies
@@ -196,8 +206,10 @@ object RawUpdater : GroupUpdater() {
 
         // @author 雾晚: subscription metadata is not a connectable node.
         proxies = proxies.filterNot { SubscriptionCleanup.isNotice(it.displayName()) }
-            .distinctBy { Protocols.Deduplication(it, it.javaClass.name).hash() }
-        if (proxies.isEmpty()) throw IllegalArgumentException(app.getString(R.string.no_proxies_found))
+        val beforeDistinct = proxies.size
+        proxies = proxies.distinctBy { Protocols.Deduplication(it, it.javaClass.name).hash() }
+        var duplicatesRemoved = beforeDistinct - proxies.size
+        if (proxies.isEmpty()) throw SubscriptionUpdateException(SubscriptionFailureReason.NO_NODES)
         proxies.forEach { proxy ->
             SubscriptionCleanup.cleanName(proxy.displayName()).takeIf { it.isNotBlank() }
                 ?.let { proxy.name = it }
@@ -222,6 +234,7 @@ object RawUpdater : GroupUpdater() {
         val filterMode = subscription.filterMode ?: SubscriptionFilterMode.DISABLED
         val filterRegex = subscription.filterRegex ?: ""
         val isFilterActive = filterMode != SubscriptionFilterMode.DISABLED && filterRegex.isNotBlank()
+        val beforeFilter = proxies.size
         if (isFilterActive) {
             try {
                 val regex = filterRegex.trim().toRegex(RegexOption.IGNORE_CASE)
@@ -230,16 +243,18 @@ object RawUpdater : GroupUpdater() {
                     SubscriptionFilterMode.EXCLUDE -> proxies.filterNot { regex.containsMatchIn(it.displayName()) }
                     else -> proxies
                 }
-                Logs.d("After filter (mode=$filterMode, regex=$filterRegex): ${proxies.size}")
+                Logs.d("After filter (mode=$filterMode): ${proxies.size}")
             } catch (e: Exception) {
-                Logs.w("Invalid subscription filter regex '$filterRegex': ${e.message}")
+                Logs.w("Invalid subscription filter regex (${e.javaClass.simpleName})")
             }
         }
+        val filteredOut = beforeFilter - proxies.size
 
         val exists = SagerDatabase.proxyDao.getByGroup(proxyGroup.id)
         val duplicate = ArrayList<String>()
         if (subscription.deduplication) {
             Logs.d("Before deduplication: ${proxies.size}")
+            val beforeDeduplication = proxies.size
             val uniqueProxies = LinkedHashSet<Protocols.Deduplication>()
             val uniqueNames = HashMap<Protocols.Deduplication, String>()
             for (_proxy in proxies) {
@@ -260,6 +275,7 @@ object RawUpdater : GroupUpdater() {
             }
             uniqueProxies.retainAll(uniqueNames.keys)
             proxies = uniqueProxies.toList().map { it.bean }
+            duplicatesRemoved += beforeDeduplication - proxies.size
         }
 
         Logs.d("New profiles: ${proxies.size}")
@@ -271,6 +287,7 @@ object RawUpdater : GroupUpdater() {
         val updated = mutableMapOf<String, String>()
         var userOrder = 1L
         var changed = 0
+        var unchanged = 0
 
         for (bean in proxies) {
             val name = bean.displayName()
@@ -304,6 +321,7 @@ object RawUpdater : GroupUpdater() {
                         Logs.d("Reordered profile: $name")
                     }
                     else -> {
+                        unchanged++
                         Logs.d("Ignored profile: $name")
                     }
                 }
@@ -437,6 +455,17 @@ object RawUpdater : GroupUpdater() {
         userInterface?.onUpdateSuccess(
             proxyGroup, changed, added, updated, deleted, duplicate, byUser
         )
+        // Counted only now: everything above was committed in one transaction.
+        return SubscriptionUpdateCounts.of(
+            inserted = toInsert.size,
+            changed = toUpdate.size,
+            deleted = deleted.size,
+            unchanged = unchanged,
+            duplicates = duplicatesRemoved,
+            filteredOut = filteredOut,
+            deletionSkipped = if (isShrunkTooMuch) toDelete.size else 0,
+            parseFailures = parseFailures.count,
+        )
     }
 
     @Suppress("UNCHECKED_CAST")
@@ -456,6 +485,7 @@ object RawUpdater : GroupUpdater() {
                 }.loadAs(text, Map::class.java)
 
                 val globalClientFingerprint = yaml["global-client-fingerprint"]?.toString() ?: ""
+                var entryFailures = 0
 
                 for (proxy in (yaml["proxies"] as? (List<Map<String, Any?>>) ?: error(
                     app.getString(R.string.no_proxies_found_in_file)
@@ -994,7 +1024,9 @@ object RawUpdater : GroupUpdater() {
                         }
                     }
                 } catch (e: Throwable) {
-                    Logs.w(e)
+                    // @author 雾晚: class only; the message may echo node fields (server, password).
+                    entryFailures++
+                    Logs.w("Clash proxy entry skipped (${e.javaClass.simpleName})")
                 }
             }
 
@@ -1014,10 +1046,11 @@ object RawUpdater : GroupUpdater() {
                     }
                 }
                 if (proxies.isNotEmpty()) {
+                    kotlinx.coroutines.currentCoroutineContext()[SubscriptionParseFailures]?.commit(entryFailures)
                     return proxies
                 }
             } catch (e: Exception) {
-                Logs.w(e)
+                Logs.w("Clash subscription parse failed (${e.javaClass.simpleName})")
             }
         } else if (text.contains("[Interface]")) {
             // wireguard / amneziawg
@@ -1033,7 +1066,7 @@ object RawUpdater : GroupUpdater() {
                     return proxies
                 }
             } catch (e: Exception) {
-                Logs.w(e)
+                Logs.w("WireGuard subscription parse failed (${e.javaClass.simpleName})")
             }
         }
 

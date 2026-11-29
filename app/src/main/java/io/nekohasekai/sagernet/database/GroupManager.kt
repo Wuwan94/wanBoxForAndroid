@@ -118,6 +118,8 @@ object GroupManager {
             SagerDatabase.proxyDao.deleteByGroup(groupId)
         })
         io.nekohasekai.sagernet.group.editor.GroupEditorStore.removeDeletedMembers(removed)
+        // @author 雾晚: E drop the deleted group's "last update" result.
+        io.nekohasekai.sagernet.group.SubscriptionUpdateHistory.delete(groupId)
         iterator { groupRemoved(groupId) }
         SubscriptionUpdater.reconfigureUpdater()
     }
@@ -133,6 +135,7 @@ object GroupManager {
             SagerDatabase.proxyDao.deleteByGroup(group.map { it.id }.toLongArray())
         })
         io.nekohasekai.sagernet.group.editor.GroupEditorStore.removeDeletedMembers(removed)
+        for (proxyGroup in group) io.nekohasekai.sagernet.group.SubscriptionUpdateHistory.delete(proxyGroup.id)
         for (proxyGroup in group) iterator { groupRemoved(proxyGroup.id) }
         SubscriptionUpdater.reconfigureUpdater()
     }

@@ -10,7 +10,9 @@ import io.nekohasekai.sagernet.core.contracts.SubscriptionResult
 import io.nekohasekai.sagernet.core.testing.FakeRootModulePort
 import io.nekohasekai.sagernet.core.testing.FakeSubscriptionPort
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.CancellationException
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -91,5 +93,37 @@ class RefreshAndSubscriptionTest {
         assertTrue(result is CoreResult.Failure)
         assertEquals("subscription_parse_failed", (result as CoreResult.Failure).code)
         assertEquals("subscription_parse_failed", engine.state.value.lastErrorCode)
+    }
+
+    @Test
+    fun `订阅解析被取消时向上抛出且不记为服务不可用`() = runBlocking {
+        val port = FakeSubscriptionPort()
+        port.thrown = CancellationException("user left")
+        val engine = CoreEngine()
+
+        var propagated: Throwable? = null
+        try {
+            ImportSubscriptionUseCase(port, engine)(8L)
+        } catch (error: CancellationException) {
+            propagated = error
+        }
+
+        assertTrue(propagated is CancellationException)
+        assertEquals(null, engine.state.value.lastErrorCode)
+    }
+
+    @Test
+    fun `订阅解析未知异常只返回稳定码与固定文案`() = runBlocking {
+        val port = FakeSubscriptionPort()
+        port.thrown = IllegalStateException("GET https://sub.example/api?token=SECRET failed")
+        val engine = CoreEngine()
+
+        val result = ImportSubscriptionUseCase(port, engine)(9L)
+
+        assertTrue(result is CoreResult.Failure)
+        val failure = result as CoreResult.Failure
+        assertEquals("subscription_unavailable", failure.code)
+        assertFalse(failure.message.contains("SECRET"))
+        assertFalse(failure.message.contains("sub.example"))
     }
 }
