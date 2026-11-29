@@ -122,7 +122,8 @@ def failures(root: Path = ROOT) -> list[str]:
             errors.append(f"README.md 下载表缺少{label} {token}")
 
     # 3. 版本对照：两行发布状态、已发布预览精确提交及当前源码预览线；发布与源码预览可相同。
-    table = "\n".join(current.splitlines()[:14])
+    # 当前区为首个二级标题之前的全部内容（表格 + 状态段落），不再按固定行数截取。
+    table = current.split("\n## ", 1)[0]
     for label in ("已发布正式版", "已发布预览版"):
         if label not in table:
             errors.append(f"docs/current-version.zh-CN.md 表格缺少「{label}」行")
@@ -147,6 +148,13 @@ def failures(root: Path = ROOT) -> list[str]:
             "docs/current-version.zh-CN.md 仍把发布 tag 提交写成「当前源码基线」；"
             "发布后的文档同步会移动 main HEAD，只能记为固定发布基线"
         )
+
+    # 3b. 已被取代的预览不得在当前区留下 Release / 下载链接（历史归档段落除外）。
+    stale_link = re.compile(rf"releases/(?:tag|download)/{re.escape(ARCHIVED_PREVIEW)}(?![0-9])")
+    if stale_link.search(readme):
+        errors.append(f"README.md 仍链接已被取代的预览 {ARCHIVED_PREVIEW}")
+    if stale_link.search(table):
+        errors.append(f"docs/current-version.zh-CN.md 当前区仍链接已被取代的预览 {ARCHIVED_PREVIEW}")
 
     # 4. 发布清单：标题与首段指向本次正式版与两阶段流程。
     if not checklist.lstrip().startswith(f"# {STABLE_TAG} 正式版"):

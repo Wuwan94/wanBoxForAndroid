@@ -366,5 +366,44 @@ class CliTest(unittest.TestCase):
         self.assertEqual("", patch.read_text(encoding="utf-8"))
 
 
+class CheckerOnSyncedTreeTest(unittest.TestCase):
+    """回填后的当前区：旧预览链接与候选字样必须被一致性检查拦下。"""
+
+    def setUp(self):
+        self.root, tmp = make_candidate_tree()
+        self.addCleanup(tmp.cleanup)
+        self.old = load_checker(self.root).PUBLISHED_PREVIEW
+        apply(self.root, base_record())
+        self.checker = load_checker(self.root)
+        self.assertEqual([], self.checker.failures(self.root))
+
+    def edit(self, rel: str, old: str, new: str):
+        path = self.root / rel
+        text = path.read_text(encoding="utf-8")
+        self.assertIn(old, text)
+        path.write_text(text.replace(old, new, 1), encoding="utf-8")
+
+    def test_superseded_preview_link_left_in_readme_is_flagged(self):
+        self.edit("README.md", "<!-- wanbox:published-preview-details:end -->",
+                  f"[旧预览](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/{self.old})\n"
+                  "<!-- wanbox:published-preview-details:end -->")
+        errors = self.checker.failures(self.root)
+        self.assertTrue(any("README.md" in e and self.old in e for e in errors), errors)
+
+    def test_superseded_preview_link_in_current_zone_is_flagged(self):
+        self.edit("docs/current-version.zh-CN.md", "<!-- wanbox:published-preview-status:end -->",
+                  f"见 [旧预览](https://github.com/Wuwan94/wanBoxForAndroid/releases/download/{self.old}/SHA256SUMS)。\n"
+                  "<!-- wanbox:published-preview-status:end -->")
+        errors = self.checker.failures(self.root)
+        self.assertTrue(any("current-version" in e and self.old in e for e in errors), errors)
+
+    def test_candidate_wording_anywhere_in_current_zone_is_flagged(self):
+        # 当前区不止前 14 行：状态段落落在表格之后，同样不得残留「未发布候选」。
+        self.edit("docs/current-version.zh-CN.md", "<!-- wanbox:published-preview-status:end -->",
+                  "本版仍是未发布候选。\n<!-- wanbox:published-preview-status:end -->")
+        errors = self.checker.failures(self.root)
+        self.assertTrue(any("未发布候选" in e for e in errors), errors)
+
+
 if __name__ == "__main__":
     unittest.main()
