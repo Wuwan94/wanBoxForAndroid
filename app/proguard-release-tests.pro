@@ -480,3 +480,48 @@
 -keep interface io.nekohasekai.sagernet.database.RuleEntity$Dao {
     public long createRule(io.nekohasekai.sagernet.database.RuleEntity);
 }
+# @author 雾晚: Verify 46283281925 — SubscriptionUpdateHistoryPersistenceTest:25-26,61 hit
+# NoSuchMethodError delete(J)V after R8 inlined the app-only call sites. Keep exactly the
+# cross-APK entry points that test uses (verification builds only, never shipping APKs).
+-keep class io.nekohasekai.sagernet.group.SubscriptionUpdateHistory {
+    public static final io.nekohasekai.sagernet.group.SubscriptionUpdateHistory INSTANCE;
+    public java.lang.Object read(long, kotlin.coroutines.Continuation);
+    public java.lang.Object record(io.nekohasekai.sagernet.core.contracts.SubscriptionUpdateAttempt, kotlin.coroutines.Continuation);
+    public void delete(long);
+}
+-keep class io.nekohasekai.sagernet.group.SubscriptionUpdateRecordKeys {
+    public static final io.nekohasekai.sagernet.group.SubscriptionUpdateRecordKeys INSTANCE;
+    public java.lang.String key(long);
+}
+-keep class io.nekohasekai.sagernet.core.domain.SubscriptionUpdateRecordCodec {
+    public static final io.nekohasekai.sagernet.core.domain.SubscriptionUpdateRecordCodec INSTANCE;
+    public io.nekohasekai.sagernet.core.contracts.SubscriptionUpdateRecord decode(java.lang.String);
+}
+-keep interface io.nekohasekai.sagernet.core.contracts.SubscriptionUpdateAttempt
+-keep class io.nekohasekai.sagernet.core.contracts.SubscriptionUpdateAttempt$Completed {
+    public <init>(long, long, long, int, int, int, java.util.List);
+}
+-keep class io.nekohasekai.sagernet.core.contracts.SubscriptionUpdateAttempt$Failed {
+    public <init>(long, long, long, java.lang.String);
+}
+-keep class io.nekohasekai.sagernet.core.contracts.SubscriptionUpdateAttempt$Cancelled {
+    public <init>(long, long);
+}
+-keep class io.nekohasekai.sagernet.core.contracts.SubscriptionUpdateRecord {
+    public io.nekohasekai.sagernet.core.contracts.SubscriptionUpdateOutcome getOutcome();
+    public long getStartedAtMillis();
+    public boolean equals(java.lang.Object);
+}
+-keep enum io.nekohasekai.sagernet.core.contracts.SubscriptionUpdateOutcome {
+    public static final io.nekohasekai.sagernet.core.contracts.SubscriptionUpdateOutcome PARTIAL;
+    public static final io.nekohasekai.sagernet.core.contracts.SubscriptionUpdateOutcome FAILED;
+}
+-keep class io.nekohasekai.sagernet.database.preference.PublicDatabase {
+    public abstract io.nekohasekai.sagernet.database.preference.KeyValuePair$Dao keyValuePairDao();
+}
+-keep interface io.nekohasekai.sagernet.database.preference.KeyValuePair$Dao {
+    public io.nekohasekai.sagernet.database.preference.KeyValuePair get(java.lang.String);
+}
+-keep,allowobfuscation class io.nekohasekai.sagernet.group.editor.GroupEditorService {
+    public static final io.nekohasekai.sagernet.group.editor.GroupEditorService INSTANCE;
+}
