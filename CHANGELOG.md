@@ -4,9 +4,12 @@
 
 ## wanBox 3.0.x 发布记录
 
-### v3.0.20-preview.2（预览候选，未发布）
+### v3.0.20-preview.2（已发布预览）
 
-- 候选未发布：收口 `v3.0.20-preview.1`（tag `81d93670`）之后合入 main 的 PR #128（合并提交 `1c63610b`）——订阅组「上次更新」结果、订阅刷新取消上抛与安全错误分类（移除 17 处打印完整节点链接的 debug 日志）、Geo 资产不可变代际整组切换、Root WebUI 证据门禁（探针与实包分离、缺实包判红）、发布后文档回填工具与旧预览门控清理、`settings.gradle.kts` core 模块映射修正（`:core-domain:test` 此前空跑）。PR #123 / #124 / #126 仍未合入。
+<!-- wanbox:published-preview-changelog:v3.0.20-preview.2:begin -->
+- 发布：[GitHub Release v3.0.20-preview.2](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.20-preview.2) 由 `Preview Build` [run `46295535394`](https://github.com/Wuwan94/wanBoxForAndroid/actions/runs/46295535394) 于 Mon 2026-11-30 2:53 AM CST (UTC+08:00) 发布；tag 与 `APPROVED_SHA` 同为 `4c0d93a60145bbd15a0eb9b7ce6f55abed12ffeb`。四件套：APK `6396271` B / `0536cf4c…ad545cb9`、普通 Root ZIP `18333510` B / `4e768c6b…75af63af`、合一 ZIP `24000503` B / `dd621c0c…73c993a1`、`SHA256SUMS` `333` B / `2ca613d1…153d9a05`。APK + 普通模块合计 `24729781` B（23.58 MiB），低于 26 MiB 上限 `27262976` B。
+<!-- wanbox:published-preview-changelog:v3.0.20-preview.2:end -->
+- 内容：收口 `v3.0.20-preview.1`（tag `81d93670`）之后合入 main 的 PR #128（合并提交 `1c63610b`）——订阅组「上次更新」结果、订阅刷新取消上抛与安全错误分类（移除 17 处打印完整节点链接的 debug 日志）、Geo 资产不可变代际整组切换、Root WebUI 证据门禁（探针与实包分离、缺实包判红）、发布后文档回填工具与旧预览门控清理、`settings.gradle.kts` core 模块映射修正（`:core-domain:test` 此前空跑）。PR #123 / #124 / #126 仍未合入。
 - 元数据为模块 `2046` / APK `10232`（`tools/version_code.py` 派生，高于 preview.1 的 `2045 / 10226` 与 `v3.0.19` 的 `2044 / 10220`）；正式线 `3.0.19 / 2044` 与 `SINGBOX_VERSION` 不变。边界：Root 真机矩阵未执行（CI 自标 `runtime_regression: not_verified`）。
 
 ### v3.0.20-preview.1（已发布预览）
