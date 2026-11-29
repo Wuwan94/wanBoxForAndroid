@@ -11,6 +11,19 @@ plugins {
 setupApp()
 
 val generatedLicenseAssets = layout.buildDirectory.dir("generated/assets/rootLicense")
+// @author 雾晚 (geo 代际): 配置阶段只读一次 .geo-assets/current，整次构建固定使用这一代的目录，
+// GeoIP / GeoSite / geo-provenance.json 不会跨两次指针读取而混搭。指针由
+// tools/prepare_geo_assets.py 在整代校验后用一次 os.replace 切换；上一代保留到下一次切换。
+// 指针缺失时不加 Geo 资产目录（与此前“未落盘”行为一致，由 check_keep_features 提示）。
+val geoAssetsGeneration = rootProject.file(".geo-assets/current").takeIf { it.isFile }?.let { pointer ->
+    val id = pointer.readLines().firstOrNull { it.startsWith("current ") }?.removePrefix("current ")?.trim()
+    if (id == null || !Regex("[0-9a-f]{24}").matches(id)) {
+        throw GradleException("Invalid .geo-assets pointer; rerun buildScript/lib/assets.sh")
+    }
+    rootProject.file(".geo-assets/generations/$id/assets").also {
+        if (!it.isDirectory) throw GradleException("Geo generation $id is missing; rerun buildScript/lib/assets.sh")
+    }
+}
 // @author 雾晚 (B 路线 · 体积预算): 瘦管理器构建开关。
 //   ./gradlew assembleRelease -PwanboxThin=true
 // 该产物不含 lib/libgojni.so：核心只随 root 模块分发，管理器改为通过 wanboxctl / 回环 HTTP 驱动它。
@@ -96,6 +109,7 @@ android {
     }
     sourceSets.named("main") {
         assets.srcDir(generatedLicenseAssets)
+        geoAssetsGeneration?.let { assets.srcDir(it) }
     }
     sourceSets.named("androidTest") {
         assets.srcDir("schemas")
