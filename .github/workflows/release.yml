@@ -611,4 +611,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ github.event.inputs.tag || github.ref_name }}
-        run: python3 tools/prune_prereleases.py --repo "$GITHUB_REPOSITORY" --keep-tag "$RELEASE_TAG"
+          APPROVED_SHA: ${{ github.event.inputs.approved_sha }}
+        run: python3 tools/prune_prereleases.py --repo "$GITHUB_REPOSITORY" --keep-tag "$RELEASE_TAG" --approved-sha "$APPROVED_SHA" --candidate-dir apks --docs-root .
