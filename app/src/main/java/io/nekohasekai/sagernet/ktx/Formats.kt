@@ -138,7 +138,9 @@ suspend fun parseProxies(text: String): List<AbstractBean> {
     val entities = ArrayList<AbstractBean>()
     val entitiesByLine = ArrayList<AbstractBean>()
 
-    fun String.parseLink(entities: ArrayList<AbstractBean>) {
+    // @author 雾晚: never log node links (credentials); count per-link failures for the
+    // subscription "last update" result (only when a SubscriptionParseFailures is installed).
+    fun String.parseLink(entities: ArrayList<AbstractBean>, failures: IntArray) {
         if (startsWith("clash://install-config?") || startsWith("sn://subscription?")) {
             if (isSingleLink) {
                 throw SubscriptionFoundException(this)
@@ -148,28 +150,31 @@ suspend fun parseProxies(text: String): List<AbstractBean> {
         }
 
         if (startsWith("sn://")) {
-            Logs.d("Try parse universal link: $this")
+            Logs.d("Try parse universal link")
             runCatching {
                 entities.add(parseUniversal(this))
             }.onFailure {
-                Logs.w(it)
+                failures[0]++
+                Logs.w("Subscription link parse failed (${it.javaClass.simpleName})")
             }
         } else if (startsWith("socks://") || startsWith("socks4://") || startsWith("socks4a://") || startsWith(
                 "socks5://"
             )
         ) {
-            Logs.d("Try parse socks link: $this")
+            Logs.d("Try parse socks link")
             runCatching {
                 entities.add(parseSOCKS(this))
             }.onFailure {
-                Logs.w(it)
+                failures[0]++
+                Logs.w("Subscription link parse failed (${it.javaClass.simpleName})")
             }
         } else if (matches("(http|https)://.*".toRegex())) {
-            Logs.d("Try parse http link: $this")
+            Logs.d("Try parse http link")
             runCatching {
                 entities.add(parseHttp(this))
             }.onFailure {
-                Logs.w(it)
+                failures[0]++
+                Logs.w("Subscription link parse failed (${it.javaClass.simpleName})")
                 if (isSingleLink) {
                     val clashUrl = HttpUrl.Builder()
                         .scheme("https")
@@ -182,111 +187,127 @@ suspend fun parseProxies(text: String): List<AbstractBean> {
                 }
             }
         } else if (startsWith("vmess://")) {
-            Logs.d("Try parse v2ray link: $this")
+            Logs.d("Try parse v2ray link")
             runCatching {
                 entities.add(parseV2Ray(this))
             }.onFailure {
-                Logs.w(it)
+                failures[0]++
+                Logs.w("Subscription link parse failed (${it.javaClass.simpleName})")
             }
         } else if (startsWith("vless://")) {
-            Logs.d("Try parse vless link: $this")
+            Logs.d("Try parse vless link")
             runCatching {
                 entities.add(parseV2Ray(this))
             }.onFailure {
-                Logs.w(it)
+                failures[0]++
+                Logs.w("Subscription link parse failed (${it.javaClass.simpleName})")
             }
         } else if (startsWith("trojan://")) {
-            Logs.d("Try parse trojan link: $this")
+            Logs.d("Try parse trojan link")
             runCatching {
                 entities.add(parseTrojan(this))
             }.onFailure {
-                Logs.w(it)
+                failures[0]++
+                Logs.w("Subscription link parse failed (${it.javaClass.simpleName})")
             }
         } else if (startsWith("trojan-go://")) {
-            Logs.d("Try parse trojan-go link: $this")
+            Logs.d("Try parse trojan-go link")
             runCatching {
                 entities.add(parseTrojanGo(this))
             }.onFailure {
-                Logs.w(it)
+                failures[0]++
+                Logs.w("Subscription link parse failed (${it.javaClass.simpleName})")
             }
         } else if (startsWith("ss://")) {
-            Logs.d("Try parse shadowsocks link: $this")
+            Logs.d("Try parse shadowsocks link")
             runCatching {
                 entities.add(parseShadowsocks(this))
             }.onFailure {
-                Logs.w(it)
+                failures[0]++
+                Logs.w("Subscription link parse failed (${it.javaClass.simpleName})")
             }
         } else if (startsWith("ssr://")) {
-            Logs.d("Try parse shadowsocksr link: $this")
+            Logs.d("Try parse shadowsocksr link")
             runCatching {
                 entities.add(parseShadowsocksR(this))
             }.onFailure {
-                Logs.w(it)
+                failures[0]++
+                Logs.w("Subscription link parse failed (${it.javaClass.simpleName})")
             }
         } else if (startsWith("naive+")) {
-            Logs.d("Try parse naive link: $this")
+            Logs.d("Try parse naive link")
             runCatching {
                 entities.add(parseNaive(this))
             }.onFailure {
-                Logs.w(it)
+                failures[0]++
+                Logs.w("Subscription link parse failed (${it.javaClass.simpleName})")
             }
         } else if (startsWith("hysteria://")) {
-            Logs.d("Try parse hysteria1 link: $this")
+            Logs.d("Try parse hysteria1 link")
             runCatching {
                 entities.add(parseHysteria1(this))
             }.onFailure {
-                Logs.w(it)
+                failures[0]++
+                Logs.w("Subscription link parse failed (${it.javaClass.simpleName})")
             }
         } else if (startsWith("hysteria2://") || startsWith("hy2://")) {
-            Logs.d("Try parse hysteria2 link: $this")
+            Logs.d("Try parse hysteria2 link")
             runCatching {
                 entities.add(parseHysteria2(this))
             }.onFailure {
-                Logs.w(it)
+                failures[0]++
+                Logs.w("Subscription link parse failed (${it.javaClass.simpleName})")
             }
         } else if (startsWith("tuic://")) {
-            Logs.d("Try parse TUIC link: $this")
+            Logs.d("Try parse TUIC link")
             runCatching {
                 entities.add(parseTuic(this))
             }.onFailure {
-                Logs.w(it)
+                failures[0]++
+                Logs.w("Subscription link parse failed (${it.javaClass.simpleName})")
             }
         } else if (startsWith("juicity://")) {
-            Logs.d("Try parse Juicity link: $this")
+            Logs.d("Try parse Juicity link")
             runCatching {
                 entities.add(parseJuicity(this))
             }.onFailure {
-                Logs.w(it)
+                failures[0]++
+                Logs.w("Subscription link parse failed (${it.javaClass.simpleName})")
             }
         } else if (startsWith("snell://")) {
-            Logs.d("Try parse Snell link: $this")
+            Logs.d("Try parse Snell link")
             runCatching {
                 entities.add(parseSnell(this))
             }.onFailure {
-                Logs.w(it)
+                failures[0]++
+                Logs.w("Subscription link parse failed (${it.javaClass.simpleName})")
             }
         } else if (startsWith("anytls://")) {
-            Logs.d("Try parse anytls link: $this")
+            Logs.d("Try parse anytls link")
             runCatching {
                 entities.add(parseAnytls(this))
             }.onFailure {
-                Logs.w(it)
+                failures[0]++
+                Logs.w("Subscription link parse failed (${it.javaClass.simpleName})")
             }
         } else if (startsWith("awg://") || startsWith("wireguard://")) {
-            Logs.d("Try parse WireGuard/AWG link: $this")
+            Logs.d("Try parse WireGuard/AWG link")
             runCatching {
                 io.nekohasekai.sagernet.fmt.wireguard.parseWireGuardLink(this)?.let { entities.add(it) }
             }.onFailure {
-                Logs.w(it)
+                failures[0]++
+                Logs.w("Subscription link parse failed (${it.javaClass.simpleName})")
             }
         }
     }
 
+    val splitFailures = IntArray(1)
+    val lineFailures = IntArray(1)
     for (link in links) {
-        link.parseLink(entities)
+        link.parseLink(entities, splitFailures)
     }
     for (link in linksByLine) {
-        link.parseLink(entitiesByLine)
+        link.parseLink(entitiesByLine, lineFailures)
     }
 //    var isBadLink = false
     if (entities.onEach { it.initializeDefaultValues() }.size == entitiesByLine.onEach { it.initializeDefaultValues() }.size) run test@{
@@ -299,6 +320,10 @@ suspend fun parseProxies(text: String): List<AbstractBean> {
         }
     }
     val chosen = if (entitiesByLine.size >= entities.size) entitiesByLine else entities
+    if (chosen.isNotEmpty()) {
+        val chosenFailures = if (chosen === entitiesByLine) lineFailures[0] else splitFailures[0]
+        kotlinx.coroutines.currentCoroutineContext()[io.nekohasekai.sagernet.group.SubscriptionParseFailures]?.commit(chosenFailures)
+    }
     return chosen
 }
 
