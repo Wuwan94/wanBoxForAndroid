@@ -21,9 +21,7 @@ import java.util.concurrent.Callable
  */
 object SubscriptionUpdateHistory : SubscriptionUpdateRecordStore {
 
-    private const val KEY_PREFIX = "subscriptionLastUpdate_"
-
-    fun key(groupId: Long) = KEY_PREFIX + groupId
+    fun key(groupId: Long) = SubscriptionUpdateRecordKeys.key(groupId)
 
     override suspend fun read(groupId: Long): SubscriptionUpdateRecord? = readNow(groupId)
 

@@ -25,6 +25,6 @@
 ## Impact
 
 - core：`core/contracts/.../Dtos.kt`、`SubscriptionPort.kt`（新增存储端口）、`core/domain/.../RecordSubscriptionUpdateUseCase.kt`、`core/testing` 假存储及测试。
-- Android：`group/GroupUpdater.kt`、`group/RawUpdater.kt`、`ktx/Formats.kt`（失败计数挂钩）、新增 `group/SubscriptionUpdateHistory.kt`、`group/SubscriptionUpdateSummary.kt`、`database/GroupManager.kt`（删除清理）、`ui/GroupSettingsActivity.kt`、`res/xml/group_preferences.xml`、中英文字符串。
-- 备份：键值表随设置一起进入便携备份，内容只有计数与分类码，不含敏感值。
+- Android：`group/GroupUpdater.kt`、`group/RawUpdater.kt`、`ktx/Formats.kt`（失败计数挂钩）、新增 `group/SubscriptionUpdateHistory.kt`、`group/SubscriptionUpdateSummary.kt`、`database/GroupManager.kt`（删除清理）、`utils/BackupHelper.kt` 与 `group/editor/GroupEditorService.kt`（排除记录键）、新增 `group/SubscriptionUpdateRecordKeys.kt`、`widget/MultilineSummaryPreference.kt`、`ui/GroupSettingsActivity.kt`、`res/xml/group_preferences.xml`、中英文字符串。
+- 备份与编辑器：记录键是本机展示状态，导出便携备份时排除，也不计入分组编辑器的输入版本（避免一次后台失败写入让 Root 侧候选提交误判 `input_version_conflict`）。崩溃报告会列出键值表，记录内容只有计数与分类码。
 - 不涉及 libcore、构建链、版本号。
