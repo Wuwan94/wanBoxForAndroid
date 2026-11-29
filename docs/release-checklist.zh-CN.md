@@ -77,6 +77,15 @@ S6 收尾 PR：把候选/正式 run ID、实测字节与 SHA-256 回填到本清
 - 阶段二（正式，run `44477065390`）：首次在 `Build OSS APK` 的「Run unit and Android tests」红于 plugins.gradle.org 解析 `org.jetbrains.kotlin:kotlin-gradle-plugin:2.0.21` / `kotlin-gradle-plugins-bom` 瞬时不可用，失败在发布断言之前，未创建任何 Release/tag；`gh run rerun --failed` 后四作业全绿，2026-11-19T07:24:49Z 发布。
 - 发布后回读：`prerelease=false`、资产 4 个、名称/大小/digest 与 `SHA256SUMS` 一致；APK `6363231` B / `5e21c0bf…b76dba`、Root ZIP `18133473` B / `8e4d9d16…493ef4`、合一 ZIP `23776260` B / `2a7ea8b1…b50b29`、`SHA256SUMS` `315` B / `c513a2c5…066d1ca`；APK + 模块 `24496704` B（23.36 MiB）< `27262976` B。本地 `sha256sum -c` 三件 OK；APK manifest `versionCode=10175` / `versionName=3.0.17`，无 `lib/`；模块 `3.0.17 / 2035`；四处同源均为 `d4e7c5d0`；`v3.0.14`、`v3.0.11` 与 `v3.0.17-preview.4` 保留。
 
+## 预览线候选（v3.0.20-preview.2，2026-11-30）
+
+正式版为 `v3.0.19`，已发布预览为 `v3.0.20-preview.1`；预览线 `3.0.20-preview.2` 为未发布候选，按预览门禁（`preview.yml`，不走 `release.yml` 两阶段、不执行深度真机矩阵）发布。**清理流程已改**：发布 job 中的清理步骤只报告「延后」；待文档回填 PR 合入 `main` 后，再以 `cleanup_preview=true`（先 dry-run）手动触发清理 `v3.0.20-preview.1`。
+
+- 内容：PR #128（合并提交 `1c63610bb8ffa0a948e988b932c591b0491ccf72`）——订阅组「上次更新」、订阅取消上抛与安全错误分类、Geo 资产整组切换、WebUI 证据门禁、发布后回填工具与门控清理、core 模块测试映射修正。PR #123 / #124 / #126 未合入。
+- 元数据：`PRE_VERSION_NAME=3.0.20-preview.2`、`PRE_VERSION_CODE=2046`，派生 APK `10232` / 模块 `2046`，严格高于 preview.1 的 `10226 / 2045`。正式线 `3.0.19 / 2044` 不变。
+- PR 门禁：PR #128 的 `Verify Android Build` run `46283281925` 首跑红在 2 例新增插桩的 R8 跨 APK 链接（`NoSuchMethodError`），修复提交 `535261d6` 后 run `46286649633` 全绿（release 插桩 85 例、真实模块 ZIP `--webui-only` 通过）；`Verify Core` run `46286649561` 通过。
+- 未验证边界：Root 真机矩阵与 OpenSpec §3.2 真机任务未执行（`runtime_regression: not_verified`）。
+
 ## 预览线候选（v3.0.20-preview.1，2026-11-28）
 
 正式版为 `v3.0.19`；预览线 `3.0.20-preview.1` 为未发布候选，待按预览门禁（`preview.yml`，不走 `release.yml` 两阶段、不执行深度真机矩阵）发布。发布会触发 `prune_prereleases.py`，清理 `v3.0.19-preview.4` 的 Release/tag；正式版 `v3.0.19`、`v3.0.17`、`v3.0.14`、`v3.0.11` 不受影响。

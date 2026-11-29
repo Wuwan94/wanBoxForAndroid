@@ -1,37 +1,81 @@
-# v3.0.20-preview.1 发行说明
+# v3.0.20-preview.2 发行说明（候选）
+
+**状态：未发布的稳定性预览版候选。** 正式版为 `v3.0.19`；已发布预览为 `v3.0.20-preview.1`；官方 sing-box 内核与 `SINGBOX_VERSION` 未改。
+
+本版收口 `v3.0.20-preview.1`（tag `81d93670`）之后合入 `main` 的 [PR #128](https://github.com/Wuwan94/wanBoxForAndroid/pull/128)（合并提交 `1c63610b`）：订阅组新增「上次更新」结果，订阅刷新的取消与报错更稳、更不泄密，Geo 规则数据改为整组切换，另补齐发布流程与 CI 门禁的几处漏洞。
+
+### 【新功能：每个订阅组都能看到「上次更新」结果】
+
+- **在哪里看**：分组设置页新增「上次更新」区块，显示时间、结果（成功 / 部分成功 / 失败）以及已更新、失败、跳过的节点数；点开可看最多 10 条按类别归纳的原因。
+- **怎么算**：手动刷新、后台定时刷新和补跑都会写入，每组只保留最新一次；从没刷新过显示「未更新」。取消刷新不会覆盖上一次结果，同一组较早发起、较晚返回的请求也不会盖掉新结果。
+- **不会外泄**：只保存数字和固定的原因类别，不保存订阅原文、链接参数、凭据或完整异常；这些记录不进便携备份，也不影响分组编辑器的输入版本。
+- **边界**：数据存在现有设置库里，没有数据库迁移；不做完整历史、通知或自动重试。
+
+### 【修复：订阅刷新的取消与报错】
+
+- **取消会真正停止**：手动刷新、后台刷新和补跑在取消时向上传递，不再被当成「服务不可用」继续跑或记成失败。
+- **报错改为固定类别**：超时、不可达、TLS 错误、非 HTTPS、没有节点、未知，界面与日志都不再带原始 URL 或异常原文。
+- **去掉泄密日志**：移除了解析订阅时 17 处会把整条节点链接（含凭据）写进 debug 日志的代码。
+
+### 【修复：Geo 规则数据整组切换】
+
+- GeoIP、GeoSite 与来源记录现在作为一个不可变的整组，全部校验通过后才一次切换；更新失败不会留下半新半旧的规则数据，旧一组在切换完成前一直可用。
+- 打包时只读取一次当前组，不会把两次读取混在一起；固定版本与 SHA-256 校验照旧，不接受 latest 地址。
+
+### 【发布流程与 CI 门禁（不改变 App 行为）】
+
+- **WebUI 证据**：PR 与所有手动派发（含 `skip_app=true`）都会跑 Root WebUI 测试；源文件探针证据和真实模块 ZIP 的 `--webui-only` 证据分开命名、分开上传，缺实包时汇总直接判红。四个 WebUI 文件按内容逐一核对，合一包核对内嵌 APK 的 WebUI。
+- **发布后状态**：新增按已验证发布证据生成文档回填补丁的工具，重复执行不产生差异；旧预览清理改为门控——确认已发布、tag 等于批准提交、四件套一致、文档回填已生效后才允许清理，任何一步失败或状态不明就保留旧预览。
+- **core 测试真正执行**：修正 `settings.gradle.kts` 的 core 模块目录映射，`:core-domain:test` 此前在 CI 中一直空跑（NO-SOURCE），现在 30 例全部执行。
+- **WebUI 生命周期测试**：新增「操作」与「导出事件」双向交错用例，覆盖成功、非零退出、同步回调、抛错与 60 秒超时；实现本身无需改动。
+
+### 【本版不含，继续顺延】
+
+- 手动批量导入逐项报告（PR #123）、借鉴项 F1–F5 总对照（PR #124）、节点卡片延迟 / 出口 IP / 速度分列（PR #126）仍未合入；依赖 #126 的刷新滞后优化一并顺延。Shadowquic 只做评估，不加协议。
+
+### 【升级、回退与边界】
+
+- **版本码**：`PRE_VERSION_NAME=3.0.20-preview.2` / `PRE_VERSION_CODE=2046`，由 `tools/version_code.py` 派生 APK `versionCode=10232`、Root 模块码 `2046`，严格高于 `v3.0.20-preview.1`（`10226 / 2045`）与 `v3.0.19`（`10220 / 2044`），同包名同签名可覆盖安装。管理器 APK 与 Root 模块请取自同一 Release 成套安装。
+- **回退**：换回正式版 [v3.0.19](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.19)（模块码 `2044`）的 APK 与配套模块成套重装；APK 版本码更低，请先导出备份再卸载重装。
+- **验证**：PR #128 的 `Verify Android Build` run `46286649633`（head `535261d6`）全绿，含 debug 与 release 模拟器插桩（release 85 例）和真实普通模块 ZIP 的 WebUI 专项；`Verify Core` run `46286649561` 通过。首跑 run `46283281925` 红在新增插桩用例被 R8 内联的跨 APK 方法，已在仅测试构建使用的规则中精确保留。
+- **边界**：Root 真机矩阵（Magisk / KernelSU / APatch）、KernelSU/APatch 里的真实 WebUI、真实 mTLS AnyTLS 服务端、OEM Google 联网兼容、Android 14/15 手势与「上次更新」区块在大字号下的显示均**未实测**。自动化不代替真机验证，本版不晋升正式版。
+
+已发布预览 `v3.0.20-preview.1` 的完整说明已移入下方历史归档。按新的门控流程，本版发布后先合入文档回填，再手动触发清理 `v3.0.20-preview.1` 的 Release/tag。
+
+---
+
+## 历史归档
+
+### v3.0.20-preview.1 已发布说明
 
 **状态：已发布的稳定性预览版。** 正式版为 `v3.0.19`；官方 sing-box 内核与 `SINGBOX_VERSION` 未改。
 
 本版是 `3.0.20` 预览线的第一个预览，收口已发布预览 `v3.0.19-preview.4`（tag `cfb1e25c`）之后合入 `main` 的全部改动。其中两项 AnyTLS 修复（PR #115 / #116）早已同标签重发进 preview.4 的现行资产，其余改动与它们一起已随 [`v3.0.19` 正式版](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.19)（tag `40a493b0`）发布。**`v3.0.19` 之后 `main` 只合入了文档回填（PR #125），没有代码或构建输入变更**：本版二进制与 `v3.0.19` 同源，只是版本元数据换成预览线。已装 `v3.0.19` 正式版的设备不需要换装本版；本版用于把预览渠道从 preview.4 接到 `3.0.20` 线，并让 tag 与二进制重新同源。
 
-### 【相对已发布 preview.4：内置 GeoSite 规则数据更新】
+#### 【相对已发布 preview.4：内置 GeoSite 规则数据更新】
 
 - **GeoSite 前移**：构建输入 GeoSite 固定版本由 `20261108011013` 前移到 `20261127135030`（[PR #121](https://github.com/Wuwan94/wanBoxForAndroid/pull/121)；上游已删除旧版本，旧锁会让构建拉取失败）。`geosite.db` 按锁文件 SHA-256 `16790c33…cdec959df` 校验；GeoIP 不变。
 - **其他代码**：preview.4 现行资产（源提交 `303aa996`）之后没有其他代码改动；AnyTLS 客户端证书导入、uTLS 指纹写入与 PEM 字段解析（PR #115 / #116）在 preview.4 重发包里已经有了，本版照常包含。
 
-### 【文档与评估补记（不改变二进制）】
+#### 【文档与评估补记（不改变二进制）】
 
 - preview.4 两次同标签重发与现行四件套补记（[PR #117](https://github.com/Wuwan94/wanBoxForAndroid/pull/117)）。
 - 2026-11 NetProxy / OwnBox 上游同步评估逐项结论（[PR #118](https://github.com/Wuwan94/wanBoxForAndroid/pull/118)，只评估、不移植代码）。
 - GHSA-q6pm-rh93-9hr5 同类面排查：备份导入、插件执行、订阅分享三处均不可达（[PR #119](https://github.com/Wuwan94/wanBoxForAndroid/pull/119)）。
 - `v3.0.19` 正式版升版与发布后回填（[PR #122](https://github.com/Wuwan94/wanBoxForAndroid/pull/122) / [PR #125](https://github.com/Wuwan94/wanBoxForAndroid/pull/125)）。
 
-### 【本版不含，顺延到 preview.2】
+#### 【本版不含，顺延到 preview.2】
 
 - realme 机型的 Google 联网兼容未落地：缺少 realme 设置键与 BPF 布局的实证，未改代码。
 - 功能借鉴：手动批量导入逐项报告失败项（PR #123，F4）、借鉴项 F1–F5 总对照（PR #124，文档）、节点卡片测试结果分列延迟 / 出口 IP / 速度（PR #126，F2）在本版候选冻结时都未合入 `main`，不在本版，随 preview.2 发布。
 
-### 【升级、回退与边界】
+#### 【升级、回退与边界】
 
 - **版本码**：`PRE_VERSION_NAME=3.0.20-preview.1` / `PRE_VERSION_CODE=2045`，由 `tools/version_code.py` 派生 APK `versionCode=10226`、Root 模块码 `2045`，严格高于 `v3.0.19`（`10220 / 2044`）与 `v3.0.19-preview.4`（`10219 / 2043`），同包名同签名可覆盖安装。管理器 APK 与 Root 模块请取自同一 Release 成套安装，不要跨版本混用。
 - **回退**：换回正式版 [v3.0.19](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.19)（模块码 `2044`）的 APK 与配套模块成套重装；APK 版本码更低，系统不允许直接降级覆盖，请先导出备份再卸载重装。
 - **边界**：Root 真机矩阵（Magisk / KernelSU / APatch）与 OpenSpec §3.2 真机任务**未执行**；WebUI 实机、真实 mTLS AnyTLS 服务端、OEM Google 联网兼容与 Android 14/15 手势实机表现同样未实测。自动化只有 JVM 单测、模拟器插桩与本机 loopback 互通，不代替真机验证，本版不晋升正式版。
 
-已发布预览 `v3.0.19-preview.4` 的完整说明已移入下方历史归档；本版发布时 `prune_prereleases.py` 会按单预览策略清理 preview.4 的 Release/tag。
-
----
-
-## 历史归档
+已发布预览 `v3.0.19-preview.4` 的完整说明已移入下方历史归档；preview.4 的 Release/tag 已在本版发布时清理。
 
 ### v3.0.19-preview.4 已发布说明
 
