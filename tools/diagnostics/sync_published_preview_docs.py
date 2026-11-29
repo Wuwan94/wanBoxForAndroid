@@ -207,6 +207,7 @@ class Evidence:
     module_code: int
     sizes: dict
     digests: dict
+    published_previews: tuple = ()
 
     @property
     def release_url(self) -> str:
@@ -244,6 +245,7 @@ def evidence_from(record: dict) -> Evidence:
         module_code=record["module_prop"]["versionCode"],
         sizes={name: readback[name]["size"] for name in [*payload_names(tag), SUMS]},
         digests={name: readback[name]["sha256"] for name in [*payload_names(tag), SUMS]},
+        published_previews=tuple(record.get("published_previews") or ()),
     )
 
 
@@ -419,7 +421,11 @@ def render_current(text: str, ev: Evidence, archived: str, source_tag: str, sour
     status = (
         f"预览渠道当前指向已发布预览 [{ev.tag}]({ev.release_url})（tag `{ev.sha[:8]}`，`Preview Build` run "
         f"`{ev.run_id}`，{ev.published_local} 发布）；上一已发布预览 `{archived}` 已被取代，其说明与资产快照只留在下文历史区。"
-        "旧预览的 Release/tag 只在本回填生效后、由发布流程的清理门控另行处理，实际状态以 GitHub 为准。"
+        + (
+            f"取证时 GitHub 已发布预览中已无 `{archived}`。"
+            if archived not in ev.published_previews
+            else f"取证时 `{archived}` 的 Release 仍在，只在本回填生效后由发布流程的清理门控处理。"
+        )
         + (
             f"源码预览线与之相同（`{ev.tag[1:]} / {source_code}`），逐项内容见 `PREVIEW_NOTES.md` 当前区段。"
             if same

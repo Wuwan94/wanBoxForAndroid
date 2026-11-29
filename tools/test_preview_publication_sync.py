@@ -320,6 +320,16 @@ class PlanSyncTest(unittest.TestCase):
         self.assertEqual({}, sync.plan_sync(self.root, older).changes)
         self.assertEqual(settled, snapshot(self.root))
 
+    def test_status_paragraph_reports_old_preview_presence_from_evidence(self):
+        gone = base_record()
+        result = sync.plan_sync(self.root, gone)
+        status = result.changes["docs/current-version.zh-CN.md"][1]
+        self.assertIn(f"取证时 GitHub 已发布预览中已无 `{self.old}`", status)
+        still = base_record()
+        still["published_previews"].append(self.old)
+        status = sync.plan_sync(self.root, still).changes["docs/current-version.zh-CN.md"][1]
+        self.assertIn(f"取证时 `{self.old}` 的 Release 仍在", status)
+
     def test_docs_backfilled_gate(self):
         self.assertFalse(sync.docs_backfilled(self.root, self.record["tag"], "a" * 40)[0])
         apply(self.root, self.record)
