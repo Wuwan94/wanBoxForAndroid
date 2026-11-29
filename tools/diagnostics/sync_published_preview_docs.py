@@ -167,3 +167,559 @@ def verify_publication(record: dict) -> Verdict:
     if newer:
         return Verdict("superseded", (f"{tag} 已被更新的已发布预览超越：{', '.join(newer)}",), tuple(warnings))
     return Verdict("verified", (), tuple(warnings))
+
+
+# ---------------------------------------------------------------------------
+# 文档回填
+# ---------------------------------------------------------------------------
+
+CHECKER_REL = "tools/diagnostics/check_current_version_docs.py"
+README_REL = "README.md"
+CURRENT_REL = "docs/current-version.zh-CN.md"
+CHANGELOG_REL = "CHANGELOG.md"
+NOTES_RELS = ("PREVIEW_NOTES.md", "docs/release-notes-next.zh-CN.md")
+PROPERTIES_REL = "nb4a.properties"
+MANAGED_RELS = (README_REL, CURRENT_REL, CHANGELOG_REL, *NOTES_RELS, CHECKER_REL)
+CHECKER_BLOCK = re.compile(r"(?ms)^# wanbox:published-preview:begin[^\n]*\n.*?^# wanbox:published-preview:end\n")
+CANDIDATE_STATUS = "**状态：未发布的稳定性预览版候选。**"
+PUBLISHED_STATUS = "**状态：已发布的稳定性预览版。**"
+
+
+class AnchorError(ValueError):
+    """受管片段的锚点缺失或不唯一：宁可不改，也不猜位置。"""
+
+
+@dataclass
+class SyncResult:
+    state: str  # verified | stale | anchor_error | 以及 Verdict 的失败状态
+    verdict: Verdict
+    changes: dict[str, tuple[str, str]] = field(default_factory=dict)
+    notes: list[str] = field(default_factory=list)
+
+
+@dataclass(frozen=True)
+class Evidence:
+    tag: str
+    sha: str
+    run_id: int
+    published_local: str
+    apk_code: int
+    module_code: int
+    sizes: dict
+    digests: dict
+
+    @property
+    def release_url(self) -> str:
+        return f"{REPO_URL}/releases/tag/{self.tag}"
+
+    @property
+    def run_url(self) -> str:
+        return f"{REPO_URL}/actions/runs/{self.run_id}"
+
+
+def format_cst(stamp: str) -> str:
+    moment = datetime.strptime(stamp.replace("Z", "+00:00")[:25], "%Y-%m-%dT%H:%M:%S%z").astimezone(CST)
+    hour = moment.hour % 12 or 12
+    half = "AM" if moment.hour < 12 else "PM"
+    return f"{moment:%a %Y-%m-%d} {hour}:{moment:%M} {half} CST (UTC+08:00)"
+
+
+def mib(size: int) -> str:
+    return f"{size / 1048576:.2f}"
+
+
+def short(digest: str) -> str:
+    return f"{digest[:8]}…{digest[-8:]}"
+
+
+def evidence_from(record: dict) -> Evidence:
+    tag = record["tag"]
+    readback = record["readback"]
+    return Evidence(
+        tag=tag,
+        sha=record["approved_sha"],
+        run_id=record["run_id"],
+        published_local=format_cst(record["release"]["published_at"]),
+        apk_code=record["apk_version_code"],
+        module_code=record["module_prop"]["versionCode"],
+        sizes={name: readback[name]["size"] for name in [*payload_names(tag), SUMS]},
+        digests={name: readback[name]["sha256"] for name in [*payload_names(tag), SUMS]},
+    )
+
+
+def _one(pattern: str, text: str, label: str, flags: int = 0) -> re.Match:
+    matches = list(re.finditer(pattern, text, flags))
+    if len(matches) != 1:
+        raise AnchorError(f"{label}：锚点应恰好 1 处，实际 {len(matches)} 处")
+    return matches[0]
+
+
+def _replace_one(pattern: str, text: str, repl: str, label: str, flags: int = 0) -> str:
+    match = _one(pattern, text, label, flags)
+    return text[: match.start()] + repl + text[match.end():]
+
+
+def _block(text: str, name: str, label: str) -> tuple[int, int]:
+    begin = f"<!-- wanbox:{name}:begin -->\n"
+    end = f"<!-- wanbox:{name}:end -->\n"
+    if text.count(begin) != 1 or text.count(end) != 1:
+        raise AnchorError(f"{label}：缺少或重复受管标记 {name}")
+    start = text.index(begin) + len(begin)
+    stop = text.index(end)
+    if stop < start:
+        raise AnchorError(f"{label}：受管标记 {name} 顺序错误")
+    return start, stop
+
+
+def _set_block(text: str, name: str, body: str, label: str) -> str:
+    start, stop = _block(text, name, label)
+    return text[:start] + body.rstrip("\n") + "\n" + text[stop:]
+
+
+def read_checker_state(text: str) -> dict[str, str]:
+    block = _one(CHECKER_BLOCK.pattern, text, CHECKER_REL).group(0)
+    values = dict(re.findall(r'(?m)^([A-Z_]+) = "([^"]*)"$', text))
+    block_values = dict(re.findall(r'(?m)^([A-Z_]+) = "([^"]*)"$', block))
+    for key in ("PUBLISHED_PREVIEW", "PUBLISHED_PREVIEW_COMMIT", "ARCHIVED_PREVIEW"):
+        if key not in block_values:
+            raise AnchorError(f"{CHECKER_REL}：受管块缺少 {key}")
+    for key in ("STABLE_TAG", "STABLE_CODE"):
+        if key not in values:
+            raise AnchorError(f"{CHECKER_REL}：缺少 {key}")
+    return {**values, **block_values}
+
+
+def render_checker(text: str, ev: Evidence, archived: str) -> str:
+    block = (
+        "# wanbox:published-preview:begin — 由 tools/diagnostics/sync_published_preview_docs.py 依已验证发布证据生成，勿手改。\n"
+        f"# {ev.tag} 已发布：Preview Build run {ev.run_id} 于 {ev.published_local} 上架；tag 与批准 SHA 同为\n"
+        f"# {ev.sha}，四件套经 Release 摘要、公开 SHA256SUMS 与下载回读核对一致。\n"
+        f'PUBLISHED_PREVIEW = "{ev.tag}"\n'
+        f'PUBLISHED_PREVIEW_COMMIT = "{ev.sha}"\n'
+        f"# 上一已发布预览 {archived} 已被取代：当前区不再指向它，说明与资产快照只留在历史区。\n"
+        f'ARCHIVED_PREVIEW = "{archived}"\n'
+        "# wanbox:published-preview:end\n"
+    )
+    return _replace_one(CHECKER_BLOCK.pattern, text, block, CHECKER_REL)
+
+
+def _set_table_cell(text: str, header_needle: str, row_label: str, value: str, label: str) -> str:
+    lines = text.split("\n")
+    headers = [i for i, line in enumerate(lines) if line.startswith("|") and header_needle in line]
+    if len(headers) != 1:
+        raise AnchorError(f"{label}：找不到唯一的「{header_needle}」表头")
+    hits = []
+    index = headers[0] + 1
+    while index < len(lines) and lines[index].startswith("|"):
+        if lines[index].startswith(f"| {row_label} |"):
+            hits.append(index)
+        index += 1
+    if len(hits) != 1:
+        raise AnchorError(f"{label}：表格行「{row_label}」应恰好 1 行")
+    cells = lines[hits[0]].split("|")
+    if len(cells) != 5:
+        raise AnchorError(f"{label}：表格行「{row_label}」列数不符")
+    cells[3] = f" {value} "
+    lines[hits[0]] = "|".join(cells)
+    return "\n".join(lines)
+
+
+def _payload_line(ev: Evidence) -> str:
+    apk = apk_name(ev.tag)
+    total = ev.sizes[apk] + ev.sizes[MODULE]
+    verdict = "低于" if total <= SIZE_LIMIT else "超过"
+    return (
+        f"APK `{ev.sizes[apk]}` B / `{short(ev.digests[apk])}`、普通 Root ZIP `{ev.sizes[MODULE]}` B / "
+        f"`{short(ev.digests[MODULE])}`、合一 ZIP `{ev.sizes[BUNDLE]}` B / `{short(ev.digests[BUNDLE])}`、"
+        f"`SHA256SUMS` `{ev.sizes[SUMS]}` B / `{short(ev.digests[SUMS])}`。APK + 普通模块合计 `{total}` B"
+        f"（{mib(total)} MiB），{verdict} 26 MiB 上限 `{SIZE_LIMIT}` B"
+    )
+
+
+def render_readme(text: str, ev: Evidence, stable_tag: str, stable_code: str) -> str:
+    tag, url = ev.tag, ev.release_url
+    apk = apk_name(tag)
+    text = _replace_badge(text, ev)
+    text = _replace_one(r"已发布预览版为 \[v[^\]]+\]\([^)]+\)", text, f"已发布预览版为 [{tag}]({url})",
+                        f"{README_REL} 中文快照")
+    match = _one(r"(?m)^(Published releases: stable \S+ and preview )v\S+?(\.)$", text, f"{README_REL} 英文快照")
+    text = text[: match.start()] + f"{match.group(1)}{tag}{match.group(2)}" + text[match.end():]
+    for row, value in (
+        ("版本", f"[{tag}]({url})（prerelease）"),
+        ("版本码", f"APK `{ev.apk_code}` · 模块码 `{ev.module_code}`"),
+        ("体积", f"APK {mib(ev.sizes[apk])} MiB · 模块 {mib(ev.sizes[MODULE])} MiB · 合一包 {mib(ev.sizes[BUNDLE])} MiB"),
+    ):
+        text = _set_table_cell(text, "尝鲜预览", row, value, README_REL)
+    download = f"{REPO_URL}/releases/download/{tag}"
+    details = f"""<details>
+<summary><strong>尝鲜预览 · {tag}</strong>（与正式版并行发布，各自成套使用）</summary>
+<br />
+
+`Preview Build` [run `{ev.run_id}`]({ev.run_url}) 于 {ev.published_local} 发布本版；tag 与发布 job 的 `APPROVED_SHA` 同为 `{ev.sha}`。本段由已验证的发布证据生成，逐项改动、边界与真机验证状态见 [PREVIEW_NOTES.md](PREVIEW_NOTES.md)。
+
+| 资产 | 文件名 | 体积 |
+|:--|:--|--:|
+| 瘦身管理器 APK（`versionCode={ev.apk_code}`） | `{apk}` | {mib(ev.sizes[apk])} MiB |
+| Root 模块 ZIP（模块码 `{ev.module_code}`） | `{MODULE}` | {mib(ev.sizes[MODULE])} MiB |
+| 模块 + 管理器合一 ZIP | `{BUNDLE}` | {mib(ev.sizes[BUNDLE])} MiB |
+
+- 下载：[{tag} Release]({url})
+- 直链（合一包）：[{BUNDLE}]({download}/{BUNDLE})
+- 直链（管理器 APK）：[{apk}]({download}/{apk})
+- 直链（Root 模块）：[{MODULE}]({download}/{MODULE})
+- 直链（SHA-256 清单）：[SHA256SUMS]({download}/SHA256SUMS)
+- 校验：同一 Release 页的 `SHA256SUMS`（APK 与两个模块包逐行对得上，安装前先 `sha256sum --check`）。
+- 回退：换回正式版 [{stable_tag}]({REPO_URL}/releases/tag/{stable_tag}) 的 APK 与配套模块（模块码 `{stable_code}`）成套重装，不要跨 Release 混用。
+
+四件套经发布证据核对（Release asset digest、公开 `SHA256SUMS` 与下载回读一致）：{_payload_line(ev)}。
+
+</details>
+"""
+    return _set_block(text, "published-preview-details", details, README_REL)
+
+
+def _replace_badge(text: str, ev: Evidence) -> str:
+    match = _one(
+        r'(?m)^([ \t]*)<a href="[^"]*/releases/tag/v[^"]+"><img src="https://img\.shields\.io/badge/Preview-[^"]*" '
+        r'alt="Published preview [^"]*" /></a>$',
+        text,
+        f"{README_REL} 预览徽章",
+    )
+    badge = ev.tag.replace("-", "--")
+    line = (
+        f'{match.group(1)}<a href="{ev.release_url}"><img src="https://img.shields.io/badge/Preview-{badge}-F59E0B'
+        f'?style=flat-square&labelColor=0F172A" alt="Published preview {ev.tag}" /></a>'
+    )
+    return text[: match.start()] + line + text[match.end():]
+
+
+def render_current(text: str, ev: Evidence, archived: str, source_tag: str, source_code: str) -> str:
+    split = text.find("\n## ")
+    if split < 0:
+        raise AnchorError(f"{CURRENT_REL}：缺少二级标题，无法界定当前区")
+    head, rest = text[: split + 1], text[split + 1:]
+    head = _replace_one(
+        r"(?m)^\| 已发布预览版 \|.*$",
+        head,
+        f"| 已发布预览版 | [{ev.tag}]({ev.release_url})，prerelease，tag 与批准提交同为 `{ev.sha}`；`Preview Build` "
+        f"run `{ev.run_id}` 于 {ev.published_local} 发布 | APK `versionCode={ev.apk_code}` / Root 模块码 "
+        f"`{ev.module_code}`；四件套字节与 SHA-256 见下文 |",
+        f"{CURRENT_REL} 已发布预览行",
+    )
+    same = source_tag == ev.tag
+    if same:
+        head = _replace_one(
+            r"(?m)^\| 源码预览线 \|.*$",
+            head,
+            f"| 源码预览线 | `{ev.tag[1:]}`（与已发布预览版为同一版本；下一候选升版时再改本行） | "
+            f"`PRE_VERSION_NAME={ev.tag[1:]}`、`PRE_VERSION_CODE={source_code}`；APK `versionCode={ev.apk_code}`、"
+            f"Root 模块码 `{ev.module_code}` |",
+            f"{CURRENT_REL} 源码预览线行",
+        )
+    status = (
+        f"预览渠道当前指向已发布预览 [{ev.tag}]({ev.release_url})（tag `{ev.sha[:8]}`，`Preview Build` run "
+        f"`{ev.run_id}`，{ev.published_local} 发布）；上一已发布预览 `{archived}` 已被取代，其说明与资产快照只留在下文历史区。"
+        "旧预览的 Release/tag 只在本回填生效后、由发布流程的清理门控另行处理，实际状态以 GitHub 为准。"
+        + (
+            f"源码预览线与之相同（`{ev.tag[1:]} / {source_code}`），逐项内容见 `PREVIEW_NOTES.md` 当前区段。"
+            if same
+            else f"源码预览线 `{source_tag[1:]}` 是另一未发布候选，见上表。"
+        )
+    )
+    head = _set_block(head, "published-preview-status", status, CURRENT_REL)
+    text = head + rest
+    start, stop = _block(text, "published-preview-assets", CURRENT_REL)
+    inner = text[start:stop]
+    old_heading = _one(r"(?m)^## (v\S+) .*$", inner, f"{CURRENT_REL} 已发布预览四件套标题")
+    old_tag = old_heading.group(1)
+    apk = apk_name(ev.tag)
+    rows = "\n".join(f"| `{name}` | {ev.sizes[name]} | `{ev.digests[name]}` |" for name in [apk, MODULE, BUNDLE, SUMS])
+    body = f"""## {ev.tag} 已发布预览四件套（发布证据回读）
+
+来源：[GitHub Release {ev.tag}]({ev.release_url})，`Preview Build` [run {ev.run_id}]({ev.run_url}) 于 {ev.published_local} 发布；tag 与发布 job 的 `APPROVED_SHA` 同为 `{ev.sha}`。下表字节数与 SHA-256 由 `tools/diagnostics/sync_published_preview_docs.py` 从已验证的发布证据生成：Release asset digest、公开 `SHA256SUMS` 与下载回读三方一致。
+
+| 文件 | 字节数 | SHA-256 |
+|---|---:|---|
+{rows}
+
+{_payload_line(ev)}；模块 `module.prop` 为 `{ev.tag[1:]}` / `{ev.module_code}`。
+"""
+    moved = ""
+    if old_tag != ev.tag:
+        lines = inner.rstrip("\n").split("\n")
+        lines[0] = "#" + lines[0] + f"（历史，已由 {ev.tag} 取代）"
+        moved = "\n".join(lines) + "\n\n"
+    text = text[:start] + body + text[stop:]
+    end_marker = "<!-- wanbox:published-preview-assets:end -->\n"
+    at = text.index(end_marker) + len(end_marker)
+    if moved:
+        text = text[:at] + "\n" + moved.rstrip("\n") + "\n" + text[at:]
+    return text
+
+
+def render_changelog(text: str, ev: Evidence) -> str:
+    heading = _one(rf"(?m)^### {re.escape(ev.tag)}（[^）\n]*）$", text, f"{CHANGELOG_REL} {ev.tag} 条目")
+    new_heading = f"### {ev.tag}（已发布预览）"
+    entry_end = text.find("\n### ", heading.end())
+    entry_end = len(text) if entry_end < 0 else entry_end + 1
+    entry = text[heading.end(): entry_end]
+    name = f"published-preview-changelog:{ev.tag}"
+    begin, end = f"<!-- wanbox:{name}:begin -->\n", f"<!-- wanbox:{name}:end -->\n"
+    if begin in entry:
+        entry = entry[: entry.index(begin)] + entry[entry.index(end) + len(end):]
+    entry = entry.replace("\n- 候选未发布：", "\n- 内容：", 1)
+    bullet = (
+        f"- 发布：[GitHub Release {ev.tag}]({ev.release_url}) 由 `Preview Build` [run `{ev.run_id}`]({ev.run_url}) 于 "
+        f"{ev.published_local} 发布；tag 与 `APPROVED_SHA` 同为 `{ev.sha}`。四件套：{_payload_line(ev)}。\n"
+    )
+    entry = "\n\n" + begin + bullet + end + entry.lstrip("\n")
+    return text[: heading.start()] + new_heading + entry + text[entry_end:]
+
+
+def render_notes(text: str, tag: str) -> tuple[str, str | None]:
+    candidate = f"# {tag} 发行说明（候选）\n\n{CANDIDATE_STATUS}"
+    if text.startswith(candidate):
+        return f"# {tag} 发行说明\n\n{PUBLISHED_STATUS}" + text[len(candidate):], None
+    if text.startswith(f"# {tag} 发行说明\n"):
+        return text, None
+    return text, "当前区段不是该版本的候选说明，未改"
+
+
+def _properties(text: str) -> dict[str, str]:
+    values = {}
+    for raw in text.splitlines():
+        line = raw.strip()
+        if line and not line.startswith("#") and "=" in line:
+            key, _, value = line.partition("=")
+            values[key.strip()] = value.strip()
+    return values
+
+
+def plan_sync(root: Path, record: dict) -> SyncResult:
+    """在 root 上计算回填改动（不写盘）。只有 verified 证据才会产生改动。"""
+    verdict = verify_publication(record)
+    if not verdict.verified:
+        return SyncResult(verdict.state, verdict, {}, [f"证据未通过核验（{verdict.state}），不生成回填"])
+    try:
+        texts = {rel: (root / rel).read_text(encoding="utf-8") for rel in MANAGED_RELS}
+        props = _properties((root / PROPERTIES_REL).read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError) as exc:
+        return SyncResult("anchor_error", verdict, {}, [f"读取文档失败：{exc}"])
+    ev = evidence_from(record)
+    notes: list[str] = list(verdict.warnings)
+    try:
+        state = read_checker_state(texts[CHECKER_REL])
+        current = state["PUBLISHED_PREVIEW"]
+        if (preview_version(current) or ()) > preview_version(ev.tag):
+            return SyncResult("stale", verdict, {}, [f"文档已记载更新的已发布预览 {current}，拒绝回退到 {ev.tag}"])
+        archived = state["ARCHIVED_PREVIEW"] if current == ev.tag else current
+        source_tag = "v" + props.get("PRE_VERSION_NAME", "")
+        new = dict(texts)
+        new[CHECKER_REL] = render_checker(texts[CHECKER_REL], ev, archived)
+        new[README_REL] = render_readme(texts[README_REL], ev, state["STABLE_TAG"], state["STABLE_CODE"])
+        new[CURRENT_REL] = render_current(
+            texts[CURRENT_REL], ev, archived, source_tag, props.get("PRE_VERSION_CODE", "")
+        )
+        new[CHANGELOG_REL] = render_changelog(texts[CHANGELOG_REL], ev)
+        for rel in NOTES_RELS:
+            new[rel], note = render_notes(texts[rel], ev.tag)
+            if note:
+                notes.append(f"{rel}：{note}")
+    except AnchorError as exc:
+        return SyncResult("anchor_error", verdict, {}, [str(exc)])
+    changes = {rel: (texts[rel], new[rel]) for rel in MANAGED_RELS if new[rel] != texts[rel]}
+    return SyncResult("verified", verdict, changes, notes)
+
+
+def load_checker(root: Path):
+    import importlib.util
+
+    path = root / CHECKER_REL
+    spec = importlib.util.spec_from_file_location(f"wanbox_docs_checker_{abs(hash(str(path)))}", path)
+    if not spec or not spec.loader:
+        raise ImportError(path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def docs_backfilled(root: Path, tag: str, commit: str) -> tuple[bool, str]:
+    """清理门控用：root 上的当前版本文档是否已对齐到 tag / commit 且一致性检查通过。"""
+    try:
+        checker = load_checker(root)
+    except (OSError, ImportError, SyntaxError) as exc:
+        return False, f"无法加载文档检查器：{exc}"
+    if checker.PUBLISHED_PREVIEW != tag:
+        return False, f"文档记载的已发布预览为 {checker.PUBLISHED_PREVIEW}，尚未回填 {tag}"
+    if checker.PUBLISHED_PREVIEW_COMMIT != commit:
+        return False, f"文档记载的已发布预览提交为 {checker.PUBLISHED_PREVIEW_COMMIT}，不是 {commit}"
+    errors = checker.failures(root)
+    if errors:
+        return False, "文档一致性检查未通过：" + "；".join(errors)
+    return True, "文档回填已生效"
+
+
+def unified_patch(changes: dict[str, tuple[str, str]]) -> str:
+    chunks = []
+    for rel in sorted(changes):
+        old, new = changes[rel]
+        chunks.extend(difflib.unified_diff(
+            old.splitlines(keepends=True), new.splitlines(keepends=True), f"a/{rel}", f"b/{rel}"
+        ))
+    return "".join(chunks)
+
+
+def report_markdown(result: SyncResult, record: dict) -> str:
+    lines = [
+        f"# 预览发布文档回填报告：{record.get('tag')}",
+        "",
+        f"- 证据核验：`{result.verdict.state}`；回填结果：`{result.state}`",
+        f"- 批准 SHA：`{record.get('approved_sha')}`；发布 run：`{record.get('run_id')}`",
+        f"- 改动文件：{', '.join(f'`{rel}`' for rel in sorted(result.changes)) or '无（已一致或未生成）'}",
+        "- 本工具不提交、不推送 main；补丁需经 PR 审查后合入。",
+    ]
+    for title, items in (("未通过原因", result.verdict.reasons), ("说明与警告", result.notes)):
+        if items:
+            lines += ["", f"## {title}", "", *[f"- {item}" for item in items]]
+    return "\n".join(lines) + "\n"
+
+
+# ---------------------------------------------------------------------------
+# 证据整理（工作流里由 gh 输出的原始文件构造；本函数本身不访问网络）
+# ---------------------------------------------------------------------------
+
+
+def _file_facts(path: Path) -> dict:
+    data = path.read_bytes()
+    return {"size": len(data), "sha256": hashlib.sha256(data).hexdigest()}
+
+
+def build_record(
+    *, tag: str, approved_sha: str, run_id: int, release_json: dict | None, releases_pages: list | None,
+    tag_commit: str | None, download_dir: Path, candidate_dir: Path | None, apk_version_code: int | None,
+    api_error: str | None = None,
+) -> dict:
+    import zipfile
+
+    release = None
+    if release_json and release_json.get("tag_name"):
+        release = {key: release_json.get(key) for key in
+                   ("tag_name", "name", "draft", "prerelease", "published_at", "html_url")}
+        release["assets"] = [
+            {key: item.get(key) for key in ("name", "size", "state", "digest")}
+            for item in release_json.get("assets") or []
+        ]
+    previews = None
+    if releases_pages is not None:
+        flat = [item for page in releases_pages for item in (page if isinstance(page, list) else [page])]
+        previews = sorted(
+            item["tag_name"] for item in flat
+            if item.get("prerelease") and not item.get("draft") and item.get("published_at")
+            and preview_version(item.get("tag_name"))
+        )
+    readback = {}
+    for name in [*payload_names(tag), SUMS]:
+        path = download_dir / name
+        if path.is_file():
+            readback[name] = _file_facts(path)
+    sums_path = download_dir / SUMS
+    module_prop: dict = {}
+    module_path = download_dir / MODULE
+    if module_path.is_file():
+        try:
+            with zipfile.ZipFile(module_path) as archive:
+                values = _properties(archive.read("module.prop").decode("utf-8"))
+            module_prop = {"version": values.get("version"),
+                           "versionCode": int(values["versionCode"]) if values.get("versionCode", "").isdigit() else None}
+        except (KeyError, zipfile.BadZipFile, UnicodeDecodeError):
+            module_prop = {}
+    candidate = None
+    if candidate_dir is not None:
+        candidate = {name: _file_facts(candidate_dir / name)
+                     for name in payload_names(tag) if (candidate_dir / name).is_file()}
+    return {
+        "schema": 1,
+        "repo": "Wuwan94/wanBoxForAndroid",
+        "tag": tag,
+        "approved_sha": approved_sha,
+        "run_id": run_id,
+        "api_error": api_error,
+        "release": release,
+        "tag_commit": tag_commit,
+        "published_previews": previews,
+        "readback": readback,
+        "sha256sums": sums_path.read_text(encoding="utf-8") if sums_path.is_file() else "",
+        "module_prop": module_prop,
+        "apk_version_code": apk_version_code,
+        "candidate": candidate,
+    }
+
+
+def _load_json(path: str | None):
+    if not path:
+        return None
+    return json.loads(Path(path).read_text(encoding="utf-8"))
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    rec = sub.add_parser("record", help="由 gh 原始输出整理发布证据 JSON")
+    rec.add_argument("--tag", required=True)
+    rec.add_argument("--approved-sha", required=True)
+    rec.add_argument("--run-id", required=True, type=int)
+    rec.add_argument("--release-json", help="gh api releases/tags/<tag> 的输出；缺省视为未发布")
+    rec.add_argument("--releases-json", help="gh api --paginate --slurp releases 的输出")
+    rec.add_argument("--tag-commit", help="tag 剥离后的提交 SHA")
+    rec.add_argument("--download-dir", required=True, type=Path)
+    rec.add_argument("--candidate-dir", type=Path)
+    rec.add_argument("--apk-version-code", type=int)
+    rec.add_argument("--api-error")
+    rec.add_argument("--out", required=True, type=Path)
+
+    syn = sub.add_parser("sync", help="核验证据并生成文档回填补丁 / 报告")
+    syn.add_argument("--root", type=Path, default=ROOT)
+    syn.add_argument("--record", required=True, type=Path)
+    syn.add_argument("--patch", type=Path)
+    syn.add_argument("--report", type=Path)
+    syn.add_argument("--apply", action="store_true", help="把回填写入 --root 工作树（不提交、不推送）")
+
+    pub = sub.add_parser("published", help="打印文档当前记载的已发布预览 tag 与提交")
+    pub.add_argument("--root", type=Path, default=ROOT)
+
+    args = parser.parse_args(argv)
+    if args.command == "record":
+        record = build_record(
+            tag=args.tag, approved_sha=args.approved_sha, run_id=args.run_id,
+            release_json=_load_json(args.release_json), releases_pages=_load_json(args.releases_json),
+            tag_commit=args.tag_commit, download_dir=args.download_dir, candidate_dir=args.candidate_dir,
+            apk_version_code=args.apk_version_code, api_error=args.api_error,
+        )
+        args.out.write_text(json.dumps(record, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        print(f"发布证据：{args.out}（核验：{verify_publication(record).state}）")
+        return 0
+    if args.command == "published":
+        state = read_checker_state((args.root / CHECKER_REL).read_text(encoding="utf-8"))
+        print(f"{state['PUBLISHED_PREVIEW']} {state['PUBLISHED_PREVIEW_COMMIT']}")
+        return 0
+
+    record = json.loads(args.record.read_text(encoding="utf-8"))
+    result = plan_sync(args.root, record)
+    patch = unified_patch(result.changes)
+    if args.patch:
+        args.patch.write_text(patch, encoding="utf-8")
+    report = report_markdown(result, record)
+    if args.report:
+        args.report.write_text(report, encoding="utf-8")
+    print(report, end="")
+    if result.state != "verified":
+        return 1
+    if args.apply:
+        for rel, (_, new) in result.changes.items():
+            (args.root / rel).write_text(new, encoding="utf-8")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
