@@ -1,6 +1,6 @@
-# v3.0.20-preview.2 发行说明（候选）
+# v3.0.20-preview.2 发行说明
 
-**状态：未发布的稳定性预览版候选。** 正式版为 `v3.0.19`；已发布预览为 `v3.0.20-preview.1`；官方 sing-box 内核与 `SINGBOX_VERSION` 未改。
+**状态：已发布的稳定性预览版。** 正式版为 `v3.0.19`；已发布预览为 `v3.0.20-preview.1`；官方 sing-box 内核与 `SINGBOX_VERSION` 未改。
 
 本版收口 `v3.0.20-preview.1`（tag `81d93670`）之后合入 `main` 的 [PR #128](https://github.com/Wuwan94/wanBoxForAndroid/pull/128)（合并提交 `1c63610b`）：订阅组新增「上次更新」结果，订阅刷新的取消与报错更稳、更不泄密，Geo 规则数据改为整组切换，另补齐发布流程与 CI 门禁的几处漏洞。
 
