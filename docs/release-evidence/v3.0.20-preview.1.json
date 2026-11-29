@@ -1,0 +1,82 @@
+{
+  "schema": 1,
+  "repo": "Wuwan94/wanBoxForAndroid",
+  "tag": "v3.0.20-preview.1",
+  "approved_sha": "81d9367055109878966e1bbf090a62c04b739105",
+  "run_id": 46160374652,
+  "api_error": null,
+  "release": {
+    "tag_name": "v3.0.20-preview.1",
+    "name": "wanBox v3.0.20-preview.1 — 稳定性预览",
+    "draft": false,
+    "prerelease": true,
+    "published_at": "2026-11-28T15:54:12Z",
+    "html_url": "https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.20-preview.1",
+    "assets": [
+      {
+        "name": "SHA256SUMS",
+        "size": 333,
+        "state": "uploaded",
+        "digest": "sha256:218022d63804ad0281eb4ef60f4ee29e02215f6c166db767ed6ae98da9fb8ff4"
+      },
+      {
+        "name": "wanbox-root-module-arm64-v8a.zip",
+        "size": 18333498,
+        "state": "uploaded",
+        "digest": "sha256:bae46f533d5a619725cce1ccdc9ae16ac37f64752321bcec1a230d8f050598b4"
+      },
+      {
+        "name": "wanbox-root-module-with-manager-arm64-v8a.zip",
+        "size": 23993887,
+        "state": "uploaded",
+        "digest": "sha256:148300158a8af5a3ed9d9e5d79c23745773126ece6d6d2b5362fcc8ccc0fdbfe"
+      },
+      {
+        "name": "wanBoxForAndroid-3.0.20-preview.1-arm64-v8a-release.apk",
+        "size": 6384635,
+        "state": "uploaded",
+        "digest": "sha256:6fdca0a8ff01de71324c002b4002390e8c55402804d4d6db6f32066d4300bef0"
+      }
+    ]
+  },
+  "tag_commit": "81d9367055109878966e1bbf090a62c04b739105",
+  "published_previews": [
+    "v3.0.20-preview.1"
+  ],
+  "readback": {
+    "wanBoxForAndroid-3.0.20-preview.1-arm64-v8a-release.apk": {
+      "size": 6384635,
+      "sha256": "6fdca0a8ff01de71324c002b4002390e8c55402804d4d6db6f32066d4300bef0"
+    },
+    "wanbox-root-module-arm64-v8a.zip": {
+      "size": 18333498,
+      "sha256": "bae46f533d5a619725cce1ccdc9ae16ac37f64752321bcec1a230d8f050598b4"
+    },
+    "wanbox-root-module-with-manager-arm64-v8a.zip": {
+      "size": 23993887,
+      "sha256": "148300158a8af5a3ed9d9e5d79c23745773126ece6d6d2b5362fcc8ccc0fdbfe"
+    },
+    "SHA256SUMS": {
+      "size": 333,
+      "sha256": "218022d63804ad0281eb4ef60f4ee29e02215f6c166db767ed6ae98da9fb8ff4"
+    }
+  },
+  "sha256sums": "6fdca0a8ff01de71324c002b4002390e8c55402804d4d6db6f32066d4300bef0  wanBoxForAndroid-3.0.20-preview.1-arm64-v8a-release.apk\nbae46f533d5a619725cce1ccdc9ae16ac37f64752321bcec1a230d8f050598b4  wanbox-root-module-arm64-v8a.zip\n148300158a8af5a3ed9d9e5d79c23745773126ece6d6d2b5362fcc8ccc0fdbfe  wanbox-root-module-with-manager-arm64-v8a.zip\n",
+  "module_prop": {
+    "version": "3.0.20-preview.1",
+    "versionCode": 2045
+  },
+  "apk_version_code": 10226,
+  "candidate": null,
+  "sources": {
+    "collected_at": "Sun 2026-11-29 4:44 PM CST (UTC+08:00)",
+    "release": "GET https://api.github.com/repos/Wuwan94/wanBoxForAndroid/releases/tags/v3.0.20-preview.1（匿名只读）",
+    "published_previews": "GET https://api.github.com/repos/Wuwan94/wanBoxForAndroid/releases?per_page=100：已发布 prerelease 只有 v3.0.20-preview.1",
+    "tag_commit": "GET git/ref/tags/v3.0.20-preview.1 → object.type=commit，sha=81d9367；git ls-remote 结果相同",
+    "readback": "从 https://github.com/Wuwan94/wanBoxForAndroid/releases/download/v3.0.20-preview.1/ 下载四件套后本地计算字节数与 SHA-256；sha256sum -c SHA256SUMS 三件 OK",
+    "module_prop": "读自下载的 wanbox-root-module-arm64-v8a.zip 内 module.prop",
+    "apk_version_code": "tools/version_code.py --channel preview 由 PRE_VERSION_CODE=2045 派生（本机无 aapt，未回读 APK badging）",
+    "run_id": "Actions 页面 Preview Build #68（run 46160374652），head 81d9367，含 Publish Preview Release 作业",
+    "candidate": "null：未能独立下载该 run 的 preview-candidate 工件（需鉴权），候选一致性以发布 job 的 verify_preview_candidate_artifact 步骤为准"
+  }
+}

@@ -299,7 +299,7 @@ jobs:
           if-no-files-found: error
           retention-days: 7
       # @author 雾晚: 工作词 7.1 口径——只算模块 zip 与 App APK 两个用户下载物。
-      # 瘦管理器必须同时满足绝对 25 MiB 预算与既有回归门禁。
+      # 瘦管理器必须同时满足绝对 26 MiB（27,262,976 B）预算与既有回归门禁。
       - name: Measure download budget
         if: ${{ always() && (github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository) }}
         run: |
