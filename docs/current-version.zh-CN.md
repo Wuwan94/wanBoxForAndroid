@@ -9,9 +9,13 @@
 | 上一正式版 | [v3.0.17](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.17)，非 prerelease（回退目标），升版 PR #75 合并提交 `d4e7c5d049d877660108ea11f7212a9f04824cd6`；另有 [v3.0.14](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.14) 与 [v3.0.11](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.11) 保留 | APK / Root 模块 `10175 / 2035`（`v3.0.14` 为 `10130 / 2026`、`v3.0.11` 为 `10065 / 2013`） |
 | 源码预览线 | `3.0.20-preview.1`（**未发布候选**，尚无 tag/Release；内容为 preview.4 之后合入 `main` 的改动，二进制与 `v3.0.19` 同源，见下文） | `PRE_VERSION_NAME=3.0.20-preview.1`、`PRE_VERSION_CODE=2045`；共享向量计算 APK `versionCode=10226`、Root 模块码 `2045` |
 
-源码元数据正式线为 `VERSION_NAME=3.0.19`、`VERSION_CODE=2044`；`v3.0.19` 由 `release.yml` 两阶段发布（阶段一候选 `publish_release=false` → 核对 `SHA256SUMS` → 阶段二 `publish_release=true` 带 `candidate_run_id` 与 `expected_checksums_sha256`），派生 APK `10220`、模块 `2044`，严格高于 `v3.0.19-preview.4`（`10219 / 2043`）、`v3.0.17`（`10175 / 2035`）与 `v3.0.14`（`10130 / 2026`）。正式发布不触发 `prune_prereleases.py`：`v3.0.17`、`v3.0.14`、`v3.0.11` 与预览 `v3.0.19-preview.4`（tag `cfb1e25c`、现行资产源提交 `303aa996`）均保留。`SINGBOX_VERSION=v1.15.0-alpha.13-reF1nd` 未改变。本版内容是 `v3.0.17` 之后全部预览的汇总——`v3.0.18-preview.1`–`.4`、`v3.0.19-preview.1`–`.4` 与 PR #115 / #116，另加构建输入 GeoSite 固定版本前移（PR #121，上游已删除 `20261108011013`）；逐项说明见 [RELEASE_NOTES.md](../RELEASE_NOTES.md)，逐版明细见 [CHANGELOG.md](../CHANGELOG.md)。预览线已前移到 `3.0.20-preview.1 / 2045`，现为未发布候选，`PREVIEW_NOTES.md` 的当前区段即该候选说明（见下段）。
+源码元数据正式线为 `VERSION_NAME=3.0.19`、`VERSION_CODE=2044`；`v3.0.19` 由 `release.yml` 两阶段发布（阶段一候选 `publish_release=false` → 核对 `SHA256SUMS` → 阶段二 `publish_release=true` 带 `candidate_run_id` 与 `expected_checksums_sha256`），派生 APK `10220`、模块 `2044`，严格高于 `v3.0.19-preview.4`（`10219 / 2043`）、`v3.0.17`（`10175 / 2035`）与 `v3.0.14`（`10130 / 2026`）。正式发布不触发 `prune_prereleases.py`：`v3.0.17`、`v3.0.14`、`v3.0.11` 与预览 `v3.0.19-preview.4`（tag `cfb1e25c`、现行资产源提交 `303aa996`）均保留。`SINGBOX_VERSION=v1.15.0-alpha.13-reF1nd` 未改变。本版内容是 `v3.0.17` 之后全部预览的汇总——`v3.0.18-preview.1`–`.4`、`v3.0.19-preview.1`–`.4` 与 PR #115 / #116，另加构建输入 GeoSite 固定版本前移（PR #121，上游已删除 `20261108011013`）；逐项说明见 [RELEASE_NOTES.md](../RELEASE_NOTES.md)，逐版明细见 [CHANGELOG.md](../CHANGELOG.md)。
+
+<!-- wanbox:published-preview-status:begin -->
+预览线已前移到 `3.0.20-preview.1 / 2045`，现为未发布候选，`PREVIEW_NOTES.md` 的当前区段即该候选说明（见下段）。
 
 预览线 `3.0.20-preview.1 / 2045` 已由正式发布时的占位转为**未发布候选**（`tools/version_code.py` 派生 APK `10226`、模块 `2045`，严格高于 `v3.0.19` 的 `10220 / 2044` 与 preview.4 的 `10219 / 2043`）；候选发布后由文档同步 PR 翻转本表并回填 run 号与四件套数据。内容是 preview.4（tag `cfb1e25c`）之后合入 `main` 的全部改动：PR #115 / #116（已同标签重发进 preview.4 现行资产）、PR #121 GeoSite 前移，以及文档 PR #117 / #118 / #119 / #122 / #125。`v3.0.19`（tag `40a493b0`）之后 `main` 没有代码或构建输入变更，本候选二进制与正式版同源。PR #123、#124、#126 未合入，不在本候选内。
+<!-- wanbox:published-preview-status:end -->
 
 ## v3.0.19 正式版四件套（发布回读）
 
@@ -26,6 +30,7 @@
 
 APK + 普通 Root 模块合计 `24718406` B（23.57 MiB），低于 26 MiB 上限 `27262976` B（余量 `2544570` B，2.43 MiB），合一包 22.88 MiB；APK 内 `lib/` 条目为 0、`versionCode=10220` / `versionName=3.0.19`、证书 SHA-256 `80ECEE1C42D861D59CDC460447335FC4BFDF80103D6225A17C1BDF83A33521F6`（与 `v3.0.17` 同源），模块 `module.prop` 为 `3.0.19` / `2044` 且含 4 个 `webroot/` 文件。正式版不触发 `prune_prereleases.py`，`v3.0.17`、`v3.0.14`、`v3.0.11` 与 `v3.0.19-preview.4` 均保留。
 
+<!-- wanbox:published-preview-assets:begin -->
 ## v3.0.19-preview.4 已发布预览四件套（第二次同标签重发后 GitHub Release API asset digest）
 
 来源：[GitHub Release v3.0.19-preview.4](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.19-preview.4)，`Preview Build` run `45890957065` 于 2026-11-26T20:54:52Z 首发；tag 为 `cfb1e25c4b02f261dee17baa77a4fa4a1fa60565`（升版 PR #113）。之后两次同标签修复重发只替换资产、不移动 tag：PR #115（合并提交 `d4ae3418`）由 `Preview Build` run `45957528901` 出候选，`Replace Existing Preview Assets` prepare run `45959760577` / execute run `45959837985` 于 2026-11-27T07:38:44Z 替换；PR #116（合并提交 `303aa996`）由 run `45978054821` 出候选，prepare run `45980842300` / execute run `45980952801` 再次替换，Release API 的 `published_at` 随之更新为 2026-11-27T10:18:51Z。现行 APK 内 `version-control-info` 为 `303aa996567969ce0801ce5c7c30740f5404ae31`，tag 与 `targetCommitish` 仍为 `cfb1e25c`。下表为第二次重发后的现行资产，字节数与 SHA-256 来自 GitHub Release API 的 asset digest，本地 `sha256sum -c SHA256SUMS` 三件 OK。
@@ -38,6 +43,7 @@ APK + 普通 Root 模块合计 `24718406` B（23.57 MiB），低于 26 MiB 上�
 | `SHA256SUMS` | 333 | `e203b0214089b509d1f17ec364d1e8c0e9e000a345ed2bc0911c4e8e3078df79` |
 
 APK + 普通 Root 模块 `24716359` B（23.57 MiB），低于 26 MiB 上限 `27262976` B；合一 ZIP 为 22.88 MiB。APK 内 `lib/` 条目为 0，`versionCode=10219` / `versionName=3.0.19-preview.4`，证书 SHA-256 `80ECEE1C42D861D59CDC460447335FC4BFDF80103D6225A17C1BDF83A33521F6`；模块 `module.prop` 为 `3.0.19-preview.4` / `2043`，含 4 个 `webroot/` 文件，两个 ZIP 均通过 `python3 -m zipfile -t`。
+<!-- wanbox:published-preview-assets:end -->
 
 ### v3.0.19-preview.3 已发布预览四件套（历史，Release 已清理）
 

@@ -18,18 +18,19 @@ ROOT = Path(__file__).resolve().parents[2]
 STABLE_TAG = "v3.0.19"
 STABLE_CODE = "2044"
 STABLE_APK_CODE = "10220"
+# wanbox:published-preview:begin — 由 tools/diagnostics/sync_published_preview_docs.py 依已验证发布证据生成，勿手改。
 # v3.0.19-preview.4 已发布：Preview Build run 45890957065 于 2026-11-26T20:54:52Z 首发，tag 为
 # cfb1e25c4b02f261dee17baa77a4fa4a1fa60565；之后 PR #115 / #116 两次同标签重发只替换资产（现行资产源提交
 # 303aa996，published_at 更新为 2026-11-27T10:18:51Z），tag 未移动；发布后 preview.3 已清理。
 PUBLISHED_PREVIEW = "v3.0.19-preview.4"
 PUBLISHED_PREVIEW_COMMIT = "cfb1e25c4b02f261dee17baa77a4fa4a1fa60565"
-# 正式版发布后源码预览线开新线 v3.0.20-preview.1，现为未发布候选（2045 由 tools/version_code.py
-# 派生 APK 10226）：发行说明当前区段必须明确标为「未发布候选」；已发布预览仍为 preview.4，
-# 本候选发布时 prune 才会清理它。
-SOURCE_PREVIEW = "v3.0.20-preview.1"
-SOURCE_PREVIEW_CODE = "2045"
 # v3.0.19-preview.3 的 Release/tag 已在 preview.4 发布后清理，只保留历史说明与资产快照。
 ARCHIVED_PREVIEW = "v3.0.19-preview.3"
+# wanbox:published-preview:end
+# 源码预览线（nb4a.properties 的 PRE_VERSION_NAME / PRE_VERSION_CODE），由升版 PR 维护：与 PUBLISHED_PREVIEW
+# 相同表示该预览已发布；不同表示未发布候选，发行说明当前区段必须明确标为「未发布候选」。
+SOURCE_PREVIEW = "v3.0.20-preview.1"
+SOURCE_PREVIEW_CODE = "2045"
 HISTORY_MARKER = "历史归档"
 
 FILES = {

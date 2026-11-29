@@ -155,6 +155,7 @@ flowchart TB
 
 > ⚠️ **成套同版**：管理器 APK 内不含核心，必须与同一个 Release 页里的 Root 模块（v3.0.19 对应模块码 `2044`）一起安装或更新。**严禁跨版本混用。**
 
+<!-- wanbox:published-preview-details:begin -->
 <details>
 <summary><strong>尝鲜预览 · v3.0.19-preview.4</strong>（与正式版并行发布，各自成套使用）</summary>
 <br />
@@ -179,6 +180,7 @@ flowchart TB
 四件套（第二次重发后）经 GitHub Release API 核验，本地 `sha256sum -c` 三件 OK：APK `6382851` B / `002407d9…97b9f72`、普通 Root ZIP `18333508` B / `e88d46a3…053bc88`、合一 ZIP `23991715` B / `63d4da60…b8a66b6`、`SHA256SUMS` `333` B / `e203b021…078df79`。APK + 普通模块合计 `24716359` B（23.57 MiB），低于 26 MiB 上限；真机验证仍未执行。
 
 </details>
+<!-- wanbox:published-preview-details:end -->
 
 ## 常见问题
 
