@@ -4,6 +4,12 @@
 
 ## wanBox 3.0.x 发布记录
 
+### v3.0.20-preview.3（候选，未发布）
+
+- 候选内容：收录 `.2` 发布后合入 `main` 的 PR #132（合并提交 `8ee8e586`）——主界面底部导航自行处理系统底部 inset，主内容根不再重复叠加；改用纵向布局划分内容与底栏，并补充 Insets / 布局接线合同测试。
+- 元数据：`PRE_VERSION_NAME=3.0.20-preview.3` / `PRE_VERSION_CODE=2047`，派生 APK `10238` / Root 模块 `2047`；高于已发布 preview.2 的 `10232 / 2046`。正式线 `3.0.19 / 2044` 与 `SINGBOX_VERSION` 不变。
+- 验证边界：PR #132 的 Android CI run `46374170033` 成功，但验证提交为 PR head `f2432fcf`，不是合并提交；Android 14/15 手势导航、三键导航、横屏 cutout 与 IME 尚未真机或模拟器验收。
+
 ### v3.0.20-preview.2（已发布预览）
 
 <!-- wanbox:published-preview-changelog:v3.0.20-preview.2:begin -->

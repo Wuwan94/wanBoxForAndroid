@@ -194,6 +194,14 @@ def make_candidate_tree(tag: str = "v9.9.1-preview.2", code: int = 9902) -> tupl
         r"(?m)^\| 源码预览线 \|.*$",
         f"| 源码预览线 | `{tag[1:]}`（**未发布候选**，尚无 tag/Release） | `PRE_VERSION_NAME={tag[1:]}`、`PRE_VERSION_CODE={code}` |",
         current.read_text(encoding="utf-8")), encoding="utf-8")
+    checklist = root / "docs/release-checklist.zh-CN.md"
+    lines = checklist.read_text(encoding="utf-8").splitlines()
+    summary_index = next(i for i, line in enumerate(lines) if line.startswith("- 本版元数据："))
+    lines[summary_index] = f"- 本版元数据：当前源码预览线 `{tag[1:]} / {code}`。"
+    for label, value in (("PRE_VERSION_NAME", tag[1:]), ("PRE_VERSION_CODE", str(code))):
+        row_index = next(i for i, line in enumerate(lines) if line.startswith(f"| `{label}` |"))
+        lines[row_index] = f"| `{label}` | `{value}` | 当前源码预览线 |"
+    checklist.write_text("\n".join(lines) + "\n", encoding="utf-8")
     return root, tmp
 
 

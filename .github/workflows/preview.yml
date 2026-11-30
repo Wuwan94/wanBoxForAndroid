@@ -12,7 +12,7 @@ on:
         type: boolean
         default: false
       approved_sha:
-        description: '仅发布 main 上经审查的精确 40 位提交 SHA；清理时填已发布预览的批准 SHA'
+        description: '候选构建与发布均须填写 main 上经审查的精确 40 位提交 SHA；清理时填已发布预览的批准 SHA'
         type: string
         required: false
       cleanup_preview:
@@ -24,9 +24,14 @@ on:
         type: boolean
         default: true
       candidate_run_id:
-        description: '清理时核对的发布 run ID（取其 preview-candidate 工件）'
+        description: '发布时填已审阅成功候选 run ID；清理时填已发布预览所用 run ID'
         type: string
         required: false
+      expected_checksums_sha256:
+        description: '发布时须与已审阅候选的 SHA256SUMS 文件哈希完全一致'
+        type: string
+        required: false
+        default: ""
 
 concurrency:
   group: wanbox-release-publication
@@ -38,12 +43,21 @@ permissions:
 jobs:
   libcore:
     name: Native Build (LibCore)
-    # @author 雾晚: a cleanup-only dispatch builds nothing; build/benchmark/publish follow via needs.
-    if: github.event_name != 'workflow_dispatch' || inputs.cleanup_preview != true
+    # @author 雾晚: cleanup and publish-only dispatches build nothing; build/benchmark follow via needs.
+    if: github.event_name != 'workflow_dispatch' || (inputs.cleanup_preview != true && inputs.publish_release != true)
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Verify approved main SHA for candidate build
+        if: github.event_name == 'workflow_dispatch' && inputs.cleanup_preview != true && inputs.publish_release != true
+        env:
+          APPROVED_SHA: ${{ inputs.approved_sha }}
+        run: |
+          set -euo pipefail
+          [[ "$APPROVED_SHA" =~ ^[0-9a-f]{40}$ ]]
+          test "$GITHUB_REF" = refs/heads/main
+          test "$GITHUB_SHA" = "$APPROVED_SHA"
       - name: Golang Status
         run: find buildScript libcore/*.sh nb4a.properties | xargs cat | sha1sum > golang_status
       - name: Libcore Status
@@ -343,12 +357,8 @@ jobs:
   publish:
     name: Publish Preview Release
     # @author 雾晚: validation-only runs must never replace an existing Release.
-    if: github.event_name == 'workflow_dispatch' && inputs.publish_release == true
+    if: github.event_name == 'workflow_dispatch' && inputs.publish_release == true && inputs.cleanup_preview != true
     runs-on: ubuntu-24.04
-    needs:
-      - libcore
-      - build
-      - benchmark
     permissions:
       actions: read
       contents: write
@@ -364,6 +374,75 @@ jobs:
           test "$GITHUB_EVENT_NAME" = workflow_dispatch
           test "$GITHUB_REF" = refs/heads/main
           test "$GITHUB_SHA" = "$APPROVED_SHA"
+      - name: Validate prior candidate run provenance
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CANDIDATE_RUN_ID: ${{ inputs.candidate_run_id }}
+          APPROVED_SHA: ${{ inputs.approved_sha }}
+          CURRENT_RUN_ID: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json
+          import os
+          import re
+          import urllib.request
+
+          repository = os.environ["GITHUB_REPOSITORY"]
+          token = os.environ["GH_TOKEN"]
+          run_id = os.environ["CANDIDATE_RUN_ID"].strip()
+          approved_sha = os.environ["APPROVED_SHA"].strip()
+          current_run_id = os.environ["CURRENT_RUN_ID"].strip()
+          if not re.fullmatch(r"[0-9]{1,20}", run_id):
+              raise SystemExit("candidate_run_id must be a numeric successful candidate run ID")
+
+          api = f"https://api.github.com/repos/{repository}"
+          headers = {
+              "Authorization": f"Bearer {token}",
+              "Accept": "application/vnd.github+json",
+              "X-GitHub-Api-Version": "2022-11-28",
+          }
+
+          def get(path):
+              request = urllib.request.Request(api + path, headers=headers)
+              with urllib.request.urlopen(request, timeout=30) as response:
+                  return json.load(response)
+
+          current = get(f"/actions/runs/{current_run_id}")
+          candidate = get(f"/actions/runs/{run_id}")
+          if current.get("head_sha") != approved_sha or candidate.get("head_sha") != approved_sha:
+              raise SystemExit("candidate and publication runs must use the exact approved commit")
+          if current.get("path") != ".github/workflows/preview.yml" or candidate.get("path") != current.get("path"):
+              raise SystemExit("candidate run must come from this Preview Build workflow")
+          if candidate.get("workflow_id") != current.get("workflow_id"):
+              raise SystemExit("candidate run workflow ID does not match this publication workflow")
+          if current.get("event") != "workflow_dispatch" or current.get("head_branch") != "main":
+              raise SystemExit("publication run must be dispatched from main")
+          if candidate.get("event") != "workflow_dispatch" or candidate.get("head_branch") != "main":
+              raise SystemExit("candidate run must be dispatched from main")
+          if candidate.get("status") != "completed" or candidate.get("conclusion") != "success":
+              raise SystemExit("candidate run must have completed successfully")
+          if candidate.get("created_at", "") >= current.get("created_at", ""):
+              raise SystemExit("candidate run must precede the publication run")
+
+          jobs = get(f"/actions/runs/{run_id}/jobs?per_page=100").get("jobs", [])
+          conclusions = {job.get("name"): job.get("conclusion") for job in jobs}
+          required = (
+              "Native Build (LibCore)",
+              "Build OSS APK",
+              "Candidate cold-start measurement (emulator only)",
+          )
+          if any(conclusions.get(name) != "success" for name in required):
+              raise SystemExit("candidate run is missing a successful build, module, or emulator verification job")
+          if conclusions.get("Publish Preview Release") != "skipped":
+              raise SystemExit("candidate run must not have published a Preview Release")
+
+          artifacts = get(f"/actions/runs/{run_id}/artifacts?per_page=100").get("artifacts", [])
+          matches = [item for item in artifacts if item.get("name") == "preview-candidate" and not item.get("expired")]
+          if len(matches) != 1 or matches[0].get("size_in_bytes", 0) <= 0:
+              raise SystemExit("candidate run must have one unexpired preview-candidate artifact")
+          print(f"Verified candidate run {run_id} on {approved_sha}; artifact size {matches[0]['size_in_bytes']} bytes")
+          PY
       - name: Get Version
         env:
           GH_TOKEN: ${{ github.token }}
@@ -373,18 +452,24 @@ jobs:
           export RELEASE_TAG="v$VERSION"
           bash tools/check_release_tag.sh
           echo "PREVIEW_TAG=$RELEASE_TAG" >> "$GITHUB_ENV"
-      - name: Download the validated candidate from this exact run
-        uses: actions/download-artifact@v4
+      - name: Download the previously reviewed candidate from the exact candidate run
+        uses: actions/download-artifact@v5
         with:
           name: preview-candidate
           path: candidate
-          run-id: ${{ github.run_id }}
+          run-id: ${{ inputs.candidate_run_id }}
           github-token: ${{ github.token }}
-      - name: Verify candidate provenance and unchanged manifest
+      - name: Verify candidate provenance and confirmed manifest
         env:
           APPROVED_SHA: ${{ inputs.approved_sha }}
+          CANDIDATE_RUN_ID: ${{ inputs.candidate_run_id }}
+          EXPECTED_CHECKSUMS_SHA256: ${{ inputs.expected_checksums_sha256 }}
         run: |
-          python3 tools/verify_preview_candidate_artifact.py --directory candidate --source-sha "$APPROVED_SHA" --run-id "$GITHUB_RUN_ID" --tag "$PREVIEW_TAG"
+          set -euo pipefail
+          [[ "$EXPECTED_CHECKSUMS_SHA256" =~ ^[0-9a-f]{64}$ ]] || { echo 'expected_checksums_sha256 must be a lowercase SHA-256 digest'; exit 1; }
+          actual=$(sha256sum candidate/SHA256SUMS | awk '{print $1}')
+          test "$actual" = "$EXPECTED_CHECKSUMS_SHA256" || { echo 'candidate manifest differs from the confirmed payload'; exit 1; }
+          python3 tools/verify_preview_candidate_artifact.py --directory candidate --source-sha "$APPROVED_SHA" --run-id "$CANDIDATE_RUN_ID" --tag "$PREVIEW_TAG"
           (cd candidate && sha256sum --check SHA256SUMS)
           python3 tools/prepare_preview_release_notes.py --input PREVIEW_NOTES.md --output "$RUNNER_TEMP/preview-notes.md"
       - name: Publish to GitHub Releases

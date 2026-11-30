@@ -9,7 +9,7 @@
 - 内核 `reF1nd/sing-box v1.15.0-alpha.13-reF1nd`。内核和 targetSdk 阶段只评估，升级须另获确认。
 - 模块拥有代理生命周期；管理器为瘦 APK，不引入多内核、不恢复 VPN、不重做 UI。
 - 不删除或改名设置键、不改默认值；TLS 默认证书验证；日志不得含备份内容、节点凭据、订阅原文。
-- 本版元数据：正式线 `3.0.19 / 2044`（APK `10220`、模块 `2044`）；当前源码预览线 `3.0.20-preview.2 / 2046`（已发布，派生 APK `10232`、模块 `2046`，见下方「预览线现状」）；`SINGBOX_VERSION` 不变。
+- 本版元数据：正式线 `3.0.19 / 2044`（APK `10220`、模块 `2044`）；当前源码预览线 `3.0.20-preview.3 / 2047`（派生 APK `10238`、模块 `2047`）；`SINGBOX_VERSION` 不变。
 - 正式发布时保留的预览 `v3.0.19-preview.4`（`10219 / 2043`，tag `cfb1e25c`，现行资产源提交 `303aa996`）仍在 Releases 中（正式发布不执行 `prune_prereleases.py`）；已装 preview.4 的设备可由 `10219 → 10220` 覆盖升级。
 
 ## 版本规则（`nb4a.properties`）
@@ -18,8 +18,8 @@
 |---|---|---|
 | `VERSION_NAME` | `3.0.19` | tag 必须严格等于 `v$VERSION_NAME` → `v3.0.19` |
 | `VERSION_CODE` | `2044` | APK `versionCode = 2044 × 5 = 10220`；Root 模块码 `2044` |
-| `PRE_VERSION_NAME` | `3.0.20-preview.2` | 当前预览线（已发布），避免与正式版撞号；派生预览 APK `versionCode=10232` |
-| `PRE_VERSION_CODE` | `2046` | 必须 `> VERSION_CODE`（`preview.yml` 硬断言）；模块码 `2046` |
+| `PRE_VERSION_NAME` | `3.0.20-preview.3` | 当前源码预览线，避免与正式版撞号；派生预览 APK `versionCode=10238` |
+| `PRE_VERSION_CODE` | `2047` | 必须 `> VERSION_CODE`（`preview.yml` 硬断言）；模块码 `2047` |
 | `SINGBOX_VERSION` | `v1.15.0-alpha.13-reF1nd` | 与 v3.0.14 一致 |
 
 `×5` 换算与渠道判定由 `tools/version_code.py` 统一实现，两条渠道不得各自用 shell 算术推断。升级方向硬门禁：APK `10220 > 10219`（`v3.0.19-preview.4`）、`> 10175`（`v3.0.17`）、`> 10130`（`v3.0.14`）、`> 10065`（`v3.0.11`）；模块 `2044 > 2043 / 2035 / 2026 / 2013`。
@@ -76,6 +76,16 @@ S6 收尾 PR：把候选/正式 run ID、实测字节与 SHA-256 回填到本清
 - 阶段一（候选，run `44474557410`，main @ `d4e7c5d0`）：`Native Build (LibCore)`、`Build OSS APK`、`Verify formal update contract`、`Prepare Release Candidate Assets (No Publish)` 全 success，`Publish Release` 按设计 skipped。候选 `SHA256SUMS` 文件自身 SHA-256 `c513a2c5ee823bec096e5b8413cefc6270c2c853c83d59c604d039065c66d1ca`。
 - 阶段二（正式，run `44477065390`）：首次在 `Build OSS APK` 的「Run unit and Android tests」红于 plugins.gradle.org 解析 `org.jetbrains.kotlin:kotlin-gradle-plugin:2.0.21` / `kotlin-gradle-plugins-bom` 瞬时不可用，失败在发布断言之前，未创建任何 Release/tag；`gh run rerun --failed` 后四作业全绿，2026-11-19T07:24:49Z 发布。
 - 发布后回读：`prerelease=false`、资产 4 个、名称/大小/digest 与 `SHA256SUMS` 一致；APK `6363231` B / `5e21c0bf…b76dba`、Root ZIP `18133473` B / `8e4d9d16…493ef4`、合一 ZIP `23776260` B / `2a7ea8b1…b50b29`、`SHA256SUMS` `315` B / `c513a2c5…066d1ca`；APK + 模块 `24496704` B（23.36 MiB）< `27262976` B。本地 `sha256sum -c` 三件 OK；APK manifest `versionCode=10175` / `versionName=3.0.17`，无 `lib/`；模块 `3.0.17 / 2035`；四处同源均为 `d4e7c5d0`；`v3.0.14`、`v3.0.11` 与 `v3.0.17-preview.4` 保留。
+
+## 预览线候选准备记录（v3.0.20-preview.3，2026-11-30）
+
+截至本次准备记录，正式版为 `v3.0.19`，最近已发布预览为 `v3.0.20-preview.2`；源码预览线 `3.0.20-preview.3` 是未发布候选。按 `preview.yml` 门禁准备，不走 `release.yml` 两阶段流程，也不执行深度真机矩阵。记录时候选资产和 SHA-256 尚未生成；本次本地准备未创建 tag/Release，也未上传构件。
+
+- 内容：收录 `.2` 发布之后合入 `main` 的 PR #132（合并提交 `8ee8e586e2ef4965c86c26ba3583c213f673a3ed`）——底部导航自行处理系统底部 inset、主内容根不再重复叠加，改用纵向布局区分页面内容与底栏，并补充 Insets / 布局接线合同测试。
+- 元数据：`PRE_VERSION_NAME=3.0.20-preview.3`、`PRE_VERSION_CODE=2047`，派生 APK `10238` / 模块 `2047`，高于 preview.2 的 `10232 / 2046`；正式线 `3.0.19 / 2044` 不变。
+- PR 验证：`Verify Android Build` run `46374170033` 成功，但它测试的是 PR head `f2432fcfc0bff4e41916b8d6344c77a56d84561f`，不是合并提交；PR 记录本地 797 项 Android 单测、Debug APK 构建与 233 项 tools 测试通过。合并提交没有单独的 Android build run。
+- 未验收边界：Android 14/15 手势导航、经典三键导航、横屏 display cutout 与 IME 尚未在真机或模拟器验收；Root 真机矩阵亦未执行。
+- 清理安排：发布及发布后文档回填验证通过后，按 `cleanup_preview=true` 门控先 dry-run、再清理已被 `.3` 取代的 `v3.0.20-preview.2`；不在当前候选准备阶段清理。
 
 ## 预览线现状（v3.0.20-preview.2，2026-11-30）
 

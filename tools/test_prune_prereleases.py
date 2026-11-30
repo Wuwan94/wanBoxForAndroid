@@ -189,7 +189,7 @@ class WorkflowRetentionTests(unittest.TestCase):
         inputs = preview.split('workflow_dispatch:', 1)[1].split('concurrency:', 1)[0]
         dry_default = inputs.split('cleanup_dry_run:', 1)[1].split('candidate_run_id:', 1)[0]
         self.assertIn('default: true', dry_default)
-        self.assertIn("if: github.event_name != 'workflow_dispatch' || inputs.cleanup_preview != true",
+        self.assertIn("if: github.event_name != 'workflow_dispatch' || (inputs.cleanup_preview != true && inputs.publish_release != true)",
                       preview.split('\n  libcore:', 1)[1].split('steps:', 1)[0])
         formal = (workflows / 'release.yml').read_text()
         self.assertIn('--docs-root .', formal.split('- name: Verify published preview and retain only newest prerelease')[1])
