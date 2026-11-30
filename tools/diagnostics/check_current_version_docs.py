@@ -28,8 +28,8 @@ ARCHIVED_PREVIEW = "v3.0.20-preview.1"
 # wanbox:published-preview:end
 # 源码预览线（nb4a.properties 的 PRE_VERSION_NAME / PRE_VERSION_CODE），由升版 PR 维护：与 PUBLISHED_PREVIEW
 # 相同表示该预览已发布；不同表示未发布候选，发行说明当前区段必须明确标为「未发布候选」。
-SOURCE_PREVIEW = "v3.0.20-preview.2"
-SOURCE_PREVIEW_CODE = "2046"
+SOURCE_PREVIEW = "v3.0.20-preview.3"
+SOURCE_PREVIEW_CODE = "2047"
 HISTORY_MARKER = "历史归档"
 
 FILES = {
@@ -142,9 +142,33 @@ def failures(root: Path = ROOT) -> list[str]:
             )
         if "未发布候选" not in table:
             errors.append("docs/current-version.zh-CN.md 源码预览线未明确标为未发布候选")
-    if "当前源码基线" in table:
-        errors.append(
-            "docs/current-version.zh-CN.md 仍把发布 tag 提交写成「当前源码基线」；"
+
+    status_match = re.search(
+        r"(?ms)^<!-- wanbox:published-preview-status:begin -->\n(.*?)\n<!-- wanbox:published-preview-status:end -->",
+        current,
+    )
+    if not status_match:
+        errors.append("docs/current-version.zh-CN.md 缺少受管的已发布预览状态段")
+    else:
+        status = status_match.group(1)
+        if PUBLISHED_PREVIEW not in status:
+            errors.append(f"docs/current-version.zh-CN.md 状态段缺少最近已发布预览 {PUBLISHED_PREVIEW}")
+        if SOURCE_PREVIEW == PUBLISHED_PREVIEW:
+            if "源码预览线与之相同" not in status or SOURCE_PREVIEW[1:] not in status or SOURCE_PREVIEW_CODE not in status:
+                errors.append("docs/current-version.zh-CN.md 状态段未正确说明源码线与已发布预览相同")
+            if "未发布候选" in status:
+                errors.append("docs/current-version.zh-CN.md 状态段仍把已发布源码预览写成未发布候选")
+        else:
+            if "源码预览线与之相同" in status:
+                errors.append("docs/current-version.zh-CN.md 状态段错误地声称源码预览线与已发布预览相同")
+            if "未发布候选" not in status or SOURCE_PREVIEW[1:] not in status or SOURCE_PREVIEW_CODE not in status:
+                errors.append(
+                    f"docs/current-version.zh-CN.md 状态段未明确区分未发布源码候选 {SOURCE_PREVIEW[1:]} / {SOURCE_PREVIEW_CODE}"
+                )
+
+        if "当前源码基线" in table:
+            errors.append(
+                "docs/current-version.zh-CN.md 仍把发布 tag 提交写成「当前源码基线」；"
             "发布后的文档同步会移动 main HEAD，只能记为固定发布基线"
         )
 
@@ -165,6 +189,19 @@ def failures(root: Path = ROOT) -> list[str]:
         errors.append("docs/release-checklist.zh-CN.md 首段未声明两阶段发布流程")
     if "未发布候选" in lead:
         errors.append("docs/release-checklist.zh-CN.md 首段仍写「未发布候选」")
+    checklist_head = "\n".join(checklist.splitlines()[:26])
+    if SOURCE_PREVIEW[1:] not in checklist_head or SOURCE_PREVIEW_CODE not in checklist_head:
+        errors.append(
+            f"docs/release-checklist.zh-CN.md 当前元数据未对齐源码预览 {SOURCE_PREVIEW[1:]} / {SOURCE_PREVIEW_CODE}"
+        )
+    for key, expected in (("PRE_VERSION_NAME", SOURCE_PREVIEW[1:]), ("PRE_VERSION_CODE", SOURCE_PREVIEW_CODE)):
+        row = next((line for line in checklist_head.splitlines() if line.startswith(f"| `{key}` |")), None)
+        cells = row.split("|") if row else []
+        actual = cells[2].strip().strip("`") if len(cells) >= 3 else None
+        if actual != expected:
+            errors.append(
+                f"docs/release-checklist.zh-CN.md {key} 应为 {expected}，实际 {actual!r}"
+            )
 
     # 5. 发行说明：当前区段跟随源码预览并如实标记发布状态；归档预览保留。
     for name, text in (("PREVIEW_NOTES.md", notes), ("docs/release-notes-next.zh-CN.md", next_notes)):

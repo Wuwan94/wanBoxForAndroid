@@ -117,8 +117,57 @@ class CurrentVersionDocsTest(unittest.TestCase):
         finally:
             tmp.cleanup()
 
+    def test_checker_flags_stale_release_checklist_preview_metadata(self):
+        root, tmp = make_tree()
+        try:
+            checklist = root / checker.FILES["checklist"]
+            lines = checklist.read_text(encoding="utf-8").splitlines()
+            summary_index = next(i for i, line in enumerate(lines) if line.startswith("- 本版元数据："))
+            lines[summary_index] = (
+                f"- 本版元数据：当前源码预览线 `{checker.SOURCE_PREVIEW[1:]} / "
+                f"{checker.SOURCE_PREVIEW_CODE}`。"
+            )
+            for label, value in (
+                ("PRE_VERSION_NAME", checker.SOURCE_PREVIEW[1:]),
+                ("PRE_VERSION_CODE", checker.SOURCE_PREVIEW_CODE),
+            ):
+                row_index = next(i for i, line in enumerate(lines) if line.startswith(f"| `{label}` |"))
+                lines[row_index] = f"| `{label}` | `{value}` | 当前源码预览线 |"
+            stale = "`3.0.20-preview.2 / 2046`"
+            lines[summary_index] = lines[summary_index].replace(
+                f"`{checker.SOURCE_PREVIEW[1:]} / {checker.SOURCE_PREVIEW_CODE}`", stale
+            )
+            for label, value in (("PRE_VERSION_NAME", "3.0.20-preview.2"), ("PRE_VERSION_CODE", "2046")):
+                row_index = next(i for i, line in enumerate(lines) if line.startswith(f"| `{label}` |"))
+                lines[row_index] = f"| `{label}` | `{value}` | 当前源码预览线 |"
+            checklist.write_text("\n".join(lines) + "\n", encoding="utf-8")
+            errors = checker.failures(root)
+            self.assertTrue(any("release-checklist.zh-CN.md" in e for e in errors), errors)
+        finally:
+            tmp.cleanup()
+
+    def test_checker_flags_published_status_claim_for_unpublished_candidate(self):
+        root, tmp = make_tree()
+        try:
+            current = root / checker.FILES["current"]
+            text = current.read_text(encoding="utf-8")
+            start_marker = "<!-- wanbox:published-preview-status:begin -->\n"
+            end_marker = "<!-- wanbox:published-preview-status:end -->"
+            start = text.index(start_marker) + len(start_marker)
+            end = text.index(end_marker, start)
+            text = (
+                text[:start]
+                + "源码预览线与之相同（`3.0.20-preview.2 / 2046`），逐项内容见 `PREVIEW_NOTES.md` 当前区段。\n"
+                + text[end:]
+            )
+            current.write_text(text, encoding="utf-8")
+            errors = checker.failures(root)
+            self.assertTrue(any("docs/current-version.zh-CN.md" in e and "状态" in e for e in errors), errors)
+        finally:
+            tmp.cleanup()
+
     def test_checker_is_offline(self):
-        source = CHECKER_PATH.read_text(encoding="utf-8")
+        source = CHECKER_PATH.read_text()
         for forbidden in ("urllib", "requests.", "http.client", "socket.", "urlopen"):
             self.assertNotIn(forbidden, source)
 
