@@ -19,6 +19,22 @@ class EdgeToEdgePaddingTest {
     }
 
     @Test
+    fun threeButtonNavigationAndLandscapeCutoutsKeepAllEdgesSafe() {
+        val original = InsetsPadding(left = 8, top = 6, right = 12, bottom = 10)
+        val classicThreeButtonNavigation = InsetsPadding(left = 0, top = 0, right = 0, bottom = 48)
+        val landscapeCutouts = InsetsPadding(left = 30, top = 0, right = 24, bottom = 16)
+
+        assertEquals(
+            InsetsPadding(left = 8, top = 6, right = 12, bottom = 58),
+            calculateSafeAreaPadding(original, classicThreeButtonNavigation),
+        )
+        assertEquals(
+            InsetsPadding(left = 38, top = 6, right = 36, bottom = 26),
+            calculateSafeAreaPadding(original, landscapeCutouts),
+        )
+    }
+
+    @Test
     fun applyingTheSameInsetsToTheOriginalPaddingDoesNotAccumulate() {
         val original = InsetsPadding(left = 4, top = 10, right = 6, bottom = 18)
         val landscapeAndNavigationInsets = InsetsPadding(left = 30, top = 0, right = 0, bottom = 24)

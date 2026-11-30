@@ -27,11 +27,45 @@ class EdgeToEdgeWiringContractTest {
 
         assertTrue(activity.contains("WindowInsetsPolicy.configureWindow(window)"))
         assertTrue(activity.contains("contentContainer.getChildAt(0)"))
-        assertTrue(activity.contains("WindowInsetsPolicy.applySafeAreaPadding(contentRoot)"))
+        assertTrue(activity.contains("WindowInsetsPolicy.applySafeAreaPadding("))
+        assertTrue(activity.contains("includeBottom = includeBottomInsetInContentRoot"))
         assertTrue(activity.contains("android.R.id.content"))
         assertTrue(onCreate.contains("configureWindowInsets()"))
         assertTrue(contentViewOverrides.contains("applyContentInsets()"))
         assertTrue(policy.contains("WindowCompat.setDecorFitsSystemWindows(window, false)"))
+        assertTrue(policy.contains("includeHorizontal: Boolean = true"))
+    }
+
+    @Test
+    fun mainBottomNavigationOwnsBottomInsetsAndHasStructuralSpace() {
+        val mainActivity = File("src/main/java/io/nekohasekai/sagernet/ui/MainActivity.kt").readText()
+        val themedActivity = File("src/main/java/io/nekohasekai/sagernet/ui/ThemedActivity.kt").readText()
+        val layout = File("src/main/res/layout/layout_main.xml").readText()
+        val normalizedMainActivity = mainActivity.replace(Regex("\\s+"), " ")
+
+        assertTrue(themedActivity.contains("protected open val includeBottomInsetInContentRoot: Boolean = true"))
+        assertTrue(themedActivity.contains("includeBottom = includeBottomInsetInContentRoot"))
+        assertTrue(mainActivity.contains("override val includeBottomInsetInContentRoot = false"))
+        assertTrue(normalizedMainActivity.contains("WindowInsetsPolicy.applySafeAreaPadding( binding.bottomNav,"))
+        assertTrue(normalizedMainActivity.contains(
+            "includeTop = false, includeHorizontal = false, includeBottom = true"
+        ))
+        assertFalse(mainActivity.contains("bottomNav.addOnLayoutChangeListener"))
+        assertTrue(layout.contains("android:orientation=\"vertical\""))
+        assertTrue(layout.indexOf("@+id/bottom_nav") > layout.indexOf("@+id/fragment_holder"))
+
+        val verticalLayoutStart = layout.indexOf("<LinearLayout")
+        assertTrue(verticalLayoutStart >= 0)
+        val verticalLayoutEnd = layout.indexOf("</LinearLayout>", verticalLayoutStart)
+        assertTrue(verticalLayoutEnd > verticalLayoutStart)
+        val verticalLayout = layout.substring(verticalLayoutStart, verticalLayoutEnd)
+        assertTrue(verticalLayout.contains("@+id/fragment_holder"))
+        assertTrue(verticalLayout.contains("@+id/bottom_nav"))
+
+        val fragmentHolder = layout.substringAfter("android:id=\"@+id/fragment_holder\"")
+            .substringBefore("/>")
+        assertTrue(fragmentHolder.contains("android:layout_height=\"0dp\""))
+        assertTrue(fragmentHolder.contains("android:layout_weight=\"1\""))
     }
 
     @Test
@@ -57,7 +91,7 @@ class EdgeToEdgeWiringContractTest {
             .substringAfter("private fun applyContentInsets() {")
             .substringBefore("\n    }")
         assertTrue(rootInsetsSetup.trimStart().startsWith("if (isDialog) return"))
-        assertTrue(rootInsetsSetup.contains("WindowInsetsPolicy.applySafeAreaPadding(contentRoot)"))
+        assertTrue(rootInsetsSetup.contains("includeBottom = includeBottomInsetInContentRoot"))
         assertTrue(nodeDialog.contains("WindowInsetsPolicy.configureWindow(window, lightSystemBars = !Theme.usingNightMode())"))
         assertTrue(nodeDialog.contains("WindowInsetsPolicy.applySafeAreaPadding(binding.dialogBackdrop)"))
     }

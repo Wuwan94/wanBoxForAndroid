@@ -1,7 +1,7 @@
 # 设计：App 全屏安全区与预测性返回
 
 ## 窗口 Insets 边界
-普通 `ThemedActivity` 继续 edge-to-edge 绘制。`android.R.id.content` 下的 Activity 内容根统一负责 system bars 与 display cutout 的四边安全区；Insets 加在内容子根上而非 decor 内容承载容器，使根背景仍可绘制到系统栏边缘。顶部 AppBar 在根安全区内布局，不再另行叠加顶部 inset。所有 inset-padding 必须以视图初始 padding 为基线，重复分发只重算、不累加。这样列表、主页底部导航及页面底部操作可以使用同一个父级可视安全区，不再在多层子 RecyclerView/ScrollView 重复补偿。
+普通 `ThemedActivity` 继续 edge-to-edge 绘制。`android.R.id.content` 下的 Activity 内容根统一负责 system bars 与 display cutout 的四边安全区；Insets 加在内容子根上而非 decor 内容承载容器，使根背景仍可绘制到系统栏边缘。顶部 AppBar 在根安全区内布局，不再另行叠加顶部 inset。所有 inset-padding 必须以视图初始 padding 为基线，重复分发只重算、不累加。带固定底栏的 `MainActivity` 是明确例外：其根负责顶部与横向安全区，底部导航自行处理底部 inset（横向缺口由根容器一次性处理），内容区由布局结构限定在底栏上沿；其他普通页面仍使用根四边安全区，不在多层子 RecyclerView/ScrollView 重复补偿。
 `ThemedActivity.isDialog = true` 是上述通用策略的明确例外：例如使用浮动 `Theme.SagerNet.Dialog` 的 `SwitchActivity` 不调用 `WindowInsetsPolicy.configureWindow`，也不为内容根添加安全区 padding，以保留浮动窗口的系统/主题边界。
 
 现有 `ListListener` 或内联 listener 重复处理 system bars 的页面改用 Activity 根容器策略；输入法编辑页保留 IME 专用 margin 计算，父级只负责系统栏安全边距。`ToolbarFragment` 不再单独挂载顶部 inset listener，避免 Activity 根容器与 Fragment 重复计算。
