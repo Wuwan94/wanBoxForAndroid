@@ -9,7 +9,7 @@
 - 内核 `reF1nd/sing-box v1.15.0-alpha.13-reF1nd`。内核和 targetSdk 阶段只评估，升级须另获确认。
 - 模块拥有代理生命周期；管理器为瘦 APK，不引入多内核、不恢复 VPN、不重做 UI。
 - 不删除或改名设置键、不改默认值；TLS 默认证书验证；日志不得含备份内容、节点凭据、订阅原文。
-- 本版元数据：正式线 `3.0.19 / 2044`（APK `10220`、模块 `2044`）；下一条预览线 `3.0.20-preview.1 / 2045`（未发布候选，派生 APK `10226`、模块 `2045`，见下方「预览线候选」）；`SINGBOX_VERSION` 不变。
+- 本版元数据：正式线 `3.0.19 / 2044`（APK `10220`、模块 `2044`）；当前源码预览线 `3.0.20-preview.2 / 2046`（已发布，派生 APK `10232`、模块 `2046`，见下方「预览线现状」）；`SINGBOX_VERSION` 不变。
 - 正式发布时保留的预览 `v3.0.19-preview.4`（`10219 / 2043`，tag `cfb1e25c`，现行资产源提交 `303aa996`）仍在 Releases 中（正式发布不执行 `prune_prereleases.py`）；已装 preview.4 的设备可由 `10219 → 10220` 覆盖升级。
 
 ## 版本规则（`nb4a.properties`）
@@ -18,8 +18,8 @@
 |---|---|---|
 | `VERSION_NAME` | `3.0.19` | tag 必须严格等于 `v$VERSION_NAME` → `v3.0.19` |
 | `VERSION_CODE` | `2044` | APK `versionCode = 2044 × 5 = 10220`；Root 模块码 `2044` |
-| `PRE_VERSION_NAME` | `3.0.20-preview.1` | 下一条预览线（未发布候选），避免与正式版撞号；派生预览 APK `versionCode=10226` |
-| `PRE_VERSION_CODE` | `2045` | 必须 `> VERSION_CODE`（`preview.yml` 硬断言）；模块码 `2045` |
+| `PRE_VERSION_NAME` | `3.0.20-preview.2` | 当前预览线（已发布），避免与正式版撞号；派生预览 APK `versionCode=10232` |
+| `PRE_VERSION_CODE` | `2046` | 必须 `> VERSION_CODE`（`preview.yml` 硬断言）；模块码 `2046` |
 | `SINGBOX_VERSION` | `v1.15.0-alpha.13-reF1nd` | 与 v3.0.14 一致 |
 
 `×5` 换算与渠道判定由 `tools/version_code.py` 统一实现，两条渠道不得各自用 shell 算术推断。升级方向硬门禁：APK `10220 > 10219`（`v3.0.19-preview.4`）、`> 10175`（`v3.0.17`）、`> 10130`（`v3.0.14`）、`> 10065`（`v3.0.11`）；模块 `2044 > 2043 / 2035 / 2026 / 2013`。
@@ -89,9 +89,9 @@ S6 收尾 PR：把候选/正式 run ID、实测字节与 SHA-256 回填到本清
 - 资产回读（本地 `sha256sum -c` 三件 OK）：APK `6396271` B / `0536cf4c…ad545cb9`、普通 Root ZIP `18333510` B / `4e768c6b…a775af63af`、合一 ZIP `24000503` B / `dd621c0c…73c993a1`、`SHA256SUMS` `333` B / `2ca613d1…b153d9a05`；APK + 普通模块 `24729781` B（23.58 MiB）< `27262976` B；模块 `module.prop` 为 `3.0.20-preview.2` / `2046`。
 - 清理：本回填合入 `main` 后以 `cleanup_preview=true` 先 dry-run、再实删 `v3.0.20-preview.1` 的 Release/tag；正式版不受影响。
 
-## 预览线候选（v3.0.20-preview.1，2026-11-28）
+## 预览线历史：v3.0.20-preview.1（2026-11-28 发布，已由 v3.0.20-preview.2 取代）
 
-正式版为 `v3.0.19`；预览线 `3.0.20-preview.1` 为未发布候选，待按预览门禁（`preview.yml`，不走 `release.yml` 两阶段、不执行深度真机矩阵）发布。发布会触发 `prune_prereleases.py`，清理 `v3.0.19-preview.4` 的 Release/tag；正式版 `v3.0.19`、`v3.0.17`、`v3.0.14`、`v3.0.11` 不受影响。
+正式版为 `v3.0.19`；预览线 `3.0.20-preview.1` 已按预览门禁（`preview.yml`，不走 `release.yml` 两阶段、不执行深度真机矩阵）于 2026-11-28 发布，随后由 `v3.0.20-preview.2` 取代；其 Release/tag 待文档回填合入后以 `cleanup_preview=true` 手动清理，正式版 `v3.0.19`、`v3.0.17`、`v3.0.14`、`v3.0.11` 不受影响。
 
 - 内容：preview.4（tag `cfb1e25c`）之后合入 `main` 的全部改动——PR #115 / #116（已同标签重发进 preview.4 现行资产）、PR #121 GeoSite 前移（合并提交 `27925ae7`），以及文档 PR #117 / #118 / #119 / #122 / #125。`v3.0.19`（tag `40a493b0`）之后没有代码或构建输入变更，候选二进制与正式版同源。PR #123（F4）、#124（借鉴总对照）、#126（F2）未合入，顺延 preview.2。
 - 元数据：`PRE_VERSION_NAME=3.0.20-preview.1`、`PRE_VERSION_CODE=2045`，由 `tools/version_code.py` 派生 APK `10226` / 模块 `2045`，严格高于 `v3.0.19` 的 `10220 / 2044` 与 preview.4 的 `10219 / 2043`。正式线 `3.0.19 / 2044` 不变。
@@ -119,9 +119,9 @@ APK + 普通 Root 模块 `24716359` B（23.57 MiB），低于 26 MiB 上限 `272
 
 ## 历史归档：v3.0.19-preview.3 / preview.2 / preview.1（Release/tag 已清理）
 
-上一版 `v3.0.19-preview.3` 于 2026-11-25T08:32:21Z 发布（`Preview Build` run `45573982693`，资产提交与 tag 同为 `7d193fe4`，APK `10213` / 模块 `2042`），包含 PR #96 的 XHTTP `stream-one` 客户端修复与 PR #98 的互通门禁；其 Release 与 tag-ref 已在 preview.4 发布后删除（现返回 404），历史资产快照保留在 [版本对照](current-version.zh-CN.md) 与 [PREVIEW_NOTES](../PREVIEW_NOTES.md)。
+上一版 `v3.0.19-preview.3` 于 2026-11-25T08:32:21Z 发布（`Preview Build` run `45573982693`，资产提交与 tag 同为 `7d193fe4`，APK `10213` / 模块 `2042`），包含 PR #96 的 XHTTP `stream-one` 客户端修复与 PR #98 的互通门禁；其 Release 与 tag-ref 已在 preview.4 发布后删除（现返回 404），历史资产快照保留在 [版本对照](current-version.zh-CN.md) 与 [CHANGELOG.md](../CHANGELOG.md)。
 
-上一版 `v3.0.19-preview.2` 曾于 2026-11-24T15:55:00Z 发布（`Preview Build` run `45426378108`，资产提交 `9f4299e5`），包含 PR #94 的 VLESS XHTTP 服务端加固；其 Release 与 tag-ref 已在 preview.3 发布后删除（现返回 404），历史资产快照保留在 [版本对照](current-version.zh-CN.md) 与 [PREVIEW_NOTES](../PREVIEW_NOTES.md)。更早的 `v3.0.19-preview.1` 于 2026-11-24T07:17:56Z 发布（run `45338292530`），已随 preview.2 发布清理。
+上一版 `v3.0.19-preview.2` 曾于 2026-11-24T15:55:00Z 发布（`Preview Build` run `45426378108`，资产提交 `9f4299e5`），包含 PR #94 的 VLESS XHTTP 服务端加固；其 Release 与 tag-ref 已在 preview.3 发布后删除（现返回 404），历史资产快照保留在 [版本对照](current-version.zh-CN.md) 与 [CHANGELOG.md](../CHANGELOG.md)。更早的 `v3.0.19-preview.1` 于 2026-11-24T07:17:56Z 发布（run `45338292530`），已随 preview.2 发布清理。
 
 ## 预览线现状（v3.0.18-preview.4，2026-11-23）
 

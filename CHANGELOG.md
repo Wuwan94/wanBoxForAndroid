@@ -22,7 +22,7 @@
 
 ### v3.0.19（正式版）
 
-- **晋升说明**：3.0.19 由预览线晋升为正式版，把 `v3.0.17` 之后的全部预览成果收进一个版本——智能选路的 TCP / UDP 分账与 UDP 真实回显、开机自启「下发 → 回读 → 落库」闭环、Root 模块静态 WebUI 与 KernelSU / APatch 桥接、AnyTLS 客户端证书、XHTTP 服务端入站与长上传稳定性、官方 Xray v26.11.9 互通硬门禁、VLESS 标签与手动 XHTTP 入口、edge-to-edge 与预测性返回、OEM Google 联网兼容，另含两项 AnyTLS 导入修复（PR #115 / #116）与 GeoSite 固定版本前移（PR #121）；逐项说明见 [RELEASE_NOTES.md](RELEASE_NOTES.md) 与 [PREVIEW_NOTES.md](PREVIEW_NOTES.md) 的历史归档。
+- **晋升说明**：3.0.19 由预览线晋升为正式版，把 `v3.0.17` 之后的全部预览成果收进一个版本——智能选路的 TCP / UDP 分账与 UDP 真实回显、开机自启「下发 → 回读 → 落库」闭环、Root 模块静态 WebUI 与 KernelSU / APatch 桥接、AnyTLS 客户端证书、XHTTP 服务端入站与长上传稳定性、官方 Xray v26.11.9 互通硬门禁、VLESS 标签与手动 XHTTP 入口、edge-to-edge 与预测性返回、OEM Google 联网兼容，另含两项 AnyTLS 导入修复（PR #115 / #116）与 GeoSite 固定版本前移（PR #121）；逐项说明见 [RELEASE_NOTES.md](RELEASE_NOTES.md) 与本文件后续各预览条目。
 - 版本映射为 Root 模块码 `2044`、APK `versionCode=10220`（`VERSION_CODE=2044` × 5），严格高于 `v3.0.19-preview.4`（`10219 / 2043`）、`v3.0.17`（`10175 / 2035`）与 `v3.0.14`（`10130 / 2026`），同包名同签名可覆盖安装；`PRE_VERSION_NAME=3.0.20-preview.1` / `PRE_VERSION_CODE=2045` 仅为下一预览线占位。发布走 `release.yml` 两阶段（候选 `publish_release=false` → 核对 `SHA256SUMS` → 正式 `publish_release=true` 带 `candidate_run_id` 与 `expected_checksums_sha256`）；正式版不触发 `prune_prereleases.py`，`v3.0.17`、`v3.0.14`、`v3.0.11` 与 `v3.0.19-preview.4` 均保留。发布结果：阶段一候选 run `46145795043` → 阶段二正式 run `46147428482`，2026-11-28T13:25:53Z 上架（`Latest`、非 prerelease）；tag / `targetCommitish` / APK 内 `version-control-info` / `APPROVED_SHA` 四处同为合并提交 `40a493b`。四件套：APK `6384919` B / `0dc37e00…79e867c`、Root ZIP `18333487` B / `86f17267…7d756aa5`、合一 ZIP `23994309` B / `ced46f5b…12cd3d8f7`、`SHA256SUMS` `315` B / `0d9a403d…326fe0c0`；APK + 模块 `24718406` 字节（23.57 MiB），低于 26 MiB 上限。逐项回读见[版本对照](docs/current-version.zh-CN.md)。
 
 ### v3.0.19-preview.4（已发布预览）
@@ -205,7 +205,7 @@
 
 - 修复更新包过早清理、地址显示开关返回后不重绑，以及 Python/Kotlin 版本码固定向量一致性；这三项是本轮回归基线，不是 preview.2 的新增成果。
 - 预览名 `3.0.13-preview.1`，Root 模块码 `2021`，APK `versionCode=10106`；发布来源 tag/commit `7b21b3d87e4f080b05fd1a109bd19b71c66fad23`。
-- 详细已发布说明见 [PREVIEW_NOTES.md](PREVIEW_NOTES.md) 的历史归档段落；未做真机回归。
+- 详细已发布说明随单预览策略清理，仅保留在本文件与 [版本对照](docs/current-version.zh-CN.md) 的资产快照里；未做真机回归。
 
 ### v3.0.12-preview.1（预览版）
 
