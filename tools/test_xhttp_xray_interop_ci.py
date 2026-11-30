@@ -30,8 +30,16 @@ class XrayXHTTPInteropCI(unittest.TestCase):
                 libcore = workflow.split("\n  libcore:\n", 1)[1].split("\n  build:\n", 1)[0]
                 self.assertIn(GATE_STEP, libcore)
                 publish = workflow.split("\n  publish:\n", 1)[1].split("\n    steps:\n", 1)[0]
-                self.assertIn("\n      - libcore\n", publish)
                 self.assertNotIn("always()", publish)
+                if filename == "release.yml":
+                    self.assertIn("\n      - libcore\n", publish)
+                else:
+                    # Preview publication reuses a prior run; it verifies the candidate's
+                    # Native Build (LibCore) job instead of rebuilding via needs.
+                    self.assertNotIn("\n      - libcore\n", publish)
+                    validation = workflow.split("name: Validate prior candidate run provenance", 1)[1].split("\n      - name:", 1)[0]
+                    self.assertIn('"Native Build (LibCore)"', validation)
+                    self.assertIn("conclusions.get(name) != \"success\" for name in required", validation)
 
     def test_release_archive_is_pinned_by_url_and_sha256(self):
         step = SCRIPT.read_text()
