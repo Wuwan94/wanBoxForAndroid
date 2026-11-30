@@ -23,9 +23,10 @@ docs/
 
 | 文档名称 | 主要内容与规约说明 | 状态 / 作用 |
 |---|---|---|
-| [**current-version.zh-CN.md**](./current-version.zh-CN.md) | **发布、源码与版本对照**：正式版（当前 v3.0.19）与当前已发布预览的 Git 提交、版本码向量、四件套发布资产 SHA-256 镜像与核验记录。 | 核心维护 |
+| [**current-version.zh-CN.md**](./current-version.zh-CN.md) | **发布、源码与版本对照**：正式版（当前 v3.0.19）与当前已发布预览（v3.0.20-preview.2）的 Git 提交、版本码向量、四件套发布资产 SHA-256 镜像与核验记录。 | 核心维护 |
 | [**release-checklist.zh-CN.md**](./release-checklist.zh-CN.md) | **分阶段发布检查清单**：预览分阶段门槛与 v3.0.19 正式版发布清单（G1–G13 门禁基线、候选构建→核对→正式上架两阶段流程）；不可动兼容性约束、Fail-Closed 本地代理策略、26 MiB 体积门禁与自动化实跑证据要求。 | 核心维护 |
-| [**release-notes-next.zh-CN.md**](./release-notes-next.zh-CN.md) | **下一版发行说明草稿**：下一阶段功能演进范围、缺陷收敛规划及当前预览说明快照。 | 核心维护 |
+| [**release-notes-next.zh-CN.md**](./release-notes-next.zh-CN.md) | **当前预览发行说明**：与仓库根目录 [PREVIEW_NOTES.md](../PREVIEW_NOTES.md) 同源同步，链接换成本目录相对路径；只写当前版本，历史归档统一放 [版本对照](./current-version.zh-CN.md) 与 [CHANGELOG.md](../CHANGELOG.md)。 | 核心维护 |
+| [**release-evidence/v3.0.20-preview.1.json**](./release-evidence/v3.0.20-preview.1.json) | **发布证据快照**：发布流程回读的 tag、批准提交、四件套字节与 SHA-256 机器可读记录，供文档回填与事后核对。 | 发布证据 |
 | [**project-positioning.zh-CN.md**](./project-positioning.zh-CN.md) | **项目定位与工程原则**：明确独立分支维护路线、瘦管理器架构、Root 模块承载核心与免 VPN 运行原则。 | 基础规范 |
 
 ---
@@ -54,6 +55,8 @@ docs/
 
 ### 4. 协议与配置
 - [**anytls-mtls.zh-CN.md**](./anytls-mtls.zh-CN.md)：AnyTLS 客户端证书/私钥配置、分享链接脱敏及备份敏感性说明。
+- [**testing/xhttp-xray-interop.md**](./testing/xhttp-xray-interop.md)：XHTTP 与真实官方 Xray（v26.11.9）双向 loopback 互通记录，含版本、SHA-256 与逐项用例；不代表真机与真实网络。
+- [**testing/xhttp-hardening-regression.md**](./testing/xhttp-hardening-regression.md)：XHTTP 入站请求级回归（旧基线失败、修复分支通过的对照证据）。
 
 ---
 

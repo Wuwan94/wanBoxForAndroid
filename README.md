@@ -131,7 +131,7 @@ flowchart TB
 
 ## 下载与安装
 
-安装包统一在 [GitHub Releases](https://github.com/Wuwan94/wanBoxForAndroid/releases/latest) 发布，说明、资产与校验和同页提供。
+安装包统一在 [GitHub Releases](https://github.com/Wuwan94/wanBoxForAndroid/releases) 发布：`latest` 指向正式版，预览版在列表里是单独一页；两边的说明、资产与校验和都在各自的 Release 页上。
 
 | 渠道 | 正式版 | 尝鲜预览 |
 |:--|:--|:--|
@@ -147,7 +147,7 @@ flowchart TB
 | Root 模块 | `wanbox-root-module-arm64-v8a.zip` —— 只更新内核与 `wanboxctl` |
 | 校验和 | `SHA256SUMS` —— 上面三项的校验和，安装前先 `sha256sum --check` |
 
-**正式版安装三步：**
+**正式版安装三步**（预览版同理，只是把包换成下面预览页的同名资产）：
 
 1. 下载合一包 `wanbox-root-module-with-manager-arm64-v8a.zip`（也可按需只下 APK 或模块 ZIP）。
 2. 在 Magisk / KernelSU / APatch 里本地刷入，然后重启手机，让 `auto_route` 与挂载命名空间干净重载。

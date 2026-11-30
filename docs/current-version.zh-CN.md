@@ -1,6 +1,6 @@
 # 发布、源码与版本对照
 
-核对日期：2026-11-28。发布状态以 GitHub Release、tag 与实际下载资产为准；源码元数据本身不构成已发布资产的核验。
+核对日期：2026-11-30。核对范围含 `v3.0.19` 正式版与 `v3.0.20-preview.2` 已发布预览；发布状态以 GitHub Release、tag 与实际下载资产为准，源码元数据本身不构成已发布资产的核验。
 
 | 对象 | 版本与状态 | 版本码及来源 |
 |---|---|---|
@@ -427,7 +427,7 @@ Android 12+（minSdk 31）、arm64-v8a、Root；瘦管理器和 Root 模块必�
 
 ## 发布来源与边界
 
-当前已发布正式版为表格中的 v3.0.17，最近已发布预览为 v3.0.18-preview.3（两者并存）；`PREVIEW_NOTES.md` 与[说明快照](release-notes-next.zh-CN.md)的当前区段即本版真实说明，preview.2 与 preview.1 的已发布说明移入各自的历史归档。preview.2 及更早预览的 Release/tag 均已按单预览策略清理，其 workflow run、commit 与资产快照作为历史记录保留，均不作为当前下载入口或本轮新测试结果。
+当前已发布正式版为表格中的 v3.0.19，最近已发布预览为 v3.0.20-preview.2（两者并存）；`PREVIEW_NOTES.md` 与[说明快照](release-notes-next.zh-CN.md)的当前区段即本版真实说明，已取代的预览说明移入各自的历史归档。被取代预览的 Release/tag 按单预览策略逐步清理，其 workflow run、commit 与资产快照作为历史记录保留，均不作为当前下载入口或本轮新测试结果。
 
 preview.3 发布证据：PR #83（合并提交 `8881dd1c59481b3d23ab3766fb21e3b651fa1d65`，2026-11-21T07:50:34Z）的 `Verify Android Build` run `44879210932`（head `dbdbf0b`）全绿；main `8881dd1c` 上的 `Preview Build` run `44882104257` 四作业全绿，2026-11-21T08:13:01Z 发布，发布 job 断言 `APPROVED_SHA=8881dd1c` 并回读 tag，08:13:09Z 清理 preview.2。同一 run 的构建作业还删除了两个远古残留（`v3.0.10-preview.1` 与孤立 tag `v3.0.10-preview.24`），与本次预览无关。发布后 main 另合入 PR #84（合并提交 `00cfeedddc07249cccd8a8344eb1bf7df97d75dc`，`Verify Android Build` run `44898283085` 全绿），其修复不在本版二进制中，随下一预览发布。
 
@@ -447,6 +447,6 @@ preview.3（v3.0.17 线）历史证据：`verify-android` run `43897997343`（PR
 
 [发布清单](release-checklist.zh-CN.md) 保留分阶段门槛与正式版发布清单。v3.0.18-preview.3 与早期的 v3.0.17-preview.3 均未执行 Magisk / KernelSU / APatch 真机矩阵，该项仍未验证；稳定版 v3.0.14 保持不变，任何自动化结果都不代替真机验证。
 
-正式发布不执行 prune，因此正式版 v3.0.17、v3.0.14 与 v3.0.11 的 Release 与 tag 均保留；当前预览渠道只保留最新的 prerelease，即 v3.0.18-preview.3（v3.0.18-preview.2 的 Release/tag 已在本版发布时清理）。后续发布仍须使用获批精确提交及同次核验的四件套资产，并在清理旧预览前完成回读验证。
+正式发布不执行 prune，因此正式版 v3.0.19、v3.0.17、v3.0.14 与 v3.0.11 的 Release 与 tag 均保留；预览渠道只保留最新的 prerelease，即 v3.0.20-preview.2（`v3.0.20-preview.1` 的 Release/tag 待文档回填合入后按清理门控处理）。后续发布仍须使用获批精确提交及同次核验的四件套资产，并在清理旧预览前完成回读验证。
 
-正式版说明见 [RELEASE_NOTES.md](../RELEASE_NOTES.md)（v3.0.17；v3.0.14 与 v3.0.11 的说明正文保留在各自 Release 页与 git 历史中）。
+正式版说明见 [RELEASE_NOTES.md](../RELEASE_NOTES.md)（v3.0.19；v3.0.17、v3.0.14 与 v3.0.11 的说明正文保留在各自 Release 页与 git 历史中）。
