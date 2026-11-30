@@ -1,6 +1,6 @@
-# v3.0.20-preview.3 发行说明（候选）
+# v3.0.20-preview.3 发行说明
 
-**状态：未发布的稳定性预览版候选。** 正式版为 [v3.0.19](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.19)；最近已发布预览为 [v3.0.20-preview.2](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.20-preview.2)。官方 sing-box 内核与 `SINGBOX_VERSION` 未改。
+**状态：已发布的稳定性预览版。** 正式版为 [v3.0.19](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.19)；最近已发布预览为 [v3.0.20-preview.3](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.20-preview.3)。官方 sing-box 内核与 `SINGBOX_VERSION` 未改。
 
 本版收录 `.2` 发布之后合入 `main` 的 [PR #132](https://github.com/Wuwan94/wanBoxForAndroid/pull/132)（合并提交 `8ee8e586e2ef4965c86c26ba3583c213f673a3ed`），修复主界面底部导航与系统安全区的布局处理。
 
