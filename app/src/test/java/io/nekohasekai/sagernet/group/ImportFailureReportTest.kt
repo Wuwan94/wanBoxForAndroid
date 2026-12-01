@@ -194,10 +194,10 @@ class ImportFailureReportTest {
     }
 
     @Test
-    fun legacySubscriptionCountsUnsupportedAndMalformedClashEntries() = runBlocking {
+    fun legacySubscriptionStopsAtMalformedClashEntryAndKeepsEarlierFailureCount() = runBlocking {
         val yaml = """
             proxies:
-              - name: ok-socks
+              - name: ok-before-malformed
                 type: socks5
                 server: 192.0.2.1
                 port: 1080
@@ -206,6 +206,10 @@ class ImportFailureReportTest {
                 server: 192.0.2.2
                 port: 1080
               - not-a-proxy
+              - name: ok-after-malformed
+                type: socks5
+                server: 192.0.2.3
+                port: 1080
         """.trimIndent()
         val subscriptionFailures = SubscriptionParseFailures()
 
@@ -213,12 +217,12 @@ class ImportFailureReportTest {
             RawUpdater.parseRaw(yaml)
         }
 
-        assertEquals(listOf("ok-socks"), parsed.orEmpty().map { it.displayName() })
-        assertEquals(2, subscriptionFailures.count)
+        assertEquals(listOf("ok-before-malformed"), parsed.orEmpty().map { it.displayName() })
+        assertEquals(0, subscriptionFailures.count)
     }
 
     @Test
-    fun legacySubscriptionCommitsClashFailuresWhenNoNodesAreParsed() = runBlocking {
+    fun legacySubscriptionDoesNotCountUnsupportedClashTypesWhenNoNodesAreParsed() = runBlocking {
         val yaml = """
             proxies:
               - name: unsupported
@@ -233,7 +237,7 @@ class ImportFailureReportTest {
         }
 
         assertNull(parsed)
-        assertEquals(1, subscriptionFailures.count)
+        assertEquals(0, subscriptionFailures.count)
     }
 
     @Test
@@ -301,10 +305,89 @@ class ImportFailureReportTest {
     }
 
     @Test
-    fun compoundSchemeIsPreservedForUnsupportedLinks() = runBlocking {
+    fun naiveHttpsSchemeStillUsesTheExistingParser() = runBlocking {
         val report = RawUpdater.parseRawReport("naive+https://example.com:443#compound")
 
-        assertEquals("naive+https", report.failures.single().kind)
+        assertTrue(report.failures.isEmpty())
+        assertEquals(1, report.proxies.size)
+    }
+
+    @Test
+    fun incompleteClashEndpointsAreReportedForManualImportsOnly() = runBlocking {
+        val yaml = """
+            proxies:
+              - name: anytls-missing-server
+                type: anytls
+                port: 443
+                password: secret
+              - name: hysteria-missing-port
+                type: hysteria
+                server: hysteria.example
+              - name: hysteria2-missing-server
+                type: hysteria2
+                port: 443
+              - name: tuic-missing-port
+                type: tuic
+                server: tuic.example
+                uuid: 00000000-0000-0000-0000-000000000001
+        """.trimIndent()
+
+        val report = RawUpdater.parseRawReport(yaml)
+
+        assertTrue(report.proxies.isEmpty())
+        assertEquals(
+            listOf(
+                ImportFailure.MISSING_CLASH_SERVER,
+                ImportFailure.INVALID_CLASH_PORT,
+                ImportFailure.MISSING_CLASH_SERVER,
+                ImportFailure.INVALID_CLASH_PORT,
+            ),
+            report.failures.map { it.reason },
+        )
+        assertEquals(4, RawUpdater.parseRaw(yaml)?.size)
+    }
+
+    @Test
+    fun manualClashEndpointValidationCoversOtherEndpointProtocols() = runBlocking {
+        val yaml = """
+            proxies:
+              - name: socks5-missing-server
+                type: socks5
+                server: ""
+                port: 1080
+              - name: http-missing-port
+                type: http
+                server: http.example
+              - name: ss-missing-port
+                type: ss
+                server: ss.example
+                cipher: aes-128-gcm
+                password: secret
+              - name: ssr-missing-port
+                type: ssr
+                server: ssr.example
+              - name: wireguard-missing-server
+                type: wireguard
+                port: 51820
+              - name: snell-missing-port
+                type: snell
+                server: snell.example
+        """.trimIndent()
+
+        val report = RawUpdater.parseRawReport(yaml)
+
+        assertTrue(report.proxies.isEmpty())
+        assertEquals(
+            listOf(
+                ImportFailure.MISSING_CLASH_SERVER,
+                ImportFailure.INVALID_CLASH_PORT,
+                ImportFailure.INVALID_CLASH_PORT,
+                ImportFailure.INVALID_CLASH_PORT,
+                ImportFailure.MISSING_CLASH_SERVER,
+                ImportFailure.INVALID_CLASH_PORT,
+            ),
+            report.failures.map { it.reason },
+        )
     }
 
     @Test
@@ -411,11 +494,20 @@ class ImportFailureReportTest {
     }
 
     @Test
-    fun emptyQrParseCanBeReportedAsOneFailedImportItem() = runBlocking {
-        val parsed = RawUpdater.parseRawReport("ordinary text")
-        val report = parsed.withFallbackFailureIfEmpty("QR", "no share links")
+    fun qrPlainTextIsNotCountedAsFailure() = runBlocking {
+        val text = "ordinary text"
+        val report = RawUpdater.parseRawReport(text)
+            .withFallbackFailureIfInputBlank(text, "QR", "no share links")
 
-        assertTrue(parsed.failures.isEmpty())
+        assertTrue(report.failures.isEmpty())
+        assertEquals(0, report.itemCount)
+    }
+
+    @Test
+    fun emptyQrInputCanBeReportedAsOneFailedImportItem() = runBlocking {
+        val report = RawUpdater.parseRawReport("")
+            .withFallbackFailureIfInputBlank("", "QR", "no share links")
+
         assertEquals(1, report.failures.single().position)
         assertEquals("QR", report.failures.single().kind)
         assertEquals(1, report.itemCount)

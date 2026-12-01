@@ -267,7 +267,7 @@ class MainActivity : ThemedActivity(),
                                 }
                                 onMainDispatcher {
                                     displayFragmentWithId(R.id.nav_configuration)
-                                    if (!ImportReportDialog.showIfFailed(this@MainActivity, rawProxies.size, report.failures)) {
+                                    if (!ImportReportDialog.showIfFailed(this@MainActivity, proxies.size, report.failures)) {
                                         snackbar(resources.getQuantityString(R.plurals.added, proxies.size, proxies.size)).show()
                                     }
                                 }
@@ -276,6 +276,8 @@ class MainActivity : ThemedActivity(),
                                     ImportReportDialog.showIfFailed(this@MainActivity, 0, report.failures)
                                 }
                             }
+                        } catch (e: kotlinx.coroutines.CancellationException) {
+                            throw e
                         } catch (e: io.nekohasekai.sagernet.ktx.SubscriptionFoundException) {
                             if (e.link.startsWith("sn://")) {
                                 importSubscription(android.net.Uri.parse(e.link))

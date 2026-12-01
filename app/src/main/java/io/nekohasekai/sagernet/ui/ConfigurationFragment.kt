@@ -1334,6 +1334,8 @@ class ConfigurationFragment @JvmOverloads constructor(
                             safeSnackbar(R.string.no_proxies_found_in_file)
                         }
                     } else import(proxies, failures)
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: SubscriptionFoundException) {
                     ((activity as? MainActivity) ?: (MessageStore.getCurrentActivity() as? MainActivity))?.importSubscription(e.link.toUri())
                 } catch (e: Exception) {
@@ -1348,7 +1350,6 @@ class ConfigurationFragment @JvmOverloads constructor(
     suspend fun import(
         proxies: List<AbstractBean>,
         failures: List<ImportFailure> = emptyList(),
-        successfulItemCount: Int = proxies.size,
     ) {
         val currentGroup = DataStore.currentGroup()
         val targetId = DataStore.selectedGroupForImport()
@@ -1362,7 +1363,7 @@ class ConfigurationFragment @JvmOverloads constructor(
             DataStore.editingGroup = targetId
             val res = (context ?: SagerNet.application).resources
             val ctx = context
-            if (ctx == null || !ImportReportDialog.showIfFailed(ctx, successfulItemCount, failures)) {
+            if (ctx == null || !ImportReportDialog.showIfFailed(ctx, finalProxies.size, failures)) {
                 val msg = res.getQuantityString(R.plurals.added, finalProxies.size, finalProxies.size)
                 safeSnackbar(msg)
             }
@@ -1428,7 +1429,6 @@ class ConfigurationFragment @JvmOverloads constructor(
                                                 import(
                                                     proxies,
                                                     report.failures,
-                                                    successfulItemCount = rawProxies.size,
                                                 )
                                             }
                                         }
@@ -1437,6 +1437,8 @@ class ConfigurationFragment @JvmOverloads constructor(
                                 }
                             }
                         }
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
                     } catch (e: SubscriptionFoundException) {
                         onMainDispatcher {
                             if (e.link.startsWith("sn://")) {

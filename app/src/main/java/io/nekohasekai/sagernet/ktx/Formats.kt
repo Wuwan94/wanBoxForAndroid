@@ -193,6 +193,7 @@ suspend fun parseShareLinks(
     fun String.parseLink(entities: ArrayList<AbstractBean>) {
         val failed = if (entities === entitiesByLine) failuresByLine else failures
         fun fail(error: Throwable) {
+            if (error is kotlinx.coroutines.CancellationException) throw error
             Logs.w("Share link parse failed (${error.javaClass.simpleName})")
             failed.add(io.nekohasekai.sagernet.group.ImportFailure.ofLink(position, this, error.readableMessage))
         }

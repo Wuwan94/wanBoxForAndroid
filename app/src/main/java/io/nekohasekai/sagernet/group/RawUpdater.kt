@@ -497,7 +497,10 @@ object RawUpdater : GroupUpdater() {
         }.loadAs(text, Map::class.java)
 
         val parsedClashYaml = if (text.contains("proxies:")) {
-            runCatching { loadClashYaml() }.getOrNull()
+            runCatching { loadClashYaml() }.getOrElse { error ->
+                if (error is kotlinx.coroutines.CancellationException) throw error
+                null
+            }
         } else {
             null
         }
@@ -532,19 +535,24 @@ object RawUpdater : GroupUpdater() {
                 )
 
                 for ((clashIndex, rawProxy) in clashEntries.withIndex()) {
-                    if (rawProxy !is Map<*, *>) {
-                        if (preserveSubscriptionBehavior) entryFailures++
-                        clashFailures.add(
-                            ImportFailure(
-                                clashIndex + 1,
-                                "clash",
-                                null,
-                                ImportFailure.INVALID_CLASH_ENTRY
+                    @Suppress("UNCHECKED_CAST")
+                    val proxy = if (preserveSubscriptionBehavior) {
+                        rawProxy as Map<String, Any?>
+                    } else {
+                        val proxyMap = rawProxy as? Map<*, *>
+                        if (proxyMap == null || proxyMap.keys.any { it !is String }) {
+                            clashFailures.add(
+                                ImportFailure(
+                                    clashIndex + 1,
+                                    "clash",
+                                    null,
+                                    ImportFailure.INVALID_CLASH_ENTRY
+                                )
                             )
-                        )
-                        continue
+                            continue
+                        }
+                        proxyMap as Map<String, Any?>
                     }
-                    val proxy = rawProxy
                     // Keep protocol matching identical to the legacy subscription parser.
                     val proxyType = (proxy["type"] as? String)?.lowercase()
                     val proxyName = proxy["name"]?.toString()?.takeIf { it.isNotBlank() }
@@ -554,9 +562,52 @@ object RawUpdater : GroupUpdater() {
                         )
                         continue
                     }
+
+                    fun failIfClashEndpointIncomplete(
+                        alternateServerKey: String? = null,
+                        supportsPortRanges: Boolean = false,
+                    ): Boolean {
+                        if (preserveSubscriptionBehavior) return false
+                        val server = proxy["server"]?.toString()?.takeIf { it.isNotBlank() }
+                        val alternateServer = alternateServerKey?.let { key ->
+                            proxy[key]?.toString()?.takeIf { it.isNotBlank() }
+                        }
+                        if (server == null && alternateServer == null) {
+                            clashFailures.add(
+                                ImportFailure(
+                                    clashIndex + 1,
+                                    proxyType,
+                                    proxyName,
+                                    ImportFailure.MISSING_CLASH_SERVER,
+                                )
+                            )
+                            return true
+                        }
+                        val port = proxy["port"]?.toString()?.takeIf { it.isNotBlank() }
+                        val ports = proxy["ports"]?.toString()?.takeIf { it.isNotBlank() }
+                        val hasPort = if (supportsPortRanges) {
+                            port != null || ports != null
+                        } else {
+                            port?.toIntOrNull() != null
+                        }
+                        if (!hasPort) {
+                            clashFailures.add(
+                                ImportFailure(
+                                    clashIndex + 1,
+                                    proxyType,
+                                    proxyName,
+                                    ImportFailure.INVALID_CLASH_PORT,
+                                )
+                            )
+                            return true
+                        }
+                        return false
+                    }
+
                     try {
                         when (proxyType) {
                         "socks5" -> {
+                            if (failIfClashEndpointIncomplete()) continue
                             proxies.add(SOCKSBean().apply {
                                 serverAddress = proxy["server"] as String
                                 serverPort = proxy["port"].toString().toInt()
@@ -567,6 +618,7 @@ object RawUpdater : GroupUpdater() {
                         }
 
                         "http" -> {
+                            if (failIfClashEndpointIncomplete()) continue
                             proxies.add(HttpBean().apply {
                                 serverAddress = proxy["server"] as String
                                 serverPort = proxy["port"].toString().toInt()
@@ -580,6 +632,7 @@ object RawUpdater : GroupUpdater() {
                         }
 
                         "ss" -> {
+                            if (failIfClashEndpointIncomplete()) continue
                             val ssPlugin = mutableListOf<String>()
                             if (proxy.contains("plugin")) {
                                 val opts = proxy["plugin-opts"] as Map<String, Any?>
@@ -622,6 +675,7 @@ object RawUpdater : GroupUpdater() {
                         }
 
                         "ssr" -> {
+                            if (failIfClashEndpointIncomplete()) continue
                             proxies.add(ShadowsocksRBean().apply {
                                 for (opt in proxy) {
                                     if (opt.value == null) continue
@@ -874,6 +928,7 @@ object RawUpdater : GroupUpdater() {
                         }
 
                         "anytls" -> {
+                            if (failIfClashEndpointIncomplete()) continue
                             val bean = AnyTLSBean()
                             for (opt in proxy) {
                                 if (opt.value == null) continue
@@ -903,6 +958,7 @@ object RawUpdater : GroupUpdater() {
                         }
 
                         "wireguard" -> {
+                            if (failIfClashEndpointIncomplete()) continue
                             val peers = proxy["peers"] as? List<Map<String, Any?>>
                             val configToUse = peers?.firstOrNull() ?: proxy
 
@@ -960,6 +1016,7 @@ object RawUpdater : GroupUpdater() {
                         }
 
                         "hysteria" -> {
+                            if (failIfClashEndpointIncomplete(supportsPortRanges = true)) continue
                             val bean = HysteriaBean()
                             bean.protocolVersion = 1
                             var hopPorts = ""
@@ -1013,6 +1070,7 @@ object RawUpdater : GroupUpdater() {
                         }
 
                         "hysteria2" -> {
+                            if (failIfClashEndpointIncomplete(supportsPortRanges = true)) continue
                             val bean = HysteriaBean()
                             bean.protocolVersion = 2
                             var hopPorts = ""
@@ -1047,6 +1105,7 @@ object RawUpdater : GroupUpdater() {
                         }
 
                         "tuic" -> {
+                            if (failIfClashEndpointIncomplete(alternateServerKey = "ip")) continue
                             val bean = TuicBean()
                             var ip = ""
                             for (opt in proxy) {
@@ -1099,11 +1158,11 @@ object RawUpdater : GroupUpdater() {
                         }
 
                         "snell" -> {
+                            if (failIfClashEndpointIncomplete()) continue
                             val bean = parseClashSnell(proxy)
                             proxies.add(bean)
                         }
                         else -> {
-                            if (preserveSubscriptionBehavior) entryFailures++
                             clashFailures.add(
                                 ImportFailure(
                                     clashIndex + 1,
@@ -1114,6 +1173,8 @@ object RawUpdater : GroupUpdater() {
                             )
                         }
                     }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Throwable) {
                     // Keep diagnostics free of proxy fields while retaining a user-facing reason.
                     entryFailures++
@@ -1123,7 +1184,11 @@ object RawUpdater : GroupUpdater() {
                             clashIndex + 1,
                             proxyType,
                             proxyName,
-                            e.readableMessage
+                            if (e is NumberFormatException) {
+                                ImportFailure.INVALID_CLASH_PORT
+                            } else {
+                                ImportFailure.INVALID_CLASH_ENTRY
+                            }
                         )
                     )
                 }
@@ -1144,9 +1209,13 @@ object RawUpdater : GroupUpdater() {
                         }
                     }
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Logs.w("Clash subscription parse failed (${e.javaClass.simpleName})")
-                clashFailures.add(ImportFailure(1, "clash", null, e.readableMessage))
+                clashFailures.add(
+                    ImportFailure(1, "clash", null, ImportFailure.INVALID_CLASH_ENTRY)
+                )
             }
             clashEntryFailures = entryFailures
             if (proxies.isNotEmpty()) {
@@ -1166,6 +1235,8 @@ object RawUpdater : GroupUpdater() {
                 if (proxies.isNotEmpty()) {
                     return done(proxies)
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Logs.w("WireGuard subscription parse failed (${e.javaClass.simpleName})")
             }
@@ -1177,6 +1248,8 @@ object RawUpdater : GroupUpdater() {
             if (!jsonProxies.isNullOrEmpty()) {
                 return done(jsonProxies)
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (ignored: Exception) {
         }
 
@@ -1190,6 +1263,8 @@ object RawUpdater : GroupUpdater() {
                 return parsed
             }
             linkFailures = parsed.failures
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (ignored: Exception) {
         }
 
@@ -1202,6 +1277,8 @@ object RawUpdater : GroupUpdater() {
                 return parsed
             }
             if (parsed.failures.isNotEmpty()) linkFailures = parsed.failures
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: SubscriptionFoundException) {
             throw e
         } catch (ignored: Exception) {
