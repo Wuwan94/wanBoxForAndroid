@@ -64,20 +64,31 @@ class ScannerActivity : ThemedActivity(),
     val importCodeFile = registerForActivityResult(ActivityResultContracts.GetMultipleContents()) {
         runOnDefaultDispatcher {
             try {
-                it.forEachTry { uri ->
-                    val bitmap = io.nekohasekai.sagernet.utils.BoundedImageDecoder.decode(contentResolver, uri)
+                for ((index, uri) in it.withIndex()) {
+                    val source = "QR image ${index + 1}"
                     try {
-                        ensureActive()
-                        val result = CodeUtils.parseCodeResult(bitmap)
-                        importResult(result, true)
-                    } finally {
-                        bitmap.recycle()
+                        val bitmap = io.nekohasekai.sagernet.utils.BoundedImageDecoder.decode(contentResolver, uri)
+                        val result = try {
+                            ensureActive()
+                            CodeUtils.parseCodeResult(bitmap)
+                        } finally {
+                            bitmap.recycle()
+                        }
+                        if (result == null || result.text.isNullOrBlank()) {
+                            throw IllegalArgumentException("QR code not found")
+                        }
+                        importResult(result, true, source)
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        Logs.w(e)
+                        recordMultiImportFailure(source, e.readableMessage)
                     }
                 }
                 onMainDispatcher {
                     if (!ImportReportDialog.showIfFailed(
                             this@ScannerActivity,
-                            importedN.get(),
+                            multiImportSuccessCount,
                             multiImportFailures,
                         ) { finish() }
                     ) {
@@ -96,6 +107,23 @@ class ScannerActivity : ThemedActivity(),
     var finished = AtomicBoolean(false)
     var importedN = AtomicInteger(0)
     private val multiImportFailures = mutableListOf<ImportFailure>()
+    private var multiImportItemOffset = 0
+    private var multiImportImageCount = 0
+    private var multiImportSuccessCount = 0
+
+    private fun recordMultiImportFailure(source: String?, reason: String) {
+        val actualSource = source ?: "QR image ${++multiImportImageCount}"
+        multiImportFailures.add(
+            ImportFailure(
+                position = multiImportItemOffset + 1,
+                kind = "QR",
+                label = null,
+                reason = reason,
+                source = actualSource,
+            )
+        )
+        multiImportItemOffset++
+    }
 
     /**
      * 接收扫码结果回调
@@ -112,13 +140,25 @@ class ScannerActivity : ThemedActivity(),
         return true
     }
 
-    private suspend fun importResult(result: Result?, multi: Boolean) {
+    private suspend fun importResult(result: Result?, multi: Boolean, multiSource: String? = null) {
         var reportDialogShown = false
+        val source = if (multi) multiSource ?: "QR image ${++multiImportImageCount}" else null
         try {
             val text = result?.text ?: throw Exception("QR code not found")
-            val report = RawUpdater.parseRawReport(text)
-            if (multi) multiImportFailures.addAll(report.failures)
+            val report = RawUpdater.parseRawReport(text).withFallbackFailureIfEmpty(
+                "QR",
+                getString(R.string.import_report_qr_no_share_links),
+            )
             val rawResults = report.proxies
+            if (multi) {
+                multiImportSuccessCount += rawResults.size
+                multiImportFailures.addAll(
+                    report.failures.map { failure ->
+                        failure.copy(position = failure.position + multiImportItemOffset, source = source!!)
+                    }
+                )
+                multiImportItemOffset += report.itemCount
+            }
             val currentGroupId = DataStore.selectedGroupForImport()
             val targetGroup = SagerDatabase.groupDao.getById(currentGroupId)
             val currentGroup = DataStore.currentGroup()
@@ -138,7 +178,7 @@ class ScannerActivity : ThemedActivity(),
                 if (!multi && report.failures.isNotEmpty()) {
                     reportDialogShown = ImportReportDialog.showIfFailed(
                         this@ScannerActivity,
-                        results.size,
+                        rawResults.size,
                         report.failures,
                     ) {
                         if (!multi) finish()
@@ -156,10 +196,14 @@ class ScannerActivity : ThemedActivity(),
             }
         } catch (e: Throwable) {
             Logs.w(e)
-            onMainDispatcher {
-                var text = getString(R.string.action_import_err)
-                text += "\n" + e.readableMessage
-                Toast.makeText(app, text, Toast.LENGTH_SHORT).show()
+            if (multi) {
+                recordMultiImportFailure(source, e.readableMessage)
+            } else {
+                onMainDispatcher {
+                    var text = getString(R.string.action_import_err)
+                    text += "\n" + e.readableMessage
+                    Toast.makeText(app, text, Toast.LENGTH_SHORT).show()
+                }
             }
         }
         if (!multi && !reportDialogShown) onMainDispatcher { finish() }

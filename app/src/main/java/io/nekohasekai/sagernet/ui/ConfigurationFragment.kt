@@ -90,6 +90,7 @@ import io.nekohasekai.sagernet.fmt.AbstractBean
 import io.nekohasekai.sagernet.fmt.toUniversalLink
 import io.nekohasekai.sagernet.group.GroupUpdater
 import io.nekohasekai.sagernet.group.ImportFailure
+import io.nekohasekai.sagernet.group.ImportParseReport
 import io.nekohasekai.sagernet.group.RawUpdater
 import io.nekohasekai.sagernet.ktx.FixedLinearLayoutManager
 import io.nekohasekai.sagernet.ktx.FixedGridLayoutManager
@@ -1285,26 +1286,47 @@ class ConfigurationFragment @JvmOverloads constructor(
                                 entries.add(name to bytes)
                             }
                         }
+                        val entryReports = mutableListOf<Pair<ImportParseReport, String>>()
                         for ((entryIndex, entry) in entries.withIndex()) {
                             val (name, bytes) = entry
-                            RawUpdater.parseRawReport(bytes.toString(Charsets.UTF_8), name).let { report ->
-                                proxies.addAll(report.proxies)
-                                failures.addAll(
-                                    report.failures.map { failure ->
-                                        failure.copy(source = "${fileName} [${entryIndex + 1}] $name")
-                                    }
+                            val entryText = bytes.toString(Charsets.UTF_8)
+                            val report = RawUpdater.parseRawReport(entryText, name)
+                                .withFallbackFailureIfInputBlank(
+                                    entryText,
+                                    "file",
+                                    getString(R.string.import_report_file_no_supported_items),
                                 )
-                            }
+                            entryReports.add(report to "${fileName} [${entryIndex + 1}] $name")
+                        }
+                        if (entryReports.isNotEmpty()) {
+                            val merged = ImportParseReport.merge(entryReports)
+                            proxies.addAll(merged.proxies)
+                            failures.addAll(merged.failures)
+                        }
+                        if (entries.isEmpty()) {
+                            failures.add(
+                                ImportFailure(
+                                    position = 1,
+                                    kind = "file",
+                                    label = null,
+                                    reason = getString(R.string.import_report_file_no_supported_items),
+                                    source = fileName,
+                                )
+                            )
                         }
                     } else {
                         val fileText =
                             requireContext().contentResolver.openInputStream(file)!!.use {
                                 BoundedInput.text(it)
                             }
-                        RawUpdater.parseRawReport(fileText, fileName ?: "").let { report ->
-                            proxies.addAll(report.proxies)
-                            failures.addAll(report.failures.map { failure -> failure.copy(source = fileName) })
-                        }
+                        val report = RawUpdater.parseRawReport(fileText, fileName ?: "")
+                            .withFallbackFailureIfInputBlank(
+                                fileText,
+                                "file",
+                                getString(R.string.import_report_file_no_supported_items),
+                            )
+                        proxies.addAll(report.proxies)
+                        failures.addAll(report.failures.map { failure -> failure.copy(source = fileName) })
                     }
                     if (proxies.isEmpty()) onMainDispatcher {
                         val ctx = context
@@ -1323,7 +1345,11 @@ class ConfigurationFragment @JvmOverloads constructor(
             }
         }
 
-    suspend fun import(proxies: List<AbstractBean>, failures: List<ImportFailure> = emptyList()) {
+    suspend fun import(
+        proxies: List<AbstractBean>,
+        failures: List<ImportFailure> = emptyList(),
+        successfulItemCount: Int = proxies.size,
+    ) {
         val currentGroup = DataStore.currentGroup()
         val targetId = DataStore.selectedGroupForImport()
         val targetGroup = SagerDatabase.groupDao.getById(targetId)
@@ -1336,7 +1362,7 @@ class ConfigurationFragment @JvmOverloads constructor(
             DataStore.editingGroup = targetId
             val res = (context ?: SagerNet.application).resources
             val ctx = context
-            if (ctx == null || !ImportReportDialog.showIfFailed(ctx, finalProxies.size, failures)) {
+            if (ctx == null || !ImportReportDialog.showIfFailed(ctx, successfulItemCount, failures)) {
                 val msg = res.getQuantityString(R.plurals.added, finalProxies.size, finalProxies.size)
                 safeSnackbar(msg)
             }
@@ -1399,7 +1425,11 @@ class ConfigurationFragment @JvmOverloads constructor(
                                         .setMessage(previewList)
                                         .setPositiveButton(R.string.import_preview_confirm) { _, _ ->
                                             runOnDefaultDispatcher {
-                                                import(proxies, report.failures)
+                                                import(
+                                                    proxies,
+                                                    report.failures,
+                                                    successfulItemCount = rawProxies.size,
+                                                )
                                             }
                                         }
                                         .setNegativeButton(android.R.string.cancel, null)

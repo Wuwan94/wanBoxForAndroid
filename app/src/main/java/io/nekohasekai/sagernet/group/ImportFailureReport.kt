@@ -18,14 +18,26 @@ data class ImportFailure(
     companion object {
         /** Reason recorded for a `scheme://` item no parser handles. */
         const val UNSUPPORTED = "unsupported"
+        const val INVALID_CLASH_ENTRY = "invalid_clash_entry"
         const val MISSING_CLASH_TYPE = "missing_clash_type"
         const val UNSUPPORTED_CLASH_TYPE = "unsupported_clash_type"
+        const val MISSING_CLASH_SERVER = "missing_clash_server"
+        const val INVALID_CLASH_PORT = "invalid_clash_port"
         const val MAX_REASON = 120
         private const val MAX_LABEL = 40
 
-        private val linkPattern = Regex("^[A-Za-z][A-Za-z0-9+.-]*://\\S+")
+        private val linkPattern = Regex("^[A-Za-z][A-Za-z0-9+.-]*://(?:\\S+)?")
+        private val schemePattern = Regex("[A-Za-z][A-Za-z0-9+.-]*://", RegexOption.IGNORE_CASE)
 
         fun looksLikeLink(text: String): Boolean = linkPattern.containsMatchIn(text)
+
+        /** Avoid clipboard prompts for ordinary web pages while allowing unknown share-link schemes. */
+        fun hasShareLinkCandidate(text: String): Boolean = text.lineSequence().any { rawLine ->
+            schemePattern.findAll(rawLine).any { match ->
+                val scheme = match.value.substringBefore("://").lowercase()
+                scheme != "http" && scheme != "https"
+            }
+        }
 
         fun ofLink(position: Int, link: String, reason: String) =
             ImportFailure(position, schemeOf(link), labelOf(link), reason)
@@ -68,4 +80,38 @@ data class ImportFailure(
 class ImportParseReport(
     val proxies: List<AbstractBean>,
     val failures: List<ImportFailure>,
-)
+    val itemCount: Int = proxies.size + failures.size,
+) {
+    fun withFallbackFailureIfEmpty(kind: String, reason: String): ImportParseReport =
+        if (proxies.isEmpty() && failures.isEmpty() && itemCount == 0) {
+            ImportParseReport(proxies, listOf(ImportFailure(1, kind, null, reason)), 1)
+        } else {
+            this
+        }
+
+    fun withFallbackFailureIfInputBlank(
+        input: String,
+        kind: String,
+        reason: String,
+    ): ImportParseReport =
+        if (input.isBlank()) withFallbackFailureIfEmpty(kind, reason) else this
+
+    companion object {
+        /** Merge per-file reports while assigning a single 1-based position sequence. */
+        fun merge(reports: Iterable<Pair<ImportParseReport, String>>): ImportParseReport {
+            val proxies = mutableListOf<AbstractBean>()
+            val failures = mutableListOf<ImportFailure>()
+            var itemOffset = 0
+            for ((report, source) in reports) {
+                proxies.addAll(report.proxies)
+                failures.addAll(
+                    report.failures.map { failure ->
+                        failure.copy(position = failure.position + itemOffset, source = source)
+                    }
+                )
+                itemOffset += report.itemCount
+            }
+            return ImportParseReport(proxies, failures, itemOffset)
+        }
+    }
+}

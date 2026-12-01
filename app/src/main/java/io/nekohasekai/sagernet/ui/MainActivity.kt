@@ -244,20 +244,8 @@ class MainActivity : ThemedActivity(),
     private fun checkClipboardOnResume() {
         try {
             val text = SagerNet.getClipboardText().trim()
-            if (text.isBlank() || text == lastPromptedClipboard || text.length < 8) return
-            val looksLikeProxy = text.startsWith("vless://", ignoreCase = true) ||
-                    text.startsWith("vmess://", ignoreCase = true) ||
-                    text.startsWith("ss://", ignoreCase = true) ||
-                    text.startsWith("ssr://", ignoreCase = true) ||
-                    text.startsWith("trojan://", ignoreCase = true) ||
-                    text.startsWith("hysteria://", ignoreCase = true) ||
-                    text.startsWith("hysteria2://", ignoreCase = true) ||
-                    text.startsWith("hy2://", ignoreCase = true) ||
-                    text.startsWith("tuic://", ignoreCase = true) ||
-                    text.startsWith("sn://", ignoreCase = true) ||
-                    text.startsWith("clash://", ignoreCase = true)
-
-            if (!looksLikeProxy) return
+            if (text.isBlank() || text == lastPromptedClipboard) return
+            if (!io.nekohasekai.sagernet.group.ImportFailure.hasShareLinkCandidate(text)) return
             lastPromptedClipboard = text
 
             com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
@@ -279,7 +267,7 @@ class MainActivity : ThemedActivity(),
                                 }
                                 onMainDispatcher {
                                     displayFragmentWithId(R.id.nav_configuration)
-                                    if (!ImportReportDialog.showIfFailed(this@MainActivity, proxies.size, report.failures)) {
+                                    if (!ImportReportDialog.showIfFailed(this@MainActivity, rawProxies.size, report.failures)) {
                                         snackbar(resources.getQuantityString(R.plurals.added, proxies.size, proxies.size)).show()
                                     }
                                 }

@@ -2,6 +2,7 @@ package io.nekohasekai.sagernet.group
 
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -44,7 +45,8 @@ class ImportFailureReportTest {
         val failures = SubscriptionParseFailures()
         val report = kotlinx.coroutines.withContext(failures) {
             io.nekohasekai.sagernet.ktx.parseShareLinks(
-                listOf(goodVless, brokenVless, unsupported).joinToString("\n")
+                listOf(goodVless, brokenVless, unsupported).joinToString("\n"),
+                reportUnsupportedSchemes = true,
             )
         }
 
@@ -134,10 +136,347 @@ class ImportFailureReportTest {
     }
 
     @Test
+    fun clashMissingServerAndInvalidPortAreReportedWithoutChangingSubscriptionFailureCount() = runBlocking {
+        val yaml = """
+            proxies:
+              - name: ok-socks
+                type: socks5
+                server: 192.0.2.1
+                port: 1080
+              - name: missing-server
+                type: vless
+                port: 443
+                uuid: 00000000-0000-0000-0000-000000000001
+              - name: invalid-port
+                type: trojan
+                server: 192.0.2.3
+                port: nope
+                password: secret
+        """.trimIndent()
+        val failures = SubscriptionParseFailures()
+
+        val report = kotlinx.coroutines.withContext(failures) {
+            RawUpdater.parseRawReport(yaml)
+        }
+
+        assertEquals(listOf("ok-socks"), report.proxies.map { it.displayName() })
+        assertEquals(listOf(2, 3), report.failures.map { it.position })
+        assertEquals(listOf("missing-server", "invalid-port"), report.failures.map { it.label })
+        assertEquals(ImportFailure.MISSING_CLASH_SERVER, report.failures[0].reason)
+        assertEquals(ImportFailure.INVALID_CLASH_PORT, report.failures[1].reason)
+        assertEquals(0, failures.count)
+    }
+
+    @Test
+    fun scalarClashEntryIsReportedWithoutHidingValidNodes() = runBlocking {
+        val yaml = """
+            proxies:
+              - name: ok-socks
+                type: socks5
+                server: 192.0.2.1
+                port: 1080
+              - not-a-proxy
+        """.trimIndent()
+        val subscriptionFailures = SubscriptionParseFailures()
+
+        val report = kotlinx.coroutines.withContext(subscriptionFailures) {
+            RawUpdater.parseRawReport(yaml)
+        }
+
+        assertEquals(listOf("ok-socks"), report.proxies.map { it.displayName() })
+        assertEquals(2, report.itemCount)
+        assertEquals(1, report.failures.size)
+        assertEquals(2, report.failures.single().position)
+        assertEquals("clash", report.failures.single().kind)
+        assertNull(report.failures.single().label)
+        assertEquals(ImportFailure.INVALID_CLASH_ENTRY, report.failures.single().reason)
+        assertEquals(0, subscriptionFailures.count)
+    }
+
+    @Test
+    fun legacySubscriptionCountsUnsupportedAndMalformedClashEntries() = runBlocking {
+        val yaml = """
+            proxies:
+              - name: ok-socks
+                type: socks5
+                server: 192.0.2.1
+                port: 1080
+              - name: unsupported
+                type: unsupported-protocol
+                server: 192.0.2.2
+                port: 1080
+              - not-a-proxy
+        """.trimIndent()
+        val subscriptionFailures = SubscriptionParseFailures()
+
+        val parsed = kotlinx.coroutines.withContext(subscriptionFailures) {
+            RawUpdater.parseRaw(yaml)
+        }
+
+        assertEquals(listOf("ok-socks"), parsed.orEmpty().map { it.displayName() })
+        assertEquals(2, subscriptionFailures.count)
+    }
+
+    @Test
+    fun legacySubscriptionCommitsClashFailuresWhenNoNodesAreParsed() = runBlocking {
+        val yaml = """
+            proxies:
+              - name: unsupported
+                type: unsupported-protocol
+                server: 192.0.2.2
+                port: 1080
+        """.trimIndent()
+        val subscriptionFailures = SubscriptionParseFailures()
+
+        val parsed = kotlinx.coroutines.withContext(subscriptionFailures) {
+            RawUpdater.parseRaw(yaml)
+        }
+
+        assertNull(parsed)
+        assertEquals(1, subscriptionFailures.count)
+    }
+
+    @Test
+    fun legacySubscriptionParseKeepsAcceptingAClashNodeWithBlankServer() = runBlocking {
+        val yaml = """
+            proxies:
+              - name: blank-server
+                type: vless
+                server: ""
+                port: 443
+                uuid: 00000000-0000-0000-0000-000000000001
+        """.trimIndent()
+
+        val legacy = RawUpdater.parseRaw(yaml)
+        val manualReport = RawUpdater.parseRawReport(yaml)
+
+        assertEquals(1, legacy?.size)
+        assertTrue(manualReport.proxies.isEmpty())
+        assertEquals(ImportFailure.MISSING_CLASH_SERVER, manualReport.failures.single().reason)
+    }
+
+    @Test
+    fun malformedClashYamlProducesAVisibleFailure() = runBlocking {
+        val report = RawUpdater.parseRawReport("proxies: [")
+
+        assertTrue(report.proxies.isEmpty())
+        assertEquals(1, report.failures.size)
+        assertEquals("clash", report.failures.single().kind)
+        assertTrue(report.failures.single().reason.isNotBlank())
+    }
+
+    @Test
+    fun ordinaryTextMentioningProxiesIsNotReportedAsClashFailure() = runBlocking {
+        for (text in listOf(
+            "proxies:",
+            "说明文字 proxies: 这里不是配置",
+            "proxies: hello",
+            "proxies: {hello: world}",
+        )) {
+            val report = RawUpdater.parseRawReport(text)
+
+            assertTrue("Unexpected failures for: $text", report.failures.isEmpty())
+            assertEquals("Unexpected item count for: $text", 0, report.itemCount)
+        }
+    }
+
+    @Test
+    fun clashListWithOnlyScalarEntriesReportsEachInvalidItem() = runBlocking {
+        val report = RawUpdater.parseRawReport(
+            """
+                proxies:
+                  - not-a-proxy
+                  - still-not-a-proxy
+            """.trimIndent()
+        )
+
+        assertTrue(report.proxies.isEmpty())
+        assertEquals(2, report.itemCount)
+        assertEquals(listOf(1, 2), report.failures.map { it.position })
+        assertEquals(listOf("clash", "clash"), report.failures.map { it.kind })
+        assertEquals(
+            listOf(ImportFailure.INVALID_CLASH_ENTRY, ImportFailure.INVALID_CLASH_ENTRY),
+            report.failures.map { it.reason },
+        )
+    }
+
+    @Test
     fun compoundSchemeIsPreservedForUnsupportedLinks() = runBlocking {
         val report = RawUpdater.parseRawReport("naive+https://example.com:443#compound")
 
         assertEquals("naive+https", report.failures.single().kind)
+    }
+
+    @Test
+    fun emptyPayloadUnknownSchemeIsReportedAsUnsupported() = runBlocking {
+        val report = RawUpdater.parseRawReport("foo://")
+
+        assertTrue(report.proxies.isEmpty())
+        assertEquals(1, report.itemCount)
+        assertEquals(1, report.failures.single().position)
+        assertEquals("foo", report.failures.single().kind)
+        assertEquals(ImportFailure.UNSUPPORTED, report.failures.single().reason)
+    }
+
+    @Test
+    fun aShareLinkAfterPlainTextOnItsLineIsStillImported() = runBlocking {
+        val report = RawUpdater.parseRawReport(
+            "Friend sent this: $goodVless\nNote: $unsupported\nordinary text"
+        )
+
+        assertEquals(listOf("good-vless"), report.proxies.map { it.displayName() })
+        assertEquals(listOf("foo"), report.failures.map { it.kind })
+        assertEquals(listOf(2), report.failures.map { it.position })
+        assertEquals(2, report.itemCount)
+    }
+
+    @Test
+    fun repeatedSuccessfulLinksRemainSeparateSuccessfulInputItems() = runBlocking {
+        val report = RawUpdater.parseRawReport("$goodVless\n$goodVless\n$brokenVless")
+
+        assertEquals(2, report.proxies.size)
+        assertEquals(1, report.failures.size)
+        assertEquals(3, report.itemCount)
+    }
+
+    @Test
+    fun manualImportSplitsUnknownSchemesButSubscriptionParsingKeepsLegacyLineResult() = runBlocking {
+        val text = "$goodVless $unsupported"
+
+        val legacy = RawUpdater.parseRaw(text).orEmpty()
+        val report = RawUpdater.parseRawReport(text)
+
+        assertEquals(1, legacy.size)
+        assertTrue(legacy.single().displayName().contains("foo://"))
+        assertEquals(listOf("good-vless"), report.proxies.map { it.displayName() })
+        assertEquals(listOf(2), report.failures.map { it.position })
+        assertEquals(listOf("foo"), report.failures.map { it.kind })
+        assertEquals(2, report.itemCount)
+    }
+
+    @Test
+    fun sameLineHttpProxyAndUnknownSchemeKeepBothItems() = runBlocking {
+        val report = RawUpdater.parseRawReport("http://valid.example/ $unsupported")
+
+        assertEquals(1, report.proxies.size)
+        assertEquals("valid.example", report.proxies.single().serverAddress)
+        assertEquals(listOf("foo"), report.failures.map { it.kind })
+        assertEquals(listOf(2), report.failures.map { it.position })
+        assertEquals(2, report.itemCount)
+    }
+
+    @Test
+    fun sameLineHttpSubscriptionUrlAndUnknownSchemeAreBothReported() = runBlocking {
+        val report = RawUpdater.parseRawReport("http://valid.example/config foo://bad")
+
+        assertTrue(report.proxies.isEmpty())
+        assertEquals(listOf("http", "foo"), report.failures.map { it.kind })
+        assertEquals(listOf(1, 2), report.failures.map { it.position })
+        assertEquals(2, report.itemCount)
+    }
+
+    @Test
+    fun schemesInsideVlessQueryAndFragmentDoNotSplitTheLink() = runBlocking {
+        val base = goodVless.substringBefore('#')
+        val links = listOf(
+            "$base&tag=http://query.example/#query-name",
+            "$base#http://fragment.example/path",
+        )
+
+        for (link in links) {
+            val report = RawUpdater.parseRawReport(link)
+
+            assertEquals("Unexpected parse for: $link", 1, report.proxies.size)
+            assertTrue("Unexpected failures for: $link", report.failures.isEmpty())
+            assertEquals("Unexpected item count for: $link", 1, report.itemCount)
+        }
+    }
+
+    @Test
+    fun schemeLikeTextInsideTrojanUserInfoDoesNotCreateAnotherItem() = runBlocking {
+        val report = RawUpdater.parseRawReport("trojan://secret://value@example.org:443#trojan")
+
+        assertEquals(1, report.proxies.size + report.failures.size)
+        assertEquals(1, report.itemCount)
+    }
+
+    @Test
+    fun unknownShareLinksTriggerClipboardPromptButWebPagesAndPlainTextDoNot() {
+        assertTrue(ImportFailure.hasShareLinkCandidate("custom+secure://example.com:443#node"))
+        assertTrue(ImportFailure.hasShareLinkCandidate("vless://00000000-0000-0000-0000-000000000001@example.com:443"))
+        assertTrue(ImportFailure.hasShareLinkCandidate("foo://"))
+        assertTrue(ImportFailure.hasShareLinkCandidate("Note: custom+secure://example.com:443#node"))
+        assertFalse(ImportFailure.hasShareLinkCandidate("https://example.com/path"))
+        assertFalse(ImportFailure.hasShareLinkCandidate("just ordinary text"))
+    }
+
+    @Test
+    fun emptyQrParseCanBeReportedAsOneFailedImportItem() = runBlocking {
+        val parsed = RawUpdater.parseRawReport("ordinary text")
+        val report = parsed.withFallbackFailureIfEmpty("QR", "no share links")
+
+        assertTrue(parsed.failures.isEmpty())
+        assertEquals(1, report.failures.single().position)
+        assertEquals("QR", report.failures.single().kind)
+        assertEquals(1, report.itemCount)
+    }
+
+    @Test
+    fun fileFallbackCountsBlankInputButNotOrdinaryText() = runBlocking {
+        val ordinaryText = "ordinary text"
+        val ordinaryReport = RawUpdater.parseRawReport(ordinaryText)
+            .withFallbackFailureIfInputBlank(ordinaryText, "file", "no supported items")
+        val blankReport = RawUpdater.parseRawReport("  \n\t")
+            .withFallbackFailureIfInputBlank("  \n\t", "file", "no supported items")
+
+        assertTrue(ordinaryReport.failures.isEmpty())
+        assertEquals(0, ordinaryReport.itemCount)
+        assertEquals(1, blankReport.failures.single().position)
+        assertEquals("file", blankReport.failures.single().kind)
+        assertEquals(1, blankReport.itemCount)
+    }
+
+    @Test
+    fun nonLinkLinesDoNotAffectFailurePositionsAndSameLineLinksKeepDistinctPositions() = runBlocking {
+        val report = RawUpdater.parseRawReport(
+            "ordinary text\nfoo://one.example:1#first bar+tls://two.example:2#second\nmore text"
+        )
+
+        assertEquals(listOf(1, 2), report.failures.map { it.position })
+        assertEquals(listOf("foo", "bar+tls"), report.failures.map { it.kind })
+        // ScannerActivity advances the next image by this count, not by failures alone.
+        assertEquals(2, report.itemCount)
+    }
+
+    @Test
+    fun zipEntryReportsUseOneGlobalPositionSequence() = runBlocking {
+        val first = RawUpdater.parseRawReport("$goodVless\n$brokenVless")
+        val second = RawUpdater.parseRawReport("$goodTrojan\n$brokenVless")
+
+        val merged = ImportParseReport.merge(
+            listOf(
+                first to "nodes.zip [1] first.yaml",
+                second to "nodes.zip [2] second.yaml",
+            )
+        )
+
+        assertEquals(listOf("good-vless", "good-trojan"), merged.proxies.map { it.displayName() })
+        assertEquals(listOf(2, 4), merged.failures.map { it.position })
+        assertEquals(
+            listOf("nodes.zip [1] first.yaml", "nodes.zip [2] second.yaml"),
+            merged.failures.map { it.source },
+        )
+        assertEquals(4, merged.itemCount)
+    }
+
+    @Test
+    fun nonLinkTextDoesNotChangeLegacySingleSubscriptionShortcutBehavior() = runBlocking {
+        val report = io.nekohasekai.sagernet.ktx.parseShareLinks(
+            "clash://install-config?url=https://sub.example/config\nordinary text"
+        )
+
+        assertTrue(report.proxies.isEmpty())
+        assertTrue(report.failures.isEmpty())
     }
 
     @Test

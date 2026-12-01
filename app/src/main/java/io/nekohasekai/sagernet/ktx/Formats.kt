@@ -106,29 +106,54 @@ fun String.decodeBase64UrlSafe(): String {
 
 class SubscriptionFoundException(val link: String) : RuntimeException()
 
-suspend fun parseProxies(text: String): List<AbstractBean> = parseShareLinks(text).proxies
+suspend fun parseProxies(text: String): List<AbstractBean> =
+    parseShareLinks(text, reportUnsupportedSchemes = false).proxies
 
 /**
  * Share-link batch parse that keeps the per-link outcome: links that parse are
- * returned exactly as [parseProxies] always returned them, and every link that
- * could not be parsed (or whose scheme is unknown) is reported instead of being
- * dropped silently. Parsing rules themselves are unchanged.
+ * returned exactly as [parseProxies] always returned them, and manual imports can
+ * report every link that could not be parsed (or whose scheme is unknown). The
+ * legacy subscription path keeps its pre-report splitting and selection rules.
  */
-suspend fun parseShareLinks(text: String): io.nekohasekai.sagernet.group.ImportParseReport {
+suspend fun parseShareLinks(
+    text: String,
+    reportUnsupportedSchemes: Boolean = false,
+): io.nekohasekai.sagernet.group.ImportParseReport {
     val rawLines = text.split('\n').map { it.trim() }.filter { it.isNotBlank() }
-    val isSingleLink = rawLines.size == 1
-
-    val schemes = listOf("ss://", "ssr://", "vmess://", "vless://", "trojan://", "trojan-go://", "socks://", "socks5://", "hysteria://", "hysteria2://", "hy2://", "tuic://", "juicity://", "snell://", "anytls://", "awg://", "wireguard://", "sn://")
+    val schemePattern = Regex("[A-Za-z][A-Za-z0-9+.-]*://", RegexOption.IGNORE_CASE)
+    val legacySchemes = listOf(
+        "ss://", "ssr://", "vmess://", "vless://", "trojan://", "trojan-go://", "socks://",
+        "socks5://", "hysteria://", "hysteria2://", "hy2://", "tuic://", "juicity://", "snell://",
+        "anytls://", "awg://", "wireguard://", "sn://",
+    )
     fun splitLinks(line: String): List<String> {
         val indices = mutableListOf<Int>()
-        for (s in schemes) {
-            var idx = line.indexOf(s)
-            while (idx >= 0) {
-                indices.add(idx)
-                idx = line.indexOf(s, idx + s.length)
+        if (reportUnsupportedSchemes) {
+            indices.addAll(
+                schemePattern.findAll(line)
+                    .filter { match ->
+                        val start = match.range.first
+                        start == 0 || line[start - 1].isWhitespace()
+                    }
+                    .map { it.range.first }
+                    .toList()
+            )
+        } else {
+            for (scheme in legacySchemes) {
+                var index = line.indexOf(scheme)
+                while (index >= 0) {
+                    indices.add(index)
+                    index = line.indexOf(scheme, index + scheme.length)
+                }
             }
         }
-        if (indices.size <= 1) return listOf(line)
+        if (indices.size <= 1) {
+            val onlySchemeIndex = indices.singleOrNull()
+            if (reportUnsupportedSchemes && onlySchemeIndex != null && onlySchemeIndex > 0) {
+                return listOf(line.substring(onlySchemeIndex).trim())
+            }
+            return listOf(line)
+        }
         indices.sort()
         val result = mutableListOf<String>()
         for (i in indices.indices) {
@@ -141,7 +166,23 @@ suspend fun parseShareLinks(text: String): io.nekohasekai.sagernet.group.ImportP
     }
 
     val links = rawLines.flatMap { splitLinks(it) }
-    val linksByLine = rawLines
+        .let { parsedLinks ->
+            if (reportUnsupportedSchemes) {
+                parsedLinks.filter { io.nekohasekai.sagernet.group.ImportFailure.looksLikeLink(it) }
+            } else {
+                parsedLinks
+            }
+        }
+    val linksByLine = if (reportUnsupportedSchemes) {
+        rawLines.flatMap { line ->
+            splitLinks(line).takeIf { it.size == 1 } ?: emptyList()
+        }.filter { io.nekohasekai.sagernet.group.ImportFailure.looksLikeLink(it) }
+    } else {
+        rawLines
+    }
+    // Manual batches should use the subscription shortcut only for one candidate;
+    // keep the legacy line-based condition unchanged for subscription callers.
+    val isSingleLink = if (reportUnsupportedSchemes) links.size == 1 else rawLines.size == 1
 
     val entities = ArrayList<AbstractBean>()
     val entitiesByLine = ArrayList<AbstractBean>()
@@ -263,7 +304,9 @@ suspend fun parseShareLinks(text: String): io.nekohasekai.sagernet.group.ImportP
             runCatching {
                 io.nekohasekai.sagernet.fmt.wireguard.parseWireGuardLink(this)?.let { entities.add(it) }
             }.onFailure(::fail)
-        } else if (io.nekohasekai.sagernet.group.ImportFailure.looksLikeLink(this)) {
+        } else if (reportUnsupportedSchemes &&
+            io.nekohasekai.sagernet.group.ImportFailure.looksLikeLink(this)
+        ) {
             failed.add(io.nekohasekai.sagernet.group.ImportFailure.unsupported(position, this))
         }
     }
@@ -286,9 +329,25 @@ suspend fun parseShareLinks(text: String): io.nekohasekai.sagernet.group.ImportP
             }
         }
     }
-    val byLine = entitiesByLine.size >= entities.size
+    val containsMultipleLinksOnLine = reportUnsupportedSchemes &&
+        rawLines.any { splitLinks(it).size > 1 }
+    val byLine = if (!reportUnsupportedSchemes) {
+        // Keep parseProxies / subscription node results identical to the pre-report parser.
+        entitiesByLine.size >= entities.size
+    } else if (containsMultipleLinksOnLine) {
+        // A combined line must be evaluated item-by-item so unknown schemes are not hidden.
+        false
+    } else {
+        when {
+            entitiesByLine.size > entities.size -> true
+            entitiesByLine.size < entities.size -> false
+            failuresByLine.size > failures.size -> false
+            else -> true
+        }
+    }
     val chosen = if (byLine) entitiesByLine else entities
     val chosenFailures = if (byLine) failuresByLine else failures
+    val chosenItemCount = if (byLine) linksByLine.size else links.size
     if (chosen.isNotEmpty()) {
         // Preserve the subscription update summary without exposing raw links in logs.
         val parseFailureCount = chosenFailures.count {
@@ -297,7 +356,7 @@ suspend fun parseShareLinks(text: String): io.nekohasekai.sagernet.group.ImportP
         kotlinx.coroutines.currentCoroutineContext()[io.nekohasekai.sagernet.group.SubscriptionParseFailures]
             ?.commit(parseFailureCount)
     }
-    return io.nekohasekai.sagernet.group.ImportParseReport(chosen, chosenFailures)
+    return io.nekohasekai.sagernet.group.ImportParseReport(chosen, chosenFailures, chosenItemCount)
 }
 
 fun <T : Serializable> T.applyDefaultValues(): T {

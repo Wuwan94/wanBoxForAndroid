@@ -16,8 +16,11 @@ object ImportReportDialog {
         val localized = failures.map {
             val reason = when (it.reason) {
                 ImportFailure.UNSUPPORTED -> unsupported
+                ImportFailure.INVALID_CLASH_ENTRY -> context.getString(R.string.import_report_clash_entry_invalid)
                 ImportFailure.MISSING_CLASH_TYPE -> context.getString(R.string.import_report_clash_type_missing)
                 ImportFailure.UNSUPPORTED_CLASH_TYPE -> context.getString(R.string.import_report_clash_type_unsupported)
+                ImportFailure.MISSING_CLASH_SERVER -> context.getString(R.string.import_report_clash_server_missing)
+                ImportFailure.INVALID_CLASH_PORT -> context.getString(R.string.import_report_clash_port_invalid)
                 else -> it.reason
             }
             it.copy(reason = reason)

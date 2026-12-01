@@ -471,38 +471,82 @@ object RawUpdater : GroupUpdater() {
     @Suppress("UNCHECKED_CAST")
 
     suspend fun parseRaw(text: String, fileName: String = ""): List<AbstractBean>? =
-        parseRawReport(text, fileName).proxies.takeIf { it.isNotEmpty() }
+        parseRawReport(text, fileName, preserveSubscriptionBehavior = true)
+            .proxies.takeIf { it.isNotEmpty() }
 
     /**
      * @author 雾晚: same parse as [parseRaw], but also returns each item of a batch
      * (share links, Clash `proxies`) that could not become a node, so manual imports
      * can show a per-item result. Subscription updates keep using [parseRaw].
      */
-    suspend fun parseRawReport(text: String, fileName: String = ""): ImportParseReport {
+    suspend fun parseRawReport(
+        text: String,
+        fileName: String = "",
+        preserveSubscriptionBehavior: Boolean = false,
+    ): ImportParseReport {
 
         val proxies = mutableListOf<AbstractBean>()
         val clashFailures = mutableListOf<ImportFailure>()
         var linkFailures: List<ImportFailure> = emptyList()
+        var clashEntryFailures = 0
         fun done(found: List<AbstractBean>, failures: List<ImportFailure> = emptyList()) =
             ImportParseReport(found, failures)
 
-        if (text.contains("proxies:")) {
+        fun loadClashYaml() = Yaml().apply {
+            addTypeDescription(TypeDescription(String::class.java, "str"))
+        }.loadAs(text, Map::class.java)
+
+        val parsedClashYaml = if (text.contains("proxies:")) {
+            runCatching { loadClashYaml() }.getOrNull()
+        } else {
+            null
+        }
+        val hasClashProxyEntries =
+            (parsedClashYaml?.get("proxies") as? List<*>)?.isNotEmpty() == true
+        val textLines = text.lines()
+        val clashProxiesKey = Regex("^\\s*proxies\\s*:\\s*(.*)$")
+        val hasMalformedClashProxyList = parsedClashYaml == null && textLines.withIndex().any { (index, line) ->
+            val match = clashProxiesKey.matchEntire(line) ?: return@any false
+            val inlineValue = match.groupValues[1].substringBefore('#').trim()
+            when {
+                inlineValue.startsWith("[") -> true
+                inlineValue.isNotEmpty() -> false
+                else -> textLines.drop(index + 1)
+                    .firstOrNull { it.isNotBlank() && !it.trimStart().startsWith("#") }
+                    ?.let { it.trimStart().startsWith("-") } == true
+            }
+        }
+
+        if (hasClashProxyEntries || hasMalformedClashProxyList) {
 
             // clash & meta
+            var entryFailures = 0
 
             try {
 
-                val yaml = Yaml().apply {
-                    addTypeDescription(TypeDescription(String::class.java, "str"))
-                }.loadAs(text, Map::class.java)
+                val yaml = parsedClashYaml ?: loadClashYaml()
 
                 val globalClientFingerprint = yaml["global-client-fingerprint"]?.toString() ?: ""
-                var entryFailures = 0
-
-                for ((clashIndex, proxy) in (yaml["proxies"] as? (List<Map<String, Any?>>) ?: error(
+                val clashEntries = yaml["proxies"] as? List<*> ?: error(
                     app.getString(R.string.no_proxies_found_in_file)
-                )).withIndex()) {
-                    val proxyType = (proxy["type"] as? String)?.trim()?.lowercase()
+                )
+
+                for ((clashIndex, rawProxy) in clashEntries.withIndex()) {
+                    if (rawProxy !is Map<*, *>) {
+                        if (preserveSubscriptionBehavior) entryFailures++
+                        clashFailures.add(
+                            ImportFailure(
+                                clashIndex + 1,
+                                "clash",
+                                null,
+                                ImportFailure.INVALID_CLASH_ENTRY
+                            )
+                        )
+                        continue
+                    }
+                    val proxy = rawProxy
+                    // Keep protocol matching identical to the legacy subscription parser.
+                    val proxyType = (proxy["type"] as? String)?.lowercase()
                     val proxyName = proxy["name"]?.toString()?.takeIf { it.isNotBlank() }
                     if (proxyType.isNullOrBlank()) {
                         clashFailures.add(
@@ -615,8 +659,25 @@ object RawUpdater : GroupUpdater() {
                                 else -> error("impossible")
                             }
 
-                            bean.serverAddress = proxy["server"]?.toString() ?: continue
-                            bean.serverPort = proxy["port"]?.toString()?.toIntOrNull() ?: continue
+                            val server = proxy["server"]?.toString()
+                            val port = proxy["port"]?.toString()?.toIntOrNull()
+                            if (server == null || port == null ||
+                                (!preserveSubscriptionBehavior && server.isBlank())
+                            ) {
+                                if (!preserveSubscriptionBehavior) {
+                                    val reason = if (server.isNullOrBlank()) {
+                                        ImportFailure.MISSING_CLASH_SERVER
+                                    } else {
+                                        ImportFailure.INVALID_CLASH_PORT
+                                    }
+                                    clashFailures.add(
+                                        ImportFailure(clashIndex + 1, proxyType, proxyName, reason)
+                                    )
+                                }
+                                continue
+                            }
+                            bean.serverAddress = server
+                            bean.serverPort = port
 
                             for (opt in proxy) {
                                 when (opt.key) {
@@ -1042,7 +1103,7 @@ object RawUpdater : GroupUpdater() {
                             proxies.add(bean)
                         }
                         else -> {
-                            // Keep legacy subscription counts unchanged; manual import still reports this item.
+                            if (preserveSubscriptionBehavior) entryFailures++
                             clashFailures.add(
                                 ImportFailure(
                                     clashIndex + 1,
@@ -1083,12 +1144,14 @@ object RawUpdater : GroupUpdater() {
                         }
                     }
                 }
-                if (proxies.isNotEmpty()) {
-                    kotlinx.coroutines.currentCoroutineContext()[SubscriptionParseFailures]?.commit(entryFailures)
-                    return done(proxies, clashFailures)
-                }
             } catch (e: Exception) {
                 Logs.w("Clash subscription parse failed (${e.javaClass.simpleName})")
+                clashFailures.add(ImportFailure(1, "clash", null, e.readableMessage))
+            }
+            clashEntryFailures = entryFailures
+            if (proxies.isNotEmpty()) {
+                kotlinx.coroutines.currentCoroutineContext()[SubscriptionParseFailures]?.commit(entryFailures)
+                return done(proxies, clashFailures)
             }
         } else if (text.contains("[Interface]")) {
             // wireguard / amneziawg
@@ -1119,7 +1182,10 @@ object RawUpdater : GroupUpdater() {
 
         try {
             val base64Decoded = text.decodeBase64UrlSafe()
-            val parsed = parseShareLinks(base64Decoded)
+            val parsed = parseShareLinks(
+                base64Decoded,
+                reportUnsupportedSchemes = !preserveSubscriptionBehavior,
+            )
             if (parsed.proxies.isNotEmpty()) {
                 return parsed
             }
@@ -1128,7 +1194,10 @@ object RawUpdater : GroupUpdater() {
         }
 
         try {
-            val parsed = parseShareLinks(text)
+            val parsed = parseShareLinks(
+                text,
+                reportUnsupportedSchemes = !preserveSubscriptionBehavior,
+            )
             if (parsed.proxies.isNotEmpty()) {
                 return parsed
             }
@@ -1139,6 +1208,9 @@ object RawUpdater : GroupUpdater() {
         }
 
         // Nothing parsed: keep the most specific reasons for the caller to show.
+        if (preserveSubscriptionBehavior) {
+            kotlinx.coroutines.currentCoroutineContext()[SubscriptionParseFailures]?.commit(clashEntryFailures)
+        }
         return done(emptyList(), clashFailures.ifEmpty { linkFailures })
     }
 
