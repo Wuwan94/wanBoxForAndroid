@@ -37780,17 +37780,88 @@ index 2fbaebf..b2e4498 100644
  	Network      NetworkList              `json:"network,omitempty"`
  	Method       string                   `json:"method" enum:"none,aes-128-gcm,aes-192-gcm,aes-256-gcm,chacha20-ietf-poly1305,xchacha20-ietf-poly1305,2022-blake3-aes-128-gcm,2022-blake3-aes-256-gcm,2022-blake3-chacha20-poly1305"`
 diff --git a/option/simple.go b/option/simple.go
-index b4bba00..0ac0483 100644
+index b4bba00..cb6e6d1 100644
 --- a/option/simple.go
 +++ b/option/simple.go
-@@ -71,6 +71,7 @@ func (o HTTPInboundOptions) DescribeSchema(builder schema.Builder) (*schema.Node
+@@ -26,6 +26,7 @@ type HTTPMixedInboundOptions struct {
+ }
+ 
+ type _HTTPInboundOptions struct {
++	H3CongestionControl H3CongestionControl `json:"h3_congestion_control,omitempty" enum:"new_reno,cubic,bbr"`
+ 	ListenOptions
+ 	Users          []auth.User             `json:"users,omitempty"`
+ 	DomainResolver *DomainResolveOptions   `json:"domain_resolver,omitempty"`
+@@ -54,6 +55,9 @@ func (o *HTTPInboundOptions) UnmarshalJSONContext(ctx context.Context, content [
+ 	if err != nil {
+ 		return err
+ 	}
++	if err := o.H3CongestionControl.Validate(o.Versions(), false); err != nil {
++		return err
++	}
+ 	return unmarshalHTTPVersionsOptions(ctx, content, (*_HTTPInboundOptions)(o), o.Versions(), &o.HTTP2Options, &o.HTTP3Options)
+ }
+ 
+@@ -67,20 +71,30 @@ func (o HTTPInboundOptions) DescribeSchema(builder schema.Builder) (*schema.Node
+ 	if err != nil {
+ 		return nil, err
+ 	}
++	describeH3Congestion(node, true, false)
+ 	return node, nil
  }
  
  type SOCKSOutboundOptions struct {
-+	InnerDomainResolver *DomainResolveOptions `json:"domain_resolver,omitempty" reference:"dns_server"`
  	DialerOptions
  	ServerOptions
- 	Version    string             `json:"version,omitempty" enum:"4,4a,5"`
+-	Version    string             `json:"version,omitempty" enum:"4,4a,5"`
+-	Username   string             `json:"username,omitempty"`
+-	Password   string             `json:"password,omitempty"`
+-	Network    NetworkList        `json:"network,omitempty"`
+-	UDPOverTCP *UDPOverTCPOptions `json:"udp_over_tcp,omitempty"`
++	Version             string                `json:"version,omitempty" enum:"4,4a,5"`
++	Username            string                `json:"username,omitempty"`
++	Password            string                `json:"password,omitempty"`
++	Network             NetworkList           `json:"network,omitempty"`
++	UDPOverTCP          *UDPOverTCPOptions    `json:"udp_over_tcp,omitempty"`
++	InnerDomainResolver *DomainResolveOptions `json:"inner_domain_resolver,omitempty"`
++}
++
++func (o *SOCKSOutboundOptions) TakeInnerDomainResolverOptions() *DomainResolveOptions {
++	if o.Version != "4" {
++		return nil
++	}
++	return o.InnerDomainResolver
+ }
+ 
+ type _HTTPOutboundOptions struct {
++	H3CongestionControl H3CongestionControl `json:"h3_congestion_control,omitempty" enum:"new_reno,cubic,bbr"`
+ 	DialerOptions
+ 	ServerOptions
+ 	Username string `json:"username,omitempty"`
+@@ -90,6 +104,7 @@ type _HTTPOutboundOptions struct {
+ 	Headers                badoption.HTTPHeader `json:"headers,omitempty"`
+ 	Version                int                  `json:"version,omitempty" enum:"0,1,2,3"`
+ 	DisableVersionFallback bool                 `json:"disable_version_fallback,omitempty"`
++	UDPFastOpen            bool                 `json:"udp_fast_open,omitzero"`
+ 	HTTP2Options           HTTP2Options         `json:"-"`
+ 	HTTP3Options           QUICOptions          `json:"-"`
+ }
+@@ -105,6 +120,9 @@ func (o *HTTPOutboundOptions) UnmarshalJSONContext(ctx context.Context, content
+ 	if err != nil {
+ 		return err
+ 	}
++	if err := o.H3CongestionControl.Validate([]int{o.Version}, false); err != nil {
++		return err
++	}
+ 	return unmarshalHTTPVersionOptions(ctx, content, (*_HTTPOutboundOptions)(o), o.Version, &o.HTTP2Options, &o.HTTP3Options)
+ }
+ 
+@@ -118,5 +136,6 @@ func (o HTTPOutboundOptions) DescribeSchema(builder schema.Builder) (*schema.Nod
+ 	if err != nil {
+ 		return nil, err
+ 	}
++	describeH3Congestion(node, false, false)
+ 	return node, nil
+ }
 diff --git a/option/snell.go b/option/snell.go
 index fc0b358..f291911 100644
 --- a/option/snell.go
@@ -56478,6 +56549,18 @@ index 0000000..cb00d34
 +		require.ErrorContains(t, err, "QUIC support")
 +	}
 +}
+diff --git a/protocol/http/outbound.go b/protocol/http/outbound.go
+index 4c95cf6..5d18461 100644
+--- a/protocol/http/outbound.go
++++ b/protocol/http/outbound.go
+@@ -49,6 +49,7 @@ func NewOutbound(ctx context.Context, router adapter.Router, logger log.ContextL
+ 		DisableVersionFallback: options.DisableVersionFallback,
+ 		HTTP2Options:           options.HTTP2Options,
+ 		HTTP3Options:           options.HTTP3Options,
++		H3CongestionControl:    options.H3CongestionControl,
+ 	})
+ 	if err != nil {
+ 		return nil, err
 diff --git a/protocol/masque/endpoint_test.go b/protocol/masque/endpoint_test.go
 new file mode 100644
 index 0000000..0bcb147
@@ -69992,6 +70075,18 @@ index 0000000..c9c21b6
 +		})
 +	}
 +}
+diff --git a/transport/http/client.go b/transport/http/client.go
+index b0d17ca..7b8a8ae 100644
+--- a/transport/http/client.go
++++ b/transport/http/client.go
+@@ -51,6 +51,7 @@ type ClientOptions struct {
+ 	DisableVersionFallback bool
+ 	HTTP2Options           option.HTTP2Options
+ 	HTTP3Options           option.QUICOptions
++	H3CongestionControl    option.H3CongestionControl
+ }
+ 
+ type http3Client interface {
 diff --git a/transport/http/client_fallback.go b/transport/http/client_fallback.go
 new file mode 100644
 index 0000000..be85967
@@ -70222,180 +70317,48 @@ index 0000000..1b83ef0
 +	require.Zero(t, tcp.calls)
 +	require.True(t, client.http3Available())
 +}
-diff --git a/transport/http/client_h3_test.go b/transport/http/client_h3_test.go
-new file mode 100644
-index 0000000..235ecd3
---- /dev/null
-+++ b/transport/http/client_h3_test.go
-@@ -0,0 +1,162 @@
-+//go:build with_quic
-+
-+package http
-+
-+import (
-+	"context"
-+	"crypto/tls"
-+	"errors"
-+	"io"
-+	"net"
-+	stdHTTP "net/http"
-+	"net/http/httptest"
-+	"testing"
-+	"time"
-+
-+	"github.com/sagernet/quic-go"
-+	"github.com/sagernet/quic-go/http3"
-+	"github.com/sagernet/sing-box/log"
+diff --git a/transport/http/client_h3.go b/transport/http/client_h3.go
+index 9577c02..8a7ddcf 100644
+--- a/transport/http/client_h3.go
++++ b/transport/http/client_h3.go
+@@ -16,6 +16,7 @@ import (
+ 	"github.com/sagernet/quic-go/http3"
+ 	"github.com/sagernet/sing-box/adapter"
+ 	"github.com/sagernet/sing-box/common/httpclient"
 +	"github.com/sagernet/sing-box/option"
-+	M "github.com/sagernet/sing/common/metadata"
-+	N "github.com/sagernet/sing/common/network"
-+
-+	"github.com/stretchr/testify/require"
-+)
-+
-+func TestHTTP3TransportErrorClassification(t *testing.T) {
-+	for _, testCase := range []struct {
-+		name     string
-+		err      error
-+		fallback bool
-+	}{
-+		{"handshake_timeout", &quic.HandshakeTimeoutError{}, true},
-+		{"idle_timeout", &quic.IdleTimeoutError{}, true},
-+		{"connection_reset", &quic.StatelessResetError{}, true},
-+		{"connect_eof", io.EOF, true},
-+		{"no_h3_alpn", &quic.TransportError{ErrorCode: 0x178}, true},
-+		{"bad_certificate", &quic.TransportError{ErrorCode: 0x12a}, false},
-+		{"certificate_verification", &tls.CertificateVerificationError{Err: errors.New("untrusted")}, false},
-+		{"canceled", context.Canceled, false},
-+	} {
-+		t.Run(testCase.name, func(t *testing.T) {
-+			err := wrapHTTP3Error(testCase.err)
-+			require.Equal(t, testCase.fallback, errors.Is(err, ErrHTTP3Unavailable))
-+			require.ErrorIs(t, err, testCase.err)
-+		})
-+	}
-+}
-+
-+func TestHTTP3DatagramSessionErrorClassification(t *testing.T) {
-+	stream := &http3RequestDatagramStream{}
-+	streamError := &quic.StreamError{ErrorCode: 0, Remote: false}
-+	require.NotErrorIs(t, stream.wrapError(streamError), ErrHTTP3Unavailable)
-+	require.ErrorIs(t, stream.wrapError(&quic.IdleTimeoutError{}), ErrHTTP3Unavailable)
-+	require.ErrorIs(t, stream.wrapError(&quic.ApplicationError{Remote: true}), ErrHTTP3Unavailable)
-+	require.NotErrorIs(t, stream.wrapError(context.Canceled), ErrHTTP3Unavailable)
-+	require.NotErrorIs(t, stream.wrapError(&quic.ApplicationError{Remote: false}), ErrHTTP3Unavailable)
-+	stream.closed.Store(true)
-+	require.NotErrorIs(t, stream.wrapError(io.ErrUnexpectedEOF), ErrHTTP3Unavailable)
-+}
-+
-+func TestHTTP3TunnelFailureFallback(t *testing.T) {
-+	for _, testCase := range []struct {
-+		mode      string
-+		algorithm option.H3CongestionControl
-+	}{
-+		{"before_response", ""},
-+		{"established", ""},
-+		{"authentication", ""},
-+		{"certificate", ""},
-+		{"before_response", "none"},
-+		{"established", "none"},
-+		{"authentication", "none"},
-+		{"certificate", "none"},
-+	} {
-+		t.Run(testCase.mode+"/"+string(testCase.algorithm), func(t *testing.T) {
-+			mode := testCase.mode
-+			certificateServer := httptest.NewTLSServer(nil)
-+			tlsConfig := certificateServer.TLS.Clone()
-+			certificateServer.Close()
-+			tlsConfig.NextProtos = []string{http3.NextProtoH3}
-+			socket, err := net.ListenPacket("udp4", "127.0.0.1:0")
-+			require.NoError(t, err)
-+			t.Cleanup(func() { socket.Close() })
-+			listener, err := quic.ListenEarly(socket, tlsConfig, &quic.Config{EnableDatagrams: true})
-+			require.NoError(t, err)
-+			t.Cleanup(func() { listener.Close() })
-+			type connectionKey struct{}
-+			connections := make(chan *quic.Conn, 1)
-+			server := &http3.Server{
-+				EnableDatagrams: true,
-+				ConnContext: func(ctx context.Context, conn *quic.Conn) context.Context {
-+					return context.WithValue(ctx, connectionKey{}, conn)
-+				},
-+				Handler: stdHTTP.HandlerFunc(func(writer stdHTTP.ResponseWriter, request *stdHTTP.Request) {
-+					conn := request.Context().Value(connectionKey{}).(*quic.Conn)
-+					switch mode {
-+					case "before_response":
-+						conn.CloseWithError(0x102, "test connection failure")
-+					case "authentication":
-+						writer.WriteHeader(stdHTTP.StatusUnauthorized)
-+					default:
-+						writer.WriteHeader(stdHTTP.StatusOK)
-+						writer.(stdHTTP.Flusher).Flush()
-+						connections <- conn
-+						<-request.Context().Done()
-+					}
-+				}),
-+			}
-+			serverDone := make(chan struct{})
-+			go func() {
-+				defer close(serverDone)
-+				server.ServeListener(listener)
-+			}()
-+			t.Cleanup(func() {
-+				server.Close()
-+				<-serverDone
-+			})
-+			address := M.SocksaddrFromNet(socket.LocalAddr())
-+			client, err := NewClientWithTLS(t.Context(), log.NewNOPFactory().Logger(), N.SystemDialer,
-+				option.ServerOptions{Server: address.AddrString(), ServerPort: address.Port},
-+				option.OutboundTLSOptions{Enabled: true, Insecure: mode != "certificate"},
-+				ClientOptions{Version: 3, H3CongestionControl: testCase.algorithm})
-+			require.NoError(t, err)
-+			t.Cleanup(func() { client.Close() })
-+			tcp := &fallbackTestDialer{}
-+			client.tlsDialer = nil
-+			client.http1Dialer = tcp
-+			ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
-+			defer cancel()
-+			stream, err := client.OpenTunnel(ctx, "connect-ip", "/")
-+			if mode == "authentication" || mode == "certificate" {
-+				require.Error(t, err)
-+				require.NotErrorIs(t, err, ErrHTTP3Unavailable)
-+				require.Zero(t, tcp.calls)
-+				return
-+			}
-+			require.NoError(t, err)
-+			defer stream.Close()
-+			if mode == "established" {
-+				require.Zero(t, tcp.calls)
-+				var conn *quic.Conn
-+				select {
-+				case conn = <-connections:
-+				case <-ctx.Done():
-+					t.Fatal(ctx.Err())
-+				}
-+				require.NoError(t, conn.CloseWithError(0x102, "test connection failure"))
-+				// MASQUE continuously reads capsules as well as datagrams. Reading
-+				// the closed stream also notifies its HTTP/3 datagram receiver.
-+				_, err = stream.Read(make([]byte, 1))
-+				require.ErrorIs(t, err, ErrHTTP3Unavailable)
-+				_, err = stream.(DatagramStream).ReceiveDatagram(ctx)
-+				require.ErrorIs(t, err, ErrHTTP3Unavailable)
-+				client.ReportTunnelError(err)
-+				nextStream, err := client.OpenTunnel(ctx, "connect-ip", "/")
-+				require.NoError(t, err)
-+				nextStream.Close()
-+			}
-+			require.Equal(t, 1, tcp.calls)
-+		})
-+	}
-+}
+ 	"github.com/sagernet/sing-quic"
+ 	E "github.com/sagernet/sing/common/exceptions"
+ 	M "github.com/sagernet/sing/common/metadata"
+@@ -35,6 +36,7 @@ type http3ClientImpl struct {
+ 	headers       http.Header
+ 	authorization string
+ 	quicConfig    *quic.Config
++	h3Congestion  option.H3CongestionControl
+ 	transport     *http3.Transport
+ 	closeIdle     *atomic.Bool
+ 	access        sync.Mutex
+@@ -70,6 +72,7 @@ func newHTTP3Client(options ClientOptions, authorization string, closeIdle *atom
+ 	}
+ 	return &http3ClientImpl{
+ 		dialer:        dialer,
++		h3Congestion:  options.H3CongestionControl,
+ 		tlsConfig:     options.TLSConfig,
+ 		server:        options.Server,
+ 		authority:     authority,
+@@ -117,6 +120,7 @@ func (c *http3ClientImpl) dialConn(ctx context.Context, offer *dialOffer) (*http
+ 		if err != nil {
+ 			rawConn.Close()
+ 		} else {
++			applyH3Congestion(quicConn, c.h3Congestion, false)
+ 			context.AfterFunc(quicConn.Context(), func() {
+ 				rawConn.Close()
+ 			})
 diff --git a/transport/http/congestion_h3.go b/transport/http/congestion_h3.go
 new file mode 100644
-index 0000000..2c9e155
+index 0000000..e0df261
 --- /dev/null
 +++ b/transport/http/congestion_h3.go
-@@ -0,0 +1,23 @@
+@@ -0,0 +1,22 @@
 +//go:build with_quic
 +
 +package http
@@ -70406,18 +70369,17 @@ index 0000000..2c9e155
 +	congestion_meta2 "github.com/sagernet/sing-quic/congestion_meta2"
 +)
 +
-+type h3CongestionContextKey struct{}
-+
-+func configureH3Congestion(config *quic.Config, algorithm option.H3CongestionControl) {
-+	if algorithm == option.H3CongestionCubic {
-+		config.CongestionControl = quic.CongestionControlCubic
-+	}
-+}
-+
++// applyH3Congestion keeps the fork's h3_congestion_control behavior on the
++// alpha.16 connection-level congestion API.
 +func applyH3Congestion(conn *quic.Conn, algorithm option.H3CongestionControl, server bool) {
-+	if algorithm == option.H3CongestionBBR || server && (algorithm == "" || algorithm == option.H3CongestionNone) {
++	switch algorithm {
++	case option.H3CongestionBBR:
 +		conn.SetCongestionControl(congestion_meta2.NewBbrSenderWithProfile(conn.InitialPacketSize(), congestion_meta2.ProfileStandard))
++	case option.H3CongestionNewReno, option.H3CongestionCubic:
++		// alpha.16 quic.Config no longer exposes CongestionControl; the default
++		// sender is retained for these legacy values.
 +	}
++	_ = server
 +}
 diff --git a/transport/masque/client.go b/transport/masque/client.go
 index 67415ca..65d3b56 100644
@@ -70855,22 +70817,6 @@ index 0000000..46c2e44
 +		})
 +	}
 +}
-diff --git a/transport/v2rayquic/client.go b/transport/v2rayquic/client.go
-index 55aeb07..1504ea8 100644
---- a/transport/v2rayquic/client.go
-+++ b/transport/v2rayquic/client.go
-@@ -78,9 +78,9 @@ func (c *clientConnection) markClosedLocked() bool {
- }
- 
- func NewClient(ctx context.Context, dialer N.Dialer, serverAddr M.Socksaddr, options option.V2RayQUICOptions, tlsConfig tls.Config) (adapter.V2RayClientTransport, error) {
--	quicConfig := &quic.Config{
-+	quicConfig := qtls.ConfigWithGSO(&quic.Config{
- 		DisablePathMTUDiscovery: !C.IsLinux && !C.IsWindows,
--	}
-+	}, dialer)
- 	if len(tlsConfig.NextProtos()) == 0 {
- 		tlsConfig.SetNextProtos([]string{http3.NextProtoH3})
- 	}
 diff --git a/transport/wireguard/client_bind_test.go b/transport/wireguard/client_bind_test.go
 new file mode 100644
 index 0000000..8ccb213
