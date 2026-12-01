@@ -119,7 +119,7 @@ flowchart TB
 | 管理器 | Kotlin · Material 3，APK 无原生库 | 只经回环读状态；所有变更走 `wanboxctl`（su 桥） |
 | 回环总线 | `127.0.0.1` 只读状态通道 · Clash API `127.0.0.1:9090` | 状态通道以 32 字符十六进制 token 鉴权、按契约只读；变更不落在通道上 |
 | 守护模块 | Magisk / KernelSU / APatch 脚本 + supervisor | 启停、5 秒 Canary 看门狗、cgroup 治理、规则下发 |
-| 数据平面 | sing-box `v1.15.0-alpha.13-reF1nd` | TUN 接口 + `auto_route` 策略路由，按分应用规则精准出站 |
+| 数据平面 | sing-box `v1.15.0-alpha.16`（官方 Tag + 可复核兼容补丁） | TUN 接口 + `auto_route` 策略路由，按分应用规则精准出站 |
 
 ## 运行要求
 

@@ -2,22 +2,23 @@
 
 ## Purpose
 
-定义 ThroneForAndroid 与 NetProxy 所用 reF1nd sing-box 内核之间的 Go/JNI 接驳、eBPF/TUN 网络生命周期、日志、规则集和协议扩展约束。
+定义 ThroneForAndroid 与官方 sing-box `v1.15.0-alpha.16` 内核（叠加仓库内可复核兼容补丁）之间的 Go/JNI 接驳、eBPF/TUN 网络生命周期、日志、规则集和协议扩展约束。
 
 > **验证状态标记**：条目末尾的 `> 验证：` 行说明该条目的验证状态。「CI 通过」指该条目所属批次的分支验证（port #190 / feat #194）与 main `Verify Android Build` #197 第 2 次尝试全绿，run 号见标记正文；「待真机验证」指 Magisk / KernelSU / APatch 真机矩阵未执行。未标注的条目为历史基线或待拍板项，不代表已验证。
 
 ## Requirements
 
-### Requirement: libcore 使用固定且可验证的 NetProxy sing-box 基线
+### Requirement: libcore 使用固定且可验证的官方 sing-box 基线
 
-libcore MUST 使用 NetProxy 所用的 `reF1nd/sing-box` tag `v1.15.0-alpha.13-reF1nd`，并验证其 commit 为 `17397d022647b73378705e1f91ff031dddaaec21`。`nb4a.properties` 的 `SINGBOX_VERSION` MUST 是唯一版本来源；源码获取脚本 MUST 固定到该仓库并校验 remote 与 tag commit。依赖 MUST NOT 混用官方 alpha 标签和 fork API。
+libcore MUST 使用 `SagerNet/sing-box` 官方 tag `v1.15.0-alpha.16`，并验证其 commit 为 `21ce047e1941eddc15f3bb99e77f99f3163a1f05`。`nb4a.properties` 的 `SINGBOX_VERSION` MUST 是唯一版本来源；源码获取脚本 MUST 固定到官方仓库并校验 remote 与 tag commit。项目保留的兼容性补丁 MUST 作为仓库内可复核 patch 在官方 tag 校验通过后应用，MUST NOT 把补丁后的源码冒充为上游 Tag。依赖 MUST NOT 混用 reF1nd fork 版本或官方稳定版。
 
 #### Scenario: 获取内核源码
 
 - **GIVEN** CI 开始构建 libcore
 - **WHEN** 源码获取脚本处理 `SINGBOX_VERSION`
-- **THEN** remote 为 `https://github.com/reF1nd/sing-box.git`
+- **THEN** remote 为 `https://github.com/SagerNet/sing-box.git`
 - **AND** HEAD 与指定 tag 的 commit 完全一致
+- **AND** 应用仓库内的 `sing-box-alpha16-wanbox-compat.patch`
 - **AND** 缓存键及版本注入使用同一个 `SINGBOX_VERSION`
 
 ### Requirement: eBPF 接管与 TUN 回退保持明确边界
@@ -227,7 +228,7 @@ sing-box PlatformWriter 消息 MUST 在 Go 平台 writer 中按配置级别过�
 
 ### Requirement: 自定义协议扩展使用固定内核 registry/API
 
-Juicity outbound、覆盖版 HTTP outbound、扩展版 VLESS outbound（含 XHTTP 客户端传输驱动）与扩展版 VLESS 入站（含 XHTTP 服务端传输驱动）MAY 由 libcore 自定义注册，但 MUST 基于固定 reF1nd fork registry/API，不得修改固定内核源码。HTTP TLS 在用户未显式配置 ALPN 时 MUST 提供 `h2` 与 `http/1.1`，并按协商结果使用 HTTP/2 CONNECT 或 HTTP/1.1 CONNECT。VLESS outbound 在配置 XHTTP 传输时 MUST 能正确解析并建立连接，且在常规 TCP/WS/gRPC 等标准传输下保持与固定内核 VLESS 语义完全一致。VLESS 入站在配置 XHTTP 传输时 MUST 能正确解析并接受连接，且在常规传输下保持与固定内核 VLESS 入站语义完全一致。
+Juicity outbound、覆盖版 HTTP outbound、扩展版 VLESS outbound（含 XHTTP 客户端传输驱动）与扩展版 VLESS 入站（含 XHTTP 服务端传输驱动）MAY 由 libcore 自定义注册，但 MUST 基于固定官方 alpha.16 Tag 加上仓库内兼容补丁后的 registry/API；任何对上游源码的改动 MUST 以可复核补丁形式保存，不得静默混入上游 Tag。HTTP TLS 在用户未显式配置 ALPN 时 MUST 提供 `h2` 与 `http/1.1`，并按协商结果使用 HTTP/2 CONNECT 或 HTTP/1.1 CONNECT。VLESS outbound 在配置 XHTTP 传输时 MUST 能正确解析并建立连接，且在常规 TCP/WS/gRPC 等标准传输下保持与固定内核 VLESS 语义完全一致。VLESS 入站在配置 XHTTP 传输时 MUST 能正确解析并接受连接，且在常规传输下保持与固定内核 VLESS 入站语义完全一致。
 
 #### Scenario: 连接 h2-only HTTPS 代理
 

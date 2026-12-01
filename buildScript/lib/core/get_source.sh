@@ -3,6 +3,7 @@ set -e
 
 source "buildScript/init/env.sh"
 ENV_NB4A=1
+REPO_ROOT=$(pwd)
 
 ####
 
@@ -17,9 +18,9 @@ if ! printf '%s' "$SINGBOX_VERSION" | grep -qE '^v[0-9]+\.[0-9]+\.[0-9]+([-.][0-
   echo ">> ERROR: invalid SINGBOX_VERSION tag: $SINGBOX_VERSION" >&2
   exit 1
 fi
-echo ">> Using NetProxy-compatible reF1nd sing-box $SINGBOX_VERSION"
+echo ">> Using official SagerNet sing-box $SINGBOX_VERSION"
 
-SING_BOX_REPO="https://github.com/reF1nd/sing-box.git"
+SING_BOX_REPO="https://github.com/SagerNet/sing-box.git"
 
 pushd ..
 
@@ -27,7 +28,7 @@ if [ ! -d "sing-box-netproxy" ]; then
   git clone --depth 1 --branch "$SINGBOX_VERSION" "$SING_BOX_REPO" sing-box-netproxy
 else
   pushd sing-box-netproxy
-  # 校正到固定的 NetProxy 兼容 fork，避免旧 remote 绕过版本校验。
+  # 校正到固定的官方仓库，避免旧 remote 绕过版本校验。
   git remote set-url origin "$SING_BOX_REPO"
   # 强制刷新目标 tag；若上游 tag 被移动，本地不能继续使用陈旧 tag。
   git fetch --force --depth 1 origin "+refs/tags/$SINGBOX_VERSION:refs/tags/$SINGBOX_VERSION" || \
@@ -38,7 +39,7 @@ fi
 
 pushd sing-box-netproxy
 EXPECTED_COMMIT=$(git rev-parse "$SINGBOX_VERSION^{commit}")
-PINNED_COMMIT="17397d022647b73378705e1f91ff031dddaaec21"
+PINNED_COMMIT="21ce047e1941eddc15f3bb99e77f99f3163a1f05"
 if [ "$EXPECTED_COMMIT" != "$PINNED_COMMIT" ]; then
   echo ">> ERROR: $SINGBOX_VERSION resolves to $EXPECTED_COMMIT, expected pinned commit $PINNED_COMMIT" >&2
   exit 1
@@ -53,7 +54,14 @@ if [ "$ACTUAL_COMMIT" != "$EXPECTED_COMMIT" ]; then
   echo ">> ERROR: sing-box HEAD $ACTUAL_COMMIT does not match $SINGBOX_VERSION ($EXPECTED_COMMIT)" >&2
   exit 1
 fi
-echo ">> Verified reF1nd sing-box $SINGBOX_VERSION at $ACTUAL_COMMIT"
+echo ">> Verified official sing-box $SINGBOX_VERSION at $ACTUAL_COMMIT"
+# 官方 Tag 校验通过后，再应用项目内保存的兼容性补丁；补丁来源可复核，
+# 不会把 fork 冒充成上游 Tag。
+git apply --whitespace=nowarn "$REPO_ROOT/buildScript/lib/core/patches/sing-box-alpha16-wanbox-compat.patch"
+rm -rf ../sing-juicity
+mkdir -p ../sing-juicity
+tar -C "$REPO_ROOT/third_party/sing-juicity" --exclude=.git -cf - . | tar -C ../sing-juicity -xf -
+echo ">> Applied wanBox compatibility patch and vendored patched juicity"
 popd
 
 popd
