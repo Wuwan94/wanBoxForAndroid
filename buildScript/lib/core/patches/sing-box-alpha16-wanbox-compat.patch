@@ -2753,10 +2753,10 @@ index 0000000..6646e18
 +}
 diff --git a/common/dialer/ebpf_self_bypass_linux.go b/common/dialer/ebpf_self_bypass_linux.go
 new file mode 100644
-index 0000000..dbf1b94
+index 0000000..6a74ec4
 --- /dev/null
 +++ b/common/dialer/ebpf_self_bypass_linux.go
-@@ -0,0 +1,229 @@
+@@ -0,0 +1,236 @@
 +//go:build with_ebpf && (linux || android)
 +
 +package dialer
@@ -2773,7 +2773,6 @@ index 0000000..dbf1b94
 +	"github.com/sagernet/sing-box/option"
 +	"github.com/sagernet/sing/common/control"
 +	E "github.com/sagernet/sing/common/exceptions"
-+	N "github.com/sagernet/sing/common/network"
 +)
 +
 +// bindEBPFSelfBypassConnLifecycle pairs userspace socket registration with the
@@ -2851,7 +2850,7 @@ index 0000000..dbf1b94
 +	return c.closeErr
 +}
 +
-+func (c *selfBypassConn) DisableGSO() bool { return N.IsGSODisabled(c.Conn) }
++func (c *selfBypassConn) DisableGSO() bool { return upstreamGSODisabled(c.Conn) }
 +
 +func (c *selfBypassConn) SyscallConn() (syscall.RawConn, error) { return c.rawConn, nil }
 +
@@ -2879,7 +2878,7 @@ index 0000000..dbf1b94
 +	return c.closeErr
 +}
 +
-+func (c *selfBypassPacketConn) DisableGSO() bool { return N.IsGSODisabled(c.PacketConn) }
++func (c *selfBypassPacketConn) DisableGSO() bool { return upstreamGSODisabled(c.PacketConn) }
 +
 +func (c *selfBypassPacketConn) SyscallConn() (syscall.RawConn, error) { return c.rawConn, nil }
 +
@@ -2985,6 +2984,14 @@ index 0000000..dbf1b94
 +
 +func appendEBPFSelfBypass(networkManager adapter.NetworkManager, dialerControl, listenerControl control.Func) (control.Func, control.Func) {
 +	return AppendEBPFSelfBypass(networkManager, dialerControl), AppendEBPFSelfBypass(networkManager, listenerControl)
++}
++
++
++func upstreamGSODisabled(conn any) bool {
++	if disabled, ok := conn.(interface{ DisableGSO() bool }); ok {
++		return disabled.DisableGSO()
++	}
++	return false
 +}
 diff --git a/common/dialer/ebpf_self_bypass_linux_test.go b/common/dialer/ebpf_self_bypass_linux_test.go
 new file mode 100644
@@ -14015,7 +14022,7 @@ index 0000000..36fd930
 +}
 diff --git a/dns/transport/fakeip/store_ebpf.go b/dns/transport/fakeip/store_ebpf.go
 new file mode 100644
-index 0000000..fadc7a8
+index 0000000..6238280
 --- /dev/null
 +++ b/dns/transport/fakeip/store_ebpf.go
 @@ -0,0 +1,11 @@
@@ -14028,7 +14035,7 @@ index 0000000..fadc7a8
 +// FakeIPRanges is intentionally available only to the eBPF inbound. Other
 +// builds keep the FakeIP store API unchanged.
 +func (s *Store) FakeIPRanges() (netip.Prefix, netip.Prefix) {
-+	return s.inet4Range, s.inet6Range
++	return s.inet4.addressRange, s.inet6.addressRange
 +}
 diff --git a/dns/transport/fakeip/store_test.go b/dns/transport/fakeip/store_test.go
 new file mode 100644
@@ -34021,6 +34028,74 @@ index b21b73f..607ea20 100644
  	return nil, os.ErrInvalid
  }
  
+diff --git a/experimental/libbox/internal/oomprofile/linkname.go b/experimental/libbox/internal/oomprofile/linkname.go
+index f7ab271..55c2068 100644
+--- a/experimental/libbox/internal/oomprofile/linkname.go
++++ b/experimental/libbox/internal/oomprofile/linkname.go
+@@ -39,8 +39,5 @@ func runtimeFrameSymbolName(f *runtime.Frame) string
+ //go:linkname runtimeExpandFinalInlineFrame runtime/pprof.runtime_expandFinalInlineFrame
+ func runtimeExpandFinalInlineFrame(stk []uintptr) []uintptr
+ 
+-//go:linkname stdParseProcSelfMaps runtime/pprof.parseProcSelfMaps
+-func stdParseProcSelfMaps(data []byte, addMapping func(lo uint64, hi uint64, offset uint64, file string, buildID string))
+-
+ //go:linkname stdELFBuildID runtime/pprof.elfBuildID
+ func stdELFBuildID(file string) (string, error)
+diff --git a/experimental/libbox/internal/oomprofile/mapping_linux.go b/experimental/libbox/internal/oomprofile/mapping_linux.go
+index ddb2eaa..ab05f77 100644
+--- a/experimental/libbox/internal/oomprofile/mapping_linux.go
++++ b/experimental/libbox/internal/oomprofile/mapping_linux.go
+@@ -2,13 +2,46 @@
+ 
+ package oomprofile
+ 
+-import "os"
++import (
++	"bufio"
++	"bytes"
++	"os"
++	"strconv"
++	"strings"
++)
+ 
++// readMapping parses /proc/self/maps locally. Go 1.27 removed the internal
++// runtime/pprof.parseProcSelfMaps symbol used by the old linkname shim.
+ func (b *profileBuilder) readMapping() {
+ 	data, _ := os.ReadFile("/proc/self/maps")
+-	stdParseProcSelfMaps(data, func(lo, hi, offset uint64, file, buildID string) {
+-		b.addMappingEntry(lo, hi, offset, file, buildID, false)
+-	})
++	scanner := bufio.NewScanner(bytes.NewReader(data))
++	for scanner.Scan() {
++		fields := strings.Fields(scanner.Text())
++		if len(fields) < 3 {
++			continue
++		}
++		span := strings.Split(fields[0], "-")
++		if len(span) != 2 {
++			continue
++		}
++		lo, err := strconv.ParseUint(span[0], 16, 64)
++		if err != nil {
++			continue
++		}
++		hi, err := strconv.ParseUint(span[1], 16, 64)
++		if err != nil {
++			continue
++		}
++		offset, err := strconv.ParseUint(fields[2], 16, 64)
++		if err != nil {
++			continue
++		}
++		file := ""
++		if len(fields) >= 6 {
++			file = strings.Join(fields[5:], " ")
++		}
++		b.addMappingEntry(lo, hi, offset, file, "", false)
++	}
+ 	if len(b.mem) == 0 {
+ 		b.addMappingEntry(0, 0, 0, "", "", true)
+ 	}
 diff --git a/experimental/libbox/redirect_listener_linux_test.go b/experimental/libbox/redirect_listener_linux_test.go
 new file mode 100644
 index 0000000..f183a1a
@@ -36011,14 +36086,14 @@ index 0000000..772fd02
 +	Maximum   string `json:"maximum,omitempty"`
 +}
 diff --git a/go.mod b/go.mod
-index 2f6934b..77271c6 100644
+index 2f6934b..b0737fe 100644
 --- a/go.mod
 +++ b/go.mod
 @@ -4,6 +4,7 @@ go 1.26.11
  
  require (
  	filippo.io/age v1.3.1
-+	github.com/CHIZI-0618/sing-ebpf v0.1.0-beta.3
++	github.com/CHIZI-0618/sing-ebpf v0.1.0-alpha.13.0.20261020173703-baddc865aa11
  	github.com/anthropics/anthropic-sdk-go v1.26.0
  	github.com/caddyserver/certmagic v0.25.3-0.20260421143802-60d9d8b415d6
  	github.com/caddyserver/zerossl v0.1.5
@@ -36028,7 +36103,7 @@ index 2f6934b..77271c6 100644
  	github.com/mattn/go-runewidth v0.0.27
 +	github.com/mdlayher/genetlink v1.4.0
  	github.com/mdlayher/netlink v1.11.2
-+	github.com/mdlayher/wifi v0.10.0
++	github.com/mdlayher/wifi v0.9.0
  	github.com/metacubex/utls v1.9.0-alpha.1
  	github.com/mholt/acmez/v3 v3.1.6
  	github.com/miekg/dns v1.1.72
@@ -36071,15 +36146,15 @@ index 2f6934b..77271c6 100644
 +
 +replace github.com/exclavenetwork/sing-juicity => ../sing-juicity
 diff --git a/go.sum b/go.sum
-index 2495bba..88229d4 100644
+index 2495bba..9da6176 100644
 --- a/go.sum
 +++ b/go.sum
 @@ -10,6 +10,8 @@ filippo.io/edwards25519 v1.2.0/go.mod h1:xzAOLCNug/yB62zG1bQ8uziwrIqIuxhctzJT18Q
  filippo.io/hpke v0.4.0 h1:p575VVQ6ted4pL+it6M00V/f2qTZITO0zgmdKCkd5+A=
  filippo.io/hpke v0.4.0/go.mod h1:EmAN849/P3qdeK+PCMkDpDm83vRHM5cDipBJ8xbQLVY=
  github.com/BurntSushi/toml v0.3.1/go.mod h1:xHWCNGjB5oqiDr8zfno3MHue2Ht5sIBksp03qcyfWMU=
-+github.com/CHIZI-0618/sing-ebpf v0.1.0-beta.3 h1:mugyHx1qZpELxeQCm8pWX8iFnCipVJSDF4nCOsQVXm8=
-+github.com/CHIZI-0618/sing-ebpf v0.1.0-beta.3/go.mod h1:X/Kw/G46qrL5cMLaXznMblKpzrRXg8tL9hsqjVfJxdE=
++github.com/CHIZI-0618/sing-ebpf v0.1.0-alpha.13.0.20261020173703-baddc865aa11 h1:G8RJhPR3jC0rNgN+hNHRo1bn93XhN/wPvljv5etf3k8=
++github.com/CHIZI-0618/sing-ebpf v0.1.0-alpha.13.0.20261020173703-baddc865aa11/go.mod h1:b7rNk/53Y/EgvsjncNRs2G7PDiR3h7XZgryP0bk79bQ=
  github.com/RyuaNerin/go-krypto v1.3.0 h1:smavTzSMAx8iuVlGb4pEwl9MD2qicqMzuXR2QWp2/Pg=
  github.com/RyuaNerin/go-krypto v1.3.0/go.mod h1:9R9TU936laAIqAmjcHo/LsaXYOZlymudOAxjaBf62UM=
  github.com/RyuaNerin/testingutil v0.1.0 h1:IYT6JL57RV3U2ml3dLHZsVtPOP6yNK7WUVdzzlpNrss=
@@ -36124,8 +36199,8 @@ index 2495bba..88229d4 100644
  github.com/mdlayher/netlink v1.11.2/go.mod h1:uT2Yc/QLaZubzDpZIBi9d4GoeLwtp3x1AMeqSRrK2sA=
  github.com/mdlayher/socket v0.7.0 h1:qVREPVwtUMg17pwvveQxpurq0PVisMxi3FGgpsorMYQ=
  github.com/mdlayher/socket v0.7.0/go.mod h1:f7iKql2EK/rfsWYDKofKjk2Ig7I+6HQWdMIdn1tO4A4=
-+github.com/mdlayher/wifi v0.10.0 h1:pAczBxBsER85yh561+d1RPw2B3ykazOpd5IGf0gJCgM=
-+github.com/mdlayher/wifi v0.10.0/go.mod h1:rZVskXHC+Jw0KQHeguAS4EGCmbfX7fo/O+4b0Bxx4bI=
++github.com/mdlayher/wifi v0.9.0 h1:d5mmqw9S2U4f95dcW5wnnUagpI6GJh328/AchVSP4ko=
++github.com/mdlayher/wifi v0.9.0/go.mod h1:Bfkrz+VncrVPaOLcFG/bR9tSY2PbmYNQicWvAZlUZlI=
  github.com/metacubex/utls v1.9.0-alpha.1 h1:0tE4Pi5eoGnhEvS+ZZvVhEpZh5Ugo2nDQM+69g4SFaM=
  github.com/metacubex/utls v1.9.0-alpha.1/go.mod h1:kncGGVhFaoGn5M3pFe3SXhZCzsbCJayNOH4UEqTKTko=
  github.com/mholt/acmez/v3 v3.1.6 h1:eGVQNObP0pBN4sxqrXeg7MYqTOWyoiYpQqITVWlrevk=
@@ -61202,7 +61277,7 @@ index 0000000..238add5
 +	}
 +}
 diff --git a/protocol/tun/redirect_platform_linux.go b/protocol/tun/redirect_platform_linux.go
-index 34bd032..cb0bb4d 100644
+index 34bd032..7d66628 100644
 --- a/protocol/tun/redirect_platform_linux.go
 +++ b/protocol/tun/redirect_platform_linux.go
 @@ -3,6 +3,7 @@
@@ -61213,28 +61288,20 @@ index 34bd032..cb0bb4d 100644
  	"net/netip"
  	"os"
  	"sync"
-@@ -44,10 +45,18 @@ func (r *platformAutoRedirect) Start() error {
+@@ -44,8 +45,10 @@ func (r *platformAutoRedirect) Start() error {
  	if listenAddress.Is6() {
  		redirectServer.SetExternalTransparent()
  	}
 -	err := redirectServer.Start()
+-	if err != nil {
 +	// Android isolates loopback traffic between users. The root service must
 +	// create the listener so cloned/work-profile apps can reach it; passing an
 +	// app-owned socket to root to configure it does not change its identity.
-+	fd, err := r.inbound.platformInterface.CreateAutoRedirectListener(listenAddress.Is6())
- 	if err != nil {
--		return E.Cause(err, "start redirect server")
-+		return E.Cause(err, "create redirect listener")
++	if err := redirectServer.Start(); err != nil {
+ 		return E.Cause(err, "start redirect server")
  	}
-+	listener, err := autoRedirectListenerFromFD(fd)
-+	if err != nil {
-+		return E.Cause(err, "adopt redirect listener")
-+	}
-+	redirectServer.StartWithListener(listener)
  	session, err := r.inbound.platformInterface.CreateAutoRedirect(adapter.AutoRedirectOptions{
- 		TunOptions:                     &r.inbound.tunOptions,
- 		TableName:                      "sing-box",
-@@ -67,6 +76,26 @@ func (r *platformAutoRedirect) Start() error {
+@@ -67,6 +70,26 @@ func (r *platformAutoRedirect) Start() error {
  	return nil
  }
  
