@@ -77,17 +77,18 @@ S6 收尾 PR：把候选/正式 run ID、实测字节与 SHA-256 回填到本清
 - 阶段二（正式，run `44477065390`）：首次在 `Build OSS APK` 的「Run unit and Android tests」红于 plugins.gradle.org 解析 `org.jetbrains.kotlin:kotlin-gradle-plugin:2.0.21` / `kotlin-gradle-plugins-bom` 瞬时不可用，失败在发布断言之前，未创建任何 Release/tag；`gh run rerun --failed` 后四作业全绿，2026-11-19T07:24:49Z 发布。
 - 发布后回读：`prerelease=false`、资产 4 个、名称/大小/digest 与 `SHA256SUMS` 一致；APK `6363231` B / `5e21c0bf…b76dba`、Root ZIP `18133473` B / `8e4d9d16…493ef4`、合一 ZIP `23776260` B / `2a7ea8b1…b50b29`、`SHA256SUMS` `315` B / `c513a2c5…066d1ca`；APK + 模块 `24496704` B（23.36 MiB）< `27262976` B。本地 `sha256sum -c` 三件 OK；APK manifest `versionCode=10175` / `versionName=3.0.17`，无 `lib/`；模块 `3.0.17 / 2035`；四处同源均为 `d4e7c5d0`；`v3.0.14`、`v3.0.11` 与 `v3.0.17-preview.4` 保留。
 
-## 预览线候选准备记录（v3.0.20-preview.4，2026-12-01）
+## 预览线现状（v3.0.20-preview.4，2026-12-01 发布）
 
-截至本次准备记录，正式版为 `v3.0.19`，最近已发布预览为 `v3.0.20-preview.3`；源码预览线 `3.0.20-preview.4` 是未发布候选。按 `preview.yml` 门禁准备，不走 `release.yml` 两阶段流程，也不执行深度真机矩阵。记录时候选资产和 SHA-256 尚未生成；本次本地准备未创建 tag/Release，也未上传构件。
+正式版为 `v3.0.19`；预览线 `3.0.20-preview.4` 已按预览门禁（`preview.yml`，不走 `release.yml` 两阶段、不执行深度真机矩阵）于 Tue 2026-12-01 2:05 PM CST (UTC+08:00) 发布：升版 PR #135 合并提交 `650185d72c40564a8fe2eb06844321d79759b418` 即 `APPROVED_SHA`，阶段一候选 run `46584561616` → 阶段二发布 run `46587691395`；tag 对象与 `targetCommitish` 同为 `650185d7`，APK 内 `version-control-info` 亦为同一提交。
 
 - 内容：收录 `.3` 发布之后合入 `main` 的 PR #126（合并提交 `c958c58e7eda3441889de649dc5839bc0e7a0c95`）——节点卡片的测速结果把延迟 / 出口 IP / 速度分成三项（参考 Throne 1.4.5）；出口 IP 只在已连接的当前节点显示，取自现有落地 IP 缓存（`LandingIpManager`，60 秒，按节点 id），不新增请求，其余节点与未连接时留空；补 `ProfileExitIpItemTest` 5 条展示层单测与主规范 `android-application` 条目。另收 PR #124（合并提交 `87544626b4e3c0586919de2a823120d45be0c25e`）的 2026-11 借鉴项 F1–F5 总对照，纯文档；PR #123（F4）仍未合入。
 - 元数据：`PRE_VERSION_NAME=3.0.20-preview.4`、`PRE_VERSION_CODE=2048`，派生 APK `10244` / 模块 `2048`，严格高于 preview.3 的 `10238 / 2047` 与正式版 `v3.0.19` 的 `10220 / 2044`。
 - PR 验证：PR #126 在 head `ca5a47093129214d6b9f227b8eaca02f6f022d38` 的 `Verify Android Build` run `46152289768` 全绿，PR #124 在 head `82e23ac2ba48c189f36ee21574953ec3d7bbb452` 的 run `46152339818` 全绿；两个合并提交（`8754462` / `c958c58`）本身没有单独的 Android 构建 run。
 - 未验收边界：节点卡片在真机上的排版、双栈 IP / 长国家码与窄屏折行尚未在真机或模拟器验收；Root 真机矩阵亦未执行。
-- 清理安排：发布及发布后文档回填验证通过后，按 `cleanup_preview=true` 门控先 dry-run、再清理已被 `.4` 取代的 `v3.0.20-preview.3`；不在当前候选准备阶段清理。
+- 资产回读（本地 `sha256sum -c` 三件 OK，Release asset digest 与候选逐项一致）：APK `6396915` B / `4e8eae62f043306eada155d86995daf48ae0e1bef3bc09bb57b085847ea52b2c`、普通 Root ZIP `18333498` B / `afb09edf3c7296c940cfed1c9d6ebc4c3c9d44491b87c9b1203fdd52aab1080d`、合一 ZIP `24000924` B / `1424f6ed772d6d62ef4d970a8046b288ef190bf56b8fd4cabdcdfd1c1dd1055c`、`SHA256SUMS` `333` B / `d9798526f4c11bd181306704ceac80c7ddcaae083add1d66a8be490743d8474a`；APK + 普通模块 `24730413` B（23.58 MiB）< `27262976` B；APK `versionCode=10244` / `3.0.20-preview.4`、`lib/` 条目 0、证书与 `v3.0.19` 同源；模块 `module.prop` 为 `3.0.20-preview.4` / `2048` 且含 4 个 `webroot/` 文件。
+- 清理：文档回填合入后，按 `cleanup_preview=true` 门控先 dry-run、再清理已被 `.4` 取代的 `v3.0.20-preview.3`；正式版 `v3.0.19` / `v3.0.17` / `v3.0.14` / `v3.0.11` 不受影响。
 
-## 预览线现状（v3.0.20-preview.3，2026-11-30 发布，现由 `.4` 取代）
+## 预览线历史（v3.0.20-preview.3，2026-11-30 发布，现由 `.4` 取代）
 
 正式版为 `v3.0.19`；预览线 `3.0.20-preview.3` 于 2026-11-30 按预览门禁（`preview.yml`，不走 `release.yml` 两阶段、不执行深度真机矩阵）发布（`Preview Build` run `46402339017`，tag `8645a3c1`），现由 `v3.0.20-preview.4` 取代，其 Release 待 `.4` 回填后按 `cleanup_preview=true` 清理。
 
