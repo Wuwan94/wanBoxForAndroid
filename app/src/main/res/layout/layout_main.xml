@@ -32,7 +32,7 @@
             android:background="@color/minimal_background"
             android:minHeight="64dp"
             app:elevation="0dp"
-            app:labelVisibilityMode="labeled"
+            app:labelVisibilityMode="unlabeled"
             app:itemHorizontalTranslationEnabled="false"
             app:itemBackground="@drawable/bg_minimal_bottom_nav"
             app:itemIconSize="22dp"

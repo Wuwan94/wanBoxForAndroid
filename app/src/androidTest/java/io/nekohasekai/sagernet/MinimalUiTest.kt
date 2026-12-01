@@ -190,6 +190,25 @@ class MinimalUiTest {
             awaitReady("dashboard") { host.findViewById<TextView>(R.id.nodeName)?.text.toString() == "日本 01" }
             captureScreen("01-dashboard")
 
+            instrumentation.runOnMainSync {
+                val bottomNav = host.binding.bottomNav
+                val minTouchTarget = (48 * context.resources.displayMetrics.density).toInt()
+                assertEquals(
+                    com.google.android.material.navigation.NavigationBarView.LABEL_VISIBILITY_UNLABELED,
+                    bottomNav.labelVisibilityMode,
+                )
+                val menu = bottomNav.menu
+                (0 until menu.size()).forEach { index ->
+                    val menuItem = menu.getItem(index)
+                    val itemView = bottomNav.findViewById<View>(menuItem.itemId)
+                    assertNotNull("Navigation item ${menuItem.itemId} is missing", itemView)
+                    assertEquals(menuItem.title.toString(), itemView.contentDescription.toString())
+                    assertTrue("Navigation item ${menuItem.itemId} is not clickable", itemView.isClickable)
+                    assertTrue("Navigation item ${menuItem.itemId} is too narrow", itemView.width >= minTouchTarget)
+                    assertTrue("Navigation item ${menuItem.itemId} is too short", itemView.height >= minTouchTarget)
+                }
+            }
+
             instrumentation.runOnMainSync { host.binding.bottomNav.selectedItemId = R.id.nav_nodes }
             awaitReady("nodes") {
                 val fragment = host.supportFragmentManager.findFragmentById(R.id.fragment_holder) as? ConfigurationFragment
