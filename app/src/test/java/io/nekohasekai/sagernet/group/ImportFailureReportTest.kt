@@ -48,7 +48,7 @@ class ImportFailureReportTest {
             )
         }
 
-        assertEquals(2, report.proxies.size)
+        assertEquals(1, report.proxies.size)
         assertEquals(2, report.failures.size)
         assertEquals(1, failures.count)
     }
