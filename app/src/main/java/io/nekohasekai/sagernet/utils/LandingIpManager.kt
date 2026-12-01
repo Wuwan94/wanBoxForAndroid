@@ -56,6 +56,8 @@ object LandingIpManager {
     //（selectedProxy）。组内成员切换时 selectedProxy（组 id）不变、currentProfile
     //（成员 id）变了，按 selectedProxy 读会在 60 秒 TTL 内返回旧成员的出口 IP。
     fun getCachedInfo(): LandingIpInfo? = cache.get(DataStore.currentProfile)
+    /** 只读：该节点自己的未过期落地 IP 结果；不触发查询。 */
+    fun getCachedInfoFor(profileId: Long): LandingIpInfo? = cache.get(profileId)
     fun isCurrentlyQuerying(): Boolean = isQuerying
     fun updateCachedDuration(duration: Long) = cache.duration(duration)
 

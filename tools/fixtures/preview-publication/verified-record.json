@@ -1,0 +1,88 @@
+{
+  "schema": 1,
+  "repo": "Wuwan94/wanBoxForAndroid",
+  "tag": "v9.9.1-preview.2",
+  "approved_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "run_id": 123456789,
+  "api_error": null,
+  "release": {
+    "tag_name": "v9.9.1-preview.2",
+    "name": "wanBox v9.9.1-preview.2 — 稳定性预览",
+    "draft": false,
+    "prerelease": true,
+    "published_at": "2026-12-05T09:30:00Z",
+    "html_url": "https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v9.9.1-preview.2",
+    "assets": [
+      {
+        "name": "SHA256SUMS",
+        "size": 332,
+        "state": "uploaded",
+        "digest": "sha256:e6042ba81142dbcbe57660ed6a6306276352f4785cca2050998c82376c6fba85"
+      },
+      {
+        "name": "wanBoxForAndroid-9.9.1-preview.2-arm64-v8a-release.apk",
+        "size": 7000,
+        "state": "uploaded",
+        "digest": "sha256:e0556ee43e24c0f9534a34239650a81ae2f3ce0848fff7533378116e8b4c4f33"
+      },
+      {
+        "name": "wanbox-root-module-arm64-v8a.zip",
+        "size": 23400,
+        "state": "uploaded",
+        "digest": "sha256:82fe6168e0af7c167a201e78650ea09e52ae8c50dc981d0e002cfbd3e5ed136e"
+      },
+      {
+        "name": "wanbox-root-module-with-manager-arm64-v8a.zip",
+        "size": 31200,
+        "state": "uploaded",
+        "digest": "sha256:c47e448297ecb5b29ec9e41ec83eac7d16fc77c8294b02c512f1a0994daeaa76"
+      }
+    ]
+  },
+  "tag_commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "published_previews": [
+    "v9.9.1-preview.2",
+    "v9.9.1-preview.1"
+  ],
+  "readback": {
+    "wanBoxForAndroid-9.9.1-preview.2-arm64-v8a-release.apk": {
+      "size": 7000,
+      "sha256": "e0556ee43e24c0f9534a34239650a81ae2f3ce0848fff7533378116e8b4c4f33"
+    },
+    "wanbox-root-module-arm64-v8a.zip": {
+      "size": 23400,
+      "sha256": "82fe6168e0af7c167a201e78650ea09e52ae8c50dc981d0e002cfbd3e5ed136e"
+    },
+    "wanbox-root-module-with-manager-arm64-v8a.zip": {
+      "size": 31200,
+      "sha256": "c47e448297ecb5b29ec9e41ec83eac7d16fc77c8294b02c512f1a0994daeaa76"
+    },
+    "SHA256SUMS": {
+      "size": 332,
+      "sha256": "e6042ba81142dbcbe57660ed6a6306276352f4785cca2050998c82376c6fba85"
+    }
+  },
+  "sha256sums": "e0556ee43e24c0f9534a34239650a81ae2f3ce0848fff7533378116e8b4c4f33  wanBoxForAndroid-9.9.1-preview.2-arm64-v8a-release.apk\n82fe6168e0af7c167a201e78650ea09e52ae8c50dc981d0e002cfbd3e5ed136e  wanbox-root-module-arm64-v8a.zip\nc47e448297ecb5b29ec9e41ec83eac7d16fc77c8294b02c512f1a0994daeaa76  wanbox-root-module-with-manager-arm64-v8a.zip\n",
+  "module_prop": {
+    "version": "9.9.1-preview.2",
+    "versionCode": 9902
+  },
+  "apk_version_code": 99010,
+  "candidate": {
+    "wanBoxForAndroid-9.9.1-preview.2-arm64-v8a-release.apk": {
+      "size": 7000,
+      "sha256": "e0556ee43e24c0f9534a34239650a81ae2f3ce0848fff7533378116e8b4c4f33"
+    },
+    "wanbox-root-module-arm64-v8a.zip": {
+      "size": 23400,
+      "sha256": "82fe6168e0af7c167a201e78650ea09e52ae8c50dc981d0e002cfbd3e5ed136e"
+    },
+    "wanbox-root-module-with-manager-arm64-v8a.zip": {
+      "size": 31200,
+      "sha256": "c47e448297ecb5b29ec9e41ec83eac7d16fc77c8294b02c512f1a0994daeaa76"
+    }
+  },
+  "sources": {
+    "note": "合成 fixture，仅供离线测试"
+  }
+}

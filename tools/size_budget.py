@@ -18,6 +18,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import sys
@@ -63,14 +64,39 @@ def webui_source_size(root: str) -> int:
     return sum((directory / name).stat().st_size for name in WEBUI_FILES)
 
 
-def webui_package_size(module_zip: str) -> int:
-    """Return uncompressed WebUI payload bytes from the exact fixed ZIP entry set."""
+def webui_package_files(module_zip: str) -> dict[str, bytes]:
+    """读出 ZIP 内四个固定 WebUI 文件的实际内容；缺项、多项、重名都拒绝。"""
     with zipfile.ZipFile(module_zip) as archive:
         entries = [info for info in archive.infolist() if info.filename.startswith("webroot/") and not info.is_dir()]
-    names = [info.filename.removeprefix("webroot/") for info in entries]
-    if len(names) != len(set(names)) or set(names) != WEBUI_FILES:
-        raise ValueError(f"模块 ZIP 内 WebUI 文件集不匹配：{sorted(names)}")
-    return sum(info.file_size for info in entries)
+        names = [info.filename.removeprefix("webroot/") for info in entries]
+        if len(names) != len(set(names)) or set(names) != WEBUI_FILES:
+            raise ValueError(
+                f"{module_zip} 内 WebUI 文件集不匹配：缺少 {sorted(WEBUI_FILES - set(names))}，"
+                f"多出 {sorted(set(names) - WEBUI_FILES)}，重复 {sorted({n for n in names if names.count(n) > 1})}"
+            )
+        return {info.filename.removeprefix("webroot/"): archive.read(info) for info in entries}
+
+
+def webui_source_files(root: str) -> dict[str, bytes]:
+    webui_source_size(root)
+    return {name: (Path(root) / name).read_bytes() for name in WEBUI_FILES}
+
+
+def compare_webui(source: dict[str, bytes], packaged: dict[str, bytes]) -> tuple[dict, list[str]]:
+    """按内容（SHA-256）而不是字节数比较源与 ZIP 内的 WebUI。"""
+    report, mismatched = {}, []
+    for name in sorted(WEBUI_FILES):
+        source_digest = hashlib.sha256(source[name]).hexdigest()
+        package_digest = hashlib.sha256(packaged[name]).hexdigest()
+        report[name] = {
+            "size": len(packaged[name]),
+            "sha256": package_digest,
+            "source_sha256": source_digest,
+            "match": source_digest == package_digest,
+        }
+        if source_digest != package_digest:
+            mismatched.append(name)
+    return report, mismatched
 
 
 def main() -> int:
@@ -86,6 +112,7 @@ def main() -> int:
     parser.add_argument("--json", dest="json_out", help="把结果写入该 JSON")
     parser.add_argument("--webui-source", help="静态 WebUI 源目录；启用源与 ZIP 内 WebUI 1 MiB 门禁")
     parser.add_argument("--webui-only", action="store_true", help="只测 WebUI 1 MiB 门禁，不计算下载总量")
+    parser.add_argument("--bundle", help="同步产出的合一包（模块 + manager.apk）；核对其 WebUI 与内嵌 APK，不计入下载总量")
     args = parser.parse_args()
 
     if args.webui_only:
@@ -95,6 +122,8 @@ def main() -> int:
             parser.error("--webui-only cannot be combined with APK or total-budget options")
     elif not args.apk:
         parser.error("--apk is required unless --webui-only is used")
+    if args.bundle and (args.webui_only or not args.webui_source):
+        parser.error("--bundle requires --apk and --webui-source and cannot be used with --webui-only")
 
     module = file_size(args.module)
     result = {"module": module}
@@ -130,21 +159,54 @@ def main() -> int:
     if args.webui_source:
         try:
             source_webui = webui_source_size(args.webui_source)
-            package_webui = webui_package_size(args.module)
+            source_files = webui_source_files(args.webui_source)
+            packaged_files = webui_package_files(args.module)
         except (OSError, ValueError, zipfile.BadZipFile) as error:
             print(f"错误：WebUI 体积检查失败：{error}", file=sys.stderr)
             return 2
+        package_webui = sum(len(data) for data in packaged_files.values())
+        file_report, mismatched = compare_webui(source_files, packaged_files)
         result["source_webui"] = source_webui
         result["package_webui_uncompressed"] = package_webui
         result["webui_limit"] = WEBUI_LIMIT
         result["webui_within_limit"] = source_webui <= WEBUI_LIMIT and package_webui <= WEBUI_LIMIT
+        result["webui_files"] = file_report
+        result["webui_content_match"] = not mismatched
         print(f"源 WebUI\t{args.webui_source}\t{source_webui}")
-        print(f"ZIP WebUI（未压缩）	{args.module}	{package_webui}")
+        print(f"ZIP WebUI（未压缩）\t{args.module}\t{package_webui}")
         for label, size in (("源 WebUI", source_webui), ("ZIP WebUI", package_webui)):
             if size > WEBUI_LIMIT:
                 failed.append(f"{label} {size} 字节超过 1 MiB 门禁 {WEBUI_LIMIT} 字节")
             else:
-                print(f"{label} 余量	{WEBUI_LIMIT - size} 字节（1 MiB 上限）")
+                print(f"{label} 余量\t{WEBUI_LIMIT - size} 字节（1 MiB 上限）")
+        for name in mismatched:
+            failed.append(f"ZIP 内 webroot/{name} 与源文件内容不一致（SHA-256 不同）")
+        if not mismatched:
+            print("WebUI 内容\t四个文件与源逐一 SHA-256 一致")
+
+    if args.bundle:
+        try:
+            bundle_webui = webui_package_files(args.bundle)
+            with zipfile.ZipFile(args.bundle) as archive:
+                managers = [info for info in archive.infolist() if info.filename == "manager.apk"]
+                if len(managers) != 1:
+                    raise ValueError(f"{args.bundle} 内 manager.apk 数量为 {len(managers)}，应为 1")
+                embedded = archive.read(managers[0])
+            apk_bytes = Path(args.apk).read_bytes()
+        except (OSError, ValueError, zipfile.BadZipFile) as error:
+            print(f"错误：合一包检查失败：{error}", file=sys.stderr)
+            return 2
+        _report, bundle_mismatched = compare_webui(source_files, bundle_webui)
+        apk_match = hashlib.sha256(embedded).digest() == hashlib.sha256(apk_bytes).digest()
+        result["bundle"] = file_size(args.bundle)
+        result["bundle_webui_match"] = not bundle_mismatched
+        result["bundle_apk_match"] = apk_match
+        result["bundle_apk_sha256"] = hashlib.sha256(embedded).hexdigest()
+        print(f"合一包\t{args.bundle}\t{result['bundle']}（不计入下载总量口径）")
+        for name in bundle_mismatched:
+            failed.append(f"合一包内 webroot/{name} 与源文件内容不一致")
+        if not apk_match:
+            failed.append("合一包内 manager.apk 与本次 --apk 内容不一致")
 
     if args.update_baseline:
         payload = {

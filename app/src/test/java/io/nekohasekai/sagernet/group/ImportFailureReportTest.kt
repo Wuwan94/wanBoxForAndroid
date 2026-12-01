@@ -40,6 +40,20 @@ class ImportFailureReportTest {
     }
 
     @Test
+    fun subscriptionFailureCounterExcludesUnsupportedSchemes() = runBlocking {
+        val failures = SubscriptionParseFailures()
+        val report = kotlinx.coroutines.withContext(failures) {
+            io.nekohasekai.sagernet.ktx.parseShareLinks(
+                listOf(goodVless, brokenVless, unsupported).joinToString("\n")
+            )
+        }
+
+        assertEquals(2, report.proxies.size)
+        assertEquals(2, report.failures.size)
+        assertEquals(1, failures.count)
+    }
+
+    @Test
     fun allBrokenLinksReturnNoProxiesButKeepTheReasons() = runBlocking {
         val text = listOf(brokenVless, unsupported).joinToString("\n")
 

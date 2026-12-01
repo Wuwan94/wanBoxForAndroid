@@ -14,7 +14,7 @@ on:
         type: boolean
         default: false
       skip_app:
-        description: '跳过 libcore 与 app 作业，只跑体积实验室'
+        description: '跳过 libcore 与 app 作业（WebUI 源/探针仍跑）；明确跳过，不是完整 CI'
         type: boolean
         default: false
 
@@ -24,31 +24,35 @@ permissions:
 jobs:
   webui-budget:
     name: Root WebUI tests and size
-    if: ${{ github.event_name == 'pull_request' }}
+    # @author 雾晚: pull_request 与普通 workflow_dispatch（含 skip_app=true）都跑；不依赖 libcore/app，
+    # fork PR 同样只用只读 token、不碰任何 secret。探针不是实包，证据单独命名。
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
       - name: Run WebUI behavior tests
-        run: node --test rootmodule/test_webui.mjs
-      - name: Build isolated WebUI archive probe and enforce 1 MiB gate
+        id: node
         run: |
-          archive="$RUNNER_TEMP/wanbox-webui-budget.zip"
-          python3 - "$archive" <<'PY'
-          from pathlib import Path
-          import sys
-          import zipfile
-
-          source = Path("rootmodule/package/webroot")
-          archive = Path(sys.argv[1])
-          files = ("index.html", "app.mjs", "controller.mjs", "style.css")
-          with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as output:
-              for name in files:
-                  output.write(source / name, f"webroot/{name}")
-          PY
-          python3 tools/size_budget.py \
-            --module "$archive" \
+          mkdir -p webui-source-probe
+          node --test \
+            --test-reporter=spec --test-reporter-destination=stdout \
+            --test-reporter=tap --test-reporter-destination=webui-source-probe/node-test.tap \
+            rootmodule/test_webui.mjs
+      - name: Check WebUI source and isolated probe (not a real package)
+        if: ${{ always() }}
+        run: |
+          python3 tools/webui_evidence.py probe \
             --webui-source rootmodule/package/webroot \
-            --webui-only --json "$RUNNER_TEMP/webui-size-budget.json"
+            --out webui-source-probe \
+            --node-outcome "${{ steps.node.outcome }}"
+          cat webui-source-probe/webui-source-probe.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload WebUI source probe evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v5
+        with:
+          name: webui-source-probe-evidence
+          path: webui-source-probe
+          if-no-files-found: error
+          retention-days: 7
 
   libcore:
     name: Build LibCore
@@ -283,13 +287,27 @@ jobs:
           cd rootmodule
           chmod +x build.sh
           ./build.sh
-      - name: Verify WebUI source and actual module ZIP budget when app job runs
-        if: ${{ always() && github.event_name == 'pull_request' }}
+      # @author 雾晚: 实包一旦产出就对真实普通模块 ZIP 单独跑 --webui-only（PR 与 dispatch 都跑），
+      # 不要求 APK、模拟器或签名；ZIP 未生成时写「未测」及原因并失败——完整运行缺实包不得标绿。
+      - name: Check actual plain module ZIP WebUI (--webui-only)
+        if: ${{ always() }}
         run: |
-          python3 tools/size_budget.py \
+          set +e
+          python3 tools/webui_evidence.py module-zip \
             --module rootmodule/build/wanbox-root-module-arm64-v8a.zip \
             --webui-source rootmodule/package/webroot \
-            --webui-only --json "$RUNNER_TEMP/webui-size-budget.json"
+            --out module-zip-webui
+          status=$?
+          cat module-zip-webui/module-zip-webui.md >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+      - name: Upload actual module ZIP WebUI evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v5
+        with:
+          name: module-zip-webui-evidence
+          path: module-zip-webui
+          if-no-files-found: error
+          retention-days: 7
       - name: Upload Magisk module
         if: ${{ always() }}
         uses: actions/upload-artifact@v5
@@ -299,7 +317,7 @@ jobs:
           if-no-files-found: error
           retention-days: 7
       # @author 雾晚: 工作词 7.1 口径——只算模块 zip 与 App APK 两个用户下载物。
-      # 瘦管理器必须同时满足绝对 25 MiB 预算与既有回归门禁。
+      # 瘦管理器必须同时满足绝对 26 MiB（27,262,976 B）预算与既有回归门禁。
       - name: Measure download budget
         if: ${{ always() && (github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository) }}
         run: |
@@ -327,6 +345,38 @@ jobs:
             python3 tools/size_breakdown.py rootmodule/build/wanbox-root-module-arm64-v8a.zip "$APK" --top 8
             echo '```'
           } | tee -a "$GITHUB_STEP_SUMMARY"
+
+  webui-evidence:
+    name: WebUI evidence summary
+    # @author 雾晚: 汇总源/探针与真实普通模块 ZIP 两份证据；libcore 失败导致 app 被跳过时也要落一份
+    # 「未测 + 原因」，完整运行缺实包或任一失败即红。skip_app=true 记为明确跳过，不是完整 CI。
+    if: ${{ always() }}
+    needs: [webui-budget, app]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - name: Download WebUI evidence artifacts
+        uses: actions/download-artifact@v5
+        with:
+          pattern: '*webui*-evidence'
+          path: webui-evidence
+      - name: Summarize WebUI source probe and actual module ZIP evidence
+        # 下载失败或零匹配也要出汇总：缺哪份证据就记「未测」，由汇总脚本判红。
+        if: ${{ always() }}
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          SKIP_APP: ${{ github.event.inputs.skip_app }}
+          APP_RESULT: ${{ needs.app.result }}
+          WEBUI_RESULT: ${{ needs.webui-budget.result }}
+        run: |
+          python3 tools/webui_evidence.py summarize \
+            --evidence-dir webui-evidence \
+            --out "$GITHUB_STEP_SUMMARY" \
+            --event "$EVENT_NAME" --ref "$REF_NAME" --sha "$HEAD_SHA" --run-url "$RUN_URL" \
+            --skip-app "$SKIP_APP" --app-job "$APP_RESULT" --webui-job "$WEBUI_RESULT"
 
   lab:
     name: Module Size Lab

@@ -206,6 +206,7 @@
     <string name="speed_test_download_format">Download: %1$s (%2$s)</string>
     <string name="speed_test_upload_format">Upload: %1$s (%2$s)</string>
     <string name="speed_test_rate_mbps">%1$.2f Mbps</string>
+    <string name="profile_test_exit_ip">Exit IP %1$s</string>
     <string name="speed_test_finished_summary">Finished: %1$d, failed: %2$d, cancelled: %3$d</string>
     <!-- proxy category -->
     <string name="profile_name">Profile Name</string>
@@ -1591,4 +1592,26 @@
     <string name="udp_probe_server_title">UDP echo endpoint</string>
     <string name="udp_probe_server_summary">Optional for priority-ordered groups. Use a UDP echo endpoint you control (IPv4:port or [IPv6]:port). Leave blank to disable UDP probing. Changes take effect when you reapply the configuration.</string>
     <string name="udp_probe_server_invalid">Enter a numeric IPv4:port or [IPv6]:port UDP echo endpoint.</string>
+    <!-- @author 雾晚: E subscription group "last update" result -->
+    <string name="subscription_last_update">Last update</string>
+    <string name="subscription_last_update_never">Not updated yet</string>
+    <string name="subscription_last_update_success">Succeeded</string>
+    <string name="subscription_last_update_partial">Partially succeeded</string>
+    <string name="subscription_last_update_failed">Failed</string>
+    <string name="subscription_last_update_headline">%1$s · %2$s</string>
+    <string name="subscription_last_update_counts">Updated %1$d · Failed %2$d · Skipped %3$d</string>
+    <string name="subscription_last_update_expand">Tap to show %1$d reason types</string>
+    <string name="subscription_last_update_reason_line">• %1$s ×%2$d</string>
+    <string name="subscription_reason_network_timeout">Network timed out</string>
+    <string name="subscription_reason_network_unreachable">Server unreachable or DNS failed</string>
+    <string name="subscription_reason_tls_error">TLS / certificate error</string>
+    <string name="subscription_reason_insecure_link">Link is not HTTPS</string>
+    <string name="subscription_reason_invalid_link">Invalid subscription link</string>
+    <string name="subscription_reason_no_nodes">No usable nodes in the subscription</string>
+    <string name="subscription_reason_data_update_pending">Skipped: a data reset is pending</string>
+    <string name="subscription_reason_subscription_changed">Discarded: the subscription link changed during the update</string>
+    <string name="subscription_reason_storage_error">Could not save to the local database</string>
+    <string name="subscription_reason_node_parse_failed">Node could not be parsed</string>
+    <string name="subscription_reason_deletion_skipped">Too many nodes disappeared; existing nodes were kept</string>
+    <string name="subscription_reason_unknown">Unknown error</string>
 </resources>

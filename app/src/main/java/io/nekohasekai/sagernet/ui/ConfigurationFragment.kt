@@ -43,6 +43,7 @@ import androidx.core.view.isGone
 import androidx.core.view.isVisible
 import androidx.core.view.size
 import androidx.core.widget.addTextChangedListener
+import io.nekohasekai.sagernet.utils.LandingIpManager
 import io.nekohasekai.sagernet.utils.Theme
 import kotlinx.coroutines.delay
 import androidx.fragment.app.Fragment
@@ -1225,6 +1226,12 @@ class ConfigurationFragment @JvmOverloads constructor(
     override fun onResume() {
         super.onResume()
         refreshListPrefs()
+        // F2: re-read the dashboard's existing landing-IP result for the current node card.
+        if (pagerAdapter != null && currentProfileSnapshot > 0L) {
+            adapter.groupFragments.values.forEach { fragment ->
+                fragment.adapter?.refreshProfileState(setOf(currentProfileSnapshot))
+            }
+        }
         if (speedTestHidden && speedTestJob != null) {
             speedTestHidden = false
             speedTestDialog?.show()
@@ -4122,11 +4129,22 @@ class ConfigurationFragment @JvmOverloads constructor(
                 }
             }
 
+            private var lastBoundExitIp: ProfileExitIpItem? = null
+
+            private fun exitIpItem(pf: ConfigurationFragment, proxyEntity: ProxyEntity) = profileExitIpItem(
+                isCurrentProfile = pf.isCurrentProfile(proxyEntity.id),
+                connected = DataStore.serviceState.started && DataStore.serviceState.connected,
+                landing = LandingIpManager.getCachedInfoFor(proxyEntity.id),
+            )
+
+            // F2 (Throne 1.4.5 reference): latency, exit IP and speed are separate items.
             private fun bindTestResult(
                 proxyEntity: ProxyEntity,
                 showTraffic: Boolean,
                 speedTestText: String?,
+                exitIp: ProfileExitIpItem?,
             ) {
+                lastBoundExitIp = exitIp
                 val text = SpannableStringBuilder()
                 fun appendPart(value: CharSequence?, color: Int) {
                     if (value.isNullOrEmpty()) return
@@ -4162,6 +4180,7 @@ class ConfigurationFragment @JvmOverloads constructor(
                         trafficText.text = ""
                     }
                 }
+                appendPart(exitIp?.let { getString(R.string.profile_test_exit_ip, it.label()) }, secondary)
                 appendPart(speedTestText, secondary)
                 profileStatus.text = text
             }
@@ -4216,7 +4235,7 @@ class ConfigurationFragment @JvmOverloads constructor(
                 }
                 lastSelfHasMiddleRow = !trafficRowEmpty
 
-                bindTestResult(proxyEntity, showTraffic, speedTestText)
+                bindTestResult(proxyEntity, showTraffic, speedTestText, exitIpItem(pf, proxyEntity))
 
                 doubleColumnMenuButton.isVisible = !select
 
@@ -4236,6 +4255,10 @@ class ConfigurationFragment @JvmOverloads constructor(
                     return
                 }
                 val pf = parentFragment as? ConfigurationFragment ?: return
+                if (exitIpItem(pf, proxyEntity) != lastBoundExitIp) {
+                    bind(proxyEntity)
+                    return
+                }
                 val selected = pf.isSelectedProfile(proxyEntity.id)
                 val started = selected && DataStore.serviceState.started &&
                         pf.isCurrentProfile(proxyEntity.id)
@@ -4254,7 +4277,11 @@ class ConfigurationFragment @JvmOverloads constructor(
                     Formatter.formatFileSize(view.context, proxyEntity.rx)
                 )
                 if (proxyEntity.status <= 0 && speedTestResultText(proxyEntity) == null) {
-                    if (profileStatus.text?.toString() != traffic) {
+                    val exitIp = lastBoundExitIp
+                    if (exitIp != null) {
+                        trafficText.text = traffic
+                        bindTestResult(proxyEntity, showTraffic = true, speedTestText = null, exitIp = exitIp)
+                    } else if (profileStatus.text?.toString() != traffic) {
                         profileStatus.text = traffic
                         profileStatus.setTextColor(
                             requireContext().getColorAttr(android.R.attr.textColorSecondary)

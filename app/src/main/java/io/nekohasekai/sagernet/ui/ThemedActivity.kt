@@ -27,6 +27,7 @@ abstract class ThemedActivity : AppCompatActivity {
     var themeResId = 0
     var uiMode = 0
     open val isDialog = false
+    protected open val includeBottomInsetInContentRoot: Boolean = true
     private var lastUseSystemTheme: Boolean = false
     private var lastWallpaperColor: Int? = null
     private var lastAppTheme: Int = 0
@@ -84,7 +85,10 @@ abstract class ThemedActivity : AppCompatActivity {
 
         val contentContainer = findViewById<ViewGroup>(android.R.id.content) ?: return
         val contentRoot = contentContainer.getChildAt(0) ?: return
-        WindowInsetsPolicy.applySafeAreaPadding(contentRoot)
+        WindowInsetsPolicy.applySafeAreaPadding(
+            contentRoot,
+            includeBottom = includeBottomInsetInContentRoot,
+        )
     }
 
     override fun setContentView(view: View?) {

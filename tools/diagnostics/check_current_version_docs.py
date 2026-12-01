@@ -13,19 +13,23 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 
-# v3.0.17 正式版：正式线元数据为 3.0.17 / 2035（APK 10175），两阶段发布已完成并回填。
-STABLE_TAG = "v3.0.17"
-STABLE_CODE = "2035"
-STABLE_APK_CODE = "10175"
-# v3.0.19-preview.4 已发布：Preview Build run 45890957065，tag 与发布资产提交为
-# cfb1e25c4b02f261dee17baa77a4fa4a1fa60565，2026-11-26T20:54:52Z 上架；发布后 preview.3 已清理。
-PUBLISHED_PREVIEW = "v3.0.19-preview.4"
-PUBLISHED_PREVIEW_COMMIT = "cfb1e25c4b02f261dee17baa77a4fa4a1fa60565"
-# 当前源码预览线与最近已发布预览一致；版本元数据仍指向 2043。
-SOURCE_PREVIEW = "v3.0.19-preview.4"
-SOURCE_PREVIEW_CODE = "2043"
-# v3.0.19-preview.3 的 Release/tag 已在 preview.4 发布后清理，只保留历史说明与资产快照。
-ARCHIVED_PREVIEW = "v3.0.19-preview.3"
+# v3.0.19 正式版：正式线元数据为 3.0.19 / 2044（APK 10220），两阶段发布已完成并回填；
+# v3.0.17（10175 / 2035）转为回退目标，仍在 Releases 中保留。
+STABLE_TAG = "v3.0.19"
+STABLE_CODE = "2044"
+STABLE_APK_CODE = "10220"
+# wanbox:published-preview:begin — 由 tools/diagnostics/sync_published_preview_docs.py 依已验证发布证据生成，勿手改。
+# v3.0.20-preview.4 已发布：Preview Build run 46587691395 于 Tue 2026-12-01 2:05 PM CST (UTC+08:00) 上架；tag 与批准 SHA 同为
+# 650185d72c40564a8fe2eb06844321d79759b418，四件套经 Release 摘要、公开 SHA256SUMS 与下载回读核对一致。
+PUBLISHED_PREVIEW = "v3.0.20-preview.4"
+PUBLISHED_PREVIEW_COMMIT = "650185d72c40564a8fe2eb06844321d79759b418"
+# 上一已发布预览 v3.0.20-preview.3 已被取代：当前区不再指向它，说明与资产快照只留在历史区。
+ARCHIVED_PREVIEW = "v3.0.20-preview.3"
+# wanbox:published-preview:end
+# 源码预览线（nb4a.properties 的 PRE_VERSION_NAME / PRE_VERSION_CODE），由升版 PR 维护：与 PUBLISHED_PREVIEW
+# 相同表示该预览已发布；不同表示未发布候选，发行说明当前区段必须明确标为「未发布候选」。
+SOURCE_PREVIEW = "v3.0.20-preview.4"
+SOURCE_PREVIEW_CODE = "2048"
 HISTORY_MARKER = "历史归档"
 
 FILES = {
@@ -117,7 +121,8 @@ def failures(root: Path = ROOT) -> list[str]:
             errors.append(f"README.md 下载表缺少{label} {token}")
 
     # 3. 版本对照：两行发布状态、已发布预览精确提交及当前源码预览线；发布与源码预览可相同。
-    table = "\n".join(current.splitlines()[:14])
+    # 当前区为首个二级标题之前的全部内容（表格 + 状态段落），不再按固定行数截取。
+    table = current.split("\n## ", 1)[0]
     for label in ("已发布正式版", "已发布预览版"):
         if label not in table:
             errors.append(f"docs/current-version.zh-CN.md 表格缺少「{label}」行")
@@ -137,11 +142,42 @@ def failures(root: Path = ROOT) -> list[str]:
             )
         if "未发布候选" not in table:
             errors.append("docs/current-version.zh-CN.md 源码预览线未明确标为未发布候选")
-    if "当前源码基线" in table:
-        errors.append(
-            "docs/current-version.zh-CN.md 仍把发布 tag 提交写成「当前源码基线」；"
+
+    status_match = re.search(
+        r"(?ms)^<!-- wanbox:published-preview-status:begin -->\n(.*?)\n<!-- wanbox:published-preview-status:end -->",
+        current,
+    )
+    if not status_match:
+        errors.append("docs/current-version.zh-CN.md 缺少受管的已发布预览状态段")
+    else:
+        status = status_match.group(1)
+        if PUBLISHED_PREVIEW not in status:
+            errors.append(f"docs/current-version.zh-CN.md 状态段缺少最近已发布预览 {PUBLISHED_PREVIEW}")
+        if SOURCE_PREVIEW == PUBLISHED_PREVIEW:
+            if "源码预览线与之相同" not in status or SOURCE_PREVIEW[1:] not in status or SOURCE_PREVIEW_CODE not in status:
+                errors.append("docs/current-version.zh-CN.md 状态段未正确说明源码线与已发布预览相同")
+            if "未发布候选" in status:
+                errors.append("docs/current-version.zh-CN.md 状态段仍把已发布源码预览写成未发布候选")
+        else:
+            if "源码预览线与之相同" in status:
+                errors.append("docs/current-version.zh-CN.md 状态段错误地声称源码预览线与已发布预览相同")
+            if "未发布候选" not in status or SOURCE_PREVIEW[1:] not in status or SOURCE_PREVIEW_CODE not in status:
+                errors.append(
+                    f"docs/current-version.zh-CN.md 状态段未明确区分未发布源码候选 {SOURCE_PREVIEW[1:]} / {SOURCE_PREVIEW_CODE}"
+                )
+
+        if "当前源码基线" in table:
+            errors.append(
+                "docs/current-version.zh-CN.md 仍把发布 tag 提交写成「当前源码基线」；"
             "发布后的文档同步会移动 main HEAD，只能记为固定发布基线"
         )
+
+    # 3b. 已被取代的预览不得在当前区留下 Release / 下载链接（历史归档段落除外）。
+    stale_link = re.compile(rf"releases/(?:tag|download)/{re.escape(ARCHIVED_PREVIEW)}(?![0-9])")
+    if stale_link.search(readme):
+        errors.append(f"README.md 仍链接已被取代的预览 {ARCHIVED_PREVIEW}")
+    if stale_link.search(table):
+        errors.append(f"docs/current-version.zh-CN.md 当前区仍链接已被取代的预览 {ARCHIVED_PREVIEW}")
 
     # 4. 发布清单：标题与首段指向本次正式版与两阶段流程。
     if not checklist.lstrip().startswith(f"# {STABLE_TAG} 正式版"):
@@ -153,6 +189,19 @@ def failures(root: Path = ROOT) -> list[str]:
         errors.append("docs/release-checklist.zh-CN.md 首段未声明两阶段发布流程")
     if "未发布候选" in lead:
         errors.append("docs/release-checklist.zh-CN.md 首段仍写「未发布候选」")
+    checklist_head = "\n".join(checklist.splitlines()[:26])
+    if SOURCE_PREVIEW[1:] not in checklist_head or SOURCE_PREVIEW_CODE not in checklist_head:
+        errors.append(
+            f"docs/release-checklist.zh-CN.md 当前元数据未对齐源码预览 {SOURCE_PREVIEW[1:]} / {SOURCE_PREVIEW_CODE}"
+        )
+    for key, expected in (("PRE_VERSION_NAME", SOURCE_PREVIEW[1:]), ("PRE_VERSION_CODE", SOURCE_PREVIEW_CODE)):
+        row = next((line for line in checklist_head.splitlines() if line.startswith(f"| `{key}` |")), None)
+        cells = row.split("|") if row else []
+        actual = cells[2].strip().strip("`") if len(cells) >= 3 else None
+        if actual != expected:
+            errors.append(
+                f"docs/release-checklist.zh-CN.md {key} 应为 {expected}，实际 {actual!r}"
+            )
 
     # 5. 发行说明：当前区段跟随源码预览并如实标记发布状态；归档预览保留。
     for name, text in (("PREVIEW_NOTES.md", notes), ("docs/release-notes-next.zh-CN.md", next_notes)):

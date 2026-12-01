@@ -27,6 +27,7 @@
 用法：python3 tools/check_keep_features.py [--apk <瘦 APK 路径>]
 """
 import argparse
+import json
 import re
 import sys
 import zipfile
@@ -46,12 +47,6 @@ FORBIDDEN_FILES = (
     "app/src/main/java/io/nekohasekai/sagernet/ui/LocalYacdDashboard.kt",
     "app/src/main/res/menu/yacd_menu.xml",
 )
-GEO_ASSETS = (
-    "app/src/main/assets/sing-box/geoip.db.xz",
-    "app/src/main/assets/sing-box/geosite.db.xz",
-)
-
-
 def fail(msg: str) -> None:
     failures.append(msg)
 
@@ -111,16 +106,24 @@ def check_config_wiring() -> None:
 
 
 def check_geo_assets() -> None:
-    present = [rel for rel in GEO_ASSETS if (ROOT / rel).is_file()]
-    if not present:
-        # 离线规则库由 buildScript/lib/assets.sh 在构建前落盘；源码树里允许为空，
+    import prepare_geo_assets as geo
+
+    if geo.read_pointer(geo.STORE)[0] is None:
+        # 离线规则库由 buildScript/lib/assets.sh 在构建前发布；源码树里允许为空，
         # 但此时必须给出明确提示，避免 CI 静默产出缺规则库的包。
-        notes.append("提示：assets/sing-box/*.db.xz 尚未落盘（先跑 buildScript/lib/assets.sh）")
+        notes.append("提示：Geo 代际尚未发布（先跑 buildScript/lib/assets.sh）")
         return
-    for rel in GEO_ASSETS:
-        if not (ROOT / rel).is_file():
-            fail(f"缺少离线规则库：{rel}")
-    notes.append(f"离线规则库：{len(present)}/2 已落盘")
+    try:
+        assets = geo.resolve_current(geo.STORE)
+    except geo.GeoAssetsError as exc:
+        fail(f"离线规则库代际校验失败：{exc}")
+        return
+    lock = json.loads(geo.LOCK_FILE.read_text())
+    if assets.parent.name != geo.generation_id(lock):
+        fail("当前 Geo 代际与 buildScript/lib/geo-assets.lock.json 不一致，请重跑 buildScript/lib/assets.sh")
+        return
+    # 离线规则库按“代际”发布：只解析一次 .geo-assets/current，再整代校验，不读扁平目录。
+    notes.append(f"离线规则库：代际 {assets.parent.name} 已整代校验（geoip/geosite/provenance）")
 
 
 def check_asset_bootstrap() -> None:
@@ -149,12 +152,13 @@ def check_thin_apk(path: Path) -> None:
         return
     with zipfile.ZipFile(path) as zf:
         names = zf.namelist()
-    for needle in (
-        "assets/sing-box/geoip.db.xz",
-        "assets/sing-box/geosite.db.xz",
-    ):
-        if needle not in names:
-            fail(f"瘦 APK 缺少 {needle}：离线规则库不可用")
+    import prepare_geo_assets as geo
+
+    try:
+        # provenance、每个库的 SHA-256 与锁文件逐项一致；不跳过、不回退 latest。
+        geo.verify_packaged_zip(path, json.loads(geo.LOCK_FILE.read_text()))
+    except geo.GeoAssetsError as exc:
+        fail(f"瘦 APK 离线规则库与锁文件不一致：{exc}")
     for needle in ("assets/yacd.zip", "assets/yacd.version.txt", "assets/yacd-bootstrap.js"):
         if needle in names:
             fail(f"瘦 APK 仍包含 {needle}：yacd 已移除，资源未清干净")

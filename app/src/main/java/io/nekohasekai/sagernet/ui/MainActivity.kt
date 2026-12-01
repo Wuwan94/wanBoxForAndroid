@@ -16,7 +16,6 @@ import android.os.RemoteException
 import android.view.KeyEvent
 import android.view.Menu
 import android.view.MenuItem
-import android.view.ViewGroup
 import android.view.View
 import androidx.activity.addCallback
 import androidx.lifecycle.lifecycleScope
@@ -52,6 +51,7 @@ import io.nekohasekai.sagernet.database.preference.OnPreferenceDataStoreChangeLi
 import io.nekohasekai.sagernet.databinding.LayoutMainBinding
 import io.nekohasekai.sagernet.utils.Theme
 import io.nekohasekai.sagernet.utils.LandingIpManager
+import io.nekohasekai.sagernet.widget.WindowInsetsPolicy
 import io.nekohasekai.sagernet.fmt.AbstractBean
 import io.nekohasekai.sagernet.fmt.KryoConverters
 import io.nekohasekai.sagernet.fmt.PluginEntry
@@ -85,6 +85,7 @@ class MainActivity : ThemedActivity(),
     OnPreferenceDataStoreChangeListener {
 
     lateinit var binding: LayoutMainBinding
+    override val includeBottomInsetInContentRoot = false
     private var currentMainFragment: ToolbarFragment? = null
     private var installerDataJob: Job? = null
     private var installerSelectionReady = false
@@ -139,15 +140,13 @@ class MainActivity : ThemedActivity(),
         val animateInitialControls = savedInstanceState == null
 
         binding = LayoutMainBinding.inflate(layoutInflater)
-        binding.bottomNav.addOnLayoutChangeListener { _, _, top, _, bottom, _, _, _, _ ->
-            val height = bottom - top
-            val params = binding.fragmentHolder.layoutParams as ViewGroup.MarginLayoutParams
-            if (params.bottomMargin != height) {
-                params.bottomMargin = height
-                binding.fragmentHolder.layoutParams = params
-            }
-        }
-        // preview.19: 移除悬浮小飞机，连接操作统一在仪表盘
+        WindowInsetsPolicy.applySafeAreaPadding(
+            binding.bottomNav,
+            includeTop = false,
+            includeHorizontal = false,
+            includeBottom = true,
+        )
+        // preview.19: 移除悬浮小飞机按钮，连接操作统一在仪表盘
         val isNight = Theme.usingNightMode()
         val fabBgColor = when {
             Theme.isBlackTheme() -> Color.BLACK
