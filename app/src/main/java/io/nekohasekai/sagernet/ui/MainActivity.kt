@@ -244,20 +244,8 @@ class MainActivity : ThemedActivity(),
     private fun checkClipboardOnResume() {
         try {
             val text = SagerNet.getClipboardText().trim()
-            if (text.isBlank() || text == lastPromptedClipboard || text.length < 8) return
-            val looksLikeProxy = text.startsWith("vless://", ignoreCase = true) ||
-                    text.startsWith("vmess://", ignoreCase = true) ||
-                    text.startsWith("ss://", ignoreCase = true) ||
-                    text.startsWith("ssr://", ignoreCase = true) ||
-                    text.startsWith("trojan://", ignoreCase = true) ||
-                    text.startsWith("hysteria://", ignoreCase = true) ||
-                    text.startsWith("hysteria2://", ignoreCase = true) ||
-                    text.startsWith("hy2://", ignoreCase = true) ||
-                    text.startsWith("tuic://", ignoreCase = true) ||
-                    text.startsWith("sn://", ignoreCase = true) ||
-                    text.startsWith("clash://", ignoreCase = true)
-
-            if (!looksLikeProxy) return
+            if (text.isBlank() || text == lastPromptedClipboard) return
+            if (!io.nekohasekai.sagernet.group.ImportFailure.hasShareLinkCandidate(text)) return
             lastPromptedClipboard = text
 
             com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
@@ -266,21 +254,30 @@ class MainActivity : ThemedActivity(),
                 .setPositiveButton(R.string.action_import) { _, _ ->
                     runOnDefaultDispatcher {
                         try {
-                            val rawProxies = io.nekohasekai.sagernet.group.RawUpdater.parseRaw(text)
+                            val report = io.nekohasekai.sagernet.group.RawUpdater.parseRawReport(text)
+                            val rawProxies = report.proxies
                             val currentGroup = DataStore.currentGroup()
                             val targetId = DataStore.selectedGroupForImport()
                             val targetGroup = io.nekohasekai.sagernet.database.SagerDatabase.groupDao.getById(targetId)
                             val shouldDeduplicate = (targetGroup?.subscription?.deduplication == true) || (currentGroup.subscription?.deduplication == true)
-                            val proxies = if (shouldDeduplicate) rawProxies?.deduplicateProxies() else rawProxies
-                            if (!proxies.isNullOrEmpty()) {
+                            val proxies = if (shouldDeduplicate) rawProxies.deduplicateProxies() else rawProxies
+                            if (proxies.isNotEmpty()) {
                                 proxies.forEach { profile ->
                                     ProfileManager.createProfile(targetId, profile)
                                 }
                                 onMainDispatcher {
                                     displayFragmentWithId(R.id.nav_configuration)
-                                    snackbar(resources.getQuantityString(R.plurals.added, proxies.size, proxies.size)).show()
+                                    if (!ImportReportDialog.showIfFailed(this@MainActivity, proxies.size, report.failures)) {
+                                        snackbar(resources.getQuantityString(R.plurals.added, proxies.size, proxies.size)).show()
+                                    }
+                                }
+                            } else if (report.failures.isNotEmpty()) {
+                                onMainDispatcher {
+                                    ImportReportDialog.showIfFailed(this@MainActivity, 0, report.failures)
                                 }
                             }
+                        } catch (e: kotlinx.coroutines.CancellationException) {
+                            throw e
                         } catch (e: io.nekohasekai.sagernet.ktx.SubscriptionFoundException) {
                             if (e.link.startsWith("sn://")) {
                                 importSubscription(android.net.Uri.parse(e.link))

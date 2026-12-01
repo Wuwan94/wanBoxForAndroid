@@ -28,6 +28,8 @@ import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.database.ProfileManager
 import io.nekohasekai.sagernet.database.SagerDatabase
 import io.nekohasekai.sagernet.databinding.LayoutScannerBinding
+import io.nekohasekai.sagernet.fmt.AbstractBean
+import io.nekohasekai.sagernet.group.ImportFailure
 import io.nekohasekai.sagernet.group.RawUpdater
 import io.nekohasekai.sagernet.ktx.deduplicateProxies
 import io.nekohasekai.sagernet.ktx.*
@@ -62,18 +64,42 @@ class ScannerActivity : ThemedActivity(),
 
     val importCodeFile = registerForActivityResult(ActivityResultContracts.GetMultipleContents()) {
         runOnDefaultDispatcher {
+            resetMultiImportState()
             try {
-                it.forEachTry { uri ->
-                    val bitmap = io.nekohasekai.sagernet.utils.BoundedImageDecoder.decode(contentResolver, uri)
+                for ((index, uri) in it.withIndex()) {
+                    val source = "QR image ${index + 1}"
                     try {
-                        ensureActive()
-                        val result = CodeUtils.parseCodeResult(bitmap)
-                        importResult(result, true)
-                    } finally {
-                        bitmap.recycle()
+                        val bitmap = io.nekohasekai.sagernet.utils.BoundedImageDecoder.decode(contentResolver, uri)
+                        val result = try {
+                            ensureActive()
+                            CodeUtils.parseCodeResult(bitmap)
+                        } finally {
+                            bitmap.recycle()
+                        }
+                        if (result == null || result.text.isNullOrBlank()) {
+                            throw IllegalArgumentException("QR code not found")
+                        }
+                        importResult(result, true, source)
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        Logs.w(e)
+                        recordMultiImportFailure(source, e.readableMessage)
                     }
                 }
-                onMainDispatcher { finish() }
+                saveMultiImportResults()
+                onMainDispatcher {
+                    if (!ImportReportDialog.showIfFailed(
+                            this@ScannerActivity,
+                            multiImportSuccessCount,
+                            multiImportFailures,
+                        ) { finish() }
+                    ) {
+                        finish()
+                    }
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Logs.w(e)
                 onMainDispatcher {
@@ -85,6 +111,59 @@ class ScannerActivity : ThemedActivity(),
 
     var finished = AtomicBoolean(false)
     var importedN = AtomicInteger(0)
+    private val multiImportFailures = mutableListOf<ImportFailure>()
+    private val multiImportPendingProxies = mutableListOf<AbstractBean>()
+    private var multiImportItemOffset = 0
+    private var multiImportImageCount = 0
+    private var multiImportSuccessCount = 0
+
+    private fun resetMultiImportState() {
+        multiImportFailures.clear()
+        multiImportPendingProxies.clear()
+        multiImportItemOffset = 0
+        multiImportImageCount = 0
+        multiImportSuccessCount = 0
+    }
+
+    private fun recordMultiImportFailure(source: String?, reason: String) {
+        val actualSource = source ?: "QR image ${++multiImportImageCount}"
+        multiImportFailures.add(
+            ImportFailure(
+                position = multiImportItemOffset + 1,
+                kind = "QR",
+                label = null,
+                reason = reason,
+                source = actualSource,
+            )
+        )
+        multiImportItemOffset++
+    }
+
+    private suspend fun saveMultiImportResults() {
+        if (multiImportPendingProxies.isEmpty()) return
+
+        val currentGroupId = DataStore.selectedGroupForImport()
+        val targetGroup = SagerDatabase.groupDao.getById(currentGroupId)
+        val currentGroup = DataStore.currentGroup()
+        val shouldDeduplicate = (targetGroup?.subscription?.deduplication == true) ||
+            (currentGroup.subscription?.deduplication == true)
+        val results = if (shouldDeduplicate) {
+            multiImportPendingProxies.deduplicateProxies()
+        } else {
+            multiImportPendingProxies.toList()
+        }
+        if (results.isNotEmpty()) {
+            if (DataStore.selectedGroup != currentGroupId) {
+                DataStore.selectedGroup = currentGroupId
+            }
+            for (profile in results) {
+                ProfileManager.createProfile(currentGroupId, profile)
+                multiImportSuccessCount++
+                importedN.addAndGet(1)
+            }
+        }
+        multiImportPendingProxies.clear()
+    }
 
     /**
      * 接收扫码结果回调
@@ -101,45 +180,79 @@ class ScannerActivity : ThemedActivity(),
         return true
     }
 
-    private suspend fun importResult(result: Result?, multi: Boolean) {
-            try {
-                val text = result?.text ?: throw Exception("QR code not found")
-                val rawResults = RawUpdater.parseRaw(text)
-                val currentGroupId = DataStore.selectedGroupForImport()
-                val targetGroup = SagerDatabase.groupDao.getById(currentGroupId)
-                val currentGroup = DataStore.currentGroup()
-                val shouldDeduplicate = (targetGroup?.subscription?.deduplication == true) || (currentGroup.subscription?.deduplication == true)
-                val results = if (shouldDeduplicate) rawResults?.deduplicateProxies() else rawResults
-                if (!results.isNullOrEmpty()) {
-                    if (DataStore.selectedGroup != currentGroupId) {
-                        DataStore.selectedGroup = currentGroupId
+    private suspend fun importResult(result: Result?, multi: Boolean, multiSource: String? = null) {
+        var reportDialogShown = false
+        val source = if (multi) multiSource ?: "QR image ${++multiImportImageCount}" else null
+        try {
+            val text = result?.text ?: throw Exception("QR code not found")
+            val report = RawUpdater.parseRawReport(text).withFallbackFailureIfInputBlank(
+                text,
+                "QR",
+                getString(R.string.import_report_qr_no_share_links),
+            )
+            val rawResults = report.proxies
+            if (multi) {
+                multiImportPendingProxies.addAll(rawResults)
+                multiImportFailures.addAll(
+                    report.failures.map { failure ->
+                        failure.copy(position = failure.position + multiImportItemOffset, source = source!!)
                     }
-
-                    for (profile in results) {
-                        ProfileManager.createProfile(currentGroupId, profile)
-                        importedN.addAndGet(1)
-                    }
-                } else {
-                    onMainDispatcher {
-                        Toast.makeText(app, R.string.action_import_err, Toast.LENGTH_SHORT).show()
-                    }
+                )
+                multiImportItemOffset += report.itemCount
+                return
+            }
+            val currentGroupId = DataStore.selectedGroupForImport()
+            val targetGroup = SagerDatabase.groupDao.getById(currentGroupId)
+            val currentGroup = DataStore.currentGroup()
+            val shouldDeduplicate = (targetGroup?.subscription?.deduplication == true) ||
+                (currentGroup.subscription?.deduplication == true)
+            val results = if (shouldDeduplicate) rawResults.deduplicateProxies() else rawResults
+            var addedCount = 0
+            if (results.isNotEmpty()) {
+                if (DataStore.selectedGroup != currentGroupId) {
+                    DataStore.selectedGroup = currentGroupId
                 }
-            } catch (e: SubscriptionFoundException) {
-                onMainDispatcher {
-                    startActivity(Intent(this@ScannerActivity, MainActivity::class.java).apply {
-                        action = Intent.ACTION_VIEW
-                        data = e.link.toUri()
-                    })
+                for (profile in results) {
+                    ProfileManager.createProfile(currentGroupId, profile)
+                    addedCount++
+                    importedN.addAndGet(1)
                 }
-            } catch (e: Throwable) {
-                Logs.w(e)
+            }
+            onMainDispatcher {
+                if (report.failures.isNotEmpty()) {
+                    reportDialogShown = ImportReportDialog.showIfFailed(
+                        this@ScannerActivity,
+                        addedCount,
+                        report.failures,
+                    ) {
+                        finish()
+                    }
+                } else if (results.isEmpty()) {
+                    Toast.makeText(app, R.string.action_import_err, Toast.LENGTH_SHORT).show()
+                }
+            }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: SubscriptionFoundException) {
+            onMainDispatcher {
+                startActivity(Intent(this@ScannerActivity, MainActivity::class.java).apply {
+                    action = Intent.ACTION_VIEW
+                    data = e.link.toUri()
+                })
+            }
+        } catch (e: Throwable) {
+            Logs.w(e)
+            if (multi) {
+                recordMultiImportFailure(source, e.readableMessage)
+            } else {
                 onMainDispatcher {
                     var text = getString(R.string.action_import_err)
                     text += "\n" + e.readableMessage
                     Toast.makeText(app, text, Toast.LENGTH_SHORT).show()
                 }
             }
-            if (!multi) onMainDispatcher { finish() }
+        }
+        if (!multi && !reportDialogShown) onMainDispatcher { finish() }
     }
 
     /**
