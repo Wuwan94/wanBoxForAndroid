@@ -95,6 +95,7 @@ wanBox 严守「证据驱动」与「Fail-Closed」原则，所有关键改动�
 - [**upstream-sync-2026-11.zh-CN.md**](./upstream-sync-2026-11.zh-CN.md)：2026-11 NetProxy-Magisk v8.7.0→v8.7.2 与 OwnBoxForAndroid v26.11.24.6-preview 同步评估逐项结论。
 - [**target-sdk-36-assessment.zh-CN.md**](./target-sdk-36-assessment.zh-CN.md) / [**toolchain-followup.zh-CN.md**](./toolchain-followup.zh-CN.md)：Android Target SDK 与现代构建工具链演进跟踪。
 - [**reference-stability-review.zh-CN.md**](./reference-stability-review.zh-CN.md) / [**alpha10-integration-audit.zh-CN.md**](./alpha10-integration-audit.zh-CN.md)：第三方内核引用稳定性专项审查。
+- [**borrow-review-2026-11.zh-CN.md**](./borrow-review-2026-11.zh-CN.md)：2026-11 借鉴项 F1–F5 总对照（Husi v2.4.3 / Throne 1.4.5 / NekoBox 1.4.2），含 F3 已等价关闭与 F5 Shadowquic 评估。
 
 ---
 
