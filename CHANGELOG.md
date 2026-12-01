@@ -4,9 +4,12 @@
 
 ## wanBox 3.0.x 发布记录
 
-### v3.0.20-preview.4（候选，未发布）
+### v3.0.20-preview.4（已发布预览）
 
-- 候选未发布：收录 `.3` 发布后合入 `main` 的 PR #126（合并提交 `c958c58e`）——节点卡片的测速结果把延迟、出口 IP、速度分成三项；出口 IP 只在已连接的当前节点显示，取自仪表盘现有落地 IP 缓存（60 秒），其余节点留空，不新增网络请求；补 5 条展示层单测与主规范条目。另收 PR #124（合并提交 `87544626`）的 2026-11 借鉴项 F1–F5 总对照，纯文档。
+<!-- wanbox:published-preview-changelog:v3.0.20-preview.4:begin -->
+- 发布：[GitHub Release v3.0.20-preview.4](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.20-preview.4) 由 `Preview Build` [run `46587691395`](https://github.com/Wuwan94/wanBoxForAndroid/actions/runs/46587691395) 于 Tue 2026-12-01 2:05 PM CST (UTC+08:00) 发布；tag 与 `APPROVED_SHA` 同为 `650185d72c40564a8fe2eb06844321d79759b418`。四件套：APK `6396915` B / `4e8eae62…7ea52b2c`、普通 Root ZIP `18333498` B / `afb09edf…aab1080d`、合一 ZIP `24000924` B / `1424f6ed…1dd1055c`、`SHA256SUMS` `333` B / `d9798526…43d8474a`。APK + 普通模块合计 `24730413` B（23.58 MiB），低于 26 MiB 上限 `27262976` B。
+<!-- wanbox:published-preview-changelog:v3.0.20-preview.4:end -->
+- 内容：收录 `.3` 发布后合入 `main` 的 PR #126（合并提交 `c958c58e`）——节点卡片的测速结果把延迟、出口 IP、速度分成三项；出口 IP 只在已连接的当前节点显示，取自仪表盘现有落地 IP 缓存（60 秒），其余节点留空，不新增网络请求；补 5 条展示层单测与主规范条目。另收 PR #124（合并提交 `87544626`）的 2026-11 借鉴项 F1–F5 总对照，纯文档。
 - 元数据：`PRE_VERSION_NAME=3.0.20-preview.4` / `PRE_VERSION_CODE=2048`，派生 APK `10244` / Root 模块 `2048`；高于已发布 preview.3 的 `10238 / 2047`。正式线 `3.0.19 / 2044` 与 `SINGBOX_VERSION` 不变。
 - 验证边界：PR #126 head `ca5a4709` 的 `Verify Android Build` run `46152289768`、PR #124 head `82e23ac2` 的 run `46152339818` 均全绿；两个合并提交没有单独的 Android 构建 run；节点卡片排版、双栈 IP 与窄屏折行尚未真机验收，Root 真机矩阵未执行。
 
