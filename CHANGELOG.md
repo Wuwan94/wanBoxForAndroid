@@ -16,7 +16,7 @@
 ### v3.0.20-preview.3（已发布预览）
 
 <!-- wanbox:published-preview-changelog:v3.0.20-preview.3:begin -->
-- 发布：[GitHub Release v3.0.20-preview.3](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.20-preview.3) 由 `Preview Build` [run `46402339017`](https://github.com/Wuwan94/wanBoxForAndroid/actions/runs/46402339017) 于 Mon 2026-11-30 6:41 PM CST (UTC+08:00) 发布；tag 与 `APPROVED_SHA` 同为 `8645a3c1d3eaff3b1322161b2c602b595f8eeda3`。四件套：APK `6396459` B / `a8f386bd…8186c350`、普通 Root ZIP `18333495` B / `d049c0a6…83203420`、合一 ZIP `24000720` B / `b790a7ae…51f39b79`、`SHA256SUMS` `333` B / `2bcd221b…d7e57e40`。APK + 普通模块合计 `24729954` B（23.58 MiB），低于 26 MiB 上限 `27262976` B。
+- 发布：GitHub Release `v3.0.20-preview.3`（该 Release 与 tag 已在 `.4` 发布后按单预览策略清理，原链接现为 404）由 `Preview Build` [run `46402339017`](https://github.com/Wuwan94/wanBoxForAndroid/actions/runs/46402339017) 于 Mon 2026-11-30 6:41 PM CST (UTC+08:00) 发布；tag 与 `APPROVED_SHA` 同为 `8645a3c1d3eaff3b1322161b2c602b595f8eeda3`。四件套：APK `6396459` B / `a8f386bd…8186c350`、普通 Root ZIP `18333495` B / `d049c0a6…83203420`、合一 ZIP `24000720` B / `b790a7ae…51f39b79`、`SHA256SUMS` `333` B / `2bcd221b…d7e57e40`。APK + 普通模块合计 `24729954` B（23.58 MiB），低于 26 MiB 上限 `27262976` B。
 <!-- wanbox:published-preview-changelog:v3.0.20-preview.3:end -->
 - 本版内容：收录 `.2` 发布后合入 `main` 的 PR #132（合并提交 `8ee8e586`）——主界面底部导航自行处理系统底部 inset，主内容根不再重复叠加；改用纵向布局划分内容与底栏，并补充 Insets / 布局接线合同测试。
 - 元数据：`PRE_VERSION_NAME=3.0.20-preview.3` / `PRE_VERSION_CODE=2047`，派生 APK `10238` / Root 模块 `2047`；高于已发布 preview.2 的 `10232 / 2046`。正式线 `3.0.19 / 2044` 与 `SINGBOX_VERSION` 不变。
