@@ -4,6 +4,12 @@
 
 ## wanBox 3.0.x 发布记录
 
+### v3.0.20-preview.4（候选，未发布）
+
+- 候选未发布：收录 `.3` 发布后合入 `main` 的 PR #126（合并提交 `c958c58e`）——节点卡片的测速结果把延迟、出口 IP、速度分成三项；出口 IP 只在已连接的当前节点显示，取自仪表盘现有落地 IP 缓存（60 秒），其余节点留空，不新增网络请求；补 5 条展示层单测与主规范条目。另收 PR #124（合并提交 `87544626`）的 2026-11 借鉴项 F1–F5 总对照，纯文档。
+- 元数据：`PRE_VERSION_NAME=3.0.20-preview.4` / `PRE_VERSION_CODE=2048`，派生 APK `10244` / Root 模块 `2048`；高于已发布 preview.3 的 `10238 / 2047`。正式线 `3.0.19 / 2044` 与 `SINGBOX_VERSION` 不变。
+- 验证边界：PR #126 head `ca5a4709` 的 `Verify Android Build` run `46152289768`、PR #124 head `82e23ac2` 的 run `46152339818` 均全绿；两个合并提交没有单独的 Android 构建 run；节点卡片排版、双栈 IP 与窄屏折行尚未真机验收，Root 真机矩阵未执行。
+
 ### v3.0.20-preview.3（已发布预览）
 
 <!-- wanbox:published-preview-changelog:v3.0.20-preview.3:begin -->
@@ -16,7 +22,7 @@
 ### v3.0.20-preview.2（已发布预览）
 
 <!-- wanbox:published-preview-changelog:v3.0.20-preview.2:begin -->
-- 发布：[GitHub Release v3.0.20-preview.2](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.20-preview.2) 由 `Preview Build` [run `46295535394`](https://github.com/Wuwan94/wanBoxForAndroid/actions/runs/46295535394) 于 Mon 2026-11-30 2:53 AM CST (UTC+08:00) 发布；tag 与 `APPROVED_SHA` 同为 `4c0d93a60145bbd15a0eb9b7ce6f55abed12ffeb`。四件套：APK `6396271` B / `0536cf4c…ad545cb9`、普通 Root ZIP `18333510` B / `4e768c6b…75af63af`、合一 ZIP `24000503` B / `dd621c0c…73c993a1`、`SHA256SUMS` `333` B / `2ca613d1…153d9a05`。APK + 普通模块合计 `24729781` B（23.58 MiB），低于 26 MiB 上限 `27262976` B。
+- 发布：GitHub Release `v3.0.20-preview.2`（该 Release 与 tag 已在 `.3` 发布后按单预览策略清理，原链接现为 404）由 `Preview Build` [run `46295535394`](https://github.com/Wuwan94/wanBoxForAndroid/actions/runs/46295535394) 于 Mon 2026-11-30 2:53 AM CST (UTC+08:00) 发布；tag 与 `APPROVED_SHA` 同为 `4c0d93a60145bbd15a0eb9b7ce6f55abed12ffeb`。四件套：APK `6396271` B / `0536cf4c…ad545cb9`、普通 Root ZIP `18333510` B / `4e768c6b…75af63af`、合一 ZIP `24000503` B / `dd621c0c…73c993a1`、`SHA256SUMS` `333` B / `2ca613d1…153d9a05`。APK + 普通模块合计 `24729781` B（23.58 MiB），低于 26 MiB 上限 `27262976` B。
 <!-- wanbox:published-preview-changelog:v3.0.20-preview.2:end -->
 - 内容：收口 `v3.0.20-preview.1`（tag `81d93670`）之后合入 main 的 PR #128（合并提交 `1c63610b`）——订阅组「上次更新」结果、订阅刷新取消上抛与安全错误分类（移除 17 处打印完整节点链接的 debug 日志）、Geo 资产不可变代际整组切换、Root WebUI 证据门禁（探针与实包分离、缺实包判红）、发布后文档回填工具与旧预览门控清理、`settings.gradle.kts` core 模块映射修正（`:core-domain:test` 此前空跑）。PR #123 / #124 / #126 仍未合入。
 - 元数据为模块 `2046` / APK `10232`（`tools/version_code.py` 派生，高于 preview.1 的 `2045 / 10226` 与 `v3.0.19` 的 `2044 / 10220`）；正式线 `3.0.19 / 2044` 与 `SINGBOX_VERSION` 不变。边界：Root 真机矩阵未执行（CI 自标 `runtime_regression: not_verified`）。
@@ -24,7 +30,7 @@
 ### v3.0.20-preview.1（已发布预览）
 
 <!-- wanbox:published-preview-changelog:v3.0.20-preview.1:begin -->
-- 发布：[GitHub Release v3.0.20-preview.1](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.20-preview.1) 由 `Preview Build` [run `46160374652`](https://github.com/Wuwan94/wanBoxForAndroid/actions/runs/46160374652) 于 Sat 2026-11-28 11:54 PM CST (UTC+08:00) 发布；tag 与 `APPROVED_SHA` 同为 `81d9367055109878966e1bbf090a62c04b739105`。四件套：APK `6384635` B / `6fdca0a8…4300bef0`、普通 Root ZIP `18333498` B / `bae46f53…050598b4`、合一 ZIP `23993887` B / `14830015…cc0fdbfe`、`SHA256SUMS` `333` B / `218022d6…a9fb8ff4`。APK + 普通模块合计 `24718133` B（23.57 MiB），低于 26 MiB 上限 `27262976` B。
+- 发布：GitHub Release `v3.0.20-preview.1`（该 Release 与 tag 已按单预览策略清理，原链接现为 404）由 `Preview Build` [run `46160374652`](https://github.com/Wuwan94/wanBoxForAndroid/actions/runs/46160374652) 于 Sat 2026-11-28 11:54 PM CST (UTC+08:00) 发布；tag 与 `APPROVED_SHA` 同为 `81d9367055109878966e1bbf090a62c04b739105`。四件套：APK `6384635` B / `6fdca0a8…4300bef0`、普通 Root ZIP `18333498` B / `bae46f53…050598b4`、合一 ZIP `23993887` B / `14830015…cc0fdbfe`、`SHA256SUMS` `333` B / `218022d6…a9fb8ff4`。APK + 普通模块合计 `24718133` B（23.57 MiB），低于 26 MiB 上限 `27262976` B。
 <!-- wanbox:published-preview-changelog:v3.0.20-preview.1:end -->
 - 内容：3.0.20 预览线首版，收口 `v3.0.19-preview.4`（tag `cfb1e25c`）之后合入 main 的全部改动——构建输入 GeoSite 前移到 `20261127135030`（PR #121，合并提交 `27925ae7`），文档补记 PR #117 / #118 / #119 与正式版升版、回填 PR #122 / #125；PR #115 / #116 已在 preview.4 重发包中。`v3.0.19`（`40a493b0`）之后没有代码变更，本版二进制与正式版同源。PR #123（F4）、#124（借鉴总对照）、#126（F2）未合入，顺延 preview.2。
 - 元数据为模块 `2045` / APK `10226`（`tools/version_code.py` 派生，高于 `v3.0.19` 的 `2044 / 10220` 与 preview.4 的 `2043 / 10219`）；正式线 `3.0.19 / 2044` 与 `SINGBOX_VERSION` 不变。边界：Root 真机矩阵与 OpenSpec §3.2 真机任务未执行（CI 自标 `runtime_regression: not_verified`）。
