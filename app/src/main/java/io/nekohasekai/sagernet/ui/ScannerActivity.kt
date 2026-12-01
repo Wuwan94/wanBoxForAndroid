@@ -28,6 +28,7 @@ import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.database.ProfileManager
 import io.nekohasekai.sagernet.database.SagerDatabase
 import io.nekohasekai.sagernet.databinding.LayoutScannerBinding
+import io.nekohasekai.sagernet.group.ImportFailure
 import io.nekohasekai.sagernet.group.RawUpdater
 import io.nekohasekai.sagernet.ktx.deduplicateProxies
 import io.nekohasekai.sagernet.ktx.*
@@ -73,7 +74,16 @@ class ScannerActivity : ThemedActivity(),
                         bitmap.recycle()
                     }
                 }
-                onMainDispatcher { finish() }
+                onMainDispatcher {
+                    if (!ImportReportDialog.showIfFailed(
+                            this@ScannerActivity,
+                            importedN.get(),
+                            multiImportFailures,
+                        ) { finish() }
+                    ) {
+                        finish()
+                    }
+                }
             } catch (e: Exception) {
                 Logs.w(e)
                 onMainDispatcher {
@@ -85,6 +95,7 @@ class ScannerActivity : ThemedActivity(),
 
     var finished = AtomicBoolean(false)
     var importedN = AtomicInteger(0)
+    private val multiImportFailures = mutableListOf<ImportFailure>()
 
     /**
      * 接收扫码结果回调
@@ -102,49 +113,56 @@ class ScannerActivity : ThemedActivity(),
     }
 
     private suspend fun importResult(result: Result?, multi: Boolean) {
-            try {
-                val text = result?.text ?: throw Exception("QR code not found")
-                val report = RawUpdater.parseRawReport(text)
-                val rawResults = report.proxies
-                val currentGroupId = DataStore.selectedGroupForImport()
-                val targetGroup = SagerDatabase.groupDao.getById(currentGroupId)
-                val currentGroup = DataStore.currentGroup()
-                val shouldDeduplicate = (targetGroup?.subscription?.deduplication == true) || (currentGroup.subscription?.deduplication == true)
-                val results = if (shouldDeduplicate) rawResults.deduplicateProxies() else rawResults
-                if (results.isNotEmpty()) {
-                    if (DataStore.selectedGroup != currentGroupId) {
-                        DataStore.selectedGroup = currentGroupId
-                    }
-
-                    for (profile in results) {
-                        ProfileManager.createProfile(currentGroupId, profile)
-                        importedN.addAndGet(1)
-                    }
-                } else {
-                    onMainDispatcher {
-                        var message = getString(R.string.action_import_err)
-                        if (report.failures.isNotEmpty()) {
-                            message += "\n" + ImportReportDialog.failureLines(this@ScannerActivity, report.failures)
-                        }
-                        Toast.makeText(app, message, Toast.LENGTH_SHORT).show()
-                    }
+        var reportDialogShown = false
+        try {
+            val text = result?.text ?: throw Exception("QR code not found")
+            val report = RawUpdater.parseRawReport(text)
+            if (multi) multiImportFailures.addAll(report.failures)
+            val rawResults = report.proxies
+            val currentGroupId = DataStore.selectedGroupForImport()
+            val targetGroup = SagerDatabase.groupDao.getById(currentGroupId)
+            val currentGroup = DataStore.currentGroup()
+            val shouldDeduplicate = (targetGroup?.subscription?.deduplication == true) ||
+                (currentGroup.subscription?.deduplication == true)
+            val results = if (shouldDeduplicate) rawResults.deduplicateProxies() else rawResults
+            if (results.isNotEmpty()) {
+                if (DataStore.selectedGroup != currentGroupId) {
+                    DataStore.selectedGroup = currentGroupId
                 }
-            } catch (e: SubscriptionFoundException) {
-                onMainDispatcher {
-                    startActivity(Intent(this@ScannerActivity, MainActivity::class.java).apply {
-                        action = Intent.ACTION_VIEW
-                        data = e.link.toUri()
-                    })
-                }
-            } catch (e: Throwable) {
-                Logs.w(e)
-                onMainDispatcher {
-                    var text = getString(R.string.action_import_err)
-                    text += "\n" + e.readableMessage
-                    Toast.makeText(app, text, Toast.LENGTH_SHORT).show()
+                for (profile in results) {
+                    ProfileManager.createProfile(currentGroupId, profile)
+                    importedN.addAndGet(1)
                 }
             }
-            if (!multi) onMainDispatcher { finish() }
+            onMainDispatcher {
+                if (!multi && report.failures.isNotEmpty()) {
+                    reportDialogShown = ImportReportDialog.showIfFailed(
+                        this@ScannerActivity,
+                        results.size,
+                        report.failures,
+                    ) {
+                        if (!multi) finish()
+                    }
+                } else if (!multi && results.isEmpty()) {
+                    Toast.makeText(app, R.string.action_import_err, Toast.LENGTH_SHORT).show()
+                }
+            }
+        } catch (e: SubscriptionFoundException) {
+            onMainDispatcher {
+                startActivity(Intent(this@ScannerActivity, MainActivity::class.java).apply {
+                    action = Intent.ACTION_VIEW
+                    data = e.link.toUri()
+                })
+            }
+        } catch (e: Throwable) {
+            Logs.w(e)
+            onMainDispatcher {
+                var text = getString(R.string.action_import_err)
+                text += "\n" + e.readableMessage
+                Toast.makeText(app, text, Toast.LENGTH_SHORT).show()
+            }
+        }
+        if (!multi && !reportDialogShown) onMainDispatcher { finish() }
     }
 
     /**

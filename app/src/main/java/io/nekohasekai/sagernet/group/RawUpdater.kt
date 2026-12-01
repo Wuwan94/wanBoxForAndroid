@@ -502,8 +502,15 @@ object RawUpdater : GroupUpdater() {
                 for ((clashIndex, proxy) in (yaml["proxies"] as? (List<Map<String, Any?>>) ?: error(
                     app.getString(R.string.no_proxies_found_in_file)
                 )).withIndex()) {
+                    val proxyType = (proxy["type"] as? String)?.trim()?.lowercase()
+                    val proxyName = proxy["name"]?.toString()?.takeIf { it.isNotBlank() }
+                    if (proxyType.isNullOrBlank()) {
+                        clashFailures.add(
+                            ImportFailure(clashIndex + 1, "clash", proxyName, ImportFailure.MISSING_CLASH_TYPE)
+                        )
+                        continue
+                    }
                     try {
-                        val proxyType = (proxy["type"] as? String)?.lowercase() ?: continue
                         when (proxyType) {
                         "socks5" -> {
                             proxies.add(SOCKSBean().apply {
@@ -1034,6 +1041,17 @@ object RawUpdater : GroupUpdater() {
                             val bean = parseClashSnell(proxy)
                             proxies.add(bean)
                         }
+                        else -> {
+                            // Keep legacy subscription counts unchanged; manual import still reports this item.
+                            clashFailures.add(
+                                ImportFailure(
+                                    clashIndex + 1,
+                                    proxyType,
+                                    proxyName,
+                                    ImportFailure.UNSUPPORTED_CLASH_TYPE
+                                )
+                            )
+                        }
                     }
                 } catch (e: Throwable) {
                     // Keep diagnostics free of proxy fields while retaining a user-facing reason.
@@ -1042,8 +1060,8 @@ object RawUpdater : GroupUpdater() {
                     clashFailures.add(
                         ImportFailure(
                             clashIndex + 1,
-                            (proxy["type"] as? String)?.lowercase() ?: "clash",
-                            proxy["name"]?.toString()?.takeIf { it.isNotBlank() },
+                            proxyType,
+                            proxyName,
                             e.readableMessage
                         )
                     )

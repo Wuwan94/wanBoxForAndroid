@@ -13,10 +13,13 @@ data class ImportFailure(
     val kind: String,
     val label: String?,
     val reason: String,
+    val source: String? = null,
 ) {
     companion object {
         /** Reason recorded for a `scheme://` item no parser handles. */
         const val UNSUPPORTED = "unsupported"
+        const val MISSING_CLASH_TYPE = "missing_clash_type"
+        const val UNSUPPORTED_CLASH_TYPE = "unsupported_clash_type"
         const val MAX_REASON = 120
         private const val MAX_LABEL = 40
 
@@ -43,8 +46,7 @@ data class ImportFailure(
             return lines.joinToString("\n")
         }
 
-        private fun schemeOf(link: String): String =
-            link.substringBefore("://").substringBefore('+').lowercase()
+        private fun schemeOf(link: String): String = link.substringBefore("://").lowercase()
 
         private fun labelOf(link: String): String? {
             if (!link.contains('#')) return null
@@ -55,9 +57,10 @@ data class ImportFailure(
     }
 
     fun line(): String {
+        val origin = source?.takeIf { it.isNotBlank() }?.let { " [$it]" } ?: ""
         val name = label?.let { "「$it」" } ?: ""
         val shown = if (reason.length > MAX_REASON) reason.take(MAX_REASON) + "…" else reason
-        return "#$position $kind$name: $shown"
+        return "#$position$origin $kind$name: $shown"
     }
 }
 

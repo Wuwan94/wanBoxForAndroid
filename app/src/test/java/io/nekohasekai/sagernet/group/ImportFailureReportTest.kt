@@ -103,6 +103,54 @@ class ImportFailureReportTest {
     }
 
     @Test
+    fun clashMissingAndUnsupportedTypesAreReportedWithoutDroppingSuccessesOrChangingCounts() = runBlocking {
+        val yaml = """
+            proxies:
+              - name: ok-socks
+                type: socks5
+                server: 192.0.2.1
+                port: 1080
+              - name: unknown
+                type: unsupported-protocol
+                server: 192.0.2.2
+                port: 1080
+              - name: missing-type
+                server: 192.0.2.3
+                port: 1080
+        """.trimIndent()
+        val failures = SubscriptionParseFailures()
+
+        val report = kotlinx.coroutines.withContext(failures) {
+            RawUpdater.parseRawReport(yaml)
+        }
+
+        assertEquals(listOf("ok-socks"), report.proxies.map { it.displayName() })
+        assertEquals(listOf(2, 3), report.failures.map { it.position })
+        assertEquals("unsupported-protocol", report.failures[0].kind)
+        assertEquals(ImportFailure.UNSUPPORTED_CLASH_TYPE, report.failures[0].reason)
+        assertEquals("clash", report.failures[1].kind)
+        assertEquals(ImportFailure.MISSING_CLASH_TYPE, report.failures[1].reason)
+        assertEquals(0, failures.count)
+    }
+
+    @Test
+    fun compoundSchemeIsPreservedForUnsupportedLinks() = runBlocking {
+        val report = RawUpdater.parseRawReport("naive+https://example.com:443#compound")
+
+        assertEquals("naive+https", report.failures.single().kind)
+    }
+
+    @Test
+    fun failureLineIncludesArchiveEntrySourceWhenAvailable() {
+        val failure = ImportFailure(2, "vless", "bad-node", "invalid port", "nodes.zip [3] dir/nodes.yaml")
+
+        assertEquals(
+            "#2 [nodes.zip [3] dir/nodes.yaml] vless「bad-node」: invalid port",
+            failure.line()
+        )
+    }
+
+    @Test
     fun failureLinesAreCappedWithAMoreLine() {
         val failures = (1..5).map { ImportFailure(it, "vless", "n$it", "bad port") }
 

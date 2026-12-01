@@ -1285,10 +1285,15 @@ class ConfigurationFragment @JvmOverloads constructor(
                                 entries.add(name to bytes)
                             }
                         }
-                        for ((name, bytes) in entries) {
-                            RawUpdater.parseRawReport(bytes.toString(Charsets.UTF_8), name).let {
-                                proxies.addAll(it.proxies)
-                                failures.addAll(it.failures)
+                        for ((entryIndex, entry) in entries.withIndex()) {
+                            val (name, bytes) = entry
+                            RawUpdater.parseRawReport(bytes.toString(Charsets.UTF_8), name).let { report ->
+                                proxies.addAll(report.proxies)
+                                failures.addAll(
+                                    report.failures.map { failure ->
+                                        failure.copy(source = "${fileName} [${entryIndex + 1}] $name")
+                                    }
+                                )
                             }
                         }
                     } else {
@@ -1296,9 +1301,9 @@ class ConfigurationFragment @JvmOverloads constructor(
                             requireContext().contentResolver.openInputStream(file)!!.use {
                                 BoundedInput.text(it)
                             }
-                        RawUpdater.parseRawReport(fileText, fileName ?: "").let {
-                            proxies.addAll(it.proxies)
-                            failures.addAll(it.failures)
+                        RawUpdater.parseRawReport(fileText, fileName ?: "").let { report ->
+                            proxies.addAll(report.proxies)
+                            failures.addAll(report.failures.map { failure -> failure.copy(source = fileName) })
                         }
                     }
                     if (proxies.isEmpty()) onMainDispatcher {

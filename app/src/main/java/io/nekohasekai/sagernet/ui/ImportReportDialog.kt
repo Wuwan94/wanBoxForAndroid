@@ -14,7 +14,13 @@ object ImportReportDialog {
     fun failureLines(context: Context, failures: List<ImportFailure>): String {
         val unsupported = context.getString(R.string.import_report_unsupported)
         val localized = failures.map {
-            if (it.reason == ImportFailure.UNSUPPORTED) it.copy(reason = unsupported) else it
+            val reason = when (it.reason) {
+                ImportFailure.UNSUPPORTED -> unsupported
+                ImportFailure.MISSING_CLASH_TYPE -> context.getString(R.string.import_report_clash_type_missing)
+                ImportFailure.UNSUPPORTED_CLASH_TYPE -> context.getString(R.string.import_report_clash_type_unsupported)
+                else -> it.reason
+            }
+            it.copy(reason = reason)
         }
         return ImportFailure.describe(localized) { context.getString(R.string.import_report_more, it) }
     }
@@ -24,13 +30,19 @@ object ImportReportDialog {
             "\n\n" + failureLines(context, failures)
 
     /** Returns false (and shows nothing) when no item failed. */
-    fun showIfFailed(context: Context, added: Int, failures: List<ImportFailure>): Boolean {
+    fun showIfFailed(
+        context: Context,
+        added: Int,
+        failures: List<ImportFailure>,
+        onDismiss: (() -> Unit)? = null,
+    ): Boolean {
         if (failures.isEmpty()) return false
         MaterialAlertDialogBuilder(context)
             .setTitle(R.string.import_report_title)
             .setMessage(message(context, added, failures))
             .setPositiveButton(android.R.string.ok, null)
             .show()
+            .setOnDismissListener { onDismiss?.invoke() }
         return true
     }
 }

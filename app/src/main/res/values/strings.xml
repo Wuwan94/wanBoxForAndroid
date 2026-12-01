@@ -933,6 +933,8 @@
     <string name="import_report_failed_count">%d could not be imported:</string>
     <string name="import_report_more">…and %d more</string>
     <string name="import_report_unsupported">unsupported link type</string>
+    <string name="import_report_clash_type_missing">Clash proxy type is missing</string>
+    <string name="import_report_clash_type_unsupported">unsupported Clash proxy type</string>
     <string name="tools_dns_leak">Network Reachability &amp; Fake-IP Check</string>
     <string name="tools_dns_leak_summary">Checks DNS resolution addresses and Cloudflare trace reachability; this is not a full DNS leak test</string>
     <string name="start_dns_leak_test">Run Check</string>
