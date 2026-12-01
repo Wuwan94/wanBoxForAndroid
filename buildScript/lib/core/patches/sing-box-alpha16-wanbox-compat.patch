@@ -36086,7 +36086,7 @@ index 0000000..772fd02
 +	Maximum   string `json:"maximum,omitempty"`
 +}
 diff --git a/go.mod b/go.mod
-index 2f6934b..b0737fe 100644
+index 2f6934b..b637a5b 100644
 --- a/go.mod
 +++ b/go.mod
 @@ -4,6 +4,7 @@ go 1.26.11
@@ -36137,7 +36137,7 @@ index 2f6934b..b0737fe 100644
  	github.com/quic-go/qpack v0.6.0 // indirect
  	github.com/safchain/ethtool v0.7.0 // indirect
  	github.com/sagernet/cronet-go/lib/android_386 v0.0.0-20261126082848-2767273ce7ab // indirect
-@@ -200,3 +205,7 @@ require (
+@@ -200,3 +205,9 @@ require (
  	lukechampine.com/blake3 v1.3.0 // indirect
  	zombiezen.com/go/capnproto2 v2.18.2+incompatible // indirect
  )
@@ -36145,6 +36145,8 @@ index 2f6934b..b0737fe 100644
 +replace github.com/sagernet/sing-snell => github.com/reF1nd/sing-snell v0.0.0-20261023074937-e056cb336137
 +
 +replace github.com/exclavenetwork/sing-juicity => ../sing-juicity
++
++replace github.com/CHIZI-0618/sing-ebpf => github.com/CHIZI-0618/sing-ebpf v0.1.0-alpha.13.0.20261020173703-baddc865aa11
 diff --git a/go.sum b/go.sum
 index 2495bba..9da6176 100644
 --- a/go.sum

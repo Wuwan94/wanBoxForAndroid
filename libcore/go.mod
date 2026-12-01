@@ -112,3 +112,5 @@ replace github.com/sagernet/sing-box => ../../sing-box-netproxy
 replace github.com/sagernet/sing-snell => github.com/reF1nd/sing-snell v0.0.0-20261023074937-e056cb336137
 
 replace github.com/exclavenetwork/sing-juicity => ../third_party/sing-juicity
+
+replace github.com/CHIZI-0618/sing-ebpf => github.com/CHIZI-0618/sing-ebpf v0.1.0-alpha.13.0.20261020173703-baddc865aa11

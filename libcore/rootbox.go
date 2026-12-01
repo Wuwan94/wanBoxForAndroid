@@ -186,7 +186,7 @@ func validateRootGeoResources(rules []option.RuleSet, assetsPath string) error {
 		if rule.Type != "local" {
 			continue
 		}
-		code, isIP, legacy, ok := parseGeoRuleSetPath(rule.Path)
+		code, isIP, legacy, ok := parseGeoRuleSetPath(rule.LocalOptions.Path)
 		if !ok {
 			continue
 		}

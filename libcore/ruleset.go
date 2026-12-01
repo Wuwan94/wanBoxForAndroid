@@ -54,7 +54,7 @@ func prepareLocalGeoRuleSets(ruleSets []option.RuleSet) error {
 		if rs.Type != C.RuleSetTypeLocal {
 			continue
 		}
-		code, isGeoIP, legacy, ok := parseGeoRuleSetPath(rs.Path)
+		code, isGeoIP, legacy, ok := parseGeoRuleSetPath(rs.LocalOptions.Path)
 		if !ok {
 			continue
 		}
@@ -69,7 +69,7 @@ func prepareLocalGeoRuleSets(ruleSets []option.RuleSet) error {
 		if !legacy {
 			officialPath := filepath.Join(externalAssetsPath, fmt.Sprintf("%s-%s.srs", dbName[:len(dbName)-3], code))
 			if _, err := os.Stat(officialPath); err == nil {
-				rs.Path = officialPath
+				rs.LocalOptions.Path = officialPath
 				continue
 			}
 		}
@@ -82,7 +82,7 @@ func prepareLocalGeoRuleSets(ruleSets []option.RuleSet) error {
 		if err != nil {
 			return fmt.Errorf("rule-set %v: %w", rs.Tag, err)
 		}
-		rs.Path = dstPath
+		rs.LocalOptions.Path = dstPath
 	}
 	return nil
 }
