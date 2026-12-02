@@ -40,6 +40,8 @@ class RoomPreferenceDataStoreCacheTest {
         }
 
         override suspend fun getAsync(key: String): KeyValuePair? = get(key)
+        // Implements the base branch's DAO addition.
+        override suspend fun allAsync(): List<KeyValuePair> = all()
         override fun put(value: KeyValuePair): Long {
             rows[value.key] = copy(value)
             return 1L
