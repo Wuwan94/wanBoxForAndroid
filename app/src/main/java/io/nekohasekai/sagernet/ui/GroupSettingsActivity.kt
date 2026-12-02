@@ -35,6 +35,12 @@ import io.nekohasekai.sagernet.ktx.applyDefaultValues
 import io.nekohasekai.sagernet.ktx.onMainDispatcher
 import io.nekohasekai.sagernet.ktx.runOnDefaultDispatcher
 import io.nekohasekai.sagernet.widget.OutboundPreference
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.parcelize.Parcelize
 import moe.matsuri.nb4a.ui.SimpleMenuPreference
 
@@ -53,16 +59,24 @@ class GroupSettingsActivity(
     private var lastUpdateRecord: SubscriptionUpdateRecord? = null
     private var lastUpdateExpanded = false
 
+    private var lastUpdateJob: Job? = null
+
     private fun refreshLastUpdate() {
         if (lastUpdatePreference == null) return
         val groupId = DataStore.editingId
         if (groupId <= 0L) return
-        runOnDefaultDispatcher {
-            val record = SubscriptionUpdateHistory.read(groupId)
-            onMainDispatcher {
-                lastUpdateRecord = record
-                renderLastUpdate()
+        // Lifecycle-bound read: a storage failure degrades to "never updated"
+        // instead of escaping into the global crash handler, and a stale read
+        // for a group the user has since left is discarded.
+        lastUpdateJob?.cancel()
+        lastUpdateJob = lifecycleScope.launch {
+            val record = withContext(Dispatchers.IO) {
+                readLastUpdateOrNull(groupId) { SubscriptionUpdateHistory.read(it) }
             }
+            if (isFinishing || isDestroyed) return@launch
+            if (DataStore.editingId != groupId) return@launch
+            lastUpdateRecord = record
+            renderLastUpdate()
         }
     }
 
@@ -648,3 +662,23 @@ private fun isValidServerDns(raw: String): Boolean {
     return host.isNotEmpty()
 }
 */
+
+/**
+ * M1: guarded read of the stored "last update" record. A missing record is a
+ * legitimate null; a storage/decode failure also degrades to null (the UI then
+ * shows "never updated") instead of crashing the settings page. Only the group
+ * id and the exception class are logged — never the exception message, which
+ * may contain paths or other local details.
+ */
+internal suspend fun readLastUpdateOrNull(
+    groupId: Long,
+    read: suspend (Long) -> SubscriptionUpdateRecord?,
+    logFailure: (String) -> Unit = { Logs.w(it) },
+): SubscriptionUpdateRecord? = try {
+    read(groupId)
+} catch (cancelled: CancellationException) {
+    throw cancelled
+} catch (e: Exception) {
+    logFailure("Last-update read failed: group=$groupId (${e.javaClass.simpleName})")
+    null
+}
