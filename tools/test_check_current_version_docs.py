@@ -166,6 +166,54 @@ class CurrentVersionDocsTest(unittest.TestCase):
         finally:
             tmp.cleanup()
 
+    def test_checker_flags_release_kernel_written_as_mainline_kernel(self):
+        """已发布版本段落必须写已发布内核，不能把主线新内核记到已发版本头上。"""
+        root, tmp = make_tree()
+        try:
+            current = root / checker.FILES["current"]
+            text = current.read_text(encoding="utf-8")
+            released = f"SINGBOX_VERSION={checker.PUBLISHED_SINGBOX_VERSION}"
+            self.assertIn(released, text)
+            current.write_text(text.replace(released, "SINGBOX_VERSION=v1.15.0-alpha.99"), encoding="utf-8")
+            errors = checker.failures(root)
+            self.assertTrue(
+                any("docs/current-version.zh-CN.md" in e and "SINGBOX_VERSION" in e for e in errors), errors
+            )
+        finally:
+            tmp.cleanup()
+
+    def test_checker_flags_readme_without_published_kernel(self):
+        root, tmp = make_tree()
+        try:
+            readme = root / checker.FILES["readme"]
+            text = readme.read_text(encoding="utf-8")
+            self.assertIn(checker.PUBLISHED_SINGBOX_VERSION, text)
+            readme.write_text(text.replace(checker.PUBLISHED_SINGBOX_VERSION, "v1.15.0-alpha.99"), encoding="utf-8")
+            errors = checker.failures(root)
+            self.assertTrue(any("README.md" in e and "内核" in e for e in errors), errors)
+        finally:
+            tmp.cleanup()
+
+    def test_checker_flags_checklist_missing_mainline_kernel(self):
+        """主线内核已领先已发布版本时，发布清单基线必须点名主线内核。"""
+        props = checker.parse_properties((ROOT / checker.FILES["properties"]).read_text(encoding="utf-8"))
+        mainline = props.get("SINGBOX_VERSION")
+        if not mainline or mainline == checker.PUBLISHED_SINGBOX_VERSION:
+            self.skipTest("主线内核与已发布内核相同，无需主线内核口径")
+        root, tmp = make_tree()
+        try:
+            checklist = root / checker.FILES["checklist"]
+            text = checklist.read_text(encoding="utf-8")
+            head = "\n".join(text.splitlines()[:26])
+            self.assertIn(mainline, head)
+            checklist.write_text(text.replace(mainline, "v1.15.0-alpha.99"), encoding="utf-8")
+            errors = checker.failures(root)
+            self.assertTrue(
+                any("release-checklist.zh-CN.md" in e and mainline in e for e in errors), errors
+            )
+        finally:
+            tmp.cleanup()
+
     def test_checker_is_offline(self):
         source = CHECKER_PATH.read_text()
         for forbidden in ("urllib", "requests.", "http.client", "socket.", "urlopen"):

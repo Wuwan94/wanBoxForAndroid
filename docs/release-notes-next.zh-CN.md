@@ -1,6 +1,6 @@
 # v3.0.20-preview.4 发行说明
 
-**状态：已发布的稳定性预览版。** 正式版为 [v3.0.19](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.19)；最近已发布预览为 [v3.0.20-preview.4](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.20-preview.4)。官方 sing-box 内核与 `SINGBOX_VERSION` 未改。
+**状态：已发布的稳定性预览版。** 正式版为 [v3.0.19](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.19)；最近已发布预览为 [v3.0.20-preview.4](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.20-preview.4)。本版内核仍为 `v1.15.0-alpha.13-reF1nd`，官方 sing-box 内核与 `SINGBOX_VERSION` 未改；主线内核升级见文末「下一预览口径」。
 
 本版收录 `.3` 发布之后合入 `main` 的 [PR #126](https://github.com/Wuwan94/wanBoxForAndroid/pull/126)（合并提交 `c958c58e7eda3441889de649dc5839bc0e7a0c95`，节点卡片测试结果分列）与 [PR #124](https://github.com/Wuwan94/wanBoxForAndroid/pull/124)（合并提交 `87544626b4e3c0586919de2a823120d45be0c25e`，2026-11 借鉴项总对照，纯文档）。
 
@@ -22,6 +22,16 @@
 - **成套安装与回退**：管理器 APK 与 Root 模块须取自同一 Release 成套安装；回退到正式版 `v3.0.19` 时，APK 版本码更低，请先备份再卸载重装。
 - **验证范围**：PR #126 在 head `ca5a4709` 的 `Verify Android Build` run [46152289768](https://github.com/Wuwan94/wanBoxForAndroid/actions/runs/46152289768) 全绿，PR #124 在 head `82e23ac2` 的 run [46152339818](https://github.com/Wuwan94/wanBoxForAndroid/actions/runs/46152339818) 全绿；两个合并提交（`8754462` / `c958c58`）本身没有单独的 Android 构建 run，本版二进制由升版 PR 的门禁与 `Preview Build` 覆盖。
 - **未实机验收**：节点卡片在真机上的排版、双栈 IP / 长国家码与窄屏折行尚未实机验收；Root 真机矩阵也未执行，本版不宣称这些场景已通过。
+
+
+### 【下一预览口径：`.4` 发布后已合入 `main`、尚未进入任何已发布版本】
+
+以下改动在 `v3.0.20-preview.4`（tag `650185d7`）之后合入 `main`，不在本版已发布资产里，下一预览升版时再写成该版说明：
+
+- **[PR #123](https://github.com/Wuwan94/wanBoxForAndroid/pull/123)**（合并提交 `b605ace1007ee5e8b1ffdaf7cc05c03bdbc26406`，F4）：手动批量导入（剪贴板、文件、扫码）逐项报告失败项——显示「成功 N 条，失败 M 条」并列出每条的序号、类型、节点名与原因；订阅更新路径的返回值不变。
+- **[PR #138](https://github.com/Wuwan94/wanBoxForAndroid/pull/138)**（合并提交 `2a60d45a2070b014152f734fdd005d9ae0212f05`）：底部导航只显示图标、隐藏可见文字标签；四个菜单标题保留，继续作为无障碍描述。
+- **[PR #139](https://github.com/Wuwan94/wanBoxForAndroid/pull/139)**（合并提交 `2b3c37154137f36fa1c8fe0bcf739d59ae870136`）：内核由 `v1.15.0-alpha.13-reF1nd` 升级为官方 sing-box `v1.15.0-alpha.16` 加仓库内可复核兼容补丁（`SINGBOX_VERSION=v1.15.0-alpha.16`，详见 `openspec/changes/upgrade-sing-box-alpha16/`）。
+- **边界**：评审发现的移植遗留问题（默认 TLS / uTLS 路径的证书固定、旧配置 `domain_match_strategy` 兼容、Clash WireGuard `peers` 写法导入）另有修复 PR 跟进；Root 真机矩阵、真实 mTLS / 证书固定端到端联网、底部导航 TalkBack 均未真机实测。
 
 ---
 

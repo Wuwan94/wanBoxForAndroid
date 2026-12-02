@@ -18,6 +18,11 @@ ROOT = Path(__file__).resolve().parents[2]
 STABLE_TAG = "v3.0.19"
 STABLE_CODE = "2044"
 STABLE_APK_CODE = "10220"
+# 已发布版本（正式版 v3.0.19 与已发布预览 v3.0.20-preview.4）实际携带的内核，依据两者 tag 下的
+# nb4a.properties 核对。主线 nb4a.properties 的 SINGBOX_VERSION 可以领先于它（PR #139 起为 alpha.16）；
+# 领先期间 README、版本对照与发布清单的当前区必须同时写明「已发布版本内核」与「主线 / 下一预览内核」。新内核随正式版或预览发布后，
+# 由发布回填 PR 把本常量改为新值。
+PUBLISHED_SINGBOX_VERSION = "v1.15.0-alpha.13-reF1nd"
 # wanbox:published-preview:begin — 由 tools/diagnostics/sync_published_preview_docs.py 依已验证发布证据生成，勿手改。
 # v3.0.20-preview.4 已发布：Preview Build run 46587691395 于 Tue 2026-12-01 2:05 PM CST (UTC+08:00) 上架；tag 与批准 SHA 同为
 # 650185d72c40564a8fe2eb06844321d79759b418，四件套经 Release 摘要、公开 SHA256SUMS 与下载回读核对一致。
@@ -232,6 +237,24 @@ def failures(root: Path = ROOT) -> list[str]:
         errors.append(f"CHANGELOG.md 缺少归档预览 {ARCHIVED_PREVIEW} 记录")
     if "（未发布候选，未发布）" in changelog_head:
         errors.append("CHANGELOG.md 仍把本版标题写成未发布候选")
+
+    # 7. 内核口径：已发布版本写已发布内核；主线内核领先时，当前区还须点名主线 / 下一预览内核。
+    mainline_core = props.get("SINGBOX_VERSION")
+    if f"SINGBOX_VERSION={PUBLISHED_SINGBOX_VERSION}" not in table:
+        errors.append(
+            f"docs/current-version.zh-CN.md 当前区未写明已发布版本的 SINGBOX_VERSION={PUBLISHED_SINGBOX_VERSION}"
+        )
+    core_targets = (
+        ("README.md", readme),
+        ("docs/current-version.zh-CN.md", table),
+        ("docs/release-checklist.zh-CN.md", checklist_head),
+    )
+    # 发行说明不在此列：升版 / 发布回填流程会整段重写其当前区，内核口径由人工撰写时自行说明。
+    for name, text in core_targets:
+        if PUBLISHED_SINGBOX_VERSION not in text:
+            errors.append(f"{name} 当前区未写明已发布版本内核 {PUBLISHED_SINGBOX_VERSION}")
+        if mainline_core and mainline_core != PUBLISHED_SINGBOX_VERSION and mainline_core not in text:
+            errors.append(f"{name} 当前区未标注主线 / 下一预览内核 {mainline_core}")
 
     return errors
 

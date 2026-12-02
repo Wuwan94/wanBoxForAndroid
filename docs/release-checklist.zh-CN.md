@@ -6,10 +6,10 @@
 
 - Android 12+ / minSdk 31 / arm64-v8a / targetSdk 35 / JDK 17 / Build Tools 35.0.1。
 - Gradle 8.13 / AGP 8.11.1 / Kotlin 2.2.21 / KSP 2.2.21-2.0.4 / compileSdk 36 / Room 2.7.2。
-- 内核 `reF1nd/sing-box v1.15.0-alpha.13-reF1nd`。内核和 targetSdk 阶段只评估，升级须另获确认。
+- 内核：已发布的 `v3.0.19` 与 `v3.0.20-preview.4` 为 `reF1nd/sing-box v1.15.0-alpha.13-reF1nd`；主线 `main` 已由 PR #139（合并提交 `2b3c3715`）升级为官方 `v1.15.0-alpha.16` 加仓库内可复核兼容补丁，尚未进入任何已发布版本，随下一预览生效。targetSdk 阶段只评估，升级须另获确认。
 - 模块拥有代理生命周期；管理器为瘦 APK，不引入多内核、不恢复 VPN、不重做 UI。
 - 不删除或改名设置键、不改默认值；TLS 默认证书验证；日志不得含备份内容、节点凭据、订阅原文。
-- 本版元数据：正式线 `3.0.19 / 2044`（APK `10220`、模块 `2044`）；当前源码预览线 `3.0.20-preview.4 / 2048`（派生 APK `10244`、模块 `2048`）；`SINGBOX_VERSION` 不变。
+- 本版元数据：正式线 `3.0.19 / 2044`（APK `10220`、模块 `2044`）；当前源码预览线 `3.0.20-preview.4 / 2048`（派生 APK `10244`、模块 `2048`）；本版 `SINGBOX_VERSION` 不变（主线内核另见上条）。
 - 正式发布时保留的预览 `v3.0.19-preview.4`（`10219 / 2043`，tag `cfb1e25c`，现行资产源提交 `303aa996`）仍在 Releases 中（正式发布不执行 `prune_prereleases.py`）；已装 preview.4 的设备可由 `10219 → 10220` 覆盖升级。
 
 ## 版本规则（`nb4a.properties`）
@@ -20,7 +20,7 @@
 | `VERSION_CODE` | `2044` | APK `versionCode = 2044 × 5 = 10220`；Root 模块码 `2044` |
 | `PRE_VERSION_NAME` | `3.0.20-preview.4` | 当前源码预览线，避免与正式版撞号；派生预览 APK `versionCode=10244` |
 | `PRE_VERSION_CODE` | `2048` | 必须 `> VERSION_CODE`（`preview.yml` 硬断言）；模块码 `2048` |
-| `SINGBOX_VERSION` | `v1.15.0-alpha.13-reF1nd` | 与 v3.0.14 一致 |
+| `SINGBOX_VERSION` | `v1.15.0-alpha.13-reF1nd` | 与 v3.0.14 一致；`v3.0.20-preview.4` 同值。主线自 PR #139 起为 `v1.15.0-alpha.16`，下一预览生效 |
 
 `×5` 换算与渠道判定由 `tools/version_code.py` 统一实现，两条渠道不得各自用 shell 算术推断。升级方向硬门禁：APK `10220 > 10219`（`v3.0.19-preview.4`）、`> 10175`（`v3.0.17`）、`> 10130`（`v3.0.14`）、`> 10065`（`v3.0.11`）；模块 `2044 > 2043 / 2035 / 2026 / 2013`。
 
@@ -81,7 +81,7 @@ S6 收尾 PR：把候选/正式 run ID、实测字节与 SHA-256 回填到本清
 
 正式版为 `v3.0.19`；预览线 `3.0.20-preview.4` 已按预览门禁（`preview.yml`，不走 `release.yml` 两阶段、不执行深度真机矩阵）于 Tue 2026-12-01 2:05 PM CST (UTC+08:00) 发布：升版 PR #135 合并提交 `650185d72c40564a8fe2eb06844321d79759b418` 即 `APPROVED_SHA`，阶段一候选 run `46584561616` → 阶段二发布 run `46587691395`；tag 对象与 `targetCommitish` 同为 `650185d7`，APK 内 `version-control-info` 亦为同一提交。
 
-- 内容：收录 `.3` 发布之后合入 `main` 的 PR #126（合并提交 `c958c58e7eda3441889de649dc5839bc0e7a0c95`）——节点卡片的测速结果把延迟 / 出口 IP / 速度分成三项（参考 Throne 1.4.5）；出口 IP 只在已连接的当前节点显示，取自现有落地 IP 缓存（`LandingIpManager`，60 秒，按节点 id），不新增请求，其余节点与未连接时留空；补 `ProfileExitIpItemTest` 5 条展示层单测与主规范 `android-application` 条目。另收 PR #124（合并提交 `87544626b4e3c0586919de2a823120d45be0c25e`）的 2026-11 借鉴项 F1–F5 总对照，纯文档；PR #123（F4）仍未合入。
+- 内容：收录 `.3` 发布之后合入 `main` 的 PR #126（合并提交 `c958c58e7eda3441889de649dc5839bc0e7a0c95`）——节点卡片的测速结果把延迟 / 出口 IP / 速度分成三项（参考 Throne 1.4.5）；出口 IP 只在已连接的当前节点显示，取自现有落地 IP 缓存（`LandingIpManager`，60 秒，按节点 id），不新增请求，其余节点与未连接时留空；补 `ProfileExitIpItemTest` 5 条展示层单测与主规范 `android-application` 条目。另收 PR #124（合并提交 `87544626b4e3c0586919de2a823120d45be0c25e`）的 2026-11 借鉴项 F1–F5 总对照，纯文档；PR #123（F4）在本版发布时仍未合入，之后已于 2026-12-01 合入 `main`（合并提交 `b605ace1`），顺延下一预览。
 - 元数据：`PRE_VERSION_NAME=3.0.20-preview.4`、`PRE_VERSION_CODE=2048`，派生 APK `10244` / 模块 `2048`，严格高于 preview.3 的 `10238 / 2047` 与正式版 `v3.0.19` 的 `10220 / 2044`。
 - PR 验证：PR #126 在 head `ca5a47093129214d6b9f227b8eaca02f6f022d38` 的 `Verify Android Build` run `46152289768` 全绿，PR #124 在 head `82e23ac2ba48c189f36ee21574953ec3d7bbb452` 的 run `46152339818` 全绿；两个合并提交（`8754462` / `c958c58`）本身没有单独的 Android 构建 run。
 - 未验收边界：节点卡片在真机上的排版、双栈 IP / 长国家码与窄屏折行尚未在真机或模拟器验收；Root 真机矩阵亦未执行。

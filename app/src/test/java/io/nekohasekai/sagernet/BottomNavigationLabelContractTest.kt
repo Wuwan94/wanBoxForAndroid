@@ -1,6 +1,7 @@
 package io.nekohasekai.sagernet
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Test
 import org.w3c.dom.Element
@@ -24,6 +25,13 @@ class BottomNavigationLabelContractTest {
         assertEquals(1, bottomNavigationViews.length)
         val bottomNavigationView = bottomNavigationViews.item(0) as Element
         assertEquals("unlabeled", bottomNavigationView.getAttributeNS(APP_NAMESPACE, "labelVisibilityMode"))
+        // unlabeled 下不再渲染可见文字，文字外观与文字颜色属性均为死配置，不得留在布局里。
+        listOf("itemTextAppearanceActive", "itemTextAppearanceInactive", "itemTextColor").forEach { attribute ->
+            assertFalse(
+                "Dead label attribute app:$attribute must not be set while labels are hidden",
+                bottomNavigationView.hasAttributeNS(APP_NAMESPACE, attribute),
+            )
+        }
 
         val menu = parseXml("src/main/res/menu/bottom_nav_menu.xml")
         val menuItems = menu.getElementsByTagName("item")

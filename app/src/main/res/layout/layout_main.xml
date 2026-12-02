@@ -36,10 +36,7 @@
             app:itemHorizontalTranslationEnabled="false"
             app:itemBackground="@drawable/bg_minimal_bottom_nav"
             app:itemIconSize="22dp"
-            app:itemTextAppearanceActive="@style/TextAppearance.WanBox.Minimal.Nav"
-            app:itemTextAppearanceInactive="@style/TextAppearance.WanBox.Minimal.Nav"
             app:itemIconTint="@color/minimal_nav_tint"
-            app:itemTextColor="@color/minimal_nav_tint"
             app:menu="@menu/bottom_nav_menu" />
 
     </LinearLayout>
