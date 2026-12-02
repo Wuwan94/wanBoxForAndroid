@@ -2,6 +2,8 @@
 package io.nekohasekai.sagernet.group
 
 import android.content.Context
+import androidx.annotation.WorkerThread
+import androidx.room.withTransaction
 import io.nekohasekai.sagernet.R
 import io.nekohasekai.sagernet.core.contracts.SubscriptionUpdateAttempt
 import io.nekohasekai.sagernet.core.contracts.SubscriptionUpdateRecord
@@ -12,7 +14,6 @@ import io.nekohasekai.sagernet.database.preference.KeyValuePair
 import io.nekohasekai.sagernet.database.preference.PublicDatabase
 import io.nekohasekai.sagernet.ktx.Logs
 import kotlinx.coroutines.CancellationException
-import java.util.concurrent.Callable
 
 /**
  * E：每个订阅组「上次更新」结果的持久化，复用 PublicDatabase 键值表（无 schema 变更）。
@@ -23,9 +24,15 @@ object SubscriptionUpdateHistory : SubscriptionUpdateRecordStore {
 
     fun key(groupId: Long) = SubscriptionUpdateRecordKeys.key(groupId)
 
-    override suspend fun read(groupId: Long): SubscriptionUpdateRecord? = readNow(groupId)
+    override suspend fun read(groupId: Long): SubscriptionUpdateRecord? =
+        SubscriptionUpdateRecordCodec.decode(PublicDatabase.kvPairDao.getAsync(key(groupId))?.string)
+            ?.takeIf { it.groupId == groupId }
 
-    /** Synchronous read for UI loaders already on a background dispatcher. */
+    /**
+     * Synchronous read for callers already on a worker thread (IO / Room transaction).
+     * Never call from the main thread or Dispatchers.Default; suspend callers use [read].
+     */
+    @WorkerThread
     fun readNow(groupId: Long): SubscriptionUpdateRecord? =
         SubscriptionUpdateRecordCodec.decode(PublicDatabase.kvPairDao[key(groupId)]?.string)
             ?.takeIf { it.groupId == groupId }
@@ -33,16 +40,19 @@ object SubscriptionUpdateHistory : SubscriptionUpdateRecordStore {
     override suspend fun update(
         groupId: Long,
         transform: (SubscriptionUpdateRecord?) -> SubscriptionUpdateRecord?,
-    ): SubscriptionUpdateRecord? = PublicDatabase.instance.runInTransaction(Callable {
-        val current = readNow(groupId)
+    ): SubscriptionUpdateRecord? = PublicDatabase.instance.withTransaction {
+        // Read/write through the suspend DAO inside the transaction; never re-enter update().
+        val current = SubscriptionUpdateRecordCodec.decode(
+            PublicDatabase.kvPairDao.getAsync(key(groupId))?.string
+        )?.takeIf { it.groupId == groupId }
         val next = transform(current)
-        if (next == null || next == current) return@Callable current
-        PublicDatabase.kvPairDao.put(KeyValuePair(key(groupId)).put(SubscriptionUpdateRecordCodec.encode(next)))
+        if (next == null || next == current) return@withTransaction current
+        PublicDatabase.kvPairDao.putAsync(KeyValuePair(key(groupId)).put(SubscriptionUpdateRecordCodec.encode(next)))
         next
-    })
+    }
 
-    fun delete(groupId: Long) {
-        PublicDatabase.kvPairDao.delete(key(groupId))
+    suspend fun delete(groupId: Long) {
+        PublicDatabase.kvPairDao.deleteAsync(key(groupId))
     }
 
     /** Never lets a storage problem change the outcome of the refresh itself. */

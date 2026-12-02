@@ -21,7 +21,7 @@ class SubscriptionUpdateHistoryPersistenceTest {
     private val groupB = 99_302L
 
     @After
-    fun cleanup() {
+    fun cleanup() = runBlocking {
         SubscriptionUpdateHistory.delete(groupA)
         SubscriptionUpdateHistory.delete(groupB)
     }

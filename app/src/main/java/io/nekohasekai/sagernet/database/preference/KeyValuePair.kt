@@ -41,11 +41,20 @@ class KeyValuePair() : Parcelable {
         @Query("SELECT * FROM `KeyValuePair` WHERE `key` = :key")
         operator fun get(key: String): KeyValuePair?
 
+        @Query("SELECT * FROM `KeyValuePair` WHERE `key` = :key")
+        suspend fun getAsync(key: String): KeyValuePair?
+
         @Insert(onConflict = OnConflictStrategy.REPLACE)
         fun put(value: KeyValuePair): Long
 
+        @Insert(onConflict = OnConflictStrategy.REPLACE)
+        suspend fun putAsync(value: KeyValuePair): Long
+
         @Query("DELETE FROM `KeyValuePair` WHERE `key` = :key")
         fun delete(key: String): Int
+
+        @Query("DELETE FROM `KeyValuePair` WHERE `key` = :key")
+        suspend fun deleteAsync(key: String): Int
 
         @Query("DELETE FROM `KeyValuePair`")
         fun reset(): Int
