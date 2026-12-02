@@ -22,14 +22,16 @@ STABLE_APK_CODE = "10220"
 # nb4a.properties 核对。主线 nb4a.properties 的 SINGBOX_VERSION 可以领先于它（PR #139 起为 alpha.16）；
 # 领先期间 README、版本对照与发布清单的当前区必须同时写明「已发布版本内核」与「主线 / 下一预览内核」。新内核随正式版或预览发布后，
 # 由发布回填 PR 把本常量改为新值。
-PUBLISHED_SINGBOX_VERSION = "v1.15.0-alpha.13-reF1nd"
+# 2026-12-02：v3.0.21-preview.1 首次把 alpha.16 带进发布资产，本常量随其回填改为新值；正式版 v3.0.19
+# 仍为 alpha.13-reF1nd，由各文档当前区以文字写明（见 README / 版本对照 / 发布清单）。
+PUBLISHED_SINGBOX_VERSION = "v1.15.0-alpha.16"
 # wanbox:published-preview:begin — 由 tools/diagnostics/sync_published_preview_docs.py 依已验证发布证据生成，勿手改。
-# v3.0.20-preview.4 已发布：Preview Build run 46587691395 于 Tue 2026-12-01 2:05 PM CST (UTC+08:00) 上架；tag 与批准 SHA 同为
-# 650185d72c40564a8fe2eb06844321d79759b418，四件套经 Release 摘要、公开 SHA256SUMS 与下载回读核对一致。
-PUBLISHED_PREVIEW = "v3.0.20-preview.4"
-PUBLISHED_PREVIEW_COMMIT = "650185d72c40564a8fe2eb06844321d79759b418"
-# 上一已发布预览 v3.0.20-preview.3 已被取代：当前区不再指向它，说明与资产快照只留在历史区。
-ARCHIVED_PREVIEW = "v3.0.20-preview.3"
+# v3.0.21-preview.1 已发布：Preview Build run 46848489176 于 Wed 2026-12-02 5:11 PM CST (UTC+08:00) 上架；tag 与批准 SHA 同为
+# 512700652c6a6c5dd786dcc89ffdbd089b4d1c25，四件套经 Release 摘要、公开 SHA256SUMS 与下载回读核对一致。
+PUBLISHED_PREVIEW = "v3.0.21-preview.1"
+PUBLISHED_PREVIEW_COMMIT = "512700652c6a6c5dd786dcc89ffdbd089b4d1c25"
+# 上一已发布预览 v3.0.20-preview.4 已被取代：当前区不再指向它，说明与资产快照只留在历史区。
+ARCHIVED_PREVIEW = "v3.0.20-preview.4"
 # wanbox:published-preview:end
 # 源码预览线（nb4a.properties 的 PRE_VERSION_NAME / PRE_VERSION_CODE），由升版 PR 维护：与 PUBLISHED_PREVIEW
 # 相同表示该预览已发布；不同表示未发布候选，发行说明当前区段必须明确标为「未发布候选」。
