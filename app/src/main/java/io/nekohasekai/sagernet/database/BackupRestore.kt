@@ -155,5 +155,12 @@ object BackupRestore {
         } finally {
             if (settings != null) sql.execSQL("DETACH DATABASE backup_settings")
         }
+        if (settings != null) {
+            // L6: the ATTACH writes above bypass Room's invalidation tracker,
+            // so the preference store's read cache must reconcile explicitly.
+            // (Callers also restart the process after a restore; this keeps
+            // the cache correct even if that ever changes.)
+            DataStore.configurationStore.invalidateCache()
+        }
     }
 }

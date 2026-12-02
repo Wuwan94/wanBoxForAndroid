@@ -202,41 +202,6 @@ object LandingIpManager {
         return null
     }
 
-    private suspend fun fetchIpApi(client: LandingIpHttp, ua: String, startTime: Long): LandingIpInfo? {
-        try {
-            val body = client.text("http://ip-api.com/json/?fields=status,message,country,countryCode,regionName,city,isp,org,as,query", ua)
-            val json = JSONObject(body)
-            if (json.optString("status") == "success") {
-                val ip = json.optString("query").trim()
-                val countryCode = json.optString("countryCode").uppercase()
-                val rawCountry = json.optString("country")
-                val country = localizeCountry(countryCode, rawCountry)
-                val flag = countryCodeToFlagEmoji(countryCode)
-                val city = json.optString("city")
-                val region = json.optString("regionName")
-                val isp = json.optString("isp")
-                val org = json.optString("org")
-                val asn = json.optString("as")
-                val cost = ((System.nanoTime() - startTime) / 1_000_000L).coerceAtLeast(0L)
-
-                return LandingIpInfo(
-                    ip = ip,
-                    country = country,
-                    countryCode = countryCode,
-                    countryFlag = flag,
-                    city = city,
-                    region = region,
-                    isp = isp,
-                    org = org,
-                    asn = asn,
-                    durationMs = cost,
-                )
-            }
-        } catch (e: CancellationException) { throw e }
-          catch (_: Exception) { }
-        return null
-    }
-
     private suspend fun fetchCloudflare(client: LandingIpHttp, ua: String, startTime: Long): LandingIpInfo? {
         try {
             val body = client.text("https://cloudflare.com/cdn-cgi/trace", ua)
@@ -347,11 +312,6 @@ object LandingIpManager {
 
                     jobs += launch {
                         val info = withTimeoutOrNull(2500L) { fetchIpSb(client, ua, startTime) }
-                        if (info != null) resultChannel.send(info)
-                    }
-
-                    jobs += launch {
-                        val info = withTimeoutOrNull(2500L) { fetchIpApi(client, ua, startTime) }
                         if (info != null) resultChannel.send(info)
                     }
 

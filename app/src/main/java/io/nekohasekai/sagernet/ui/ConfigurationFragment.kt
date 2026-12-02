@@ -88,9 +88,9 @@ import io.nekohasekai.sagernet.databinding.LayoutProfileListBinding
 import io.nekohasekai.sagernet.databinding.LayoutProgressListBinding
 import io.nekohasekai.sagernet.fmt.AbstractBean
 import io.nekohasekai.sagernet.fmt.toUniversalLink
+import io.nekohasekai.sagernet.group.ConfigurationImportCoordinator
 import io.nekohasekai.sagernet.group.GroupUpdater
 import io.nekohasekai.sagernet.group.ImportFailure
-import io.nekohasekai.sagernet.group.ImportParseReport
 import io.nekohasekai.sagernet.group.RawUpdater
 import io.nekohasekai.sagernet.ktx.FixedLinearLayoutManager
 import io.nekohasekai.sagernet.ktx.FixedGridLayoutManager
@@ -104,7 +104,6 @@ import io.nekohasekai.sagernet.ktx.getColorAttr
 import io.nekohasekai.sagernet.ktx.getColour
 import io.nekohasekai.sagernet.ktx.onMainDispatcher
 import io.nekohasekai.sagernet.ktx.readableMessage
-import io.nekohasekai.sagernet.ktx.runOnDefaultDispatcher
 import io.nekohasekai.sagernet.ktx.runOnLifecycleDispatcher
 import io.nekohasekai.sagernet.ktx.runOnMainDispatcher
 import io.nekohasekai.sagernet.ktx.scrollTo
@@ -1264,6 +1263,8 @@ class ConfigurationFragment @JvmOverloads constructor(
         return super.onKeyDown(ketCode, event)
     }
 
+    private val importCoordinator = ConfigurationImportCoordinator()
+
     private val importFile =
         registerForActivityResult(ActivityResultContracts.GetContent()) { file ->
             if (file != null) runOnDefaultDispatcher {
@@ -1275,65 +1276,50 @@ class ConfigurationFragment @JvmOverloads constructor(
                                 cursor.getColumnIndexOrThrow(OpenableColumns.DISPLAY_NAME)
                                     .let(cursor::getString)
                             }
-                    val proxies = mutableListOf<AbstractBean>()
-                    val failures = mutableListOf<ImportFailure>()
-                    if (fileName != null && fileName.endsWith(".zip")) {
+                    // L5: parsing, per-entry isolation, dedupe and profile
+                    // creation live in ConfigurationImportCoordinator; this
+                    // fragment only reads the file and displays the outcome.
+                    val noSupportedItems = getString(R.string.import_report_file_no_supported_items)
+                    val outcome = if (fileName != null && fileName.endsWith(".zip")) {
                         // try parse wireguard zip
-                        val entries = mutableListOf<Pair<String, ByteArray>>()
+                        val entries = mutableListOf<Pair<String, String>>()
                         requireContext().contentResolver.openInputStream(file)!!.use { input ->
                             BoundedInput.zip(input) { name, bytes ->
                                 if (bytes.size > BoundedInput.JSON_BYTES) throw BoundedInput.LimitExceeded(BoundedInput.JSON_BYTES)
-                                entries.add(name to bytes)
+                                entries.add(name to bytes.toString(Charsets.UTF_8))
                             }
                         }
-                        val entryReports = mutableListOf<Pair<ImportParseReport, String>>()
-                        for ((entryIndex, entry) in entries.withIndex()) {
-                            val (name, bytes) = entry
-                            val entryText = bytes.toString(Charsets.UTF_8)
-                            val report = RawUpdater.parseRawReport(entryText, name)
-                                .withFallbackFailureIfInputBlank(
-                                    entryText,
-                                    "file",
-                                    getString(R.string.import_report_file_no_supported_items),
-                                )
-                            entryReports.add(report to "${fileName} [${entryIndex + 1}] $name")
-                        }
-                        if (entryReports.isNotEmpty()) {
-                            val merged = ImportParseReport.merge(entryReports)
-                            proxies.addAll(merged.proxies)
-                            failures.addAll(merged.failures)
-                        }
-                        if (entries.isEmpty()) {
-                            failures.add(
-                                ImportFailure(
-                                    position = 1,
-                                    kind = "file",
-                                    label = null,
-                                    reason = getString(R.string.import_report_file_no_supported_items),
-                                    source = fileName,
-                                )
-                            )
-                        }
+                        importCoordinator.importZipEntries(fileName, entries, noSupportedItems)
                     } else {
                         val fileText =
                             requireContext().contentResolver.openInputStream(file)!!.use {
                                 BoundedInput.text(it)
                             }
-                        val report = RawUpdater.parseRawReport(fileText, fileName ?: "")
-                            .withFallbackFailureIfInputBlank(
-                                fileText,
-                                "file",
-                                getString(R.string.import_report_file_no_supported_items),
-                            )
-                        proxies.addAll(report.proxies)
-                        failures.addAll(report.failures.map { failure -> failure.copy(source = fileName) })
+                        importCoordinator.importText(fileText, fileName, noSupportedItems)
                     }
-                    if (proxies.isEmpty()) onMainDispatcher {
-                        val ctx = context
-                        if (ctx == null || !ImportReportDialog.showIfFailed(ctx, 0, failures)) {
-                            safeSnackbar(R.string.no_proxies_found_in_file)
+                    when {
+                        outcome.subscriptions.isNotEmpty() -> {
+                            // Same jump the old SubscriptionFoundException catch
+                            // performed; it preempts the result display.
+                            val link = outcome.subscriptions.first()
+                            ((activity as? MainActivity) ?: (MessageStore.getCurrentActivity() as? MainActivity))?.importSubscription(link.toUri())
                         }
-                    } else import(proxies, failures)
+                        outcome.createdCount == 0 -> onMainDispatcher {
+                            val ctx = context
+                            if (ctx == null || !ImportReportDialog.showIfFailed(ctx, 0, outcome.failures)) {
+                                safeSnackbar(R.string.no_proxies_found_in_file)
+                            }
+                        }
+                        else -> onMainDispatcher {
+                            outcome.targetGroupId?.let { DataStore.editingGroup = it }
+                            val res = (context ?: SagerNet.application).resources
+                            val ctx = context
+                            if (ctx == null || !ImportReportDialog.showIfFailed(ctx, outcome.createdCount, outcome.failures)) {
+                                val msg = res.getQuantityString(R.plurals.added, outcome.createdCount, outcome.createdCount)
+                                safeSnackbar(msg)
+                            }
+                        }
+                    }
                 } catch (e: kotlinx.coroutines.CancellationException) {
                     throw e
                 } catch (e: SubscriptionFoundException) {
@@ -1351,20 +1337,13 @@ class ConfigurationFragment @JvmOverloads constructor(
         proxies: List<AbstractBean>,
         failures: List<ImportFailure> = emptyList(),
     ) {
-        val currentGroup = DataStore.currentGroup()
-        val targetId = DataStore.selectedGroupForImport()
-        val targetGroup = SagerDatabase.groupDao.getById(targetId)
-        val shouldDeduplicate = (targetGroup?.subscription?.deduplication == true) || (currentGroup.subscription?.deduplication == true)
-        val finalProxies = if (shouldDeduplicate) proxies.deduplicateProxies() else proxies
-        for (proxy in finalProxies) {
-            ProfileManager.createProfile(targetId, proxy)
-        }
+        val outcome = importCoordinator.create(proxies, failures)
         onMainDispatcher {
-            DataStore.editingGroup = targetId
+            outcome.targetGroupId?.let { DataStore.editingGroup = it }
             val res = (context ?: SagerNet.application).resources
             val ctx = context
-            if (ctx == null || !ImportReportDialog.showIfFailed(ctx, finalProxies.size, failures)) {
-                val msg = res.getQuantityString(R.plurals.added, finalProxies.size, finalProxies.size)
+            if (ctx == null || !ImportReportDialog.showIfFailed(ctx, outcome.createdCount, outcome.failures)) {
+                val msg = res.getQuantityString(R.plurals.added, outcome.createdCount, outcome.createdCount)
                 safeSnackbar(msg)
             }
         }

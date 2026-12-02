@@ -1,18 +1,156 @@
+// @author 雾晚
 package io.nekohasekai.sagernet.database.preference
 
 import androidx.preference.PreferenceDataStore
+import androidx.room.InvalidationTracker
+import androidx.room.RoomDatabase
+import io.nekohasekai.sagernet.ktx.Logs
+import java.util.concurrent.Callable
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
 
+/**
+ * Preference store backed by Room with an in-memory read cache (L6 phase 1).
+ *
+ * Reads: after the IO warm-up snapshot lands, getters are served from a
+ * [ConcurrentHashMap]; a miss falls back to one synchronous DAO query and
+ * backfills the cache, so a getter can never observe a false "missing" while
+ * warm-up is still running. Absent keys are never cached (no null values).
+ *
+ * Writes: the cache is updated first, then the row is persisted serially on a
+ * single-thread executor, so writes stay ordered and never block the caller;
+ * if the process is killed, only the very last write may be lost. [reset] is
+ * the exception: it drains the queue and persists before returning, because
+ * its caller restarts the process immediately afterwards.
+ *
+ * Cross-process freshness: when the owning [RoomDatabase] is provided, an
+ * [InvalidationTracker] observer (backed by Room's multi-instance
+ * invalidation) enqueues a cache refresh whenever the table changes in any
+ * process. Merges never overwrite a key that was mutated locally after the
+ * snapshot was taken (per-key version guard), and never resurrect a key a
+ * local write already removed.
+ */
 @Suppress("MemberVisibilityCanBePrivate", "unused")
-open class RoomPreferenceDataStore(private val kvPairDao: KeyValuePair.Dao) :
-    PreferenceDataStore() {
+open class RoomPreferenceDataStore(
+    private val kvPairDao: KeyValuePair.Dao,
+    private val database: RoomDatabase? = null,
+    private val persistenceExecutor: ExecutorService = Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "RoomPreferenceDataStore").apply { isDaemon = true }
+    },
+) : PreferenceDataStore() {
 
-    fun getBoolean(key: String) = kvPairDao[key]?.boolean
-    fun getFloat(key: String) = kvPairDao[key]?.float
-    fun getInt(key: String) = kvPairDao[key]?.long?.toInt()
-    fun getLong(key: String) = kvPairDao[key]?.long
-    fun getString(key: String) = kvPairDao[key]?.string
-    fun getStringSet(key: String) = kvPairDao[key]?.stringSet
-    fun reset() = kvPairDao.reset()
+    private val cache = ConcurrentHashMap<String, KeyValuePair>()
+    private val cacheLock = Any()
+    private val keyVersions = ConcurrentHashMap<String, Long>()
+
+    @Volatile
+    private var storeGeneration = 0L
+
+    @Volatile
+    private var warmedUp = false
+
+    init {
+        persistenceExecutor.execute { syncFromDatabase(warmUp = true) }
+        database?.invalidationTracker?.addObserver(
+            object : InvalidationTracker.Observer(TABLE) {
+                override fun onInvalidated(tables: Set<String>) {
+                    if (TABLE in tables) invalidateCache()
+                }
+            }
+        )
+    }
+
+    /** True once the warm-up snapshot has been merged; before that, getters
+     * may fall back to a synchronous query on a cache miss. */
+    internal fun isWarmedUp(): Boolean = warmedUp
+
+    /** Enqueues a re-read that reconciles the cache with the database, so
+     * external writes/deletes (another process, a direct DAO writer, or a
+     * backup restore that bypassed Room's invalidation) become visible. */
+    fun invalidateCache() {
+        persistenceExecutor.execute { syncFromDatabase(warmUp = false) }
+    }
+
+    private fun syncFromDatabase(warmUp: Boolean) {
+        val generation = storeGeneration
+        val versionsAtStart = HashMap(keyVersions)
+        val rows = try {
+            kvPairDao.all()
+        } catch (e: Exception) {
+            Logs.w("Preference cache sync failed (${e.javaClass.simpleName})")
+            return
+        }
+        synchronized(cacheLock) {
+            if (generation != storeGeneration) return // reset() raced us; its state wins
+            val seen = HashSet<String>(rows.size)
+            for (row in rows) {
+                seen += row.key
+                if (keyVersions[row.key] == versionsAtStart[row.key]) {
+                    cache[row.key] = snapshot(row)
+                }
+            }
+            // Keys that vanished externally disappear locally too, unless a
+            // local mutation touched them after the snapshot was taken.
+            for (key in cache.keys) {
+                if (key !in seen && keyVersions[key] == versionsAtStart[key]) {
+                    cache.remove(key)
+                }
+            }
+            if (warmUp) warmedUp = true
+        }
+    }
+
+    private fun snapshot(pair: KeyValuePair): KeyValuePair = KeyValuePair(pair.key).also {
+        it.valueType = pair.valueType
+        it.value = pair.value.copyOf()
+    }
+
+    private fun bumpLocked(key: String) {
+        keyVersions[key] = (keyVersions[key] ?: 0L) + 1L
+    }
+
+    private fun cachedPair(key: String): KeyValuePair? {
+        cache[key]?.let { return snapshot(it) }
+        // Miss (not warmed up yet, or a key written outside this store):
+        // one synchronous query + backfill; absence is not cached.
+        val row = kvPairDao[key] ?: return null
+        synchronized(cacheLock) {
+            if (!cache.containsKey(key)) {
+                cache[key] = snapshot(row)
+                bumpLocked(key)
+            }
+        }
+        return snapshot(row)
+    }
+
+    fun getBoolean(key: String) = cachedPair(key)?.boolean
+    fun getFloat(key: String) = cachedPair(key)?.float
+    fun getInt(key: String) = cachedPair(key)?.long?.toInt()
+    fun getLong(key: String) = cachedPair(key)?.long
+    fun getString(key: String) = cachedPair(key)?.string
+    fun getStringSet(key: String) = cachedPair(key)?.stringSet
+
+    fun reset(): Int {
+        synchronized(cacheLock) {
+            storeGeneration++
+            cache.clear()
+            keyVersions.clear()
+        }
+        // Drain queued writes first so a pending put cannot resurrect a key
+        // after the reset, and wait for the reset itself: the caller restarts
+        // the process right after, so an async reset could be lost entirely.
+        // Must not be called on the persistence executor thread.
+        return try {
+            persistenceExecutor.submit(Callable { kvPairDao.reset() }).get()
+        } catch (e: InterruptedException) {
+            Thread.currentThread().interrupt()
+            throw e
+        } catch (e: ExecutionException) {
+            throw e.cause ?: e
+        }
+    }
 
     override fun getBoolean(key: String, defValue: Boolean) = getBoolean(key) ?: defValue
     override fun getFloat(key: String, defValue: Float) = getFloat(key) ?: defValue
@@ -32,39 +170,59 @@ open class RoomPreferenceDataStore(private val kvPairDao: KeyValuePair.Dao) :
         if (value == null) remove(key) else putLong(key, value.toLong())
 
     fun putLong(key: String, value: Long?) = if (value == null) remove(key) else putLong(key, value)
+
+    private fun putPair(pair: KeyValuePair) {
+        synchronized(cacheLock) {
+            cache[pair.key] = snapshot(pair)
+            bumpLocked(pair.key)
+        }
+        persistenceExecutor.execute {
+            try {
+                kvPairDao.put(snapshot(pair))
+            } catch (e: Exception) {
+                Logs.w("Preference write failed (${e.javaClass.simpleName})")
+            }
+        }
+        fireChangeListener(pair.key)
+    }
+
     override fun putBoolean(key: String, value: Boolean) {
-        kvPairDao.put(KeyValuePair(key).put(value))
-        fireChangeListener(key)
+        putPair(KeyValuePair(key).put(value))
     }
 
     override fun putFloat(key: String, value: Float) {
-        kvPairDao.put(KeyValuePair(key).put(value))
-        fireChangeListener(key)
+        putPair(KeyValuePair(key).put(value))
     }
 
     override fun putInt(key: String, value: Int) {
-        kvPairDao.put(KeyValuePair(key).put(value.toLong()))
-        fireChangeListener(key)
+        putPair(KeyValuePair(key).put(value.toLong()))
     }
 
     override fun putLong(key: String, value: Long) {
-        kvPairDao.put(KeyValuePair(key).put(value))
-        fireChangeListener(key)
+        putPair(KeyValuePair(key).put(value))
     }
 
     override fun putString(key: String, value: String?) = if (value == null) remove(key) else {
-        kvPairDao.put(KeyValuePair(key).put(value))
-        fireChangeListener(key)
+        putPair(KeyValuePair(key).put(value))
     }
 
     override fun putStringSet(key: String, values: MutableSet<String>?) =
         if (values == null) remove(key) else {
-            kvPairDao.put(KeyValuePair(key).put(values))
-            fireChangeListener(key)
+            putPair(KeyValuePair(key).put(values))
         }
 
     fun remove(key: String) {
-        kvPairDao.delete(key)
+        synchronized(cacheLock) {
+            cache.remove(key)
+            bumpLocked(key)
+        }
+        persistenceExecutor.execute {
+            try {
+                kvPairDao.delete(key)
+            } catch (e: Exception) {
+                Logs.w("Preference delete failed (${e.javaClass.simpleName})")
+            }
+        }
         fireChangeListener(key)
     }
 
@@ -86,5 +244,9 @@ open class RoomPreferenceDataStore(private val kvPairDao: KeyValuePair.Dao) :
         synchronized(listeners) {
             listeners.remove(listener)
         }
+    }
+
+    private companion object {
+        const val TABLE = "KeyValuePair"
     }
 }

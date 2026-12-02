@@ -48,6 +48,20 @@ class LandingIpCacheInvalidationTest {
         assertFalse(source.contains("cache.get(DataStore.selectedProxy)"))
     }
 
+    @Test fun noCleartextIpApiFallback() {
+        // L1: 明文 IP 查询兜底与 network_security_config 冲突，永远不会成功，
+        // 该死代码不得回归；其余四个 HTTPS 来源必须保留。
+        val source = File("src/main/java/io/nekohasekai/sagernet/utils/LandingIpManager.kt").readText()
+        assertFalse(source.contains("ip-api.com"))
+        assertFalse(source.contains("fetchIpApi"))
+        assertTrue(source.contains("fetchCloudflare"))
+        assertTrue(source.contains("fetchIpify"))
+        assertTrue(source.contains("fetchIpWhoIs"))
+        assertTrue(source.contains("fetchIpSb"))
+        // 并发查询 Job 数量从 5 收敛为 4
+        assertEquals(4, source.split("jobs += launch").size - 1)
+    }
+
     @Test fun selectorUpdateAlwaysClearsCache() {
         val source = File("src/main/java/io/nekohasekai/sagernet/ui/MainActivity.kt").readText()
         val body = source.substringAfter("override fun cbSelectorUpdate(id: Long)")
