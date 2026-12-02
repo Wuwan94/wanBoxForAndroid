@@ -1618,6 +1618,13 @@
     <string name="subscription_reason_data_update_pending">Skipped: a data reset is pending</string>
     <string name="subscription_reason_subscription_changed">Discarded: the subscription link changed during the update</string>
     <string name="subscription_reason_storage_error">Could not save to the local database</string>
+    <string name="subscription_reason_http_auth">Server refused access (401/403)</string>
+    <string name="subscription_reason_http_not_found">Subscription address not found (404)</string>
+    <string name="subscription_reason_http_rate_limited">Too many requests (429)</string>
+    <string name="subscription_reason_http_server">Subscription server error (5xx)</string>
+    <string name="subscription_reason_http_client">Request rejected by the server (4xx)</string>
+    <string name="subscription_reason_http_error">Server returned an error response</string>
+    <string name="subscription_reason_response_too_large">Subscription content is too large</string>
     <string name="subscription_reason_node_parse_failed">Node could not be parsed</string>
     <string name="subscription_reason_deletion_skipped">Too many nodes disappeared; existing nodes were kept</string>
     <string name="subscription_reason_unknown">Unknown error</string>
