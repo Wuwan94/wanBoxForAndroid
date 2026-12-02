@@ -1,41 +1,46 @@
-# v3.0.21-preview.1 发行说明
+# v3.0.21-preview.2 发行说明（候选）
 
-**状态：已发布的稳定性预览版。** 正式版为 [v3.0.19](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.19)；最近已发布预览为 [v3.0.20-preview.4](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.20-preview.4)。
+**状态：未发布的稳定性预览版候选。** 正式版为 [v3.0.19](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.19)；最近已发布预览为 [v3.0.21-preview.1](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.21-preview.1)。
 
-**本版起内核改为官方 sing-box `v1.15.0-alpha.16` 加仓库内可复核兼容补丁**（`SINGBOX_VERSION=v1.15.0-alpha.16`，此前已发布版本均为 `v1.15.0-alpha.13-reF1nd`）。`3.0.20` 预览线的 4 个序号已用完，本版起进入 `3.0.21` 预览线。本版收录 `v3.0.20-preview.4`（tag `650185d7`）之后合入 `main` 的 [PR #123](https://github.com/Wuwan94/wanBoxForAndroid/pull/123)、[#138](https://github.com/Wuwan94/wanBoxForAndroid/pull/138)、[#139](https://github.com/Wuwan94/wanBoxForAndroid/pull/139)、[#140](https://github.com/Wuwan94/wanBoxForAndroid/pull/140)、[#141](https://github.com/Wuwan94/wanBoxForAndroid/pull/141)、[#142](https://github.com/Wuwan94/wanBoxForAndroid/pull/142) 与 [#143](https://github.com/Wuwan94/wanBoxForAndroid/pull/143)。
+本版收录 `v3.0.21-preview.1` 之后合入 `main` 的 [PR #146](https://github.com/Wuwan94/wanBoxForAndroid/pull/146)、[#147](https://github.com/Wuwan94/wanBoxForAndroid/pull/147) 与 [#148](https://github.com/Wuwan94/wanBoxForAndroid/pull/148)，即修复工作项十二项（N1–N3、M1–M2、L1–L7）。内核不变（`SINGBOX_VERSION=v1.15.0-alpha.16`）。
 
-### 【内核：升级到官方 sing-box alpha.16】
+### 【扫码与导入：批次互不干扰，失败逐项可查】
 
-- [PR #139](https://github.com/Wuwan94/wanBoxForAndroid/pull/139)（合并提交 `2b3c37154137f36fa1c8fe0bcf739d59ae870136`）：内核由 `v1.15.0-alpha.13-reF1nd` 换成官方 `v1.15.0-alpha.16`，wanBox 需要的兼容改动以补丁形式放在仓库里（`buildScript/lib/core/patches/`），构建时先校验官方 Tag 再打补丁，来源可复核。详见 `openspec/changes/upgrade-sing-box-alpha16/`。
-- [PR #142](https://github.com/Wuwan94/wanBoxForAndroid/pull/142)（合并提交 `098ce0735607e3282c9a49339d2cbcfcda82d533`）：补上移植遗留问题——
-  - 默认 TLS 与 uTLS 路径恢复证书固定（`certificate_pin_sha256` / `certificate_server_name`）；填错的 pin（如非十六进制）现在在检查配置时直接报错，不再静默退回系统 CA。
-  - 旧配置里的规则级 `domain_match_strategy` 与 `route.default_domain_match_strategy` 恢复兼容，不再因「unknown field」整份配置加载失败。
-  - 清理补丁中编译不过的测试，构建脚本不再往仓库外的兄弟目录写文件；Shadowsocks obfs 接线、HTTP/3 超时回退修正。
-- [PR #143](https://github.com/Wuwan94/wanBoxForAndroid/pull/143)（合并提交 `a500d9dc195bcb9cd93357c1a4e8fa77d064fe77`）：修正补丁里测速模块调用了 alpha.16 不存在的 `qtls.ConfigWithGSO`，使带 `with_quic` 标签独立编译 `sing-box` 不再失败（与上游 alpha.16 写法一致；Android 管理器与模块本身不引用该测速模块，行为不变）。
+- [PR #146](https://github.com/Wuwan94/wanBoxForAndroid/pull/146)（合并提交 `bfeacda1844ba57cd8d9bd6cf1df6c86d1c0380d`）：
+  - 多图批量扫码改用批次内状态并加单飞门闩：批处理期间重复打开相册不再让两个批次互相覆盖、丢节点或计数错乱；批次里混入订阅二维码时，记为该图导入失败并继续处理其余图片，不再整批跳去订阅导入（N1）。
+  - 主界面剪贴板导入改用生命周期协程，替代全局作用域，退出页面后不再有后台任务残留（N3）。
+  - 内核源码获取脚本加固：补丁应用前先做 `--check` 并校验 SHA-256 与路径白名单，含伪造路径的补丁会被拒绝（N2）。
+- [PR #148](https://github.com/Wuwan94/wanBoxForAndroid/pull/148)（合并提交 `5cbbc281e3329607bc56005a255af9440311af35`）：
+  - 配置导入逻辑从巨型界面类中抽成独立协调器，逐条隔离处理：一批链接里单条失败不影响其余；ZIP 压缩包里混有订阅条目时收集为订阅项，不再让整个压缩包导入失败（L5 里程碑范围；旧的全局导入助手已标记废弃）。
+  - 链接解析收敛：候选节点统一显式初始化默认值，移除一层空壳转换代码，解析结果与失败口径不变（L4）。
 
-### 【批量导入：逐项报告失败，WireGuard peers 不再误判】
+### 【订阅更新：调度重构，失败原因细分】
 
-- [PR #123](https://github.com/Wuwan94/wanBoxForAndroid/pull/123)（合并提交 `b605ace1007ee5e8b1ffdaf7cc05c03bdbc26406`）：手动批量导入（剪贴板、文件、扫码）会显示「成功 N 条，失败 M 条」，并列出每条失败的序号、类型、节点名与原因；订阅更新路径不变。
-- [PR #141](https://github.com/Wuwan94/wanBoxForAndroid/pull/141)（合并提交 `10f2739b191b68935d0041f709f4d6cc9ed9c74f`）：
-  - Clash 配置里把 `server` / `port` 写在 `peers` 里的 WireGuard 节点，不再被误判为「缺少服务器」而丢弃。
-  - 被截断的链接（如 `vmess:` 后缺 `//`）计入失败项，不再悄悄跳过；失败原因只显示固定文案，不再回显可能含密码的原始输入。
-  - 多图扫码的图片序号与失败计数统一。
+- [PR #147](https://github.com/Wuwan94/wanBoxForAndroid/pull/147)（合并提交 `0dcefb369bde7719fc96cb60feb766bfb65ed969`）：
+  - 订阅自动更新调度重构：「有效订阅」的计算收敛为一处共享逻辑，调度与手动检查共用；空值不再强行解包；没有有效订阅时取消周期更新任务（L3）。
+  - 订阅更新历史的读写改为 IO 事务接口（L7）；删除分组时其更新历史一并清理，历史写入前校验分组仍存在，残留的孤儿记录在调度重构时自动清扫（L2）。
+  - 订阅拉取失败原因细分：认证失败（401 / 403）、不存在（404）、限流（429）、服务器错误（5xx）、其他客户端错误与响应过大分别记录和显示（中英双语）；错误信息不包含订阅地址（M2）。
+- [PR #146](https://github.com/Wuwan94/wanBoxForAndroid/pull/146)：分组设置页读取「上次更新」改到 IO 线程并加保护：数据库异常时显示为未更新、不再崩溃，日志只记分组号与异常类型（M1）。
 
-### 【界面与文档】
+### 【偏好存储与其他】
 
-- [PR #138](https://github.com/Wuwan94/wanBoxForAndroid/pull/138)（合并提交 `2a60d45a2070b014152f734fdd005d9ae0212f05`）：底部导航只显示图标、隐藏文字标签；四个菜单标题保留作无障碍描述。
-- [PR #140](https://github.com/Wuwan94/wanBoxForAndroid/pull/140)（合并提交 `ad8d8658a1da7a820e2f921b6f88cca696f68991`）：删掉底部导航在只显示图标后已失效的文字样式配置；文档里已发布版本与主线的内核口径分开写清。
+- [PR #148](https://github.com/Wuwan94/wanBoxForAndroid/pull/148)：偏好存储增加内存读缓存，高频读取不再每次查库（L6 一阶段）；写入保持同步落库——分组编辑器的回滚与草稿恢复依赖「写完即可按库回读」的顺序语义，直写数据库的恢复路径（草稿放弃、备份恢复）返回前会同步对齐缓存。日志模式（TRUNCATE）与主线程查询开关留待后续阶段评估，本版不动。
+- [PR #148](https://github.com/Wuwan94/wanBoxForAndroid/pull/148)：移除落地 IP 查询里一条失效的明文 HTTP 回退路径，落地 IP 检测少一个明文请求面（L1）。
 
 ### 【升级与边界】
 
-- **版本码**：`PRE_VERSION_NAME=3.0.21-preview.1` / `PRE_VERSION_CODE=2049`，由 `tools/version_code.py` 派生 APK `versionCode=10246`、Root 模块码 `2049`，高于已发布预览 `v3.0.20-preview.4` 的 `10244 / 2048` 与正式版 `v3.0.19` 的 `10220 / 2044`，可直接覆盖升级。
-- **成套安装与回退**：管理器 APK 与 Root 模块须取自同一 Release 成套安装；本版内核换代，回退到 `v3.0.19` 或 `v3.0.20-preview.4` 时 APK 版本码更低，请先备份再卸载重装。
-- **验证范围**：各 PR 的 `Verify Android Build` 均在 PR head 上全绿（#142 run [46825847798](https://github.com/Wuwan94/wanBoxForAndroid/actions/runs/46825847798)、#143 run [46833019662](https://github.com/Wuwan94/wanBoxForAndroid/actions/runs/46833019662) 等）；本版二进制由升版 PR 的门禁与 `Preview Build` 覆盖。
-- **未实机验收**：Root 真机矩阵（Magisk / KernelSU / APatch）、真实 mTLS / 证书固定端到端联网、旧配置 `domain_match_strategy` 的真实路由效果（仅单测与配置检查）、WireGuard peers 导入后的真实连通、底部导航 TalkBack、HTTP/3 测速联网均未在真机上实测，本版不宣称这些场景已通过。
+- **版本码**：`PRE_VERSION_NAME=3.0.21-preview.2` / `PRE_VERSION_CODE=2049`，由 `tools/version_code.py` 派生 APK `versionCode=10247`、Root 模块码 `2049`，高于已发布预览 `v3.0.21-preview.1` 的 `10246 / 2049` 与正式版 `v3.0.19` 的 `10220 / 2044`，可直接覆盖升级。
+- **成套安装与回退**：管理器 APK 与 Root 模块须取自同一 Release 成套安装；回退到 `v3.0.19` 或更早预览时 APK 版本码更低，请先备份再卸载重装。
+- **验证范围**：#146、#147 的 `Verify Android Build` 均在 PR head 上全绿；#148 的 PR head `2469eb37` 由手动触发的 Verify run [`46934724389`](https://github.com/Wuwan94/wanBoxForAndroid/actions/runs/46934724389) 全绿（该次推送 GitHub 未自动触发 PR 检查）；本版二进制由升版提交的门禁与 `Preview Build` 覆盖。
+- **未实机验收**：多图批次（含订阅图）、导入后旋转、异常数据库下打开分组设置页、无订阅分组构造、删组后历史清理均未真机验收；Root 真机矩阵（Magisk / KernelSU / APatch）与真实 mTLS 端到端联网仍未实测，本版不宣称这些场景已通过。
 
 ---
 
 ## 历史归档
+
+### v3.0.21-preview.1 已发布说明
+
+`3.0.21` 预览线首版（`Preview Build` run `46848489176`，tag `51270065`，APK `10246` / 模块 `2049`）：首个携带官方 sing-box `v1.15.0-alpha.16` 内核（加仓库内兼容补丁）的发布，收录 [PR #123](https://github.com/Wuwan94/wanBoxForAndroid/pull/123)、[#138](https://github.com/Wuwan94/wanBoxForAndroid/pull/138)、[#139](https://github.com/Wuwan94/wanBoxForAndroid/pull/139)、[#140](https://github.com/Wuwan94/wanBoxForAndroid/pull/140)、[#141](https://github.com/Wuwan94/wanBoxForAndroid/pull/141)、[#142](https://github.com/Wuwan94/wanBoxForAndroid/pull/142) 与 [#143](https://github.com/Wuwan94/wanBoxForAndroid/pull/143)。资产与 SHA-256 见[版本对照](https://github.com/Wuwan94/wanBoxForAndroid/blob/main/docs/current-version.zh-CN.md)，逐版明细见 [CHANGELOG](https://github.com/Wuwan94/wanBoxForAndroid/blob/main/CHANGELOG.md)。
 
 ### v3.0.20-preview.4 已发布说明
 
