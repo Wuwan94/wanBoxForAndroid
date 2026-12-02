@@ -6,10 +6,10 @@
 
 - Android 12+ / minSdk 31 / arm64-v8a / targetSdk 35 / JDK 17 / Build Tools 35.0.1。
 - Gradle 8.13 / AGP 8.11.1 / Kotlin 2.2.21 / KSP 2.2.21-2.0.4 / compileSdk 36 / Room 2.7.2。
-- 内核：已发布的 `v3.0.19` 与 `v3.0.20-preview.4` 为 `reF1nd/sing-box v1.15.0-alpha.13-reF1nd`；主线 `main` 已由 PR #139（合并提交 `2b3c3715`）升级为官方 `v1.15.0-alpha.16` 加仓库内可复核兼容补丁，尚未进入任何已发布版本，随下一预览生效。targetSdk 阶段只评估，升级须另获确认。
+- 内核：已发布的 `v3.0.19` 与 `v3.0.20-preview.4` 为 `reF1nd/sing-box v1.15.0-alpha.13-reF1nd`；主线 `main` 已由 PR #139（合并提交 `2b3c3715`）升级为官方 `v1.15.0-alpha.16` 加仓库内可复核兼容补丁（PR #142 / #143 收口移植遗留），尚未进入任何已发布版本，随候选 `v3.0.21-preview.1` 首次发布。targetSdk 阶段只评估，升级须另获确认。
 - 模块拥有代理生命周期；管理器为瘦 APK，不引入多内核、不恢复 VPN、不重做 UI。
 - 不删除或改名设置键、不改默认值；TLS 默认证书验证；日志不得含备份内容、节点凭据、订阅原文。
-- 本版元数据：正式线 `3.0.19 / 2044`（APK `10220`、模块 `2044`）；当前源码预览线 `3.0.20-preview.4 / 2048`（派生 APK `10244`、模块 `2048`）；本版 `SINGBOX_VERSION` 不变（主线内核另见上条）。
+- 本版元数据：正式线 `3.0.19 / 2044`（APK `10220`、模块 `2044`）；当前源码预览线 `3.0.21-preview.1 / 2049`（未发布候选，派生 APK `10246`、模块 `2049`）；正式线 `SINGBOX_VERSION` 口径不变（主线内核另见上条）。
 - 正式发布时保留的预览 `v3.0.19-preview.4`（`10219 / 2043`，tag `cfb1e25c`，现行资产源提交 `303aa996`）仍在 Releases 中（正式发布不执行 `prune_prereleases.py`）；已装 preview.4 的设备可由 `10219 → 10220` 覆盖升级。
 
 ## 版本规则（`nb4a.properties`）
@@ -18,8 +18,8 @@
 |---|---|---|
 | `VERSION_NAME` | `3.0.19` | tag 必须严格等于 `v$VERSION_NAME` → `v3.0.19` |
 | `VERSION_CODE` | `2044` | APK `versionCode = 2044 × 5 = 10220`；Root 模块码 `2044` |
-| `PRE_VERSION_NAME` | `3.0.20-preview.4` | 当前源码预览线，避免与正式版撞号；派生预览 APK `versionCode=10244` |
-| `PRE_VERSION_CODE` | `2048` | 必须 `> VERSION_CODE`（`preview.yml` 硬断言）；模块码 `2048` |
+| `PRE_VERSION_NAME` | `3.0.21-preview.1` | 当前源码预览线（`3.0.20` 预览序号 1–4 已用完，进入 `3.0.21` 预览线），避免与正式版撞号；派生预览 APK `versionCode=10246` |
+| `PRE_VERSION_CODE` | `2049` | 必须 `> VERSION_CODE`（`preview.yml` 硬断言）；模块码 `2049` |
 | `SINGBOX_VERSION` | `v1.15.0-alpha.13-reF1nd` | 与 v3.0.14 一致；`v3.0.20-preview.4` 同值。主线自 PR #139 起为 `v1.15.0-alpha.16`，下一预览生效 |
 
 `×5` 换算与渠道判定由 `tools/version_code.py` 统一实现，两条渠道不得各自用 shell 算术推断。升级方向硬门禁：APK `10220 > 10219`（`v3.0.19-preview.4`）、`> 10175`（`v3.0.17`）、`> 10130`（`v3.0.14`）、`> 10065`（`v3.0.11`）；模块 `2044 > 2043 / 2035 / 2026 / 2013`。
@@ -76,6 +76,14 @@ S6 收尾 PR：把候选/正式 run ID、实测字节与 SHA-256 回填到本清
 - 阶段一（候选，run `44474557410`，main @ `d4e7c5d0`）：`Native Build (LibCore)`、`Build OSS APK`、`Verify formal update contract`、`Prepare Release Candidate Assets (No Publish)` 全 success，`Publish Release` 按设计 skipped。候选 `SHA256SUMS` 文件自身 SHA-256 `c513a2c5ee823bec096e5b8413cefc6270c2c853c83d59c604d039065c66d1ca`。
 - 阶段二（正式，run `44477065390`）：首次在 `Build OSS APK` 的「Run unit and Android tests」红于 plugins.gradle.org 解析 `org.jetbrains.kotlin:kotlin-gradle-plugin:2.0.21` / `kotlin-gradle-plugins-bom` 瞬时不可用，失败在发布断言之前，未创建任何 Release/tag；`gh run rerun --failed` 后四作业全绿，2026-11-19T07:24:49Z 发布。
 - 发布后回读：`prerelease=false`、资产 4 个、名称/大小/digest 与 `SHA256SUMS` 一致；APK `6363231` B / `5e21c0bf…b76dba`、Root ZIP `18133473` B / `8e4d9d16…493ef4`、合一 ZIP `23776260` B / `2a7ea8b1…b50b29`、`SHA256SUMS` `315` B / `c513a2c5…066d1ca`；APK + 模块 `24496704` B（23.36 MiB）< `27262976` B。本地 `sha256sum -c` 三件 OK；APK manifest `versionCode=10175` / `versionName=3.0.17`，无 `lib/`；模块 `3.0.17 / 2035`；四处同源均为 `d4e7c5d0`；`v3.0.14`、`v3.0.11` 与 `v3.0.17-preview.4` 保留。
+
+## 预览线候选（v3.0.21-preview.1，未发布）
+
+`3.0.20` 预览线的序号 1–4 已用完（`APK = 元数据码 × 5 + N`，N 只能 1–4），下一预览进入 `3.0.21` 预览线：`PRE_VERSION_NAME=3.0.21-preview.1`、`PRE_VERSION_CODE=2049`，派生 APK `10246` / 模块 `2049`，严格高于已发布 `v3.0.20-preview.4` 的 `10244 / 2048` 与正式版 `v3.0.19` 的 `10220 / 2044`；`VERSION_NAME` / `VERSION_CODE` / `SINGBOX_VERSION` 不动。按预览门禁（`preview.yml`）发布：升版 PR 合并提交即 `APPROVED_SHA` → 候选 run（`publish_release=false`）→ 发布 run（`publish_release=true`，带 `candidate_run_id` 与 `expected_checksums_sha256`）→ 文档回填 → `cleanup_preview=true` 先 dry-run 再清理 `v3.0.20-preview.4`。
+
+- 内容：`.4` 之后合入 `main` 的 PR #123（`b605ace1`）、#138（`2a60d45a`）、#139（`2b3c3715`，内核 alpha.16）、#140（`ad8d8658`）、#141（`10f2739b`）、#142（`098ce073`）、#143（`a500d9dc`）。本版是首个携带 `v1.15.0-alpha.16` 内核的发布。
+- PR 验证：#142 run `46825847798`、#143 run `46833019662` 等均在 PR head 上全绿；#142、#141、#140 依次以 merge commit 合入，文件集互不相交、每次合并后重查 mergeable 均为 clean。
+- 未验收边界：Root 真机矩阵、真实 mTLS / 证书固定端到端联网、`domain_match_strategy` 真实路由、WireGuard peers 真实连通、底部导航 TalkBack、HTTP/3 测速联网均未真机实测。
 
 ## 预览线现状（v3.0.20-preview.4，2026-12-01 发布）
 
