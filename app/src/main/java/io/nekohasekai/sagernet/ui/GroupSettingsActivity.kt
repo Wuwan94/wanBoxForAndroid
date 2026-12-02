@@ -71,7 +71,7 @@ class GroupSettingsActivity(
         lastUpdateJob?.cancel()
         lastUpdateJob = lifecycleScope.launch {
             val record = withContext(Dispatchers.IO) {
-                readLastUpdateOrNull(groupId) { SubscriptionUpdateHistory.read(it) }
+                readLastUpdateOrNull(groupId, read = { SubscriptionUpdateHistory.read(it) })
             }
             if (isFinishing || isDestroyed) return@launch
             if (DataStore.editingId != groupId) return@launch
