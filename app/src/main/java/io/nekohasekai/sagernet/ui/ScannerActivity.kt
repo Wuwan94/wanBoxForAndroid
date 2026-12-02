@@ -28,8 +28,8 @@ import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.database.ProfileManager
 import io.nekohasekai.sagernet.database.SagerDatabase
 import io.nekohasekai.sagernet.databinding.LayoutScannerBinding
-import io.nekohasekai.sagernet.fmt.AbstractBean
 import io.nekohasekai.sagernet.group.ImportFailure
+import io.nekohasekai.sagernet.group.MultiImageImportReport
 import io.nekohasekai.sagernet.group.RawUpdater
 import io.nekohasekai.sagernet.ktx.deduplicateProxies
 import io.nekohasekai.sagernet.ktx.*
@@ -66,8 +66,8 @@ class ScannerActivity : ThemedActivity(),
         runOnDefaultDispatcher {
             resetMultiImportState()
             try {
-                for ((index, uri) in it.withIndex()) {
-                    val source = "QR image ${index + 1}"
+                for (uri in it) {
+                    val source = multiImport.nextImageSource()
                     try {
                         val bitmap = io.nekohasekai.sagernet.utils.BoundedImageDecoder.decode(contentResolver, uri)
                         val result = try {
@@ -92,7 +92,7 @@ class ScannerActivity : ThemedActivity(),
                     if (!ImportReportDialog.showIfFailed(
                             this@ScannerActivity,
                             multiImportSuccessCount,
-                            multiImportFailures,
+                            multiImport.failures,
                         ) { finish() }
                     ) {
                         finish()
@@ -111,36 +111,21 @@ class ScannerActivity : ThemedActivity(),
 
     var finished = AtomicBoolean(false)
     var importedN = AtomicInteger(0)
-    private val multiImportFailures = mutableListOf<ImportFailure>()
-    private val multiImportPendingProxies = mutableListOf<AbstractBean>()
-    private var multiImportItemOffset = 0
-    private var multiImportImageCount = 0
+    /** One image counter and one item offset for the whole multi-image batch. */
+    private val multiImport = MultiImageImportReport()
     private var multiImportSuccessCount = 0
 
     private fun resetMultiImportState() {
-        multiImportFailures.clear()
-        multiImportPendingProxies.clear()
-        multiImportItemOffset = 0
-        multiImportImageCount = 0
+        multiImport.reset()
         multiImportSuccessCount = 0
     }
 
     private fun recordMultiImportFailure(source: String?, reason: String) {
-        val actualSource = source ?: "QR image ${++multiImportImageCount}"
-        multiImportFailures.add(
-            ImportFailure(
-                position = multiImportItemOffset + 1,
-                kind = "QR",
-                label = null,
-                reason = reason,
-                source = actualSource,
-            )
-        )
-        multiImportItemOffset++
+        multiImport.addImageFailure(source ?: multiImport.nextImageSource(), reason)
     }
 
     private suspend fun saveMultiImportResults() {
-        if (multiImportPendingProxies.isEmpty()) return
+        if (multiImport.pendingProxies.isEmpty()) return
 
         val currentGroupId = DataStore.selectedGroupForImport()
         val targetGroup = SagerDatabase.groupDao.getById(currentGroupId)
@@ -148,9 +133,9 @@ class ScannerActivity : ThemedActivity(),
         val shouldDeduplicate = (targetGroup?.subscription?.deduplication == true) ||
             (currentGroup.subscription?.deduplication == true)
         val results = if (shouldDeduplicate) {
-            multiImportPendingProxies.deduplicateProxies()
+            multiImport.pendingProxies.deduplicateProxies()
         } else {
-            multiImportPendingProxies.toList()
+            multiImport.pendingProxies.toList()
         }
         if (results.isNotEmpty()) {
             if (DataStore.selectedGroup != currentGroupId) {
@@ -162,7 +147,7 @@ class ScannerActivity : ThemedActivity(),
                 importedN.addAndGet(1)
             }
         }
-        multiImportPendingProxies.clear()
+        multiImport.clearPending()
     }
 
     /**
@@ -182,7 +167,7 @@ class ScannerActivity : ThemedActivity(),
 
     private suspend fun importResult(result: Result?, multi: Boolean, multiSource: String? = null) {
         var reportDialogShown = false
-        val source = if (multi) multiSource ?: "QR image ${++multiImportImageCount}" else null
+        val source = if (multi) multiSource ?: multiImport.nextImageSource() else null
         try {
             val text = result?.text ?: throw Exception("QR code not found")
             val report = RawUpdater.parseRawReport(text).withFallbackFailureIfInputBlank(
@@ -192,13 +177,7 @@ class ScannerActivity : ThemedActivity(),
             )
             val rawResults = report.proxies
             if (multi) {
-                multiImportPendingProxies.addAll(rawResults)
-                multiImportFailures.addAll(
-                    report.failures.map { failure ->
-                        failure.copy(position = failure.position + multiImportItemOffset, source = source!!)
-                    }
-                )
-                multiImportItemOffset += report.itemCount
+                multiImport.addParsed(source!!, report)
                 return
             }
             val currentGroupId = DataStore.selectedGroupForImport()
@@ -243,7 +222,8 @@ class ScannerActivity : ThemedActivity(),
         } catch (e: Throwable) {
             Logs.w(e)
             if (multi) {
-                recordMultiImportFailure(source, e.readableMessage)
+                // Parse errors may quote the scanned text; keep only the error type in the report.
+                recordMultiImportFailure(source, ImportFailure.reasonOf(e))
             } else {
                 onMainDispatcher {
                     var text = getString(R.string.action_import_err)

@@ -391,6 +391,73 @@ class ImportFailureReportTest {
     }
 
     @Test
+    fun wireguardPeersOnlyClashEntryImportsForManualImport() = runBlocking {
+        // Clash Meta lets WireGuard put the endpoint inside `peers`; the top level then has no server/port.
+        val yaml = """
+            proxies:
+              - name: wireguard-peers-only
+                type: wireguard
+                private-key: cGVlcnMtb25seS1wcml2YXRlLWtleS1wbGFjZWhvbGRlcj0=
+                ip: 172.16.0.2
+                peers:
+                  - server: wg.example
+                    port: 51820
+                    public-key: cGVlcnMtb25seS1wdWJsaWMta2V5LXBsYWNlaG9sZGVyMD0=
+                    allowed-ips: ["0.0.0.0/0"]
+        """.trimIndent()
+
+        val report = RawUpdater.parseRawReport(yaml, preserveSubscriptionBehavior = false)
+
+        assertTrue(
+            "peers-only WireGuard must not be reported: ${report.failures}",
+            report.failures.none { it.reason == ImportFailure.MISSING_CLASH_SERVER },
+        )
+        assertTrue(report.failures.isEmpty())
+        val bean = report.proxies.single()
+        assertEquals("wireguard-peers-only", bean.displayName())
+        assertEquals("wg.example", bean.serverAddress)
+        assertEquals(51820, bean.serverPort)
+        // Interface fields stay at the top level in this layout and must survive the peers[0] lookup.
+        val wireguard = bean as io.nekohasekai.sagernet.fmt.wireguard.WireGuardBean
+        assertEquals("cGVlcnMtb25seS1wcml2YXRlLWtleS1wbGFjZWhvbGRlcj0=", wireguard.privateKey)
+        assertEquals("172.16.0.2/32", wireguard.localAddress)
+        assertEquals("cGVlcnMtb25seS1wdWJsaWMta2V5LXBsYWNlaG9sZGVyMD0=", wireguard.peerPublicKey)
+    }
+
+    @Test
+    fun truncatedShareLinkWithoutSlashesIsReportedForManualImport() = runBlocking {
+        // A copy that lost its "//" (e.g. "vmess:eyJ…") must show up as a failed item, not vanish.
+        val truncated = "vmess:eyJhZGQiOiJ0cnVuY2F0ZWQuZXhhbXBsZSIsInBvcnQiOiI0NDMifQ"
+        val report = RawUpdater.parseRawReport("$goodVless\n$truncated\nNote: ordinary text")
+
+        assertEquals(listOf("good-vless"), report.proxies.map { it.displayName() })
+        val failure = report.failures.single()
+        assertEquals(2, failure.position)
+        assertEquals("vmess", failure.kind)
+        assertEquals(ImportFailure.UNSUPPORTED, failure.reason)
+        assertEquals(2, report.itemCount)
+    }
+
+    @Test
+    fun linkFailureReasonNeverEchoesCredentialsFromTheRawLink() = runBlocking {
+        val secretPassword = "Sup3rSecretTrojanPass"
+        val secretUuid = "11111111-2222-3333-4444-555555555555"
+        val leakyTrojan = "trojan://$secretPassword@secret-host.example:notaport#leaky-trojan"
+        val leakyVless = "vless://$secretUuid@secret-host.example:notaport#leaky-vless"
+
+        val report = RawUpdater.parseRawReport(listOf(goodVless, leakyTrojan, leakyVless).joinToString("\n"))
+
+        assertEquals(listOf("good-vless"), report.proxies.map { it.displayName() })
+        assertEquals(listOf("leaky-trojan", "leaky-vless"), report.failures.map { it.label })
+        for (failure in report.failures) {
+            assertTrue(failure.reason.isNotBlank())
+            for (secret in listOf(secretPassword, secretUuid, "secret-host.example", "notaport")) {
+                assertFalse("reason leaks '$secret': ${failure.reason}", failure.reason.contains(secret))
+            }
+        }
+    }
+
+    @Test
     fun emptyPayloadUnknownSchemeIsReportedAsUnsupported() = runBlocking {
         val report = RawUpdater.parseRawReport("foo://")
 

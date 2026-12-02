@@ -566,11 +566,12 @@ object RawUpdater : GroupUpdater() {
                     fun failIfClashEndpointIncomplete(
                         alternateServerKey: String? = null,
                         supportsPortRanges: Boolean = false,
+                        targetMap: Map<String, Any?> = proxy,
                     ): Boolean {
                         if (preserveSubscriptionBehavior) return false
-                        val server = proxy["server"]?.toString()?.takeIf { it.isNotBlank() }
+                        val server = targetMap["server"]?.toString()?.takeIf { it.isNotBlank() }
                         val alternateServer = alternateServerKey?.let { key ->
-                            proxy[key]?.toString()?.takeIf { it.isNotBlank() }
+                            targetMap[key]?.toString()?.takeIf { it.isNotBlank() }
                         }
                         if (server == null && alternateServer == null) {
                             clashFailures.add(
@@ -583,8 +584,8 @@ object RawUpdater : GroupUpdater() {
                             )
                             return true
                         }
-                        val port = proxy["port"]?.toString()?.takeIf { it.isNotBlank() }
-                        val ports = proxy["ports"]?.toString()?.takeIf { it.isNotBlank() }
+                        val port = targetMap["port"]?.toString()?.takeIf { it.isNotBlank() }
+                        val ports = targetMap["ports"]?.toString()?.takeIf { it.isNotBlank() }
                         val hasPort = if (supportsPortRanges) {
                             port != null || ports != null
                         } else {
@@ -958,9 +959,11 @@ object RawUpdater : GroupUpdater() {
                         }
 
                         "wireguard" -> {
-                            if (failIfClashEndpointIncomplete()) continue
+                            // Clash Meta may carry the endpoint in peers[0] while interface fields
+                            // (private-key, ip, mtu) stay at the top level; peer values win on overlap.
                             val peers = proxy["peers"] as? List<Map<String, Any?>>
-                            val configToUse = peers?.firstOrNull() ?: proxy
+                            val configToUse = peers?.firstOrNull()?.let { peer -> (proxy - "peers") + peer } ?: proxy
+                            if (failIfClashEndpointIncomplete(targetMap = configToUse)) continue
 
                             val bean = WireGuardBean().apply {
                                 name = proxy["name"].toString()
