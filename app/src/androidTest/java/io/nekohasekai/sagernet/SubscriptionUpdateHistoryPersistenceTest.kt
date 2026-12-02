@@ -5,6 +5,8 @@ import androidx.room.Room
 import io.nekohasekai.sagernet.core.contracts.SubscriptionUpdateAttempt
 import io.nekohasekai.sagernet.core.contracts.SubscriptionUpdateOutcome
 import io.nekohasekai.sagernet.core.domain.SubscriptionUpdateRecordCodec
+import io.nekohasekai.sagernet.database.ProxyGroup
+import io.nekohasekai.sagernet.database.SagerDatabase
 import io.nekohasekai.sagernet.database.preference.PublicDatabase
 import io.nekohasekai.sagernet.group.SubscriptionUpdateHistory
 import io.nekohasekai.sagernet.group.SubscriptionUpdateRecordKeys
@@ -13,6 +15,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Before
 import org.junit.Test
 
 /** E：真实 PublicDatabase 上的「上次更新」持久化（重开数据库后仍在、取消/乱序/跨组、备份与编辑器排除）。 */
@@ -20,10 +23,18 @@ class SubscriptionUpdateHistoryPersistenceTest {
     private val groupA = 99_301L
     private val groupB = 99_302L
 
+    @Before
+    fun setup() {
+        SagerDatabase.groupDao.createGroup(ProxyGroup(id = groupA, name = "fixture A"))
+        SagerDatabase.groupDao.createGroup(ProxyGroup(id = groupB, name = "fixture B"))
+    }
+
     @After
     fun cleanup() = runBlocking {
         SubscriptionUpdateHistory.delete(groupA)
         SubscriptionUpdateHistory.delete(groupB)
+        SagerDatabase.groupDao.deleteById(groupA)
+        SagerDatabase.groupDao.deleteById(groupB)
     }
 
     @Test
