@@ -59,7 +59,41 @@ echo ">> Verified official sing-box $SINGBOX_VERSION at $ACTUAL_COMMIT"
 # 不会把 fork 冒充成上游 Tag。
 # sing-juicity 只由 libcore/go.mod 的 replace 引用仓库内 third_party/sing-juicity；
 # sing-box 模块本身不依赖它，因此这里不再向仓库外的兄弟目录写入任何内容。
-git apply --whitespace=nowarn "$REPO_ROOT/buildScript/lib/core/patches/sing-box-alpha16-wanbox-compat.patch"
+PATCH_FILE="$REPO_ROOT/buildScript/lib/core/patches/sing-box-alpha16-wanbox-compat.patch"
+# 审计闭环：应用前先验证可应用性，并输出补丁校验和与变更统计，保证大补丁可复核。
+git apply --check "$PATCH_FILE"
+echo ">> wanBox compat patch sha256: $(sha256sum "$PATCH_FILE" | awk '{print $1}')"
+git apply --stat "$PATCH_FILE"
+# 路径白名单：补丁只能触及已确认目录；历史豁免目录与根文件单列（待补丁拆分时收敛），
+# 出现任何新的顶层路径直接失败，避免无关变更混入。
+ALLOWED_PATCH_DIRS="common option route protocol transport adapter provider dns experimental include constant cmd test schema"
+EXEMPT_PATCH_DIRS="service daemon .github docs"
+EXEMPT_PATCH_ROOT_FILES="box.go box_provider_test.go go.mod go.sum README.md .gitignore http_client_test.go http_client_provider_test.go http_client_clash_api_test.go mkdocs.yml"
+PATCH_TOPS=$(git apply --numstat "$PATCH_FILE" | awk '{print $3}' | while IFS= read -r patch_path; do
+  case "$patch_path" in
+    */*) echo "${patch_path%%/*}" ;;
+    *) echo "ROOT:$patch_path" ;;
+  esac
+done | sort -u)
+for patch_top in $PATCH_TOPS; do
+  case "$patch_top" in
+    ROOT:*)
+      root_name="${patch_top#ROOT:}"
+      case " $EXEMPT_PATCH_ROOT_FILES " in
+        *" $root_name "*) ;;
+        *) echo ">> ERROR: compat patch touches unreviewed root file: $root_name" >&2; exit 1 ;;
+      esac
+      ;;
+    *)
+      case " $ALLOWED_PATCH_DIRS $EXEMPT_PATCH_DIRS " in
+        *" $patch_top "*) ;;
+        *) echo ">> ERROR: compat patch touches unreviewed top-level path: $patch_top" >&2; exit 1 ;;
+      esac
+      ;;
+  esac
+done
+echo ">> wanBox compat patch audit passed (paths within allowlist/exemptions)"
+git apply --whitespace=nowarn "$PATCH_FILE"
 echo ">> Applied wanBox compatibility patch"
 popd
 

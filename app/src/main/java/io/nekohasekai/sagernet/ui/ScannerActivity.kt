@@ -58,16 +58,31 @@ class ScannerActivity : ThemedActivity(),
         startCamera()
         binding.ivFlashlight.setOnClickListener { toggleTorchState() }
         binding.ivPhotoLibrary.setOnClickListener {
+            // Single-flight: never open a second picker while one is open or an
+            // import (image batch or single scan) is still running.
+            if (pickerOpen || finished.get() || importJob?.isActive == true) {
+                return@setOnClickListener
+            }
+            pickerOpen = true
             startFilesForResult(importCodeFile, "image/*")
         }
     }
 
-    val importCodeFile = registerForActivityResult(ActivityResultContracts.GetMultipleContents()) {
-        runOnDefaultDispatcher {
-            resetMultiImportState()
+    val importCodeFile = registerForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
+        pickerOpen = false
+        if (importJob?.isActive == true) {
+            // A batch or scan import is already running; never reset its state.
+            Logs.w("ScannerActivity: picker result ignored, an import is already running")
+            return@registerForActivityResult
+        }
+        if (uris.isEmpty()) return@registerForActivityResult
+        importJob = runOnDefaultDispatcher {
+            // Batch state is local to this run; nothing on the Activity is shared
+            // between batches, so overlapping batches cannot corrupt each other.
+            val batch = MultiImageImportReport()
             try {
-                for (uri in it) {
-                    val source = multiImport.nextImageSource()
+                for (uri in uris) {
+                    val source = batch.nextImageSource()
                     try {
                         val bitmap = io.nekohasekai.sagernet.utils.BoundedImageDecoder.decode(contentResolver, uri)
                         val result = try {
@@ -79,20 +94,21 @@ class ScannerActivity : ThemedActivity(),
                         if (result == null || result.text.isNullOrBlank()) {
                             throw IllegalArgumentException("QR code not found")
                         }
-                        importResult(result, true, source)
+                        importResult(result, batch, source)
                     } catch (e: kotlinx.coroutines.CancellationException) {
                         throw e
                     } catch (e: Exception) {
                         Logs.w(e)
-                        recordMultiImportFailure(source, e.readableMessage)
+                        batch.addImageFailure(source, e.readableMessage)
                     }
                 }
-                saveMultiImportResults()
+                val successCount = saveMultiImportResults(batch)
                 onMainDispatcher {
+                    if (isFinishing || isDestroyed) return@onMainDispatcher
                     if (!ImportReportDialog.showIfFailed(
                             this@ScannerActivity,
-                            multiImportSuccessCount,
-                            multiImport.failures,
+                            successCount,
+                            batch.failures,
                         ) { finish() }
                     ) {
                         finish()
@@ -103,29 +119,27 @@ class ScannerActivity : ThemedActivity(),
             } catch (e: Exception) {
                 Logs.w(e)
                 onMainDispatcher {
+                    if (isFinishing || isDestroyed) return@onMainDispatcher
                     Toast.makeText(app, e.readableMessage, Toast.LENGTH_LONG).show()
                 }
+            } finally {
+                importJob = null
             }
         }
     }
 
     var finished = AtomicBoolean(false)
     var importedN = AtomicInteger(0)
-    /** One image counter and one item offset for the whole multi-image batch. */
-    private val multiImport = MultiImageImportReport()
-    private var multiImportSuccessCount = 0
 
-    private fun resetMultiImportState() {
-        multiImport.reset()
-        multiImportSuccessCount = 0
-    }
+    /** The one import (image batch or single scan) currently running, if any. */
+    @Volatile
+    private var importJob: Job? = null
 
-    private fun recordMultiImportFailure(source: String?, reason: String) {
-        multiImport.addImageFailure(source ?: multiImport.nextImageSource(), reason)
-    }
+    /** True between launching the image picker and its result callback. */
+    private var pickerOpen = false
 
-    private suspend fun saveMultiImportResults() {
-        if (multiImport.pendingProxies.isEmpty()) return
+    private suspend fun saveMultiImportResults(batch: MultiImageImportReport): Int {
+        if (batch.pendingProxies.isEmpty()) return 0
 
         val currentGroupId = DataStore.selectedGroupForImport()
         val targetGroup = SagerDatabase.groupDao.getById(currentGroupId)
@@ -133,21 +147,23 @@ class ScannerActivity : ThemedActivity(),
         val shouldDeduplicate = (targetGroup?.subscription?.deduplication == true) ||
             (currentGroup.subscription?.deduplication == true)
         val results = if (shouldDeduplicate) {
-            multiImport.pendingProxies.deduplicateProxies()
+            batch.pendingProxies.deduplicateProxies()
         } else {
-            multiImport.pendingProxies.toList()
+            batch.pendingProxies.toList()
         }
+        var created = 0
         if (results.isNotEmpty()) {
             if (DataStore.selectedGroup != currentGroupId) {
                 DataStore.selectedGroup = currentGroupId
             }
             for (profile in results) {
                 ProfileManager.createProfile(currentGroupId, profile)
-                multiImportSuccessCount++
+                created++
                 importedN.addAndGet(1)
             }
         }
-        multiImport.clearPending()
+        batch.clearPending()
+        return created
     }
 
     /**
@@ -160,14 +176,29 @@ class ScannerActivity : ThemedActivity(),
     }
 
     fun onScanResultCallback(result: Result?, multi: Boolean): Boolean {
+        // Single-flight gate shared with the image picker: while any import is
+        // running, scans are ignored so they cannot start a competing import
+        // or finish the Activity early.
+        if (importJob?.isActive == true) return true
         if (!multi && finished.getAndSet(true)) return true
-        runOnDefaultDispatcher { importResult(result, multi) }
+        importJob = runOnDefaultDispatcher {
+            try {
+                importResult(result, if (multi) MultiImageImportReport() else null)
+            } finally {
+                importJob = null
+            }
+        }
         return true
     }
 
-    private suspend fun importResult(result: Result?, multi: Boolean, multiSource: String? = null) {
+    private suspend fun importResult(
+        result: Result?,
+        batch: MultiImageImportReport? = null,
+        multiSource: String? = null,
+    ) {
         var reportDialogShown = false
-        val source = if (multi) multiSource ?: multiImport.nextImageSource() else null
+        val multi = batch != null
+        val source = if (multi) multiSource ?: batch!!.nextImageSource() else null
         try {
             val text = result?.text ?: throw Exception("QR code not found")
             val report = RawUpdater.parseRawReport(text).withFallbackFailureIfInputBlank(
@@ -177,7 +208,7 @@ class ScannerActivity : ThemedActivity(),
             )
             val rawResults = report.proxies
             if (multi) {
-                multiImport.addParsed(source!!, report)
+                batch!!.addParsed(source!!, report)
                 return
             }
             val currentGroupId = DataStore.selectedGroupForImport()
@@ -213,7 +244,14 @@ class ScannerActivity : ThemedActivity(),
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: SubscriptionFoundException) {
+            if (multi) {
+                // Inside a batch a subscription link must not hijack the flow;
+                // record it as this image's failure and keep the batch going.
+                batch!!.addImageFailure(source!!, ImportFailure.reasonOf(e))
+                return
+            }
             onMainDispatcher {
+                if (isFinishing || isDestroyed) return@onMainDispatcher
                 startActivity(Intent(this@ScannerActivity, MainActivity::class.java).apply {
                     action = Intent.ACTION_VIEW
                     data = e.link.toUri()
@@ -223,7 +261,7 @@ class ScannerActivity : ThemedActivity(),
             Logs.w(e)
             if (multi) {
                 // Parse errors may quote the scanned text; keep only the error type in the report.
-                recordMultiImportFailure(source, ImportFailure.reasonOf(e))
+                batch!!.addImageFailure(source!!, ImportFailure.reasonOf(e))
             } else {
                 onMainDispatcher {
                     var text = getString(R.string.action_import_err)

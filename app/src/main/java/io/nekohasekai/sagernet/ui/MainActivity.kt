@@ -24,7 +24,9 @@ import androidx.lifecycle.withStarted
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.withContext
 import androidx.annotation.IdRes
 import androidx.core.graphics.ColorUtils
 import androidx.preference.PreferenceDataStore
@@ -123,6 +125,8 @@ class MainActivity : ThemedActivity(),
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        lastPromptedClipboardHash =
+            savedInstanceState?.getInt(STATE_LAST_PROMPTED_CLIPBOARD_HASH) ?: 0
         if (SagerNet.databaseFailure != null) {
             startActivity(Intent(this, DatabaseRecoveryActivity::class.java))
             finish()
@@ -241,60 +245,81 @@ class MainActivity : ThemedActivity(),
 
     private var lastPromptedClipboard: String = ""
 
+    /**
+     * Hash of the last prompted clipboard text, saved across recreation. Only the
+     * hash goes into the Bundle: the full text can be large enough to risk a
+     * TransactionTooLargeException.
+     */
+    private var lastPromptedClipboardHash: Int = 0
+
+    private companion object {
+        const val STATE_LAST_PROMPTED_CLIPBOARD_HASH = "last_prompted_clipboard_hash"
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putInt(STATE_LAST_PROMPTED_CLIPBOARD_HASH, lastPromptedClipboardHash)
+    }
+
     private fun checkClipboardOnResume() {
         try {
             val text = SagerNet.getClipboardText().trim()
             if (text.isBlank() || text == lastPromptedClipboard) return
+            if (lastPromptedClipboardHash != 0 && text.hashCode() == lastPromptedClipboardHash) return
             if (!io.nekohasekai.sagernet.group.ImportFailure.hasShareLinkCandidate(text)) return
             lastPromptedClipboard = text
+            lastPromptedClipboardHash = text.hashCode()
 
             com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
                 .setTitle(R.string.action_import)
                 .setMessage(R.string.import_clipboard_prompt)
                 .setPositiveButton(R.string.action_import) { _, _ ->
-                    runOnDefaultDispatcher {
+                    // Lifecycle-bound: rotation or leaving the Activity cancels the
+                    // import instead of letting it touch a destroyed Activity.
+                    lifecycleScope.launch {
                         try {
-                            val report = io.nekohasekai.sagernet.group.RawUpdater.parseRawReport(text)
-                            val rawProxies = report.proxies
-                            val currentGroup = DataStore.currentGroup()
-                            val targetId = DataStore.selectedGroupForImport()
-                            val targetGroup = io.nekohasekai.sagernet.database.SagerDatabase.groupDao.getById(targetId)
-                            val shouldDeduplicate = (targetGroup?.subscription?.deduplication == true) || (currentGroup.subscription?.deduplication == true)
-                            val proxies = if (shouldDeduplicate) rawProxies.deduplicateProxies() else rawProxies
-                            if (proxies.isNotEmpty()) {
-                                proxies.forEach { profile ->
-                                    ProfileManager.createProfile(targetId, profile)
-                                }
-                                onMainDispatcher {
-                                    displayFragmentWithId(R.id.nav_configuration)
-                                    if (!ImportReportDialog.showIfFailed(this@MainActivity, proxies.size, report.failures)) {
-                                        snackbar(resources.getQuantityString(R.plurals.added, proxies.size, proxies.size)).show()
+                            val parsed = withContext(Dispatchers.IO) {
+                                val report = io.nekohasekai.sagernet.group.RawUpdater.parseRawReport(text)
+                                val rawProxies = report.proxies
+                                val currentGroup = DataStore.currentGroup()
+                                val targetId = DataStore.selectedGroupForImport()
+                                val targetGroup = io.nekohasekai.sagernet.database.SagerDatabase.groupDao.getById(targetId)
+                                val shouldDeduplicate = (targetGroup?.subscription?.deduplication == true) || (currentGroup.subscription?.deduplication == true)
+                                val proxies = if (shouldDeduplicate) rawProxies.deduplicateProxies() else rawProxies
+                                if (proxies.isNotEmpty()) {
+                                    proxies.forEach { profile ->
+                                        ProfileManager.createProfile(targetId, profile)
                                     }
                                 }
-                            } else if (report.failures.isNotEmpty()) {
-                                onMainDispatcher {
-                                    ImportReportDialog.showIfFailed(this@MainActivity, 0, report.failures)
-                                }
+                                report to proxies
                             }
-                        } catch (e: kotlinx.coroutines.CancellationException) {
+                            val (report, proxies) = parsed
+                            if (isFinishing || isDestroyed) return@launch
+                            if (proxies.isNotEmpty()) {
+                                displayFragmentWithId(R.id.nav_configuration)
+                                if (!ImportReportDialog.showIfFailed(this@MainActivity, proxies.size, report.failures)) {
+                                    snackbar(resources.getQuantityString(R.plurals.added, proxies.size, proxies.size)).show()
+                                }
+                            } else if (report.failures.isNotEmpty()) {
+                                ImportReportDialog.showIfFailed(this@MainActivity, 0, report.failures)
+                            }
+                        } catch (e: CancellationException) {
                             throw e
                         } catch (e: io.nekohasekai.sagernet.ktx.SubscriptionFoundException) {
+                            if (isFinishing || isDestroyed) return@launch
                             if (e.link.startsWith("sn://")) {
                                 importSubscription(android.net.Uri.parse(e.link))
                             } else {
-                                onMainDispatcher {
-                                    val subscriptionLink = android.net.Uri.parse(e.link).getQueryParameter("url") ?: e.link
-                                    startActivity(Intent(this@MainActivity, GroupSettingsActivity::class.java).apply {
-                                        putExtra(GroupSettingsActivity.EXTRA_FROM_CLIPBOARD, true)
-                                        putExtra(GroupSettingsActivity.EXTRA_GROUP_SUBSCRIPTION_LINK, subscriptionLink)
-                                    })
-                                }
+                                val subscriptionLink = android.net.Uri.parse(e.link).getQueryParameter("url") ?: e.link
+                                startActivity(Intent(this@MainActivity, GroupSettingsActivity::class.java).apply {
+                                    putExtra(GroupSettingsActivity.EXTRA_FROM_CLIPBOARD, true)
+                                    putExtra(GroupSettingsActivity.EXTRA_GROUP_SUBSCRIPTION_LINK, subscriptionLink)
+                                })
                             }
                         } catch (e: Exception) {
                             io.nekohasekai.sagernet.ktx.Logs.w(e)
-                            onMainDispatcher {
-                                snackbar(e.readableMessage).show()
-                            }
+                            if (isFinishing || isDestroyed) return@launch
+                            snackbar(e.readableMessage).show()
                         }
                     }
                 }

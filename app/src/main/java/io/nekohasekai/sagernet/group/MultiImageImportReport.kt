@@ -7,6 +7,10 @@ import io.nekohasekai.sagernet.fmt.AbstractBean
  * images ("QR image N") and a single offset numbers the items, so an image that could
  * not be decoded and the links inside a decoded image share one 1-based position
  * sequence, the same way [ImportParseReport.merge] numbers archive entries.
+ *
+ * One instance belongs to exactly one import batch and is confined to that batch's
+ * single coroutine; it is not thread-safe and must never be shared between batches
+ * or kept as Activity-level state.
  */
 class MultiImageImportReport {
     private val failureList = mutableListOf<ImportFailure>()

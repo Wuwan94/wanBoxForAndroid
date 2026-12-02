@@ -41,6 +41,37 @@ class MultiImageImportReportTest {
     }
 
     @Test
+    fun independentBatchesDoNotShareState() = runBlocking {
+        // N1 regression: batch state is per-batch. Interleaving two batches must
+        // not reset, renumber or merge each other's items.
+        val first = MultiImageImportReport()
+        val second = MultiImageImportReport()
+
+        first.addParsed(first.nextImageSource(), RawUpdater.parseRawReport(goodVless))
+        second.addImageFailure(second.nextImageSource(), "QR code not found")
+        first.addImageFailure(first.nextImageSource(), "QR code not found")
+
+        assertEquals(listOf("good-vless"), first.pendingProxies.map { it.displayName() })
+        assertEquals(listOf(2), first.failures.map { it.position })
+        assertEquals(listOf("QR image 2"), first.failures.map { it.source })
+        assertEquals(2, first.itemCount)
+
+        assertTrue(second.pendingProxies.isEmpty())
+        assertEquals(listOf(1), second.failures.map { it.position })
+        assertEquals(listOf("QR image 1"), second.failures.map { it.source })
+        assertEquals(1, second.itemCount)
+    }
+
+    @Test
+    fun emptyReportHasNoItemsOrFailures() {
+        val batch = MultiImageImportReport()
+
+        assertTrue(batch.pendingProxies.isEmpty())
+        assertTrue(batch.failures.isEmpty())
+        assertEquals(0, batch.itemCount)
+    }
+
+    @Test
     fun resetStartsNumberingAndPositionsAgain() = runBlocking {
         val batch = MultiImageImportReport()
         batch.addImageFailure(batch.nextImageSource(), "QR code not found")
