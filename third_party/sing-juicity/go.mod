@@ -1,6 +1,6 @@
 module github.com/exclavenetwork/sing-juicity
 
-go 1.25.0
+go 1.26.0
 
 retract (
 	v0.2.0 // upstream sing-quic v0.6.4 has disappeared
@@ -9,9 +9,9 @@ retract (
 )
 
 require (
-	github.com/sagernet/quic-go v0.61.0-sing-box-mod.6
-	github.com/sagernet/sing v0.9.0-beta.4
-	github.com/sagernet/sing-quic v0.7.1
+	github.com/sagernet/quic-go v0.66.0-sing-box-mod.1.0.20261130042949-65dfae751cb1
+	github.com/sagernet/sing v0.9.7-0.20261130041551-abc96ebc087c
+	github.com/sagernet/sing-quic v0.7.2-0.20261130062013-fc401f541d5e
 )
 
 require (

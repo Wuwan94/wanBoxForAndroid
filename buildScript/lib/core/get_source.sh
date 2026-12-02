@@ -57,11 +57,10 @@ fi
 echo ">> Verified official sing-box $SINGBOX_VERSION at $ACTUAL_COMMIT"
 # 官方 Tag 校验通过后，再应用项目内保存的兼容性补丁；补丁来源可复核，
 # 不会把 fork 冒充成上游 Tag。
+# sing-juicity 只由 libcore/go.mod 的 replace 引用仓库内 third_party/sing-juicity；
+# sing-box 模块本身不依赖它，因此这里不再向仓库外的兄弟目录写入任何内容。
 git apply --whitespace=nowarn "$REPO_ROOT/buildScript/lib/core/patches/sing-box-alpha16-wanbox-compat.patch"
-rm -rf ../sing-juicity
-mkdir -p ../sing-juicity
-tar -C "$REPO_ROOT/third_party/sing-juicity" --exclude=.git -cf - . | tar -C ../sing-juicity -xf -
-echo ">> Applied wanBox compatibility patch and vendored patched juicity"
+echo ">> Applied wanBox compatibility patch"
 popd
 
 popd
