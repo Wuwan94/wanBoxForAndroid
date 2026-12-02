@@ -165,10 +165,14 @@ suspend fun parseShareLinks(
         return result
     }
 
+    // Manual imports also keep truncated copies (known scheme, missing "//") so they are reported.
+    fun isReportableItem(item: String) =
+        io.nekohasekai.sagernet.group.ImportFailure.looksLikeLink(item) ||
+            io.nekohasekai.sagernet.group.ImportFailure.looksLikeTruncatedLink(item)
     val links = rawLines.flatMap { splitLinks(it) }
         .let { parsedLinks ->
             if (reportUnsupportedSchemes) {
-                parsedLinks.filter { io.nekohasekai.sagernet.group.ImportFailure.looksLikeLink(it) }
+                parsedLinks.filter(::isReportableItem)
             } else {
                 parsedLinks
             }
@@ -176,7 +180,7 @@ suspend fun parseShareLinks(
     val linksByLine = if (reportUnsupportedSchemes) {
         rawLines.flatMap { line ->
             splitLinks(line).takeIf { it.size == 1 } ?: emptyList()
-        }.filter { io.nekohasekai.sagernet.group.ImportFailure.looksLikeLink(it) }
+        }.filter(::isReportableItem)
     } else {
         rawLines
     }
@@ -195,7 +199,14 @@ suspend fun parseShareLinks(
         fun fail(error: Throwable) {
             if (error is kotlinx.coroutines.CancellationException) throw error
             Logs.w("Share link parse failed (${error.javaClass.simpleName})")
-            failed.add(io.nekohasekai.sagernet.group.ImportFailure.ofLink(position, this, error.readableMessage))
+            // Parser messages may quote the raw link (credentials); report the error type only.
+            failed.add(
+                io.nekohasekai.sagernet.group.ImportFailure.ofLink(
+                    position,
+                    this,
+                    io.nekohasekai.sagernet.group.ImportFailure.reasonOf(error),
+                )
+            )
         }
         if (startsWith("clash://install-config?") || startsWith("sn://subscription?")) {
             if (isSingleLink) {
@@ -305,9 +316,7 @@ suspend fun parseShareLinks(
             runCatching {
                 io.nekohasekai.sagernet.fmt.wireguard.parseWireGuardLink(this)?.let { entities.add(it) }
             }.onFailure(::fail)
-        } else if (reportUnsupportedSchemes &&
-            io.nekohasekai.sagernet.group.ImportFailure.looksLikeLink(this)
-        ) {
+        } else if (reportUnsupportedSchemes && isReportableItem(this)) {
             failed.add(io.nekohasekai.sagernet.group.ImportFailure.unsupported(position, this))
         }
     }

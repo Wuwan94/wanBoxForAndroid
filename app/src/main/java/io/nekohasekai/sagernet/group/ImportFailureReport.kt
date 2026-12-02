@@ -29,7 +29,17 @@ data class ImportFailure(
         private val linkPattern = Regex("^[A-Za-z][A-Za-z0-9+.-]*://(?:\\S+)?")
         private val schemePattern = Regex("[A-Za-z][A-Za-z0-9+.-]*://", RegexOption.IGNORE_CASE)
 
+        /** Share-link schemes the batch parser knows; used to spot copies that lost their `//`. */
+        private val truncatedLinkPattern = Regex(
+            "^(ss|ssr|vmess|vless|trojan|trojan-go|socks|socks4|socks4a|socks5|hysteria|hysteria2|hy2|" +
+                "tuic|juicity|snell|anytls|awg|wireguard|sn|naive\\+https?):(?!//)\\S+",
+            RegexOption.IGNORE_CASE,
+        )
+
         fun looksLikeLink(text: String): Boolean = linkPattern.containsMatchIn(text)
+
+        /** A known scheme followed by `:` but missing `//`, such as a truncated `vmess:eyJ…` copy. */
+        fun looksLikeTruncatedLink(text: String): Boolean = truncatedLinkPattern.matches(text)
 
         /** Avoid clipboard prompts for ordinary web pages while allowing unknown share-link schemes. */
         fun hasShareLinkCandidate(text: String): Boolean = text.lineSequence().any { rawLine ->
@@ -45,6 +55,13 @@ data class ImportFailure(
         fun unsupported(position: Int, link: String) = ofLink(position, link, UNSUPPORTED)
 
         /**
+         * Reason shown for a link whose parser threw. Parser messages often quote the whole
+         * input (passwords, UUIDs, hosts), so only the exception type is ever reported.
+         */
+        fun reasonOf(error: Throwable): String =
+            error.javaClass.simpleName.takeIf { it.isNotBlank() } ?: "Exception"
+
+        /**
          * One line per failure, capped at [maxLines]; the rest collapse into a
          * single line produced by [more] from the hidden count.
          */
@@ -58,7 +75,8 @@ data class ImportFailure(
             return lines.joinToString("\n")
         }
 
-        private fun schemeOf(link: String): String = link.substringBefore("://").lowercase()
+        private fun schemeOf(link: String): String =
+            (if (link.contains("://")) link.substringBefore("://") else link.substringBefore(':')).lowercase()
 
         private fun labelOf(link: String): String? {
             if (!link.contains('#')) return null
