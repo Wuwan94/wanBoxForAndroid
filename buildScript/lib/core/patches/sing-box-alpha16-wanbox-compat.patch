@@ -4727,19 +4727,32 @@ index 0000000..69e3ddb
 +		t.Fatal("listener fell back to one-packet OOB handling")
 +	}
 +}
-diff --git a/common/networkquality/http3.go b/common/networkquality/http3.go
-index 61a109f..84ad10b 100644
---- a/common/networkquality/http3.go
-+++ b/common/networkquality/http3.go
-@@ -43,7 +43,7 @@ func NewHTTP3MeasurementClientFactory(dialer N.Dialer) (MeasurementClientFactory
- 					wrappedConn = sBufio.NewCounterConn(udpConn, readCounters, writeCounters)
- 					qtls.SetDesiredBufferSizes(udpConn)
- 				}
--				quicConn, dialErr := quic.DialEarlyConn(ctx, wrappedConn, tlsCfg, cfg)
-+				quicConn, dialErr := quic.DialEarlyConn(ctx, wrappedConn, tlsCfg, qtls.ConfigWithGSO(qtls.ConfigWithGSO(cfg, dialer), udpConn))
- 				if dialErr != nil {
- 					udpConn.Close()
- 					return nil, dialErr
+diff --git a/common/networkquality/http3_test.go b/common/networkquality/http3_test.go
+new file mode 100644
+index 0000000..7c776af
+--- /dev/null
++++ b/common/networkquality/http3_test.go
+@@ -0,0 +1,20 @@
++//go:build with_quic
++
++package networkquality
++
++import "testing"
++
++// 确保 with_quic 构建下 HTTP/3 测速客户端工厂可以编译并创建客户端。
++func TestNewHTTP3MeasurementClientFactory(t *testing.T) {
++	factory, err := NewHTTP3MeasurementClientFactory(nil)
++	if err != nil {
++		t.Fatal(err)
++	}
++	client, err := factory("", false, false, nil, nil)
++	if err != nil {
++		t.Fatal(err)
++	}
++	if client == nil || client.Transport == nil {
++		t.Fatal("expected HTTP/3 client with transport")
++	}
++}
 diff --git a/common/process/process_path_cache_linux.go b/common/process/process_path_cache_linux.go
 new file mode 100644
 index 0000000..04963f4
