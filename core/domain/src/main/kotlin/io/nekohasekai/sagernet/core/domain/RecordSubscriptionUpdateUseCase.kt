@@ -15,10 +15,17 @@ import io.nekohasekai.sagernet.core.contracts.SubscriptionUpdateRecordStore
  * - 同组以开始时间判新旧：开始更早的请求较晚结束时不覆盖已存结果。
  * - 原因只保留安全分类码，按次数聚合、从多到少，最多 [MAX_REASONS] 条。
  * 判定在 [SubscriptionUpdateRecordStore.update] 的原子读-改-写里执行，跨进程也不会交错。
+ *
+ * L2：[groupExists] 为假时直接返回 null 且不访问存储——更新在组被删除后才
+ * 完成时，不得把已删组的历史键写回（孤儿键）；默认 `{ true }` 保持旧行为。
  */
-class RecordSubscriptionUpdateUseCase(private val store: SubscriptionUpdateRecordStore) {
+class RecordSubscriptionUpdateUseCase(
+    private val store: SubscriptionUpdateRecordStore,
+    private val groupExists: suspend (Long) -> Boolean = { true },
+) {
 
     suspend operator fun invoke(attempt: SubscriptionUpdateAttempt): SubscriptionUpdateRecord? {
+        if (!groupExists(attempt.groupId)) return null
         val incoming = SubscriptionUpdateRecords.fromAttempt(attempt)
             ?: return store.read(attempt.groupId)
         return store.update(attempt.groupId) { current -> SubscriptionUpdateRecords.newer(current, incoming) }

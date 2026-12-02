@@ -6,6 +6,7 @@ import io.nekohasekai.sagernet.core.contracts.SubscriptionReasonCount
 import io.nekohasekai.sagernet.core.contracts.SubscriptionUpdateAttempt
 import io.nekohasekai.sagernet.core.contracts.SubscriptionUpdateOutcome
 import io.nekohasekai.sagernet.core.contracts.SubscriptionUpdateRecord
+import io.nekohasekai.sagernet.core.contracts.SubscriptionUpdateRecordStore
 import io.nekohasekai.sagernet.core.testing.FakeSubscriptionUpdateRecordStore
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -126,6 +127,52 @@ class SubscriptionUpdateRecordTest {
 
         assertEquals(groupA, store.read(1L))
         assertEquals(SubscriptionUpdateOutcome.FAILED, store.read(2L)!!.outcome)
+    }
+
+    private class CountingStore(
+        private val delegate: SubscriptionUpdateRecordStore,
+    ) : SubscriptionUpdateRecordStore {
+        var readCalls = 0
+        var updateCalls = 0
+
+        override suspend fun read(groupId: Long): SubscriptionUpdateRecord? {
+            readCalls++
+            return delegate.read(groupId)
+        }
+
+        override suspend fun update(
+            groupId: Long,
+            transform: (SubscriptionUpdateRecord?) -> SubscriptionUpdateRecord?,
+        ): SubscriptionUpdateRecord? {
+            updateCalls++
+            return delegate.update(groupId, transform)
+        }
+    }
+
+    @Test
+    fun `组已删除时不访问存储并返回 null`() = runBlocking {
+        val counting = CountingStore(FakeSubscriptionUpdateRecordStore())
+        val useCase = RecordSubscriptionUpdateUseCase(counting) { false }
+
+        val result = useCase(
+            SubscriptionUpdateAttempt.Completed(9L, 100L, 150L, updated = 3, failed = 0, skipped = 0, reasons = emptyList())
+        )
+
+        assertNull(result)
+        assertEquals(0, counting.readCalls)
+        assertEquals(0, counting.updateCalls)
+    }
+
+    @Test
+    fun `组存在检查按组生效`() = runBlocking {
+        val useCase = RecordSubscriptionUpdateUseCase(store) { groupId -> groupId == 1L }
+
+        useCase(SubscriptionUpdateAttempt.Completed(1L, 100L, 150L, updated = 2, failed = 0, skipped = 0, reasons = emptyList()))
+        val rejected = useCase(SubscriptionUpdateAttempt.Failed(2L, 100L, 150L, reason = "network_timeout"))
+
+        assertEquals(SubscriptionUpdateOutcome.SUCCESS, store.read(1L)!!.outcome)
+        assertNull(rejected)
+        assertNull(store.read(2L))
     }
 
     @Test

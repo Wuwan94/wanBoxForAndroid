@@ -1503,6 +1503,13 @@
     <string name="subscription_reason_data_update_pending">已跳过：数据重置待完成</string>
     <string name="subscription_reason_subscription_changed">已丢弃：更新期间订阅地址被修改</string>
     <string name="subscription_reason_storage_error">无法写入本地数据库</string>
+    <string name="subscription_reason_http_auth">服务器拒绝访问（401/403）</string>
+    <string name="subscription_reason_http_not_found">订阅地址不存在（404）</string>
+    <string name="subscription_reason_http_rate_limited">请求过于频繁（429）</string>
+    <string name="subscription_reason_http_server">订阅服务器错误（5xx）</string>
+    <string name="subscription_reason_http_client">服务器拒绝了请求（4xx）</string>
+    <string name="subscription_reason_http_error">服务器返回了错误响应</string>
+    <string name="subscription_reason_response_too_large">订阅内容过大</string>
     <string name="subscription_reason_node_parse_failed">节点无法解析</string>
     <string name="subscription_reason_deletion_skipped">消失的节点过多，已保留现有节点</string>
     <string name="subscription_reason_unknown">未知错误</string>

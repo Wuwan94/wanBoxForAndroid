@@ -1,6 +1,7 @@
 // @author 雾晚
 package io.nekohasekai.sagernet.group
 
+import io.nekohasekai.sagernet.core.WanHttpException
 import java.io.InterruptedIOException
 import java.net.ConnectException
 import java.net.NoRouteToHostException
@@ -29,6 +30,15 @@ object SubscriptionFailureReason {
     const val STORAGE_ERROR = "storage_error"
     const val UNKNOWN = "unknown"
 
+    /** M2：WanHttp 结构化 HTTP 失败的稳定分类码（状态码只进日志，不进码本身）。 */
+    const val HTTP_AUTH = "http_auth" // 401/403
+    const val HTTP_NOT_FOUND = "http_not_found" // 404
+    const val HTTP_RATE_LIMITED = "http_rate_limited" // 429
+    const val HTTP_SERVER = "http_server" // 5xx
+    const val HTTP_CLIENT = "http_client" // 其他 4xx
+    const val HTTP_ERROR = "http_error" // 其他非 2xx
+    const val RESPONSE_TOO_LARGE = "response_too_large"
+
     /** Per-node / per-update reasons recorded alongside a completed update. */
     const val NODE_PARSE_FAILED = "node_parse_failed"
     const val DELETION_SKIPPED = "deletion_skipped"
@@ -50,6 +60,18 @@ object SubscriptionFailureReason {
     private fun direct(error: Throwable): String? = when {
         error is SubscriptionUpdateException -> error.reason
         error is IllegalStateException && error.message in passThrough -> error.message
+        // M2: structured HTTP failures first, before the generic network/TLS
+        // buckets — WanHttpException is an IOException and must not degrade
+        // to unknown or be shadowed by a wrapped cause's type.
+        error is WanHttpException.HttpStatus -> when (error.code) {
+            401, 403 -> HTTP_AUTH
+            404 -> HTTP_NOT_FOUND
+            429 -> HTTP_RATE_LIMITED
+            in 500..599 -> HTTP_SERVER
+            in 400..499 -> HTTP_CLIENT
+            else -> HTTP_ERROR
+        }
+        error is WanHttpException.ResponseTooLarge -> RESPONSE_TOO_LARGE
         error is SSLException -> TLS_ERROR
         error is UnknownHostException || error is ConnectException ||
             error is NoRouteToHostException -> NETWORK_UNREACHABLE

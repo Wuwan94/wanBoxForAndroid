@@ -15,14 +15,19 @@ import androidx.work.NetworkType
 import io.nekohasekai.sagernet.utils.awaitCancellable
 import kotlinx.coroutines.CancellationException
 import io.nekohasekai.sagernet.database.DataStore
+import io.nekohasekai.sagernet.database.ProxyGroup
 import io.nekohasekai.sagernet.database.SagerDatabase
+import io.nekohasekai.sagernet.database.SubscriptionBean
 import io.nekohasekai.sagernet.group.GroupUpdater
+import io.nekohasekai.sagernet.group.SubscriptionUpdateHistory
 import io.nekohasekai.sagernet.ktx.Logs
 import io.nekohasekai.sagernet.ktx.app
 import io.nekohasekai.sagernet.ktx.runOnDefaultDispatcher
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 object SubscriptionUpdater {
 
@@ -58,25 +63,79 @@ object SubscriptionUpdater {
         }
     }
 
+    /**
+     * L3: groups whose subscription is usable for auto-update. The
+     * subscription column is nullable in the database (legacy rows, failed
+     * migrations or interrupted writes can leave it null), so scheduling and
+     * the worker must go through this filter instead of dereferencing it
+     * with !!. A null [SubscriptionBean.autoUpdate] counts as disabled,
+     * matching [SubscriptionBean.initializeDefaultValues].
+     */
+    internal fun activeSubscriptions(
+        groups: List<ProxyGroup>,
+    ): List<Pair<ProxyGroup, SubscriptionBean>> = groups.mapNotNull { group ->
+        val subscription = group.subscription ?: return@mapNotNull null
+        if (subscription.autoUpdate != true) return@mapNotNull null
+        group to subscription
+    }
+
+    /**
+     * L3: schedule entry for [subscription]; null boxed fields fall back to
+     * the [SubscriptionBean.initializeDefaultValues] defaults (1440 minutes /
+     * never updated) instead of NPE-ing on unboxing.
+     */
+    internal fun scheduleEntry(subscription: SubscriptionBean): SubscriptionSchedule.Entry =
+        SubscriptionSchedule.Entry(
+            intervalMinutes = subscription.autoUpdateDelay ?: 1440,
+            lastUpdatedSeconds = subscription.lastUpdated ?: 0,
+        )
+
+    private suspend fun cancelUpdaterWork(workManager: RemoteWorkManager) {
+        try { workManager.cancelUniqueWork(WORK_NAME).awaitCancellable() }
+        catch (e: CancellationException) { throw e }
+        catch (e: Exception) { Logs.w("SubscriptionUpdater: cancel work failed", e) }
+    }
+
     suspend fun reconfigureUpdater() {
+        // L2: orphan sweep for "last update" history records whose group is
+        // gone (a refresh racing a group deletion can rewrite one after the
+        // best-effort delete). reconfigureUpdater is the lowest-frequency
+        // existing hook that already runs at boot (BootReceiver) and after
+        // every group mutation; the sweep is failure-isolated, does its
+        // blocking group read on IO, and must never break scheduling.
+        try {
+            val existingGroupIds = withContext(Dispatchers.IO) {
+                SagerDatabase.groupDao.allGroups().mapTo(HashSet()) { it.id }
+            }
+            SubscriptionUpdateHistory.sweepOrphanedRecords(existingGroupIds)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (e: Exception) {
+            Logs.w("SubscriptionUpdater: orphan history sweep failed (${e.javaClass.simpleName})")
+        }
         // B2/O5: the scheduler stays on the :bg cross-process RemoteWorkManager.
         // Moving it to the main-process WorkManager (upstream 8.6) needs a new
         // serviceState source for UpdateTask and is pending a user decision (2.4);
         // until then only the dialog (2.2) and catch-up triggers (2.3) change.
         val workManager = RemoteWorkManager.getInstance(app)
-        val subscriptions = SagerDatabase.groupDao.subscriptions()
-            .filter { it.subscription!!.autoUpdate }
+        val subscriptions = activeSubscriptions(SagerDatabase.groupDao.subscriptions())
         if (subscriptions.isEmpty()) {
-            try { workManager.cancelUniqueWork(WORK_NAME).awaitCancellable() }
-            catch (e: CancellationException) { throw e }
-            catch (e: Exception) { Logs.w("SubscriptionUpdater: cancel work failed", e) }
+            cancelUpdaterWork(workManager)
             Logs.d("SubscriptionUpdater: no auto-update subscriptions, work cancelled")
             return
         }
 
-        val plan = SubscriptionSchedule.plan(subscriptions.map {
-            SubscriptionSchedule.Entry(it.subscription!!.autoUpdateDelay, it.subscription!!.lastUpdated)
-        }, System.currentTimeMillis() / 1000L)!!
+        // plan() is only null for an empty entry list, which the isEmpty check
+        // above already excluded; still treat null as "nothing schedulable"
+        // instead of force-unwrapping it.
+        val plan = SubscriptionSchedule.plan(
+            subscriptions.map { (_, subscription) -> scheduleEntry(subscription) },
+            System.currentTimeMillis() / 1000L,
+        ) ?: run {
+            cancelUpdaterWork(workManager)
+            Logs.d("SubscriptionUpdater: no schedulable subscriptions, work cancelled")
+            return
+        }
         val minDelay = plan.intervalMinutes
         val minInitDelay = plan.initialDelaySeconds
 
@@ -175,17 +234,19 @@ object SubscriptionUpdater {
 
         override suspend fun doRemoteWork(): Result {
             Logs.d("SubscriptionUpdater: work started, serviceState=${DataStore.serviceState}")
-            var subscriptions =
-                SagerDatabase.groupDao.subscriptions().filter { it.subscription!!.autoUpdate }
+            var subscriptions = activeSubscriptions(SagerDatabase.groupDao.subscriptions())
             if (!DataStore.serviceState.connected) {
                 Logs.d("work: not connected")
-                subscriptions = subscriptions.filter { !it.subscription!!.updateWhenConnectedOnly }
+                // Only subscriptions that do not require a connection may run
+                // now; a null flag counts as false (the bean default), the
+                // same rule checkPendingUpdates applies.
+                subscriptions = subscriptions.filter { (_, subscription) ->
+                    subscription.updateWhenConnectedOnly != true
+                }
             }
 
-            for (profile in subscriptions) {
-                val subscription = profile.subscription!!
-
-                if ((System.currentTimeMillis() / 1000 - subscription.lastUpdated.toLong()) < subscription.autoUpdateDelay.toLong().coerceAtLeast(15) * 60) {
+            for ((profile, subscription) in subscriptions) {
+                if ((System.currentTimeMillis() / 1000 - (subscription.lastUpdated ?: 0).toLong()) < (subscription.autoUpdateDelay ?: 1440).toLong().coerceAtLeast(15) * 60) {
                     Logs.d("work: not updating id=" + profile.id)
                     continue
                 }
