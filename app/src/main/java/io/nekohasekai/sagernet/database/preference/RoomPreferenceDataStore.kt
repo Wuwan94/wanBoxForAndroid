@@ -52,7 +52,9 @@ open class RoomPreferenceDataStore(
     private var warmedUp = false
 
     init {
-        persistenceExecutor.execute { syncFromDatabase(warmUp = true) }
+        // Capture at enqueue time so a task queued before reset() cannot resurrect cleared rows.
+        val gen = storeGeneration
+        persistenceExecutor.execute { syncFromDatabase(warmUp = true, generation = gen) }
         database?.invalidationTracker?.addObserver(
             object : InvalidationTracker.Observer(TABLE) {
                 override fun onInvalidated(tables: Set<String>) {
@@ -70,11 +72,12 @@ open class RoomPreferenceDataStore(
      * external writes/deletes (another process, a direct DAO writer, or a
      * backup restore that bypassed Room's invalidation) become visible. */
     fun invalidateCache() {
-        persistenceExecutor.execute { syncFromDatabase(warmUp = false) }
+        // Capture at enqueue time so a task queued before reset() cannot resurrect cleared rows.
+        val gen = storeGeneration
+        persistenceExecutor.execute { syncFromDatabase(warmUp = false, generation = gen) }
     }
 
-    private fun syncFromDatabase(warmUp: Boolean) {
-        val generation = storeGeneration
+    private fun syncFromDatabase(warmUp: Boolean, generation: Long) {
         val versionsAtStart = HashMap(keyVersions)
         val rows = try {
             kvPairDao.all()
