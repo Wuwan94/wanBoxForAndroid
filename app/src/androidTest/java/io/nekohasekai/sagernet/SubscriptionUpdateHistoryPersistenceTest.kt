@@ -6,6 +6,7 @@ import io.nekohasekai.sagernet.core.contracts.SubscriptionUpdateAttempt
 import io.nekohasekai.sagernet.core.contracts.SubscriptionUpdateOutcome
 import io.nekohasekai.sagernet.core.domain.SubscriptionUpdateRecordCodec
 import io.nekohasekai.sagernet.database.ProxyGroup
+import io.nekohasekai.sagernet.database.SagerDatabase
 import io.nekohasekai.sagernet.database.preference.PublicDatabase
 import io.nekohasekai.sagernet.group.SubscriptionUpdateHistory
 import io.nekohasekai.sagernet.group.SubscriptionUpdateRecordKeys
