@@ -4,9 +4,12 @@
 
 ## wanBox 3.0.x 发布记录
 
-### v3.0.21-preview.1（候选，未发布）
+### v3.0.21-preview.1（已发布预览）
 
-- 候选未发布：`3.0.21` 预览线首版（`3.0.20` 预览序号已用完），收录 `.4` 发布后合入 `main` 的 PR #123（合并提交 `b605ace1`，手动批量导入逐项报告失败）、#138（`2a60d45a`，底部导航只显示图标）、#139（`2b3c3715`，内核升级为官方 sing-box `v1.15.0-alpha.16` + 仓库内兼容补丁）、#140（`ad8d8658`，文档内核口径与底栏死配置清理）、#141（`10f2739b`，WireGuard `peers` 导入误判、截断链接计入失败、失败原因脱敏、多图扫码计数）、#142（`098ce073`，默认 TLS / uTLS 证书固定恢复、`domain_match_strategy` 兼容、补丁测试与构建脚本收口）与 #143（`a500d9dc`，`with_quic` 独立编译修复）。
+<!-- wanbox:published-preview-changelog:v3.0.21-preview.1:begin -->
+- 发布：[GitHub Release v3.0.21-preview.1](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.21-preview.1) 由 `Preview Build` [run `46848489176`](https://github.com/Wuwan94/wanBoxForAndroid/actions/runs/46848489176) 于 Wed 2026-12-02 5:11 PM CST (UTC+08:00) 发布；tag 与 `APPROVED_SHA` 同为 `512700652c6a6c5dd786dcc89ffdbd089b4d1c25`。四件套：APK `6407695` B / `1c3edf4b…8e84c8d3`、普通 Root ZIP `18613494` B / `de7ac808…38947921`、合一 ZIP `24287961` B / `76f97615…386968f1`、`SHA256SUMS` `333` B / `4e2804af…bf4f9dc5`。APK + 普通模块合计 `25021189` B（23.86 MiB），低于 26 MiB 上限 `27262976` B。
+<!-- wanbox:published-preview-changelog:v3.0.21-preview.1:end -->
+- 内容：`3.0.21` 预览线首版（`3.0.20` 预览序号已用完），收录 `.4` 发布后合入 `main` 的 PR #123（合并提交 `b605ace1`，手动批量导入逐项报告失败）、#138（`2a60d45a`，底部导航只显示图标）、#139（`2b3c3715`，内核升级为官方 sing-box `v1.15.0-alpha.16` + 仓库内兼容补丁）、#140（`ad8d8658`，文档内核口径与底栏死配置清理）、#141（`10f2739b`，WireGuard `peers` 导入误判、截断链接计入失败、失败原因脱敏、多图扫码计数）、#142（`098ce073`，默认 TLS / uTLS 证书固定恢复、`domain_match_strategy` 兼容、补丁测试与构建脚本收口）与 #143（`a500d9dc`，`with_quic` 独立编译修复）。
 - 元数据：`PRE_VERSION_NAME=3.0.21-preview.1` / `PRE_VERSION_CODE=2049`，派生 APK `10246` / Root 模块 `2049`；高于已发布 preview.4 的 `10244 / 2048`。正式线 `3.0.19 / 2044` 不变；`SINGBOX_VERSION=v1.15.0-alpha.16`（主线自 PR #139 起，本版首次进入发布资产）。
 - 验证边界：各 PR 在其 head 上的 `Verify Android Build` 均全绿（#142 run `46825847798`、#143 run `46833019662`）；Root 真机矩阵、真实 mTLS / 证书固定端到端联网、`domain_match_strategy` 真实路由、WireGuard peers 真实连通、底部导航 TalkBack 与 HTTP/3 测速联网均未真机实测。
 

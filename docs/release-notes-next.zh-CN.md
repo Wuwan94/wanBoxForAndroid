@@ -1,6 +1,6 @@
-# v3.0.21-preview.1 发行说明（候选）
+# v3.0.21-preview.1 发行说明
 
-**状态：未发布的稳定性预览版候选。** 正式版为 [v3.0.19](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.19)；最近已发布预览为 [v3.0.20-preview.4](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.20-preview.4)。
+**状态：已发布的稳定性预览版。** 正式版为 [v3.0.19](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.19)；最近已发布预览为 [v3.0.20-preview.4](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.20-preview.4)。
 
 **本版起内核改为官方 sing-box `v1.15.0-alpha.16` 加仓库内可复核兼容补丁**（`SINGBOX_VERSION=v1.15.0-alpha.16`，此前已发布版本均为 `v1.15.0-alpha.13-reF1nd`）。`3.0.20` 预览线的 4 个序号已用完，本版起进入 `3.0.21` 预览线。本版收录 `v3.0.20-preview.4`（tag `650185d7`）之后合入 `main` 的 [PR #123](https://github.com/Wuwan94/wanBoxForAndroid/pull/123)、[#138](https://github.com/Wuwan94/wanBoxForAndroid/pull/138)、[#139](https://github.com/Wuwan94/wanBoxForAndroid/pull/139)、[#140](https://github.com/Wuwan94/wanBoxForAndroid/pull/140)、[#141](https://github.com/Wuwan94/wanBoxForAndroid/pull/141)、[#142](https://github.com/Wuwan94/wanBoxForAndroid/pull/142) 与 [#143](https://github.com/Wuwan94/wanBoxForAndroid/pull/143)。
 

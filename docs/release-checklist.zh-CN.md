@@ -6,10 +6,10 @@
 
 - Android 12+ / minSdk 31 / arm64-v8a / targetSdk 35 / JDK 17 / Build Tools 35.0.1。
 - Gradle 8.13 / AGP 8.11.1 / Kotlin 2.2.21 / KSP 2.2.21-2.0.4 / compileSdk 36 / Room 2.7.2。
-- 内核：已发布的 `v3.0.19` 与 `v3.0.20-preview.4` 为 `reF1nd/sing-box v1.15.0-alpha.13-reF1nd`；主线 `main` 已由 PR #139（合并提交 `2b3c3715`）升级为官方 `v1.15.0-alpha.16` 加仓库内可复核兼容补丁（PR #142 / #143 收口移植遗留），尚未进入任何已发布版本，随候选 `v3.0.21-preview.1` 首次发布。targetSdk 阶段只评估，升级须另获确认。
+- 内核：正式版 `v3.0.19` 为 `reF1nd/sing-box v1.15.0-alpha.13-reF1nd`；主线 `main` 自 PR #139（合并提交 `2b3c3715`）为官方 `v1.15.0-alpha.16` 加仓库内可复核兼容补丁（PR #142 / #143 收口移植遗留），已随预览 `v3.0.21-preview.1`（tag `51270065`）首次发布。targetSdk 阶段只评估，升级须另获确认。
 - 模块拥有代理生命周期；管理器为瘦 APK，不引入多内核、不恢复 VPN、不重做 UI。
 - 不删除或改名设置键、不改默认值；TLS 默认证书验证；日志不得含备份内容、节点凭据、订阅原文。
-- 本版元数据：正式线 `3.0.19 / 2044`（APK `10220`、模块 `2044`）；当前源码预览线 `3.0.21-preview.1 / 2049`（未发布候选，派生 APK `10246`、模块 `2049`）；正式线 `SINGBOX_VERSION` 口径不变（主线内核另见上条）。
+- 本版元数据：正式线 `3.0.19 / 2044`（APK `10220`、模块 `2044`）；当前源码预览线 `3.0.21-preview.1 / 2049`（已发布预览，派生 APK `10246`、模块 `2049`）；正式线 `SINGBOX_VERSION` 口径不变（主线内核另见上条）。
 - 正式发布时保留的预览 `v3.0.19-preview.4`（`10219 / 2043`，tag `cfb1e25c`，现行资产源提交 `303aa996`）仍在 Releases 中（正式发布不执行 `prune_prereleases.py`）；已装 preview.4 的设备可由 `10219 → 10220` 覆盖升级。
 
 ## 版本规则（`nb4a.properties`）
@@ -20,7 +20,7 @@
 | `VERSION_CODE` | `2044` | APK `versionCode = 2044 × 5 = 10220`；Root 模块码 `2044` |
 | `PRE_VERSION_NAME` | `3.0.21-preview.1` | 当前源码预览线（`3.0.20` 预览序号 1–4 已用完，进入 `3.0.21` 预览线），避免与正式版撞号；派生预览 APK `versionCode=10246` |
 | `PRE_VERSION_CODE` | `2049` | 必须 `> VERSION_CODE`（`preview.yml` 硬断言）；模块码 `2049` |
-| `SINGBOX_VERSION` | `v1.15.0-alpha.13-reF1nd` | 与 v3.0.14 一致；`v3.0.20-preview.4` 同值。主线自 PR #139 起为 `v1.15.0-alpha.16`，下一预览生效 |
+| `SINGBOX_VERSION` | `v1.15.0-alpha.13-reF1nd`（正式版 `v3.0.19`） | 与 v3.0.14 一致。主线自 PR #139 起为 `v1.15.0-alpha.16`，已随 `v3.0.21-preview.1` 发布 |
 
 `×5` 换算与渠道判定由 `tools/version_code.py` 统一实现，两条渠道不得各自用 shell 算术推断。升级方向硬门禁：APK `10220 > 10219`（`v3.0.19-preview.4`）、`> 10175`（`v3.0.17`）、`> 10130`（`v3.0.14`）、`> 10065`（`v3.0.11`）；模块 `2044 > 2043 / 2035 / 2026 / 2013`。
 
@@ -77,15 +77,18 @@ S6 收尾 PR：把候选/正式 run ID、实测字节与 SHA-256 回填到本清
 - 阶段二（正式，run `44477065390`）：首次在 `Build OSS APK` 的「Run unit and Android tests」红于 plugins.gradle.org 解析 `org.jetbrains.kotlin:kotlin-gradle-plugin:2.0.21` / `kotlin-gradle-plugins-bom` 瞬时不可用，失败在发布断言之前，未创建任何 Release/tag；`gh run rerun --failed` 后四作业全绿，2026-11-19T07:24:49Z 发布。
 - 发布后回读：`prerelease=false`、资产 4 个、名称/大小/digest 与 `SHA256SUMS` 一致；APK `6363231` B / `5e21c0bf…b76dba`、Root ZIP `18133473` B / `8e4d9d16…493ef4`、合一 ZIP `23776260` B / `2a7ea8b1…b50b29`、`SHA256SUMS` `315` B / `c513a2c5…066d1ca`；APK + 模块 `24496704` B（23.36 MiB）< `27262976` B。本地 `sha256sum -c` 三件 OK；APK manifest `versionCode=10175` / `versionName=3.0.17`，无 `lib/`；模块 `3.0.17 / 2035`；四处同源均为 `d4e7c5d0`；`v3.0.14`、`v3.0.11` 与 `v3.0.17-preview.4` 保留。
 
-## 预览线候选（v3.0.21-preview.1，未发布）
+## 预览线现状（v3.0.21-preview.1，2026-12-02 发布）
 
 `3.0.20` 预览线的序号 1–4 已用完（`APK = 元数据码 × 5 + N`，N 只能 1–4），下一预览进入 `3.0.21` 预览线：`PRE_VERSION_NAME=3.0.21-preview.1`、`PRE_VERSION_CODE=2049`，派生 APK `10246` / 模块 `2049`，严格高于已发布 `v3.0.20-preview.4` 的 `10244 / 2048` 与正式版 `v3.0.19` 的 `10220 / 2044`；`VERSION_NAME` / `VERSION_CODE` / `SINGBOX_VERSION` 不动。按预览门禁（`preview.yml`）发布：升版 PR 合并提交即 `APPROVED_SHA` → 候选 run（`publish_release=false`）→ 发布 run（`publish_release=true`，带 `candidate_run_id` 与 `expected_checksums_sha256`）→ 文档回填 → `cleanup_preview=true` 先 dry-run 再清理 `v3.0.20-preview.4`。
 
 - 内容：`.4` 之后合入 `main` 的 PR #123（`b605ace1`）、#138（`2a60d45a`）、#139（`2b3c3715`，内核 alpha.16）、#140（`ad8d8658`）、#141（`10f2739b`）、#142（`098ce073`）、#143（`a500d9dc`）。本版是首个携带 `v1.15.0-alpha.16` 内核的发布。
 - PR 验证：#142 run `46825847798`、#143 run `46833019662` 等均在 PR head 上全绿；#142、#141、#140 依次以 merge commit 合入，文件集互不相交、每次合并后重查 mergeable 均为 clean。
 - 未验收边界：Root 真机矩阵、真实 mTLS / 证书固定端到端联网、`domain_match_strategy` 真实路由、WireGuard peers 真实连通、底部导航 TalkBack、HTTP/3 测速联网均未真机实测。
+- 发布：升版 PR #144（`Verify Android Build` run `46838439152` 首跑全绿）合并提交 `512700652c6a6c5dd786dcc89ffdbd089b4d1c25` 即 `APPROVED_SHA`；候选 run `46844186500`（`publish_release=false`，Native Build / Build OSS APK / 冷启动测量全 success，`runtime_regression: not_verified`）→ 发布 run `46848489176`（`publish_release=true`，`candidate_run_id=46844186500`，`expected_checksums_sha256=4e2804afdb166fcb5063f03703a3a4ac39101fc145b01b22a8adc0babf4f9dc5`），Wed 2026-12-02 5:11 PM CST (UTC+08:00) 上架；tag 对象、`targetCommitish` 与 APK 内 `version-control-info` 同为 `51270065`。
+- 资产回读（本地 `sha256sum -c` 三件 OK，Release asset digest 与候选逐项一致）：APK `6407695` B / `1c3edf4b08eb168a0a28872b707f5e21979e5c367a99810c4ebe05658e84c8d3`、普通 Root ZIP `18613494` B / `de7ac808ee27f4e2f1cfd2f22ce93c27a09eae44a9c6b3aabd799cc738947921`、合一 ZIP `24287961` B / `76f97615d264d0cde360d644ffa24f55e740bff58a2c4dc38745aa26386968f1`、`SHA256SUMS` `333` B / `4e2804afdb166fcb5063f03703a3a4ac39101fc145b01b22a8adc0babf4f9dc5`；APK + 普通模块 `25021189` B（23.86 MiB）< `27262976` B；APK `versionCode=10246` / `3.0.21-preview.1`、`lib/` 条目 0、证书与 `v3.0.19` 同源；模块 `module.prop` 为 `3.0.21-preview.1` / `2049` 且含 4 个 `webroot/` 文件。
+- 清理：文档回填合入后，按 `cleanup_preview=true` 门控先 dry-run、再清理已被取代的 `v3.0.20-preview.4`；正式版 `v3.0.19` / `v3.0.17` / `v3.0.14` / `v3.0.11` 不受影响。
 
-## 预览线现状（v3.0.20-preview.4，2026-12-01 发布）
+## 预览线历史（v3.0.20-preview.4，2026-12-01 发布，现由 `v3.0.21-preview.1` 取代）
 
 正式版为 `v3.0.19`；预览线 `3.0.20-preview.4` 已按预览门禁（`preview.yml`，不走 `release.yml` 两阶段、不执行深度真机矩阵）于 Tue 2026-12-01 2:05 PM CST (UTC+08:00) 发布：升版 PR #135 合并提交 `650185d72c40564a8fe2eb06844321d79759b418` 即 `APPROVED_SHA`，阶段一候选 run `46584561616` → 阶段二发布 run `46587691395`；tag 对象与 `targetCommitish` 同为 `650185d7`，APK 内 `version-control-info` 亦为同一提交。
 
