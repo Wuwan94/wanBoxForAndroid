@@ -30,7 +30,9 @@ object DataStore : OnPreferenceDataStoreChangeListener {
     var serviceState = BaseService.State.Idle
     @Volatile
     var mixedInboundAuthed: Boolean = false
-    val configurationStore = RoomPreferenceDataStore(PublicDatabase.kvPairDao)
+    // L6: pass the database so the store can follow Room's multi-instance
+    // invalidation and keep its read cache fresh across processes.
+    val configurationStore = RoomPreferenceDataStore(PublicDatabase.kvPairDao, PublicDatabase.instance)
     val profileCacheStore = RoomPreferenceDataStore(TempDatabase.profileCacheDao)
     // last used, but may not be running
     var currentProfile by configurationStore.long(Key.PROFILE_CURRENT)

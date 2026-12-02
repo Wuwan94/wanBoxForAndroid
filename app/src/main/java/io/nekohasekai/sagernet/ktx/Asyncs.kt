@@ -10,6 +10,13 @@ fun block(block: suspend CoroutineScope.() -> Unit): suspend CoroutineScope.() -
     return block
 }
 
+// L5: GlobalScope has no lifecycle and no error boundary. Existing call
+// sites are migrated incrementally; new code must launch on an explicit
+// scope (e.g. lifecycleScope / viewLifecycleOwner.lifecycleScope).
+@Deprecated(
+    "Launches on GlobalScope with no lifecycle or error boundary. " +
+        "Launch on an explicit CoroutineScope instead (e.g. lifecycleScope.launch(Dispatchers.Default))."
+)
 fun runOnDefaultDispatcher(block: suspend CoroutineScope.() -> Unit) =
     GlobalScope.launch(Dispatchers.Default, block = block)
 
@@ -19,6 +26,12 @@ fun Fragment.runOnLifecycleDispatcher(block: suspend CoroutineScope.() -> Unit) 
 suspend fun <T> onDefaultDispatcher(block: suspend CoroutineScope.() -> T) =
     withContext(Dispatchers.Default, block = block)
 
+// L5: see runOnDefaultDispatcher — GlobalScope entry point, kept only for
+// the existing service-layer call sites until they grow explicit scopes.
+@Deprecated(
+    "Launches on GlobalScope with no lifecycle or error boundary. " +
+        "Launch on an explicit CoroutineScope instead (e.g. lifecycleScope.launch(Dispatchers.IO))."
+)
 fun runOnIoDispatcher(block: suspend CoroutineScope.() -> Unit) =
     GlobalScope.launch(Dispatchers.IO, block = block)
 

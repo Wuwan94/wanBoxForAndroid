@@ -329,16 +329,11 @@ suspend fun parseShareLinks(
         position = index + 1
         link.parseLink(entitiesByLine)
     }
-//    var isBadLink = false
-    if (entities.onEach { it.initializeDefaultValues() }.size == entitiesByLine.onEach { it.initializeDefaultValues() }.size) run test@{
-        entities.forEachIndexed { index, bean ->
-            val lineBean = entitiesByLine[index]
-            if (bean == lineBean && bean.displayName() != lineBean.displayName()) {
-//                isBadLink = true
-                return@test
-            }
-        }
-    }
+    // L4: the old dead comparison shell had no effect and is gone, but its
+    // condition carried a real side effect: both candidate lists must be
+    // initialized (default port/name/finalAddress/finalPort) before selection.
+    entities.forEach { it.initializeDefaultValues() }
+    entitiesByLine.forEach { it.initializeDefaultValues() }
     val containsMultipleLinksOnLine = reportUnsupportedSchemes &&
         rawLines.any { splitLinks(it).size > 1 }
     val byLine = if (!reportUnsupportedSchemes) {
