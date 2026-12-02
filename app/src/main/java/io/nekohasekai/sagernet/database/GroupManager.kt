@@ -2,7 +2,10 @@ package io.nekohasekai.sagernet.database
 
 import io.nekohasekai.sagernet.GroupType
 import io.nekohasekai.sagernet.bg.SubscriptionUpdater
+import io.nekohasekai.sagernet.group.SubscriptionUpdateHistory
+import io.nekohasekai.sagernet.ktx.Logs
 import io.nekohasekai.sagernet.ktx.applyDefaultValues
+import kotlinx.coroutines.CancellationException
 
 object GroupManager {
 
@@ -119,7 +122,9 @@ object GroupManager {
         })
         io.nekohasekai.sagernet.group.editor.GroupEditorStore.removeDeletedMembers(removed)
         // @author 雾晚: E drop the deleted group's "last update" result.
-        io.nekohasekai.sagernet.group.SubscriptionUpdateHistory.delete(groupId)
+        // L2: best-effort — a history storage failure must not skip the
+        // groupRemoved notification or the scheduler reconfiguration below.
+        removeHistoryBestEffort(listOf(groupId))
         iterator { groupRemoved(groupId) }
         SubscriptionUpdater.reconfigureUpdater()
     }
@@ -135,9 +140,38 @@ object GroupManager {
             SagerDatabase.proxyDao.deleteByGroup(group.map { it.id }.toLongArray())
         })
         io.nekohasekai.sagernet.group.editor.GroupEditorStore.removeDeletedMembers(removed)
-        for (proxyGroup in group) io.nekohasekai.sagernet.group.SubscriptionUpdateHistory.delete(proxyGroup.id)
+        // L2: same best-effort cleanup as the single delete; one group's
+        // failure must not leave the other groups' records behind.
+        removeHistoryBestEffort(group.map { it.id })
         for (proxyGroup in group) iterator { groupRemoved(proxyGroup.id) }
         SubscriptionUpdater.reconfigureUpdater()
     }
 
+}
+
+/**
+ * L2: best-effort removal of the deleted groups' "last update" history.
+ * The group rows are already gone when this runs, so a storage failure for
+ * one group is only reported through [logFailure] and must never abort the
+ * remaining cleanup or the caller's groupRemoved / reconfigureUpdater steps;
+ * cancellation is rethrown. [delete] and [logFailure] are injected so the
+ * policy is JVM-testable without the databases.
+ */
+internal suspend fun removeHistoryBestEffort(
+    groupIds: Collection<Long>,
+    delete: suspend (Long) -> Unit = { SubscriptionUpdateHistory.delete(it) },
+    logFailure: (groupId: Long, error: Exception) -> Unit = { id, e ->
+        // Only the group id and the exception class: the message may carry paths.
+        Logs.w("Delete last-update record failed: group=$id (${e.javaClass.simpleName})")
+    },
+) {
+    for (id in groupIds) {
+        try {
+            delete(id)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (e: Exception) {
+            logFailure(id, e)
+        }
+    }
 }

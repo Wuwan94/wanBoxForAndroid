@@ -483,11 +483,13 @@
 # @author 雾晚: Verify 46283281925 — SubscriptionUpdateHistoryPersistenceTest:25-26,61 hit
 # NoSuchMethodError delete(J)V after R8 inlined the app-only call sites. Keep exactly the
 # cross-APK entry points that test uses (verification builds only, never shipping APKs).
+# L7 made delete a suspend function; the keep must name the Continuation signature or
+# R8 inlines it again (Verify 46877344286 hit the same NoSuchMethodError for delete(JLkotlin/coroutines/Continuation;)).
 -keep class io.nekohasekai.sagernet.group.SubscriptionUpdateHistory {
     public static final io.nekohasekai.sagernet.group.SubscriptionUpdateHistory INSTANCE;
     public java.lang.Object read(long, kotlin.coroutines.Continuation);
     public java.lang.Object record(io.nekohasekai.sagernet.core.contracts.SubscriptionUpdateAttempt, kotlin.coroutines.Continuation);
-    public void delete(long);
+    public java.lang.Object delete(long, kotlin.coroutines.Continuation);
 }
 -keep class io.nekohasekai.sagernet.group.SubscriptionUpdateRecordKeys {
     public static final io.nekohasekai.sagernet.group.SubscriptionUpdateRecordKeys INSTANCE;

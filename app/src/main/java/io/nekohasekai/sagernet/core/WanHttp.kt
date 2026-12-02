@@ -32,6 +32,16 @@ import javax.net.ssl.X509TrustManager
  * - `restrictedTLS()` 用 OkHttp 的 TLS1.3-only ConnectionSpec 实现，语义与原实现一致。
  * - `allowInsecure()` 保留：为证书异常的订阅站提供与历史相同的"忽略证书"开关。
  */
+/**
+ * M2：结构化 HTTP 失败。message 只含状态码或固定文案，绝不拼请求地址，
+ * 因此订阅失败分类（SubscriptionFailureReason）可以按类型识别，而不必
+ * 解析可能带 token 的原始 message。仍是 IOException，现有 catch 不受影响。
+ */
+sealed class WanHttpException(message: String) : java.io.IOException(message) {
+    class HttpStatus(val code: Int) : WanHttpException("HTTP $code")
+    class ResponseTooLarge(val declaredBytes: Long?) : WanHttpException("response too large")
+}
+
 class WanHttpResponse(
     /** 与 `libcore.HTTPResponse.contentString` 同名同类型（ByteArray），调用点无需改写。 */
     val contentString: ByteArray,
@@ -130,18 +140,18 @@ class WanHttpRequest internal constructor(private val owner: WanHttpClient) {
         // @author 雾晚: an error page (404/403/5xx HTML) must never be treated as a
         // subscription or written over geoip.db / geosite.db.
         if (!response.isSuccessful) {
-            throw java.io.IOException("HTTP ${response.code} for $url")
+            throw WanHttpException.HttpStatus(response.code)
         }
         val respBody = response.body
         val declared = respBody?.contentLength() ?: -1L
         if (declared > WanHttpClient.MAX_BODY_BYTES) {
-            throw java.io.IOException("response too large ($declared bytes) for $url")
+            throw WanHttpException.ResponseTooLarge(declared)
         }
         val bytes = respBody?.source()?.let { source ->
             val buffer = okio.Buffer()
             while (source.read(buffer, 64 * 1024L) != -1L) {
                 if (buffer.size > WanHttpClient.MAX_BODY_BYTES) {
-                    throw java.io.IOException("response too large for $url")
+                    throw WanHttpException.ResponseTooLarge(null)
                 }
             }
             buffer.readByteArray()

@@ -19,12 +19,15 @@ import io.nekohasekai.sagernet.database.ProxyGroup
 import io.nekohasekai.sagernet.database.SagerDatabase
 import io.nekohasekai.sagernet.database.SubscriptionBean
 import io.nekohasekai.sagernet.group.GroupUpdater
+import io.nekohasekai.sagernet.group.SubscriptionUpdateHistory
 import io.nekohasekai.sagernet.ktx.Logs
 import io.nekohasekai.sagernet.ktx.app
 import io.nekohasekai.sagernet.ktx.runOnDefaultDispatcher
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 object SubscriptionUpdater {
 
@@ -94,6 +97,22 @@ object SubscriptionUpdater {
     }
 
     suspend fun reconfigureUpdater() {
+        // L2: orphan sweep for "last update" history records whose group is
+        // gone (a refresh racing a group deletion can rewrite one after the
+        // best-effort delete). reconfigureUpdater is the lowest-frequency
+        // existing hook that already runs at boot (BootReceiver) and after
+        // every group mutation; the sweep is failure-isolated, does its
+        // blocking group read on IO, and must never break scheduling.
+        try {
+            val existingGroupIds = withContext(Dispatchers.IO) {
+                SagerDatabase.groupDao.allGroups().mapTo(HashSet()) { it.id }
+            }
+            SubscriptionUpdateHistory.sweepOrphanedRecords(existingGroupIds)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (e: Exception) {
+            Logs.w("SubscriptionUpdater: orphan history sweep failed (${e.javaClass.simpleName})")
+        }
         // B2/O5: the scheduler stays on the :bg cross-process RemoteWorkManager.
         // Moving it to the main-process WorkManager (upstream 8.6) needs a new
         // serviceState source for UpdateTask and is pending a user decision (2.4);

@@ -38,6 +38,9 @@ class KeyValuePair() : Parcelable {
         @Query("SELECT * FROM `KeyValuePair`")
         fun all(): List<KeyValuePair>
 
+        @Query("SELECT * FROM `KeyValuePair`")
+        suspend fun allAsync(): List<KeyValuePair>
+
         @Query("SELECT * FROM `KeyValuePair` WHERE `key` = :key")
         operator fun get(key: String): KeyValuePair?
 

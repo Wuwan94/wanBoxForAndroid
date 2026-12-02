@@ -13,4 +13,8 @@ object SubscriptionUpdateRecordKeys {
     fun key(groupId: Long): String = PREFIX + groupId
 
     fun isRecordKey(key: String): Boolean = pattern.matches(key)
+
+    /** L2：记录键对应的组 id；非记录键或后缀不是数字时返回 null（含负数 id）。 */
+    fun groupIdOf(key: String): Long? =
+        if (key.startsWith(PREFIX)) key.removePrefix(PREFIX).toLongOrNull() else null
 }

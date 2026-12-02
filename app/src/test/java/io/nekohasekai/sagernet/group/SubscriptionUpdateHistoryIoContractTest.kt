@@ -23,6 +23,8 @@ class SubscriptionUpdateHistoryIoContractTest {
         assertTrue(dao.contains("suspend fun getAsync("))
         assertTrue(dao.contains("suspend fun putAsync("))
         assertTrue(dao.contains("suspend fun deleteAsync("))
+        // L2 孤儿清理枚举全部键也要走 suspend 入口。
+        assertTrue(dao.contains("suspend fun allAsync("))
         // 同步方法保留，兼容 RoomPreferenceDataStore 等既有调用。
         assertTrue(dao.contains("operator fun get("))
         assertTrue(dao.contains("fun put("))
@@ -40,6 +42,14 @@ class SubscriptionUpdateHistoryIoContractTest {
         // 阻塞式事务与经 readNow 的阻塞读不得再出现在 suspend API 实现里。
         assertFalse(history.contains("runInTransaction"))
         assertFalse(history.contains("readNow(groupId)"))
+    }
+
+    @Test
+    fun orphanSweepEnumeratesKeysThroughTheSuspendDao() {
+        val history = source("group/SubscriptionUpdateHistory.kt")
+        assertTrue(history.contains("suspend fun sweepOrphanedRecords("))
+        assertTrue(history.contains("allAsync()"))
+        assertTrue(history.contains("SubscriptionUpdateRecordKeys.groupIdOf("))
     }
 
     @Test

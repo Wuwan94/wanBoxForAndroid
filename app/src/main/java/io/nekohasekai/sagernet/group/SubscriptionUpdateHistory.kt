@@ -10,10 +10,13 @@ import io.nekohasekai.sagernet.core.contracts.SubscriptionUpdateRecord
 import io.nekohasekai.sagernet.core.contracts.SubscriptionUpdateRecordStore
 import io.nekohasekai.sagernet.core.domain.RecordSubscriptionUpdateUseCase
 import io.nekohasekai.sagernet.core.domain.SubscriptionUpdateRecordCodec
+import io.nekohasekai.sagernet.database.SagerDatabase
 import io.nekohasekai.sagernet.database.preference.KeyValuePair
 import io.nekohasekai.sagernet.database.preference.PublicDatabase
 import io.nekohasekai.sagernet.ktx.Logs
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * E：每个订阅组「上次更新」结果的持久化，复用 PublicDatabase 键值表（无 schema 变更）。
@@ -55,11 +58,28 @@ object SubscriptionUpdateHistory : SubscriptionUpdateRecordStore {
         PublicDatabase.kvPairDao.deleteAsync(key(groupId))
     }
 
+    /**
+     * L2：删除组已不存在的历史键。删除时的 best-effort 清理与写入前的存在性
+     * 检查之间仍有竞态（两个数据库无法同一事务），晚到的记录可能把孤儿键写回；
+     * 本清理是兜底，由 SubscriptionUpdater.reconfigureUpdater 在调度重配时调用。
+     */
+    suspend fun sweepOrphanedRecords(existingGroupIds: Set<Long>) {
+        for (pair in PublicDatabase.kvPairDao.allAsync()) {
+            val groupId = SubscriptionUpdateRecordKeys.groupIdOf(pair.key) ?: continue
+            if (groupId !in existingGroupIds) delete(groupId)
+        }
+    }
+
     /** Never lets a storage problem change the outcome of the refresh itself. */
     suspend fun record(attempt: SubscriptionUpdateAttempt) {
         if (attempt is SubscriptionUpdateAttempt.Cancelled) return // not a result; keep the last one
         try {
-            RecordSubscriptionUpdateUseCase(this)(attempt)
+            RecordSubscriptionUpdateUseCase(this) { groupId ->
+                // L2: a refresh finishing after its group was deleted must not
+                // write the record back. getById is a blocking Room query, so
+                // the existence check runs on IO, never on Main/Default.
+                withContext(Dispatchers.IO) { SagerDatabase.groupDao.getById(groupId) != null }
+            }(attempt)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (e: Exception) {
@@ -78,6 +98,13 @@ object SubscriptionUpdateHistory : SubscriptionUpdateRecordStore {
             SubscriptionFailureReason.DATA_UPDATE_PENDING -> R.string.subscription_reason_data_update_pending
             SubscriptionFailureReason.SUBSCRIPTION_CHANGED -> R.string.subscription_reason_subscription_changed
             SubscriptionFailureReason.STORAGE_ERROR -> R.string.subscription_reason_storage_error
+            SubscriptionFailureReason.HTTP_AUTH -> R.string.subscription_reason_http_auth
+            SubscriptionFailureReason.HTTP_NOT_FOUND -> R.string.subscription_reason_http_not_found
+            SubscriptionFailureReason.HTTP_RATE_LIMITED -> R.string.subscription_reason_http_rate_limited
+            SubscriptionFailureReason.HTTP_SERVER -> R.string.subscription_reason_http_server
+            SubscriptionFailureReason.HTTP_CLIENT -> R.string.subscription_reason_http_client
+            SubscriptionFailureReason.HTTP_ERROR -> R.string.subscription_reason_http_error
+            SubscriptionFailureReason.RESPONSE_TOO_LARGE -> R.string.subscription_reason_response_too_large
             SubscriptionFailureReason.NODE_PARSE_FAILED -> R.string.subscription_reason_node_parse_failed
             SubscriptionFailureReason.DELETION_SKIPPED -> R.string.subscription_reason_deletion_skipped
             else -> R.string.subscription_reason_unknown

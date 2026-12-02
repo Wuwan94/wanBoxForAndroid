@@ -3,6 +3,7 @@ package io.nekohasekai.sagernet.group
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -19,6 +20,17 @@ class SubscriptionUpdateRecordKeysTest {
         assertTrue(SubscriptionUpdateRecordKeys.isRecordKey("subscriptionLastUpdate_42"))
         assertFalse(SubscriptionUpdateRecordKeys.isRecordKey("subscriptionLink"))
         assertFalse(SubscriptionUpdateRecordKeys.isRecordKey("subscriptionLastUpdated"))
+    }
+
+    @Test
+    fun groupIdOfParsesRecordKeysOnly() {
+        assertEquals(42L, SubscriptionUpdateRecordKeys.groupIdOf("subscriptionLastUpdate_42"))
+        assertEquals(0L, SubscriptionUpdateRecordKeys.groupIdOf("subscriptionLastUpdate_0"))
+        // 临时组可能留下负数 id 的键，孤儿清理也要能识别并删掉。
+        assertEquals(-3L, SubscriptionUpdateRecordKeys.groupIdOf("subscriptionLastUpdate_-3"))
+        assertNull(SubscriptionUpdateRecordKeys.groupIdOf("subscriptionLink"))
+        assertNull(SubscriptionUpdateRecordKeys.groupIdOf("subscriptionLastUpdate_"))
+        assertNull(SubscriptionUpdateRecordKeys.groupIdOf("subscriptionLastUpdate_x"))
     }
 
     @Test
