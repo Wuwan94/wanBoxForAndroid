@@ -7,6 +7,7 @@ import io.nekohasekai.sagernet.database.preference.RoomPreferenceDataStore
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -26,6 +27,8 @@ class RoomPreferenceDataStoreCacheTest {
         var getCalls = 0
         var allCalls = 0
         var duringAll: (() -> Unit)? = null
+        var putFailure: RuntimeException? = null
+        var deleteFailure: RuntimeException? = null
 
         override fun all(): List<KeyValuePair> {
             allCalls++
@@ -43,12 +46,17 @@ class RoomPreferenceDataStoreCacheTest {
         // Implements the base branch's DAO addition.
         override suspend fun allAsync(): List<KeyValuePair> = all()
         override fun put(value: KeyValuePair): Long {
+            putFailure?.let { throw it }
             rows[value.key] = copy(value)
             return 1L
         }
 
         override suspend fun putAsync(value: KeyValuePair): Long = put(value)
-        override fun delete(key: String): Int = if (rows.remove(key) != null) 1 else 0
+        override fun delete(key: String): Int {
+            deleteFailure?.let { throw it }
+            return if (rows.remove(key) != null) 1 else 0
+        }
+
         override suspend fun deleteAsync(key: String): Int = delete(key)
         override fun reset(): Int {
             val n = rows.size
@@ -131,29 +139,90 @@ class RoomPreferenceDataStoreCacheTest {
     }
 
     @Test
-    fun putUpdatesCacheImmediatelyAndPersistsSerially() {
+    fun putPersistsSynchronouslyAndUpdatesCacheBeforeReturning() {
         val dao = FakeDao()
         val executor = QueuedExecutorService()
         val store = RoomPreferenceDataStore(dao, null, executor)
-        executor.runAll() // 预热完成
 
         store.putLong("k", 7L)
+        assertEquals(7L, dao.rows["k"]?.long)
         assertEquals(7L, store.getLong("k"))
-        assertFalse(dao.rows.containsKey("k"))
+        assertEquals(0, dao.getCalls)
 
         executor.runAll()
+        assertEquals(7L, store.getLong("k"))
         assertEquals(7L, dao.rows["k"]?.long)
     }
 
     @Test
-    fun removeDeletesFromCacheAndDatabase() {
+    fun removeDeletesFromDatabaseAndCacheBeforeReturning() {
         val dao = FakeDao()
         dao.rows["a"] = pair("a", 1L)
-        val store = RoomPreferenceDataStore(dao, null, DirectExecutorService())
+        val executor = QueuedExecutorService()
+        val store = RoomPreferenceDataStore(dao, null, executor)
+        assertEquals(1L, store.getLong("a")) // Backfill before warm-up runs.
 
         store.remove("a")
-        assertNull(store.getLong("a"))
         assertFalse(dao.rows.containsKey("a"))
+        assertNull(store.getLong("a"))
+
+        executor.runAll()
+        assertFalse(dao.rows.containsKey("a"))
+        assertNull(store.getLong("a"))
+    }
+
+    @Test
+    fun failedPutPropagatesAndLeavesCacheUntouched() {
+        val dao = FakeDao()
+        dao.rows["k"] = pair("k", 1L)
+        val executor = QueuedExecutorService()
+        val store = RoomPreferenceDataStore(dao, null, executor)
+        executor.runAll()
+        val failure = IllegalStateException("put failed")
+        dao.putFailure = failure
+
+        assertSame(failure, runCatching { store.putLong("k", 2L) }.exceptionOrNull())
+        assertEquals(1L, dao.rows["k"]?.long)
+        assertEquals(1L, store.getLong("k"))
+        assertEquals(0, dao.getCalls)
+    }
+
+    @Test
+    fun failedRemovePropagatesAndLeavesCacheUntouched() {
+        val dao = FakeDao()
+        dao.rows["k"] = pair("k", 1L)
+        val executor = QueuedExecutorService()
+        val store = RoomPreferenceDataStore(dao, null, executor)
+        executor.runAll()
+        val failure = IllegalStateException("delete failed")
+        dao.deleteFailure = failure
+
+        assertSame(failure, runCatching { store.remove("k") }.exceptionOrNull())
+        assertEquals(1L, dao.rows["k"]?.long)
+        assertEquals(1L, store.getLong("k"))
+        assertEquals(0, dao.getCalls)
+    }
+
+    @Test
+    fun daoRollbackIsNotOverwrittenByQueuedStoreWrites() {
+        val dao = FakeDao()
+        dao.rows["existing"] = pair("existing", 9L)
+        val executor = QueuedExecutorService()
+        val store = RoomPreferenceDataStore(dao, null, executor)
+
+        store.putLong("draft", 1L)
+        assertEquals(1L, dao.rows["draft"]?.long)
+        store.remove("existing")
+        assertFalse(dao.rows.containsKey("existing"))
+        dao.reset()
+        dao.put(pair("existing", 9L))
+        store.invalidateCache()
+
+        executor.runAll()
+        assertEquals(setOf("existing"), dao.rows.keys)
+        assertEquals(9L, dao.rows["existing"]?.long)
+        assertEquals(9L, store.getLong("existing"))
+        assertNull(store.getLong("draft"))
     }
 
     @Test
@@ -162,7 +231,7 @@ class RoomPreferenceDataStoreCacheTest {
         dao.rows["k"] = pair("k", 1L)
         val executor = QueuedExecutorService()
         val store = RoomPreferenceDataStore(dao, null, executor)
-        // 预热的 all() 执行期间发生本地写入：缓存已是新值、落库任务排在预热之后，
+        // 预热的 all() 执行期间发生本地写入：数据库和缓存都已是新值，
         // 预热合并不得用快照里的旧值覆盖它
         dao.duringAll = { store.putLong("k", 2L) }
 
@@ -172,11 +241,26 @@ class RoomPreferenceDataStoreCacheTest {
     }
 
     @Test
+    fun localRemoveDuringWarmUpSnapshotIsNotResurrected() {
+        val dao = FakeDao()
+        dao.rows["k"] = pair("k", 1L)
+        val executor = QueuedExecutorService()
+        val store = RoomPreferenceDataStore(dao, null, executor)
+        dao.duringAll = { store.remove("k") }
+
+        executor.runAll()
+        assertFalse(dao.rows.containsKey("k"))
+        assertNull(store.getLong("k"))
+    }
+
+    @Test
     fun externalChangeBecomesVisibleAfterInvalidationRefresh() {
         val dao = FakeDao()
         dao.rows["keep"] = pair("keep", 1L)
         dao.rows["gone"] = pair("gone", 1L)
-        val store = RoomPreferenceDataStore(dao, null, DirectExecutorService())
+        val executor = QueuedExecutorService()
+        val store = RoomPreferenceDataStore(dao, null, executor)
+        executor.runAll()
         assertEquals(1L, store.getLong("gone"))
 
         // 模拟另一进程/直连 DAO 的外部变更
@@ -185,18 +269,23 @@ class RoomPreferenceDataStoreCacheTest {
         dao.rows["fresh"] = pair("fresh", 3L)
         store.invalidateCache()
 
+        assertEquals(1L, store.getLong("keep"))
+        assertEquals(1L, store.getLong("gone"))
+        executor.runAll()
+
         assertEquals(9L, store.getLong("keep"))
         assertNull(store.getLong("gone"))
         assertEquals(3L, store.getLong("fresh"))
     }
 
     @Test
-    fun resetClearsCacheAndDatabaseAndQueuedPutDoesNotResurrect() {
+    fun resetClearsCacheAndDatabaseAfterSynchronousPut() {
         val dao = FakeDao()
         val executor = Executors.newSingleThreadExecutor()
         try {
             val store = RoomPreferenceDataStore(dao, null, executor)
             store.putLong("k", 1L)
+            assertEquals(1L, dao.rows["k"]?.long)
             store.reset()
 
             assertNull(store.getLong("k"))
@@ -212,11 +301,11 @@ class RoomPreferenceDataStoreCacheTest {
         val store = RoomPreferenceDataStore(dao, null, DirectExecutorService())
 
         store.putString("s", "value")
+        assertEquals("value", dao.rows["s"]?.string)
         store.putBoolean("b", true)
+        assertEquals(true, dao.rows["b"]?.boolean)
         assertEquals("value", store.getString("s"))
         assertEquals(true, store.getBoolean("b"))
-        assertEquals("value", dao.rows["s"]?.string)
-        assertEquals(true, dao.rows["b"]?.boolean)
     }
 
     @Test

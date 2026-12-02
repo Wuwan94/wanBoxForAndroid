@@ -19,11 +19,11 @@ import java.util.concurrent.Executors
  * backfills the cache, so a getter can never observe a false "missing" while
  * warm-up is still running. Absent keys are never cached (no null values).
  *
- * Writes: the cache is updated first, then the row is persisted serially on a
- * single-thread executor, so writes stay ordered and never block the caller;
- * if the process is killed, only the very last write may be lost. [reset] is
- * the exception: it drains the queue and persists before returning, because
- * its caller restarts the process immediately afterwards.
+ * Writes: rows are persisted synchronously on the calling thread before the
+ * cache is updated. Editor rollback and the draft journal depend on this
+ * write-then-read-via-DAO ordering. The read cache is the phase-1 performance
+ * change; writes remain durable when the call returns. [reset] also waits for
+ * persistence because its caller restarts the process immediately afterwards.
  *
  * Cross-process freshness: when the owning [RoomDatabase] is provided, an
  * [InvalidationTracker] observer (backed by Room's multi-instance
@@ -138,9 +138,8 @@ open class RoomPreferenceDataStore(
             cache.clear()
             keyVersions.clear()
         }
-        // Drain queued writes first so a pending put cannot resurrect a key
-        // after the reset, and wait for the reset itself: the caller restarts
-        // the process right after, so an async reset could be lost entirely.
+        // Wait for queued cache refreshes and the reset itself: the caller
+        // restarts the process right after, so an async reset could be lost.
         // Must not be called on the persistence executor thread.
         return try {
             persistenceExecutor.submit(Callable { kvPairDao.reset() }).get()
@@ -172,16 +171,10 @@ open class RoomPreferenceDataStore(
     fun putLong(key: String, value: Long?) = if (value == null) remove(key) else putLong(key, value)
 
     private fun putPair(pair: KeyValuePair) {
+        kvPairDao.put(snapshot(pair))
         synchronized(cacheLock) {
             cache[pair.key] = snapshot(pair)
             bumpLocked(pair.key)
-        }
-        persistenceExecutor.execute {
-            try {
-                kvPairDao.put(snapshot(pair))
-            } catch (e: Exception) {
-                Logs.w("Preference write failed (${e.javaClass.simpleName})")
-            }
         }
         fireChangeListener(pair.key)
     }
@@ -212,16 +205,10 @@ open class RoomPreferenceDataStore(
         }
 
     fun remove(key: String) {
+        kvPairDao.delete(key)
         synchronized(cacheLock) {
             cache.remove(key)
             bumpLocked(key)
-        }
-        persistenceExecutor.execute {
-            try {
-                kvPairDao.delete(key)
-            } catch (e: Exception) {
-                Logs.w("Preference delete failed (${e.javaClass.simpleName})")
-            }
         }
         fireChangeListener(key)
     }
