@@ -30,11 +30,13 @@ class SubscriptionUpdateHistoryPersistenceTest {
     }
 
     @After
-    fun cleanup() = runBlocking {
-        SubscriptionUpdateHistory.delete(groupA)
-        SubscriptionUpdateHistory.delete(groupB)
-        SagerDatabase.groupDao.deleteById(groupA)
-        SagerDatabase.groupDao.deleteById(groupB)
+    fun cleanup() {
+        runBlocking {
+            SubscriptionUpdateHistory.delete(groupA)
+            SubscriptionUpdateHistory.delete(groupB)
+            SagerDatabase.groupDao.deleteById(groupA)
+            SagerDatabase.groupDao.deleteById(groupB)
+        }
     }
 
     @Test
