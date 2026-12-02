@@ -12,6 +12,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 import java.util.concurrent.AbstractExecutorService
+import java.util.concurrent.Callable
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
@@ -290,6 +291,35 @@ class RoomPreferenceDataStoreCacheTest {
 
             assertNull(store.getLong("k"))
             assertTrue(dao.rows.isEmpty())
+        } finally {
+            executor.shutdownNow()
+        }
+    }
+
+    @Test
+    fun invalidateCacheAndWaitReconcilesDirectDaoChangesBeforeReturning() {
+        val dao = FakeDao()
+        dao.rows["k"] = pair("k", 1L)
+        dao.rows["deleted"] = pair("deleted", 7L)
+        val executor = Executors.newSingleThreadExecutor()
+        try {
+            val store = RoomPreferenceDataStore(dao, null, executor)
+            // Drain constructor warm-up before verifying these reads come from the cache.
+            executor.submit(Callable { Unit }).get()
+            assertEquals(1L, store.getLong("k"))
+            assertEquals(7L, store.getLong("deleted"))
+            assertEquals(0, dao.getCalls)
+
+            // Simulate a direct DAO writer replacing one row and deleting another.
+            dao.rows["k"] = pair("k", 2L)
+            dao.rows.remove("deleted")
+            assertEquals(1L, store.getLong("k"))
+            assertEquals(7L, store.getLong("deleted"))
+
+            store.invalidateCacheAndWait()
+
+            assertEquals(2L, store.getLong("k"))
+            assertNull(store.getLong("deleted"))
         } finally {
             executor.shutdownNow()
         }

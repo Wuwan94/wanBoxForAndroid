@@ -160,7 +160,7 @@ object BackupRestore {
             // so the preference store's read cache must reconcile explicitly.
             // (Callers also restart the process after a restore; this keeps
             // the cache correct even if that ever changes.)
-            DataStore.configurationStore.invalidateCache()
+            DataStore.configurationStore.invalidateCacheAndWait()
         }
     }
 }

@@ -77,6 +77,23 @@ open class RoomPreferenceDataStore(
         persistenceExecutor.execute { syncFromDatabase(warmUp = false, generation = gen) }
     }
 
+    /**
+     * For direct-DAO writers that must publish their changes to cached readers before returning.
+     * Must not be called on the persistence executor thread.
+     */
+    fun invalidateCacheAndWait() {
+        // Capture at enqueue time so a task queued before reset() cannot resurrect cleared rows.
+        val gen = storeGeneration
+        try {
+            persistenceExecutor.submit(Callable { syncFromDatabase(warmUp = false, generation = gen) }).get()
+        } catch (e: InterruptedException) {
+            Thread.currentThread().interrupt()
+            throw e
+        } catch (e: ExecutionException) {
+            throw e.cause ?: e
+        }
+    }
+
     private fun syncFromDatabase(warmUp: Boolean, generation: Long) {
         val versionsAtStart = HashMap(keyVersions)
         val rows = try {

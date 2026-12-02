@@ -29,6 +29,8 @@ class GroupLocalPreparation(private val draft: GroupDraft) {
             }
             moveOwners(record.owners.orEmpty())
             if (!record.existed) SagerDatabase.groupDao.deleteById(record.id)
+            // These rows were rewritten via the DAO directly, so cached readers must be reconciled before returning.
+            io.nekohasekai.sagernet.database.DataStore.configurationStore.invalidateCacheAndWait()
         }
         /** Writes node ownership in one database transaction; nodes deleted meanwhile are skipped. */
         private fun moveOwners(owners: Map<Long, Long>) {
