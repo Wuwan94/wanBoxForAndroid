@@ -94,7 +94,15 @@ data class ImportFailure(
     }
 }
 
-/** Nodes that parsed, in input order, plus every item that did not. */
+/**
+ * Nodes that parsed, in input order, plus every item that did not.
+ *
+ * [itemCount] is the number of source positions this report spans: every item that took
+ * a position in the input, including items that were skipped without becoming a node or a
+ * failure (such as a subscription link). Producers keep every failure position within
+ * `1..itemCount`, and [merge] advances the next source's positions by exactly this count, so merged
+ * failures keep their original positions.
+ */
 class ImportParseReport(
     val proxies: List<AbstractBean>,
     val failures: List<ImportFailure>,
@@ -115,6 +123,9 @@ class ImportParseReport(
         if (input.isBlank()) withFallbackFailureIfEmpty(kind, reason) else this
 
     companion object {
+        /** A source whose [count] items were all skipped: no node, no failure, positions kept. */
+        fun skippedItems(count: Int) = ImportParseReport(emptyList(), emptyList(), count)
+
         /** Merge per-file reports while assigning a single 1-based position sequence. */
         fun merge(reports: Iterable<Pair<ImportParseReport, String>>): ImportParseReport {
             val proxies = mutableListOf<AbstractBean>()
