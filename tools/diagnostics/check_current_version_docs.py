@@ -229,8 +229,9 @@ def failures(root: Path = ROOT) -> list[str]:
 
     # 6. CHANGELOG：正式版本版、最近已发布预览与归档预览分别记账。
     # 每条预览记录只占一两行，但每发一版都会在顶部插一条；40 行窗口在多版后会挤掉正式版条目，
-    # 这里放宽到 60 行，断言语义不变（正式版、已发布预览、归档预览都必须在最近记录区内）。
-    changelog_head = "\n".join(changelog.splitlines()[:60])
+    # 窗口随预览条目累积两度放宽（40 → 60 → 90 行）：preview.2 升版后正式版条目已到第 56 行，
+    # 发布同步再插入发布块即越过 60 行；放宽到 90 行，断言语义不变（正式版、已发布预览、归档预览都必须在最近记录区内）。
+    changelog_head = "\n".join(changelog.splitlines()[:90])
     if f"### {STABLE_TAG}（正式版）" not in changelog_head:
         errors.append(f"CHANGELOG.md 缺少 {STABLE_TAG}（正式版）条目")
     if PUBLISHED_PREVIEW not in changelog_head:
