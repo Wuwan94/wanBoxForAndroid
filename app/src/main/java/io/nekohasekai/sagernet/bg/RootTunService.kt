@@ -84,6 +84,7 @@ class RootTunService : Service(), BaseService.Interface {
                             commFailures = 0,
                             observedTrafficRates = status.connected && stats != null,
                             observedCarrierTag = stats?.tag,
+                            processCpuPercent = stats?.processCpuPercent,
                         ))
                     }
                 } catch (e: CancellationException) { throw e }

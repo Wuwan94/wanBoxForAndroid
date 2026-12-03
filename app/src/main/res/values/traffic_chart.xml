@@ -6,7 +6,7 @@
     <string name="traffic_chart_waiting">Waiting for confirmed traffic samples</string>
     <string name="traffic_chart_hidden">All curves are hidden</string>
     <string name="traffic_chart_minutes">%1$dm</string>
-    <string name="traffic_chart_health">Core memory: %1$s · Active connections: %2$s</string>
+    <string name="traffic_chart_health">Core memory: %1$s · Active connections: %2$s · Core CPU: %3$s</string>
     <string name="traffic_chart_session">This session · Upload %1$s · Download %2$s</string>
     <string name="traffic_chart_unknown">Unavailable</string>
     <string name="traffic_chart_proxy_up">Proxy upload</string>

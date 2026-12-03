@@ -60,13 +60,14 @@ func rootTrafficRate(tags []string, direction string, elapsed float64, query fun
 type rootTrafficTotals struct{ tx, rx uint64 }
 
 type rootTrafficSample struct {
-	Tag      string `json:"tag"`
-	Tx       int64  `json:"tx"`
-	Rx       int64  `json:"rx"`
-	DirectTx int64  `json:"directTx"`
-	DirectRx int64  `json:"directRx"`
-	TotalTx  uint64 `json:"totalTx"`
-	TotalRx  uint64 `json:"totalRx"`
+	Tag               string   `json:"tag"`
+	Tx                int64    `json:"tx"`
+	Rx                int64    `json:"rx"`
+	DirectTx          int64    `json:"directTx"`
+	DirectRx          int64    `json:"directRx"`
+	TotalTx           uint64   `json:"totalTx"`
+	TotalRx           uint64   `json:"totalRx"`
+	ProcessCPUPercent *float64 `json:"processCpuPercent,omitempty"`
 }
 
 func (t *rootTrafficTotals) sample(tag string, proxy, direct []string, elapsed float64, query func(string, string) int64) rootTrafficSample {

@@ -64,9 +64,12 @@ internal object TrafficChartDialog {
             }
             val stats = host.lastSpeedStats
             val unknown = context.getString(R.string.traffic_chart_unknown)
+            val cpu = stats?.processCpuPercent?.let { value ->
+                java.text.NumberFormat.getPercentInstance().apply { maximumFractionDigits = 1 }.format(value / 100)
+            } ?: unknown
             details.text = context.getString(
                 R.string.traffic_chart_health,
-                size(stats?.vmRSSBytes ?: -1L), stats?.connectionCountOrNull()?.toString() ?: unknown,
+                size(stats?.vmRSSBytes ?: -1L), stats?.connectionCountOrNull()?.toString() ?: unknown, cpu,
             )
             totals.text = context.getString(R.string.traffic_chart_session, size(stats?.txTotalModule ?: -1L), size(stats?.rxTotalModule ?: -1L))
         }

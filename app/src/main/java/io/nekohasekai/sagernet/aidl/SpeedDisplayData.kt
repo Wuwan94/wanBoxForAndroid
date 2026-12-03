@@ -37,6 +37,7 @@ data class SpeedDisplayData(
     /** ROOT 采样缺失时不得把通知兼容字段中的 0 当作真实速率。 */
     var observedTrafficRates: Boolean = false,
     var observedCarrierTag: String? = null,
+    var processCpuPercent: Double? = null,
 ) : Parcelable {
     /** 是否有有效遥测 */
     fun hasTelemetry(): Boolean = vmRSSBytes >= 0 || uptimeSeconds >= 0

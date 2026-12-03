@@ -55,6 +55,7 @@ func RunRootBox(configPath, assetsPath, pidPath, readyPath, stopPath string, sup
 	go func() {
 		defer close(watchdogDone)
 		var totals rootTrafficTotals
+		var cpu rootCPUSampler
 		lastSample := time.Now()
 		ticker := time.NewTicker(time.Second)
 		defer ticker.Stop()
@@ -71,9 +72,13 @@ func RunRootBox(configPath, assetsPath, pidPath, readyPath, stopPath string, sup
 					elapsed := time.Since(lastSample).Seconds()
 					lastSample = time.Now()
 					if elapsed > 0 {
-						payload, _ := json.Marshal(totals.sample(
-							core.box.CurrentOutboundTag(), core.proxy, core.direct, elapsed, core.box.QueryStats,
-						))
+						sample := totals.sample(core.box.CurrentOutboundTag(), core.proxy, core.direct, elapsed, core.box.QueryStats)
+						var usage syscall.Rusage
+						if syscall.Getrusage(syscall.RUSAGE_SELF, &usage) == nil {
+							used := time.Duration(usage.Utime.Nano()) + time.Duration(usage.Stime.Nano())
+							sample.ProcessCPUPercent = cpu.sample(time.Now(), used)
+						}
+						payload, _ := json.Marshal(sample)
 						fmt.Println("WANBOX_STATS:" + string(payload))
 					}
 				}

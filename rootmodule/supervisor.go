@@ -420,18 +420,22 @@ func (r *Runtime) runGeneration(ctx context.Context, rev string, snapshot Snapsh
 			if strings.HasPrefix(line, "WANBOX_STATS:") && time.Since(last) >= 5*time.Second {
 				raw := strings.TrimPrefix(line, "WANBOX_STATS:")
 				var stats struct {
-					Tag      string  `json:"tag"`
-					Tx       int64   `json:"tx"`
-					Rx       int64   `json:"rx"`
-					DirectTx int64   `json:"directTx"`
-					DirectRx int64   `json:"directRx"`
-					TotalTx  *uint64 `json:"totalTx,omitempty"`
-					TotalRx  *uint64 `json:"totalRx,omitempty"`
+					Tag               string   `json:"tag"`
+					Tx                int64    `json:"tx"`
+					Rx                int64    `json:"rx"`
+					DirectTx          int64    `json:"directTx"`
+					DirectRx          int64    `json:"directRx"`
+					TotalTx           *uint64  `json:"totalTx,omitempty"`
+					TotalRx           *uint64  `json:"totalRx,omitempty"`
+					ProcessCPUPercent *float64 `json:"processCpuPercent,omitempty"`
 				}
 				if json.Unmarshal([]byte(raw), &stats) == nil && len(stats.Tag) <= 512 && stats.Tx >= 0 && stats.Rx >= 0 && stats.DirectTx >= 0 && stats.DirectRx >= 0 {
 					last = time.Now()
 					history.observe(last, stats.TotalTx, stats.TotalRx)
-					stats.TotalTx, stats.TotalRx = nil, nil // Keep existing rate payload unchanged.
+					stats.TotalTx, stats.TotalRx = nil, nil // Lifetime totals are served separately.
+					if stats.ProcessCPUPercent != nil && *stats.ProcessCPUPercent < 0 {
+						stats.ProcessCPUPercent = nil
+					}
 					b, _ := json.Marshal(stats)
 					mu.Lock()
 					if replaceStats(s, b) {

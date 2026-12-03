@@ -12,6 +12,14 @@ class RootNotificationSampleTest {
         assertEquals(RootNotificationSample("p-3", 5, 7, 1, 2), RootNotificationSample.parse(sample()))
         assertEquals("", RootNotificationSample.parse(sample(""))!!.tag)
     }
+    @Test fun readsMeasuredCPUWithoutInventingZeroForOldModules() {
+        fun cpu(raw: String) = RootNotificationSample.parse(sample().dropLast(1) + ",\"processCpuPercent\":$raw}")!!.processCpuPercent
+        assertEquals(125.5, cpu("125.5")!!, 0.0)
+        assertEquals(0.0, cpu("0")!!, 0.0)
+        assertNull(cpu("-1"))
+        assertNull(cpu("\"0\""))
+        assertNull(RootNotificationSample.parse(sample())!!.processCpuPercent)
+    }
     @Test fun invalidSamplesCannotProduceSpeedsOrRememberOldMembers() {
         for (line in listOf("Root TUN: " + sample(), "WANBOX_STATS:{}", "WANBOX_STATS:broken",
             sample(tx = "-1"), sample(tx = "1.5"), sample(tx = "\"5\""),

@@ -6,7 +6,7 @@
     <string name="traffic_chart_waiting">等待有效的流量采样</string>
     <string name="traffic_chart_hidden">当前未显示任何曲线</string>
     <string name="traffic_chart_minutes">%1$dm</string>
-    <string name="traffic_chart_health">核心内存：%1$s · 活跃连接：%2$s</string>
+    <string name="traffic_chart_health">核心内存：%1$s · 活跃连接：%2$s · 核心 CPU：%3$s</string>
     <string name="traffic_chart_session">本次会话 · 上传 %1$s · 下载 %2$s</string>
     <string name="traffic_chart_unknown">暂无数据</string>
     <string name="traffic_chart_proxy_up">代理上传</string>
