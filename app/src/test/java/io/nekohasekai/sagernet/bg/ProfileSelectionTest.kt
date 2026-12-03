@@ -57,8 +57,9 @@ class ProfileSelectionTest {
     }
     @Test fun selectionUsesModuleTruthAndAcknowledgementsDoNotUndoNewerIntent() {
         val app = File("src/main/java/io/nekohasekai/sagernet/SagerNet.kt").readText()
-        // 失败时保持旧连接，不调用无意义的全量重载
-        assertTrue(app.contains("keeping old connection"))
+        // 应用入口走已覆盖的目标回退策略，不自行写入未经确认的运行状态。
+        assertTrue(app.contains("RootModuleClient.selectNodeOrRebuild(id)"))
+        assertTrue(app.substringAfter("if (ok) {").startsWith("\n                    DataStore.currentProfile = id"))
         val ui = File("src/main/java/io/nekohasekai/sagernet/ui/ConfigurationFragment.kt").readText()
             .substringAfter("private fun selectProfile(proxyEntity: ProxyEntity)").substringBefore("private fun removeProfile")
         assertTrue(ui.contains("SagerNet.selectProfile(proxyEntity.id)"))
