@@ -4,6 +4,12 @@
 
 ## wanBox 3.0.x 发布记录
 
+### v3.0.21-preview.3（候选，未发布）
+
+- 候选未发布：`3.0.21` 预览线第三版，收录 preview.2 发布后合入 `main` 的 PR #149（合并提交 `d914bb21`）与 #150（`b0f47473`），即 preview.2 复审的两项 P2 修复：扫码页相册选择器无法启动（无文件选择器或被系统拒绝）时单飞门闩不再永久卡住、相册按钮可再次点击，并把门闩抽成 `ScanImportGate` 补 17 条回归测试；ZIP 导入报告里排在被跳过订阅条目之后的失败编号恢复为来源原始位置（例：第 1 项订阅、第 2 项解析失败 → `#2`，原为 `#1`），行格式与失败原因不变。另：复审第 3 项只更正已合并 PR #147 的正文（L2 孤儿历史清扫与 M2 HTTP 失败分类属获准范围，代码不变），本版无对应代码改动。
+- 元数据：`PRE_VERSION_NAME=3.0.21-preview.3` / `PRE_VERSION_CODE=2049`，派生 APK `10248` / Root 模块 `2049`；APK 高于已发布 preview.2 的 `10247`，模块码与 preview.1 / .2 同为 `2049`。正式线 `3.0.19 / 2044` 不变；`SINGBOX_VERSION=v1.15.0-alpha.16` 不变。
+- 验证边界：#149、#150 的 `Verify Android Build` 在各自 PR head 上全绿（#149 首跑与首次重跑红在三项已知模拟器 UiAutomation 抖动 `activeRootIsTarget=false`，同签名此前也出现在与本改动无关的分支上，再次重跑后全绿）。相册选择器启动失败路径、ZIP 订阅条目编号均未真机验收；Root 真机矩阵与真实 mTLS 联网仍未实测。
+
 ### v3.0.21-preview.2（已发布预览）
 
 <!-- wanbox:published-preview-changelog:v3.0.21-preview.2:begin -->
