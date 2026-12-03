@@ -5,6 +5,7 @@ package module
 import (
 	"bufio"
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"io"
@@ -399,6 +400,8 @@ func (r *Runtime) runGeneration(ctx context.Context, rev string, snapshot Snapsh
 	readerDone := make(chan struct{})
 	go func() {
 		defer close(readerDone)
+		history := newTrafficHistoryRecorder(r.path("traffic-history.json"), rand.Text())
+		defer history.flush()
 		reader := bufio.NewReaderSize(output, 8192)
 		last := time.Time{}
 		for {
@@ -417,14 +420,18 @@ func (r *Runtime) runGeneration(ctx context.Context, rev string, snapshot Snapsh
 			if strings.HasPrefix(line, "WANBOX_STATS:") && time.Since(last) >= 5*time.Second {
 				raw := strings.TrimPrefix(line, "WANBOX_STATS:")
 				var stats struct {
-					Tag      string `json:"tag"`
-					Tx       int64  `json:"tx"`
-					Rx       int64  `json:"rx"`
-					DirectTx int64  `json:"directTx"`
-					DirectRx int64  `json:"directRx"`
+					Tag      string  `json:"tag"`
+					Tx       int64   `json:"tx"`
+					Rx       int64   `json:"rx"`
+					DirectTx int64   `json:"directTx"`
+					DirectRx int64   `json:"directRx"`
+					TotalTx  *uint64 `json:"totalTx,omitempty"`
+					TotalRx  *uint64 `json:"totalRx,omitempty"`
 				}
 				if json.Unmarshal([]byte(raw), &stats) == nil && len(stats.Tag) <= 512 && stats.Tx >= 0 && stats.Rx >= 0 && stats.DirectTx >= 0 && stats.DirectRx >= 0 {
 					last = time.Now()
+					history.observe(last, stats.TotalTx, stats.TotalRx)
+					stats.TotalTx, stats.TotalRx = nil, nil // Keep existing rate payload unchanged.
 					b, _ := json.Marshal(stats)
 					mu.Lock()
 					if replaceStats(s, b) {

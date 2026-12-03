@@ -44,3 +44,27 @@ func TestTrafficHistoryPersistsDeltasWithoutDoubleCountingAcrossRestarts(t *test
 		t.Fatalf("wrong current core session: %+v", h.Last)
 	}
 }
+
+func TestTrafficHistoryRecorderIgnoresMissingCountersAndFlushesNewestSample(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "traffic.json")
+	now := time.Date(2026, 12, 3, 1, 0, 0, 0, time.UTC)
+	recorder := newTrafficHistoryRecorder(path, "boot-core")
+	tx, rx := uint64(11), uint64(12)
+	recorder.observe(now, &tx, nil)
+	h, err := loadTrafficHistory(path)
+	if err != nil || h.Session != "" {
+		t.Fatalf("old/missing counters must stay unknown: %+v %v", h, err)
+	}
+	recorder.observe(now, &tx, &rx)
+	tx, rx = 19, 22
+	recorder.observe(now.Add(time.Second), &tx, &rx)
+	h, err = loadTrafficHistory(path)
+	if err != nil || h.Lifetime != (trafficBytes{11, 12}) {
+		t.Fatalf("subinterval should not write again: %+v %v", h, err)
+	}
+	recorder.flush()
+	h, err = loadTrafficHistory(path)
+	if err != nil || h.Lifetime != (trafficBytes{19, 22}) {
+		t.Fatalf("last valid sample lost on shutdown: %+v %v", h, err)
+	}
+}

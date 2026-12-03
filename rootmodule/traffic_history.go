@@ -65,3 +65,43 @@ func (h *trafficHistory) record(at time.Time, session string, counters trafficBy
 }
 
 func (h trafficHistory) save(path string) error { return jsonWrite(path, h) }
+
+// One recorder belongs to one child core's stats-reader goroutine. It does not
+// block dashboard requests or create another root listener or sampler.
+type trafficHistoryRecorder struct {
+	path, session string
+	history       trafficHistory
+	lastWrite     time.Time
+	dirty, ready  bool
+}
+
+func newTrafficHistoryRecorder(path, session string) *trafficHistoryRecorder {
+	history, err := loadTrafficHistory(path)
+	return &trafficHistoryRecorder{path: path, session: session, history: history, ready: err == nil}
+}
+
+func (r *trafficHistoryRecorder) observe(at time.Time, tx, rx *uint64) {
+	if !r.ready || tx == nil || rx == nil {
+		return
+	}
+	sample := trafficBytes{*tx, *rx}
+	if r.history.Session == r.session && r.history.Last == sample && (r.lastWrite.IsZero() || r.lastWrite.Format(time.DateOnly) == at.Format(time.DateOnly)) {
+		return
+	}
+	if r.history.record(at, r.session, sample) != nil {
+		return
+	}
+	r.dirty = true
+	if r.lastWrite.IsZero() || at.Sub(r.lastWrite) >= 30*time.Second || r.lastWrite.Format(time.DateOnly) != at.Format(time.DateOnly) {
+		r.flush()
+		if !r.dirty {
+			r.lastWrite = at
+		}
+	}
+}
+
+func (r *trafficHistoryRecorder) flush() {
+	if r.dirty && r.history.save(r.path) == nil {
+		r.dirty = false
+	}
+}
