@@ -49,8 +49,8 @@ const urlTestProbePenalty = uint16(300)
 const tierFallbackIndex = 1 << 30
 
 // B7c/O7 回切双重门槛：与 Kotlin 侧 TierRecoveryGate 同一取值
-// （连续 3 轮健康检查 + 距上次失败满 60 秒）。
-const tierSwitchBackMinChecks = 3
+// （连续 2 轮健康检查 + 距上次失败满 60 秒）。
+const tierSwitchBackMinChecks = 2
 const tierSwitchBackMinFailureFree = 60 * time.Second
 
 // parseTierTagIndex 解析层级 tag 后缀。返回 (层级序号, 是否分层 tag)。
@@ -389,11 +389,13 @@ func (s *URLTest) dialOne(ctx context.Context, bounded bool, detour adapter.Outb
 	conn, err := detour.DialContext(attemptCtx, network, destination)
 	if err == nil {
 		if isTCP {
-			s.group.updateAccess.RLock()
-			if gateEpoch == s.group.tierTCP.gate.epoch {
-				s.group.resetMemberFailure(detour.Tag())
-			}
-			s.group.updateAccess.RUnlock()
+			conn = newPassiveConn(conn, func() {
+				s.group.updateAccess.RLock()
+				defer s.group.updateAccess.RUnlock()
+				if s.group.ctx.Err() == nil && gateEpoch == s.group.tierTCP.gate.epoch {
+					s.group.resetMemberFailure(detour.Tag())
+				}
+			}, nil)
 		} else {
 			s.group.resetMemberFailure(detour.Tag())
 		}
@@ -636,7 +638,7 @@ func (g *URLTestGroup) failoverCandidates(primary adapter.Outbound, network stri
 // promoteFailover 把故障转移成功的成员提升为当前选择，并按组选项决定是否
 // 中断现有连接；下次建连直接走成功成员，不必重复等待坏主选超时。
 // P2-1：这里是数据面的一次性提升，不是层级裁决——currentTier 只由轮次收尾
-// 的层级门（3 轮健康 + 60 秒无失败）推进，故障转移不得直接改写，否则回切
+// 的层级门（2 轮健康 + 60 秒无失败）推进，故障转移不得直接改写，否则回切
 // 迟滞会被一次建连失败永久跳过。
 // P2（本轮复审）：提升同时作废受影响层及所有更高层的旧恢复资格——降级前
 // 累计的连续健康轮次早于这次真实拨号失败，不能拿来直接回切；只影响被拨的
@@ -768,7 +770,7 @@ type tierRecoveryGateState struct {
 }
 
 // invalidateTier 作废某一层的恢复资格：连续健康轮次归零，并重新盖失败戳，
-// 使回切仍需重新满足「连续 3 轮新成功 + 60 秒无失败」。
+// 使回切仍需重新满足「连续 2 轮新成功 + 60 秒无失败」。
 func (s *tierRecoveryGateState) invalidateTier(tier int, now time.Time) {
 	if s == nil {
 		return

@@ -112,8 +112,7 @@ func TestUDPRecoveryRequiresOwnNewSuccesses(t *testing.T) {
 		t.Fatalf("skipped/canceled UDP rounds must be neutral, got %d", got)
 	}
 
-	// 达成 3 轮 UDP 新成功后才回切。
-	grp.performRoundEndCheck(newObservedRound(observedOKUDP("a [T1]"), observedOKUDP("b [T2]")))
+	// 达成 2 轮 UDP 新成功后才回切。
 	grp.performRoundEndCheck(newObservedRound(observedOKUDP("a [T1]"), observedOKUDP("b [T2]")))
 	if got := grp.tierUDP.gate.consecutiveOK[0]; got != tierSwitchBackMinChecks {
 		t.Fatalf("expected UDP gate %d, got %d", tierSwitchBackMinChecks, got)
@@ -122,7 +121,7 @@ func TestUDPRecoveryRequiresOwnNewSuccesses(t *testing.T) {
 	udpTier, _ = grp.effectiveTierLocked(N.NetworkUDP)
 	grp.updateAccess.RUnlock()
 	if udpTier != 0 {
-		t.Fatalf("expected UDP switch-back after its own 3 successes, got tier %d", udpTier)
+		t.Fatalf("expected UDP switch-back after its own 2 successes, got tier %d", udpTier)
 	}
 	// TCP 的 T1 只按自己的成功计数（本轮 1 次）。
 	if got := grp.tierTCP.gate.consecutiveOK[0]; got != 1 {

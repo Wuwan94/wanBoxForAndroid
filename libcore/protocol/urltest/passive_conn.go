@@ -1,0 +1,85 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package urltest
+
+import (
+	"net"
+	"sync"
+	"time"
+)
+
+// passiveConn intentionally does not expose an unwrapping fast path: payload
+// copy must enter Read/Write for first-byte evidence, not the dial handshake.
+type passiveConn struct {
+	net.Conn
+	mu         sync.Mutex
+	state      passiveFirstByte
+	timer      *time.Timer
+	received   bool
+	closed     bool
+	onResponse func()
+	onStall    func()
+}
+
+func newPassiveConn(conn net.Conn, onResponse, onStall func()) *passiveConn {
+	return &passiveConn{Conn: conn, onResponse: onResponse, onStall: onStall}
+}
+
+func (c *passiveConn) Read(p []byte) (int, error) {
+	n, err := c.Conn.Read(p)
+	c.mu.Lock()
+	var response func()
+	if n > 0 && !c.received && !c.closed {
+		c.received = true
+		c.finishWatchLocked()
+		response = c.onResponse
+	}
+	c.mu.Unlock()
+	if response != nil {
+		response()
+	}
+	return n, err
+}
+
+func (c *passiveConn) Write(p []byte) (int, error) {
+	n, err := c.Conn.Write(p)
+	if n > 0 && c.onStall != nil {
+		c.mu.Lock()
+		now := time.Now()
+		before := c.state.deadline
+		c.state.wrote(now, n)
+		if before != c.state.deadline {
+			if c.timer == nil {
+				c.timer = time.AfterFunc(time.Until(c.state.deadline), c.checkDeadline)
+			} else {
+				c.timer.Reset(time.Until(c.state.deadline))
+			}
+		}
+		c.mu.Unlock()
+	}
+	return n, err
+}
+
+func (c *passiveConn) checkDeadline() {
+	c.mu.Lock()
+	if !c.state.due(time.Now()) {
+		c.mu.Unlock()
+		return
+	}
+	c.mu.Unlock()
+	c.onStall()
+}
+
+func (c *passiveConn) finishWatchLocked() {
+	c.state.close()
+	if c.timer != nil {
+		c.timer.Stop()
+	}
+}
+
+func (c *passiveConn) Close() error {
+	c.mu.Lock()
+	c.closed = true
+	c.finishWatchLocked()
+	c.mu.Unlock()
+	return c.Conn.Close()
+}
