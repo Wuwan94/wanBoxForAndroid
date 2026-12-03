@@ -56,3 +56,26 @@ func TestWatchdogRechecksCurrentCarrierAfterOneFailedProbeWithRecentTraffic(t *t
 		t.Fatalf("one failed check with recent remote traffic requires current-carrier confirmation: %v", probes)
 	}
 }
+
+func TestWatchdogEmergencyReturnsToCooldownHeldNodeWithoutWaiting(t *testing.T) {
+	primary, held := tierMemberTCP("current [T2]"), tierMemberTCP("held [T1]")
+	group := tierGroup(t, primary, held)
+	storeTierHistory(t, group, primary.Tag(), 30)
+	storeTierHistory(t, group, held.Tag(), 60)
+	group.selectedOutboundTCP = primary
+	group.tierTCP.currentTier = 1
+	group.tierTCP.gate.lastFailure[0] = time.Now()
+	group.tierTCP.gate.consecutiveOK[0] = 0
+	var probes []string
+	closed := false
+	group.confirmPassiveStall(primary, group.tierTCP.gate.epoch, func() bool { return true }, func() { closed = true }, func(_ context.Context, member adapter.Outbound) (uint16, error) {
+		probes = append(probes, member.Tag())
+		if member == primary {
+			return 0, errors.New("no response")
+		}
+		return 40, nil
+	})
+	if group.selectedOutboundTCP != held || !closed || len(probes) != 2 || probes[0] != primary.Tag() || probes[1] != held.Tag() {
+		t.Fatalf("a stalled current carrier must immediately return to the verified cooldown-held node: selected=%v closed=%v probes=%v", group.selectedOutboundTCP.Tag(), closed, probes)
+	}
+}
