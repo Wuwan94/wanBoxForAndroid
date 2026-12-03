@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="traffic_chart_title">实时流量</string>
+    <string name="traffic_chart_marker">竖线表示节点切换</string>
+    <string name="traffic_chart_scale">峰值：%1$s · 竖线表示节点切换</string>
+    <string name="traffic_chart_waiting">等待有效的流量采样</string>
+    <string name="traffic_chart_hidden">当前未显示任何曲线</string>
+    <string name="traffic_chart_minutes">%1$dm</string>
+    <string name="traffic_chart_health">核心内存：%1$s · 活跃连接：%2$s</string>
+    <string name="traffic_chart_session">本次会话 · 上传 %1$s · 下载 %2$s</string>
+    <string name="traffic_chart_unknown">暂无数据</string>
+    <string name="traffic_chart_proxy_up">代理上传</string>
+    <string name="traffic_chart_proxy_down">代理下载</string>
+    <string name="traffic_chart_direct_up">直连上传</string>
+    <string name="traffic_chart_direct_down">直连下载</string>
+</resources>

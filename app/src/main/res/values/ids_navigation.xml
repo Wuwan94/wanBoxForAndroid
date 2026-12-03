@@ -8,4 +8,5 @@
     <item name="nav_tools" type="id" />
     <item name="nav_docs" type="id" />
     <item name="nav_about" type="id" />
+    <item name="nav_traffic_chart" type="id" />
 </resources>

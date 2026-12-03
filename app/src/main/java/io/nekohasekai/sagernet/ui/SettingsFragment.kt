@@ -25,8 +25,10 @@ class SettingsFragment : ToolbarFragment() {
             toolbar.setTitle(R.string.settings)
             toolbar.menu.add(Menu.NONE, R.id.nav_tools, Menu.NONE, R.string.menu_tools)
             toolbar.menu.add(Menu.NONE, R.id.nav_docs, Menu.NONE, R.string.menu_documentation)
+            toolbar.menu.add(Menu.NONE, R.id.nav_traffic_chart, Menu.NONE, R.string.traffic_chart_title)
             toolbar.setOnMenuItemClickListener {
-                host.displayFragmentWithId(it.itemId)
+                if (it.itemId == R.id.nav_traffic_chart) TrafficChartDialog.show(host)
+                else host.displayFragmentWithId(it.itemId)
                 true
             }
             view.findViewById<TextView>(R.id.settings_version).text = BuildConfig.VERSION_NAME
