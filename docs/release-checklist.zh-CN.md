@@ -9,7 +9,7 @@
 - 内核：正式版 `v3.0.19` 为 `reF1nd/sing-box v1.15.0-alpha.13-reF1nd`；主线 `main` 自 PR #139（合并提交 `2b3c3715`）为官方 `v1.15.0-alpha.16` 加仓库内可复核兼容补丁（PR #142 / #143 收口移植遗留），已随预览 `v3.0.21-preview.1`（tag `51270065`）首次发布。targetSdk 阶段只评估，升级须另获确认。
 - 模块拥有代理生命周期；管理器为瘦 APK，不引入多内核、不恢复 VPN、不重做 UI。
 - 不删除或改名设置键、不改默认值；TLS 默认证书验证；日志不得含备份内容、节点凭据、订阅原文。
-- 本版元数据：正式线 `3.0.19 / 2044`（APK `10220`、模块 `2044`）；当前源码预览线 `3.0.21-preview.3 / 2049`（未发布候选，派生 APK `10248`、模块 `2049`）；正式线 `SINGBOX_VERSION` 口径不变（主线内核另见上条）。
+- 本版元数据：正式线 `3.0.19 / 2044`（APK `10220`、模块 `2044`）；当前源码预览线 `3.0.21-preview.2 / 2049`（已发布预览，派生 APK `10247`、模块 `2049`）；正式线 `SINGBOX_VERSION` 口径不变（主线内核另见上条）。
 - 正式发布时保留的预览 `v3.0.19-preview.4`（`10219 / 2043`，tag `cfb1e25c`，现行资产源提交 `303aa996`）仍在 Releases 中（正式发布不执行 `prune_prereleases.py`）；已装 preview.4 的设备可由 `10219 → 10220` 覆盖升级。
 
 ## 版本规则（`nb4a.properties`）
@@ -18,7 +18,7 @@
 |---|---|---|
 | `VERSION_NAME` | `3.0.19` | tag 必须严格等于 `v$VERSION_NAME` → `v3.0.19` |
 | `VERSION_CODE` | `2044` | APK `versionCode = 2044 × 5 = 10220`；Root 模块码 `2044` |
-| `PRE_VERSION_NAME` | `3.0.21-preview.3` | 当前源码预览线，避免与正式版撞号；派生预览 APK `versionCode=10248` |
+| `PRE_VERSION_NAME` | `3.0.21-preview.2` | 当前源码预览线，避免与正式版撞号；派生预览 APK `versionCode=10247` |
 | `PRE_VERSION_CODE` | `2049` | 必须 `> VERSION_CODE`（`preview.yml` 硬断言）；模块码 `2049` |
 | `SINGBOX_VERSION` | `v1.15.0-alpha.13-reF1nd`（正式版 `v3.0.19`） | 与 v3.0.14 一致。主线自 PR #139 起为 `v1.15.0-alpha.16`，已随 `v3.0.21-preview.1` 发布 |
 
@@ -77,14 +77,6 @@ S6 收尾 PR：把候选/正式 run ID、实测字节与 SHA-256 回填到本清
 - 阶段二（正式，run `44477065390`）：首次在 `Build OSS APK` 的「Run unit and Android tests」红于 plugins.gradle.org 解析 `org.jetbrains.kotlin:kotlin-gradle-plugin:2.0.21` / `kotlin-gradle-plugins-bom` 瞬时不可用，失败在发布断言之前，未创建任何 Release/tag；`gh run rerun --failed` 后四作业全绿，2026-11-19T07:24:49Z 发布。
 - 发布后回读：`prerelease=false`、资产 4 个、名称/大小/digest 与 `SHA256SUMS` 一致；APK `6363231` B / `5e21c0bf…b76dba`、Root ZIP `18133473` B / `8e4d9d16…493ef4`、合一 ZIP `23776260` B / `2a7ea8b1…b50b29`、`SHA256SUMS` `315` B / `c513a2c5…066d1ca`；APK + 模块 `24496704` B（23.36 MiB）< `27262976` B。本地 `sha256sum -c` 三件 OK；APK manifest `versionCode=10175` / `versionName=3.0.17`，无 `lib/`；模块 `3.0.17 / 2035`；四处同源均为 `d4e7c5d0`；`v3.0.14`、`v3.0.11` 与 `v3.0.17-preview.4` 保留。
 
-## 预览线候选（v3.0.21-preview.3，未发布）
-
-`PRE_VERSION_NAME=3.0.21-preview.3`、`PRE_VERSION_CODE=2049`，派生 APK `10248` / 模块 `2049`；APK 严格高于已发布 `v3.0.21-preview.2` 的 `10247` 与正式版 `v3.0.19` 的 `10220`，模块码与 preview.1 / .2 同为 `2049`；`VERSION_NAME` / `VERSION_CODE` / `SINGBOX_VERSION` 不动。按预览门禁（`preview.yml`）发布：升版 PR 合并提交即 `APPROVED_SHA` → 候选 run（`publish_release=false`）→ 发布 run（`publish_release=true`，带 `candidate_run_id` 与 `expected_checksums_sha256`）→ 文档回填 → `cleanup_preview=true` 先 dry-run 再清理 `v3.0.21-preview.1` 与 `v3.0.21-preview.2`。
-
-- 内容：preview.2 之后合入 `main` 的 PR #149（`d914bb21`，扫码相册选择器启动失败时释放单飞门闩 + `ScanImportGate` 17 条回归测试）、#150（`b0f47473`，ZIP 导入失败编号保持原始条目位置）；PR #147 正文更正（L2 / M2 范围说明，无代码改动）。
-- PR 验证：#149 的 `Verify Android Build` run `47049441455` 前两次红在三项已知模拟器 UiAutomation 抖动（`GroupDraftAbandonPersistenceTest` / `OutboundReferenceAlarmTest` / `SubscriptionGroupOwnershipTest`，`activeRootIsTarget=false`；同签名此前见于文档分支 run `46404246342` 与 `fix/hide-bottom-nav-labels` run `46687283841`），重跑后全绿；#150 run `47051865720` 重跑后全绿；两 PR 依次以 merge commit 合入，合并前重查 mergeable 均为 clean。
-- 未验收边界：相册选择器无法启动的设备场景、含订阅条目的 ZIP 导入报告未真机验收；Root 真机矩阵、真实 mTLS 联网仍未实测。
-
 ## 预览线现状（v3.0.21-preview.2，2026-12-03 发布）
 
 `PRE_VERSION_NAME=3.0.21-preview.2`、`PRE_VERSION_CODE=2049`，派生 APK `10247` / 模块 `2049`，严格高于已发布 `v3.0.21-preview.1` 的 `10246 / 2049` 与正式版 `v3.0.19` 的 `10220 / 2044`；`VERSION_NAME` / `VERSION_CODE` / `SINGBOX_VERSION` 不动。按预览门禁（`preview.yml`）发布：升版提交即 `APPROVED_SHA` → 候选 run（`publish_release=false`）→ 发布 run（`publish_release=true`，带 `candidate_run_id` 与 `expected_checksums_sha256`）→ 文档回填 → `cleanup_preview=true` 先 dry-run 再清理 `v3.0.21-preview.1`。
@@ -92,9 +84,9 @@ S6 收尾 PR：把候选/正式 run ID、实测字节与 SHA-256 回填到本清
 - 内容：preview.1 之后合入 `main` 的 PR #146（`bfeacda1`，N2 / N1 / N3 / M1）、#147（`0dcefb36`，L3 / L7 / L2 / M2）、#148（`5cbbc281`，L1 / L4 / L6 / L5），共十二项修复工作项。
 - PR 验证：#146、#147 的 Verify 在 PR head 上全绿；#148 的 PR head `2469eb37` 由手动触发的 Verify run `46934724389` 全绿（该次推送 GitHub 未自动触发 PR 检查）；三 PR 依次以 merge commit 合入，合并前重查 mergeable 均为 clean。
 - 未验收边界：多图批次（含订阅图）、导入后旋转、异常数据库下打开设置页、无订阅分组构造、删组历史清理均未真机验收；Root 真机矩阵、真实 mTLS 联网仍未实测。
-- 发布：升版提交 `5384ca86` 的首次候选 `Preview Build` run `46947330834` 红在 `Build OSS APK` 的文档一致性单测（`CHANGELOG.md 缺少 v3.0.19（正式版）条目`：正式版条目被挤出 60 行检查窗口），修复提交 `201b39a8208140a65e977b42806f52bb0ca948ab` （检查窗口 60 → 90 行）即 `APPROVED_SHA`；候选 run `47025777702`（`publish_release=false`）→ 发布 run `47032295539`（`publish_release=true`，`candidate_run_id=47025777702`），Thu 2026-12-03 12:03 PM CST (UTC+08:00) 上架；tag 与 `targetCommitish` 同为 `201b39a8`。
-- 资产回读（`preview-docs-backfill` 工件判定 `verified`，Release asset digest 与候选逐项一致）：APK `6415999` B / `557239d3b2be6eb4333d5069119ac5f4a2f93d2fd231ffb8cdee9e86ffcc9dc1`、普通 Root ZIP `18613525` B / `386daa8cdcc8434d12efd05f38df8a05ef8d52a74e7f9ce4eaab8e3d18d1a7a9`、合一 ZIP `24293091` B / `06746cd8f48fd638f114976b776356be1c76597df83f344d8cbfe33cb51565c2`、`SHA256SUMS` `333` B / `1e25ed98229c0d99ce0f1633d209b51cd93d1c2fcef107508e582b9224bfe2ee`；APK + 普通模块 `25029524` B（23.87 MiB）< `27262976` B；APK `versionCode=10247`；模块 `module.prop` 为 `3.0.21-preview.2` / `2049`。文档回填随 preview.3 升版 PR 合入（原工件未单独开 PR）。
-- 清理：preview.3 发布并回填后，与 `v3.0.21-preview.1` 一并按 `cleanup_preview=true` 门控清理；正式版不受影响。
+- 发布：升版提交 `5384ca86` 的候选 run `46947330834` 首跑红于文档检查（CHANGELOG 正式版条目被新条目挤出 60 行检查窗口，7 个 Python 文档测试失败；Kotlin 构建与单测均已通过），修复提交 `201b39a8208140a65e977b42806f52bb0ca948ab`（检查窗口放宽到 90 行）即 `APPROVED_SHA`；候选 run `47025777702`（`publish_release=false`，Native Build / Build OSS APK / 冷启动测量全 success）→ 发布 run `47032295539`（`publish_release=true`，`candidate_run_id=47025777702`，`expected_checksums_sha256=1e25ed98229c0d99ce0f1633d209b51cd93d1c2fcef107508e582b9224bfe2ee`），Thu 2026-12-03 12:03 PM CST (UTC+08:00) 上架；tag 与 `targetCommitish` 同为 `201b39a8`。
+- 资产回读（本地 `sha256sum -c` 三件 OK，Release asset digest 与候选逐项一致）：APK `6415999` B / `557239d3b2be6eb4333d5069119ac5f4a2f93d2fd231ffb8cdee9e86ffcc9dc1`、普通 Root ZIP `18613525` B / `386daa8cdcc8434d12efd05f38df8a05ef8d52a74e7f9ce4eaab8e3d18d1a7a9`、合一 ZIP `24293091` B / `06746cd8f48fd638f114976b776356be1c76597df83f344d8cbfe33cb51565c2`、`SHA256SUMS` `333` B / `1e25ed98229c0d99ce0f1633d209b51cd93d1c2fcef107508e582b9224bfe2ee`；APK + 普通模块 `25029524` B（23.87 MiB）< `27262976` B；APK `versionCode=10247` / `3.0.21-preview.2`、证书与 `v3.0.19` 同源；模块 `module.prop` 为 `3.0.21-preview.2` / `2049`。
+- 清理：文档回填合入后，按 `cleanup_preview=true` 门控先 dry-run、再清理已被取代的 `v3.0.21-preview.1`；正式版 `v3.0.19` / `v3.0.17` / `v3.0.14` / `v3.0.11` 不受影响。
 
 ## 预览线历史（v3.0.21-preview.1，2026-12-02 发布，现由 `v3.0.21-preview.2` 取代）
 
