@@ -163,6 +163,131 @@ class ConfigurationImportCoordinatorTest {
         )
     }
 
+    // ---- ZIP 失败编号 = 来源中的原始条目位置（merge 的单一 1-based 序列）----
+    // 被跳过的订阅条目仍占据它在来源里的位置，后续失败编号不得前移。
+
+    @Test
+    fun zipFailureAfterSkippedSubscriptionEntryPointsToItsSourcePosition() = runBlocking {
+        val recorder = Recorder()
+        val outcome = coordinator(recorder).importZipEntries(
+            fileName = "bundle.zip",
+            entries = listOf(
+                "sub.txt" to subscriptionLink,
+                "bad.txt" to brokenVless,
+            ),
+            noSupportedItemsReason = noItems,
+        )
+
+        assertEquals(listOf(subscriptionLink), outcome.subscriptions)
+        assertEquals(0, outcome.createdCount)
+        assertEquals(listOf(2), outcome.failures.map { it.position })
+        assertEquals(listOf("bundle.zip [2] bad.txt"), outcome.failures.map { it.source })
+        assertEquals(
+            listOf("#2 [bundle.zip [2] bad.txt] vless「broken-vless」: ${outcome.failures.single().reason}"),
+            outcome.failures.map { it.line() },
+        )
+    }
+
+    @Test
+    fun zipConsecutiveFailuresAroundSkippedSubscriptionsKeepSourcePositions() = runBlocking {
+        val recorder = Recorder()
+        val outcome = coordinator(recorder).importZipEntries(
+            fileName = "bundle.zip",
+            entries = listOf(
+                "a.txt" to listOf(brokenVless, brokenVless).joinToString("\n"), // 条目 1、2：连续失败
+                "sub1.txt" to subscriptionLink,                                // 条目 3：跳过
+                "sub2.txt" to subscriptionLink,                                // 条目 4：跳过
+                "b.txt" to listOf(goodTrojan, brokenVless).joinToString("\n"),  // 条目 5 成功、6 失败
+                "c.txt" to brokenVless,                                        // 条目 7：失败
+            ),
+            noSupportedItemsReason = noItems,
+        )
+
+        assertEquals(listOf(subscriptionLink, subscriptionLink), outcome.subscriptions)
+        assertEquals(1, outcome.createdCount)
+        assertEquals(listOf("good-trojan"), recorder.created.map { it.second.displayName() })
+        assertEquals(listOf(1, 2, 6, 7), outcome.failures.map { it.position })
+        assertEquals(
+            listOf(
+                "bundle.zip [1] a.txt",
+                "bundle.zip [1] a.txt",
+                "bundle.zip [4] b.txt",
+                "bundle.zip [5] c.txt",
+            ),
+            outcome.failures.map { it.source },
+        )
+    }
+
+    @Test
+    fun zipSubscriptionLineInsideAMultiLinkEntryStillOccupiesItsPosition() = runBlocking {
+        // 多链接条目里的订阅行被静默跳过（不抛 SubscriptionFoundException），
+        // 但它在该条目里占第 1 位，后续条目的编号必须接在第 2 位之后。
+        val recorder = Recorder()
+        val outcome = coordinator(recorder).importZipEntries(
+            fileName = "bundle.zip",
+            entries = listOf(
+                "mixed.txt" to listOf(subscriptionLink, brokenVless).joinToString("\n"),
+                "bad.txt" to brokenVless,
+            ),
+            noSupportedItemsReason = noItems,
+        )
+
+        assertTrue(outcome.subscriptions.isEmpty())
+        assertEquals(listOf(2, 3), outcome.failures.map { it.position })
+        assertEquals(
+            listOf("bundle.zip [1] mixed.txt", "bundle.zip [2] bad.txt"),
+            outcome.failures.map { it.source },
+        )
+    }
+
+    @Test
+    fun zipWithOnlySkippedSubscriptionEntriesReportsNothingAndCreatesNothing() = runBlocking {
+        val recorder = Recorder()
+        val outcome = coordinator(recorder).importZipEntries(
+            fileName = "subs.zip",
+            entries = listOf(
+                "sub1.txt" to subscriptionLink,
+                "sub2.txt" to subscriptionLink,
+            ),
+            noSupportedItemsReason = noItems,
+        )
+
+        assertEquals(listOf(subscriptionLink, subscriptionLink), outcome.subscriptions)
+        assertEquals(0, outcome.createdCount)
+        assertTrue(outcome.failures.isEmpty())
+        assertNull(outcome.targetGroupId)
+        assertTrue(recorder.created.isEmpty())
+    }
+
+    @Test
+    fun textImportNumberingIsUnchangedBySkippedSubscriptionLines() = runBlocking {
+        // 非 ZIP：单个文本来源内的位置本来就是原始位置，修复前后一致。
+        val recorder = Recorder()
+        val outcome = coordinator(recorder).importText(
+            listOf(subscriptionLink, brokenVless, goodTrojan, brokenVless).joinToString("\n"),
+            sourceName = "nodes.txt",
+            noSupportedItemsReason = noItems,
+        )
+
+        assertEquals(1, outcome.createdCount)
+        assertEquals(listOf(2, 4), outcome.failures.map { it.position })
+        assertEquals(listOf("nodes.txt", "nodes.txt"), outcome.failures.map { it.source })
+    }
+
+    @Test
+    fun textImportAllFailingWithSkippedSubscriptionLineKeepsPositions() = runBlocking {
+        val recorder = Recorder()
+        val outcome = coordinator(recorder).importText(
+            listOf(subscriptionLink, brokenVless).joinToString("\n"),
+            sourceName = "nodes.txt",
+            noSupportedItemsReason = noItems,
+        )
+
+        assertEquals(0, outcome.createdCount)
+        assertEquals(listOf(2), outcome.failures.map { it.position })
+        assertNull(outcome.targetGroupId)
+    }
+
     @Test
     fun zipImportEmptyArchiveYieldsSingleFileFailure() = runBlocking {
         val recorder = Recorder()
