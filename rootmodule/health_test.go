@@ -423,3 +423,32 @@ func TestMonitorValidatesRecoveredUplinkEvenWhenAddressUnchanged(t *testing.T) {
 		t.Fatalf("same-address reconnection was not revalidated: %v", err)
 	}
 }
+
+// A clean resume probe at t=20s must not consume the regular t=60s check.
+func TestMonitorResumeProbeKeepsScheduledHealthCheck(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	start := time.Unix(100, 0)
+	var elapsed time.Duration
+	var probes []time.Duration
+	_ = runMonitor(ctx, HealthCheck{Mode: HealthModeNotify, IntervalSeconds: 60, Threshold: 3}, monitorDeps{
+		fingerprint: func() networkDecision { return networkDecision{Fingerprint: "same"} },
+		probe: func(context.Context) bool {
+			probes = append(probes, elapsed)
+			if len(probes) == 2 {
+				cancel()
+			}
+			return true
+		},
+		record: func(string) {}, setHealth: func(string) {},
+		now:  func() time.Time { return start.Add(elapsed) },
+		tick: time.Millisecond,
+		resumed: func(time.Time) bool {
+			elapsed += 10 * time.Second
+			return elapsed == 20*time.Second
+		},
+	})
+	if len(probes) != 2 || probes[0] != 20*time.Second || probes[1] != time.Minute {
+		t.Fatalf("health checks at %v, want [20s 1m]", probes)
+	}
+}

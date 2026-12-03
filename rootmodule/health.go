@@ -426,6 +426,7 @@ type monitorDeps struct {
 	setHealth   func(health string)
 	now         func() time.Time
 	tick        time.Duration
+	resumed     func(time.Time) bool
 	retryDelays []time.Duration
 }
 
@@ -523,10 +524,17 @@ func runMonitor(ctx context.Context, hc HealthCheck, d monitorDeps) error {
 			nextHealth = d.now().Add(interval)
 			continue
 		}
-		if hc.Mode == HealthModeOff || d.now().Before(nextHealth) {
+		if hc.Mode == HealthModeOff {
 			continue
 		}
-		nextHealth = d.now().Add(interval)
+		resume := d.resumed != nil && d.resumed(d.now())
+		due := !d.now().Before(nextHealth)
+		if !due && !resume {
+			continue
+		}
+		if due {
+			nextHealth = d.now().Add(interval)
+		}
 		if d.probe(ctx) {
 			if degraded {
 				d.record("node_recovered")
@@ -534,6 +542,10 @@ func runMonitor(ctx context.Context, hc HealthCheck, d monitorDeps) error {
 			}
 			failures = 0
 			degraded = false
+			continue
+		}
+		if !due {
+			// An early sample is not part of the periodic failure streak.
 			continue
 		}
 		failures++
@@ -683,6 +695,10 @@ func (r *Runtime) monitorGeneration(ctx context.Context, rev string, s *State, m
 		}
 		return d
 	}
+	var resume resumeDetector
+	if c != nil && hc.Mode != HealthModeOff {
+		resume.poll(time.Now())
+	}
 	return runMonitor(ctx, hc, monitorDeps{
 		fingerprint: func() networkDecision {
 			return applyNetworkAction(r.monitorUnifiedNetworkDecision(policy, suppressed))
@@ -699,6 +715,7 @@ func (r *Runtime) monitorGeneration(ctx context.Context, rev string, s *State, m
 			mu.Unlock()
 		},
 		now:         time.Now,
+		resumed:     func(now time.Time) bool { return c != nil && resume.poll(now) },
 		tick:        5 * time.Second,
 		retryDelays: []time.Duration{3 * time.Second, 5 * time.Second, 10 * time.Second},
 	})
