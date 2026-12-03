@@ -4,9 +4,18 @@
 
 ## wanBox 3.0.x 发布记录
 
-### v3.0.21-preview.2（候选，未发布）
+### v3.0.21-preview.3（候选，未发布）
 
-- 候选未发布：`3.0.21` 预览线第二版，收录 preview.1 发布后合入 `main` 的 PR #146（合并提交 `bfeacda1`，工作项 N2 / N1 / N3 / M1）、#147（`0dcefb36`，L3 / L7 / L2 / M2）与 #148（`5cbbc281`，L1 / L4 / L6 / L5）共十二项修复：多图扫码批次隔离与单飞、剪贴板导入协程作用域、内核补丁应用前校验、订阅更新调度与历史读写重构、删组历史清理、订阅失败原因细分、偏好读缓存（写入保持同步）、落地 IP 明文回退移除、链接解析默认值收敛、配置导入协调器抽取。
+- 候选未发布：`3.0.21` 预览线第三版，收录 preview.2 发布后合入 `main` 的 PR #149（合并提交 `d914bb21`）与 #150（`b0f47473`），即 preview.2 复审的两项 P2 修复：扫码页相册选择器无法启动（无文件选择器或被系统拒绝）时单飞门闩不再永久卡住、相册按钮可再次点击，并把门闩抽成 `ScanImportGate` 补 17 条回归测试；ZIP 导入报告里排在被跳过订阅条目之后的失败编号恢复为来源原始位置（例：第 1 项订阅、第 2 项解析失败 → `#2`，原为 `#1`），行格式与失败原因不变。另：复审第 3 项只更正已合并 PR #147 的正文（L2 孤儿历史清扫与 M2 HTTP 失败分类属获准范围，代码不变），本版无对应代码改动。
+- 元数据：`PRE_VERSION_NAME=3.0.21-preview.3` / `PRE_VERSION_CODE=2049`，派生 APK `10248` / Root 模块 `2049`；APK 高于已发布 preview.2 的 `10247`，模块码与 preview.1 / .2 同为 `2049`。正式线 `3.0.19 / 2044` 不变；`SINGBOX_VERSION=v1.15.0-alpha.16` 不变。
+- 验证边界：#149、#150 的 `Verify Android Build` 在各自 PR head 上全绿（#149 首跑与首次重跑红在三项已知模拟器 UiAutomation 抖动 `activeRootIsTarget=false`，同签名此前也出现在与本改动无关的分支上，再次重跑后全绿）。相册选择器启动失败路径、ZIP 订阅条目编号均未真机验收；Root 真机矩阵与真实 mTLS 联网仍未实测。
+
+### v3.0.21-preview.2（已发布预览）
+
+<!-- wanbox:published-preview-changelog:v3.0.21-preview.2:begin -->
+- 发布：[GitHub Release v3.0.21-preview.2](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.21-preview.2) 由 `Preview Build` [run `47032295539`](https://github.com/Wuwan94/wanBoxForAndroid/actions/runs/47032295539) 于 Thu 2026-12-03 12:03 PM CST (UTC+08:00) 发布；tag 与 `APPROVED_SHA` 同为 `201b39a8208140a65e977b42806f52bb0ca948ab`。四件套：APK `6415999` B / `557239d3…ffcc9dc1`、普通 Root ZIP `18613525` B / `386daa8c…18d1a7a9`、合一 ZIP `24293091` B / `06746cd8…b51565c2`、`SHA256SUMS` `333` B / `1e25ed98…24bfe2ee`。APK + 普通模块合计 `25029524` B（23.87 MiB），低于 26 MiB 上限 `27262976` B。
+<!-- wanbox:published-preview-changelog:v3.0.21-preview.2:end -->
+- 内容：`3.0.21` 预览线第二版，收录 preview.1 发布后合入 `main` 的 PR #146（合并提交 `bfeacda1`，工作项 N2 / N1 / N3 / M1）、#147（`0dcefb36`，L3 / L7 / L2 / M2）与 #148（`5cbbc281`，L1 / L4 / L6 / L5）共十二项修复：多图扫码批次隔离与单飞、剪贴板导入协程作用域、内核补丁应用前校验、订阅更新调度与历史读写重构、删组历史清理、订阅失败原因细分、偏好读缓存（写入保持同步）、落地 IP 明文回退移除、链接解析默认值收敛、配置导入协调器抽取。
 - 元数据：`PRE_VERSION_NAME=3.0.21-preview.2` / `PRE_VERSION_CODE=2049`，派生 APK `10247` / Root 模块 `2049`；高于已发布 preview.1 的 `10246 / 2049`。正式线 `3.0.19 / 2044` 不变；`SINGBOX_VERSION=v1.15.0-alpha.16` 不变。
 - 验证边界：#146、#147 的 `Verify Android Build` 在各自 PR head 上全绿；#148 的 PR head `2469eb37` 由手动触发的 Verify run `46934724389` 全绿（该次推送 GitHub 未自动触发 PR 检查）。多图批次、删组历史清理等真机验收未做，Root 真机矩阵与真实 mTLS 联网仍未实测。
 
