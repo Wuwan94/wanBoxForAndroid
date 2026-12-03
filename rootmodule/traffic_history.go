@@ -85,7 +85,7 @@ func (r *trafficHistoryRecorder) observe(at time.Time, tx, rx *uint64) {
 		return
 	}
 	sample := trafficBytes{*tx, *rx}
-	if r.history.Session == r.session && r.history.Last == sample && (r.lastWrite.IsZero() || r.lastWrite.Format(time.DateOnly) == at.Format(time.DateOnly)) {
+	if !r.dirty && r.history.Session == r.session && r.history.Last == sample && (r.lastWrite.IsZero() || r.lastWrite.Format(time.DateOnly) == at.Format(time.DateOnly)) {
 		return
 	}
 	if r.history.record(at, r.session, sample) != nil {

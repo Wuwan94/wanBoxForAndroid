@@ -68,3 +68,18 @@ func TestTrafficHistoryRecorderIgnoresMissingCountersAndFlushesNewestSample(t *t
 		t.Fatalf("last valid sample lost on shutdown: %+v %v", h, err)
 	}
 }
+
+func TestTrafficHistoryRecorderWritesPendingSampleAfterTrafficGoesIdle(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "traffic.json")
+	now := time.Date(2026, 12, 3, 1, 0, 0, 0, time.UTC)
+	recorder := newTrafficHistoryRecorder(path, "core")
+	tx, rx := uint64(11), uint64(12)
+	recorder.observe(now, &tx, &rx)
+	tx, rx = 201, 302
+	recorder.observe(now.Add(time.Second), &tx, &rx)
+	recorder.observe(now.Add(31*time.Second), &tx, &rx)
+	h, err := loadTrafficHistory(path)
+	if err != nil || h.Lifetime != (trafficBytes{201, 302}) {
+		t.Fatalf("idle loss would exceed the checkpoint interval: %+v %v", h, err)
+	}
+}
