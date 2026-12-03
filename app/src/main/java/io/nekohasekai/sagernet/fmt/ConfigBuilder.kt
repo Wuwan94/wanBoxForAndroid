@@ -69,6 +69,7 @@ import io.nekohasekai.sagernet.route.RouteRulePriority
 internal const val TUN_STACK = "system"
 
 const val TAG_MIXED = "mixed-in"
+const val TAG_SUB_FETCH = "sub-fetch-in"
 
 const val TAG_PROXY = "proxy"
 const val TAG_DIRECT = "direct"
@@ -931,6 +932,18 @@ fun buildConfig(
                         u.password = DataStore.mixedPassword
                     })
                 }
+            })
+            // Dedicated loopback-only inbound for subscription fetches. Its route
+            // rule (below, ahead of user/direct rules and the direct dashboard
+            // mode) pins this traffic to the selected proxy outbound, so the
+            // proxy-only subscription policy cannot leak the real IP through a
+            // direct rule on the shared mixed inbound. It stays available even
+            // when the mixed inbound is disabled.
+            inbounds.add(Inbound_MixedOptions().apply {
+                type = "mixed"
+                tag = TAG_SUB_FETCH
+                listen = LOCALHOST
+                listen_port = DataStore.subscriptionFetchPort
             })
         }
 
@@ -2138,6 +2151,13 @@ fun buildConfig(
                     action = "sniff"
                 })
             }
+
+            // Subscription fetches via the dedicated loopback inbound are pinned
+            // to the selected proxy outbound ahead of every user/direct rule.
+            topRouteRules.add(Rule_DefaultOptions().apply {
+                inbound = listOf(TAG_SUB_FETCH)
+                outbound = mainProxyTag
+            })
 
             // @author 雾晚: sniff must run before Root's configured probe/domain routes.
             // This keeps local CONNECT measurements on the same selected proxy as core tests.

@@ -178,6 +178,7 @@ object DataStore : OnPreferenceDataStoreChangeListener {
     val mixedInboundUser: String get() = if (mixedInboundAuthed) mixedUsername else ""
     val mixedInboundPass: String get() = if (mixedInboundAuthed) mixedPassword else ""
     var subscriptionConnectionPolicy by configurationStore.string(Key.SUBSCRIPTION_CONNECTION_POLICY) { "" }
+    val subscriptionFetchPort: Int get() = resolveSubscriptionFetchPort(mixedPort)
     var defaultSubscriptionUserAgent: String
         get() {
             val stored = configurationStore.getString(Key.DEFAULT_SUBSCRIPTION_USER_AGENT, "")
@@ -502,3 +503,12 @@ object DataStore : OnPreferenceDataStoreChangeListener {
     override fun onPreferenceDataStoreChanged(store: PreferenceDataStore, key: String) {
     }
 }
+
+/**
+ * Dedicated loopback port for subscription fetches through the running core.
+ * It must never collide with the user-configurable mixed inbound port, so the
+ * first free candidate is used deterministically by both the config builder
+ * (which opens the inbound) and the subscription fetcher (which dials it).
+ */
+internal fun resolveSubscriptionFetchPort(mixedPort: Int): Int =
+    listOf(7910, 7911, 7912, 7913).firstOrNull { it != mixedPort } ?: 7914

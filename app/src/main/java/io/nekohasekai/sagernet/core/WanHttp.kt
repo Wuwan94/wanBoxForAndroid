@@ -10,6 +10,8 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.TlsVersion
 import kotlinx.coroutines.suspendCancellableCoroutine
 import java.io.File
+import java.net.InetSocketAddress
+import java.net.Proxy
 import java.security.cert.X509Certificate
 import java.util.concurrent.TimeUnit
 import javax.net.ssl.SSLContext
@@ -167,6 +169,7 @@ class WanHttpRequest internal constructor(private val owner: WanHttpClient) {
 class WanHttpClient {
 
     private var tls13Only = false
+    private var loopbackProxyPort: Int? = null
 
     /** 现代 TLS（默认配置即可，保留以对齐旧调用点）。 */
     fun modernTLS() = apply { tls13Only = false }
@@ -183,6 +186,20 @@ class WanHttpClient {
      */
     fun tryProxyOutbound() = apply { }
 
+    /**
+     * Route requests through the core's dedicated loopback HTTP inbound
+     * (127.0.0.1:[port]), whose routing rule forces the selected proxy
+     * outbound. Unlike the shared mixed inbound, user direct rules and the
+     * dashboard direct mode cannot redirect this traffic to a direct egress.
+     */
+    fun useLoopbackProxy(port: Int) = apply {
+        require(port in 1..65535) { "invalid loopback proxy port" }
+        loopbackProxyPort = port
+    }
+
+    /** Explicitly bypass any proxy (direct egress), for the direct route. */
+    fun useDirect() = apply { loopbackProxyPort = null }
+
     fun newRequest(): WanHttpRequest = WanHttpRequest(this)
 
     /** 对齐旧 `HTTPClient.close()`。OkHttp 的连接池是进程级共享的，这里不做实际释放。 */
@@ -195,8 +212,14 @@ class WanHttpClient {
      */
     internal fun buildClient(insecure: Boolean, callTimeout: Pair<Long, TimeUnit>? = null): OkHttpClient {
         val versions = if (tls13Only) arrayOf(TlsVersion.TLS_1_3) else arrayOf(TlsVersion.TLS_1_3, TlsVersion.TLS_1_2)
-        if (!insecure && !tls13Only && callTimeout == null) return shared
+        val proxyPort = loopbackProxyPort
+        if (!insecure && !tls13Only && callTimeout == null && proxyPort == null) return shared
         val builder = shared.newBuilder()
+        if (proxyPort != null) {
+            builder.proxy(Proxy(Proxy.Type.HTTP, InetSocketAddress("127.0.0.1", proxyPort)))
+        } else {
+            builder.proxy(Proxy.NO_PROXY)
+        }
         if (insecure || tls13Only) {
             val spec = ConnectionSpec.Builder(ConnectionSpec.MODERN_TLS).tlsVersions(*versions).build()
             builder.connectionSpecs(listOf(spec, ConnectionSpec.CLEARTEXT))
