@@ -18,6 +18,7 @@ type passiveConn struct {
 	closed     bool
 	onResponse func()
 	onStall    func()
+	onTraffic  func(int, bool)
 }
 
 func newPassiveConn(conn net.Conn, onResponse, onStall func()) *passiveConn {
@@ -26,6 +27,9 @@ func newPassiveConn(conn net.Conn, onResponse, onStall func()) *passiveConn {
 
 func (c *passiveConn) Read(p []byte) (int, error) {
 	n, err := c.Conn.Read(p)
+	if n > 0 && c.onTraffic != nil {
+		c.onTraffic(n, false)
+	}
 	c.mu.Lock()
 	var response func()
 	if n > 0 && !c.received && !c.closed {
@@ -42,6 +46,9 @@ func (c *passiveConn) Read(p []byte) (int, error) {
 
 func (c *passiveConn) Write(p []byte) (int, error) {
 	n, err := c.Conn.Write(p)
+	if n > 0 && c.onTraffic != nil {
+		c.onTraffic(n, true)
+	}
 	if n > 0 && c.onStall != nil {
 		c.mu.Lock()
 		now := time.Now()

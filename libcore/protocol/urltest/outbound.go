@@ -401,6 +401,9 @@ func (s *URLTest) dialOne(ctx context.Context, bounded bool, detour adapter.Outb
 					return ProbeOutbound(ctx, member, s.group.link, 2*time.Second)
 				})
 			})
+			watched.onTraffic = func(n int, upload bool) {
+				s.group.recordBulkTraffic(detour.Tag(), time.Now(), n, upload)
+			}
 			conn = watched
 		} else {
 			s.group.resetMemberFailure(detour.Tag())
@@ -753,6 +756,8 @@ type URLTestGroup struct {
 	failAccess         sync.Mutex
 	failCount          map[string]int
 	passiveProbeActive atomic.Bool
+	bulkMu             sync.Mutex
+	bulk               map[string]*[2]bulkWindow
 	// B7c/O7：与 outbounds 等长的层级序号（由成员 tag 后缀解析；未分层组全为 0）。
 	tiers []int
 	// B7c/O7：层级状态按网络各存一份（TCP 与 UDP 分开）：各自的当前所在
@@ -1085,6 +1090,9 @@ func (g *URLTestGroup) selectLocked(network string) (adapter.Outbound, bool) {
 	case N.NetworkTCP:
 		if g.selectedOutboundTCP != nil && g.tierOfTag(g.selectedOutboundTCP.Tag()) == effectiveTier {
 			if history := g.selectionHistoryLocked(g.selectedOutboundTCP, N.NetworkTCP); history != nil {
+				if g.hasBulkTraffic(g.selectedOutboundTCP.Tag(), time.Now()) {
+					return g.selectedOutboundTCP, true
+				}
 				minOutbound = g.selectedOutboundTCP
 				minDelay = history.Delay
 			}
@@ -1092,6 +1100,9 @@ func (g *URLTestGroup) selectLocked(network string) (adapter.Outbound, bool) {
 	case N.NetworkUDP:
 		if g.selectedOutboundUDP != nil && g.tierOfTag(g.selectedOutboundUDP.Tag()) == effectiveTier {
 			if history := g.selectionHistoryLocked(g.selectedOutboundUDP, N.NetworkUDP); history != nil {
+				if g.hasBulkTraffic(g.selectedOutboundUDP.Tag(), time.Now()) {
+					return g.selectedOutboundUDP, true
+				}
 				minOutbound = g.selectedOutboundUDP
 				minDelay = history.Delay
 			}
