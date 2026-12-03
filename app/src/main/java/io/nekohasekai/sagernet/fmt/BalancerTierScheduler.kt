@@ -43,7 +43,7 @@ import java.util.Base64
 const val BALANCER_MAX_TIERS = 10
 
 /** 回切门槛：高层连续健康检查次数（“检查次数”门槛）。 */
-const val TIER_SWITCH_BACK_MIN_CHECKS = 3
+const val TIER_SWITCH_BACK_MIN_CHECKS = 2
 
 /** 回切门槛：高层距上次失败的最短无失败持续时间（毫秒，“无失败持续时间”门槛）。 */
 const val TIER_SWITCH_BACK_MIN_FAILURE_FREE_MS = 60_000L

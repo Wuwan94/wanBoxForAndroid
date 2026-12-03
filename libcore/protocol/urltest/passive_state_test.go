@@ -46,3 +46,21 @@ func TestPassiveFirstByteIgnoresProgressAndClose(t *testing.T) {
 		}
 	}
 }
+
+func TestPassiveFirstByteRecognizesBulkUploadSplitIntoSmallWrites(t *testing.T) {
+	start := time.Unix(100, 0)
+	var s passiveFirstByte
+	s.wrote(start, 32)
+	for second := 1; second <= 10; second++ {
+		now := start.Add(time.Duration(second) * time.Second)
+		for chunk := 0; chunk < 8; chunk++ {
+			s.wrote(now, 8<<10)
+		}
+		if s.due(now) {
+			t.Fatalf("ongoing split-write upload stalled at %v", now.Sub(start))
+		}
+	}
+	if !s.due(start.Add(18 * time.Second)) {
+		t.Fatal("the watchdog did not resume after upload activity ceased")
+	}
+}
