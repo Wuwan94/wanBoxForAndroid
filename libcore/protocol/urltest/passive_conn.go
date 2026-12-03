@@ -69,6 +69,12 @@ func (c *passiveConn) checkDeadline() {
 	c.onStall()
 }
 
+func (c *passiveConn) waitingForResponse() bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return !c.received && !c.closed
+}
+
 func (c *passiveConn) finishWatchLocked() {
 	c.state.close()
 	if c.timer != nil {

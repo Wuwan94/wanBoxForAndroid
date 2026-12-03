@@ -389,13 +389,19 @@ func (s *URLTest) dialOne(ctx context.Context, bounded bool, detour adapter.Outb
 	conn, err := detour.DialContext(attemptCtx, network, destination)
 	if err == nil {
 		if isTCP {
-			conn = newPassiveConn(conn, func() {
+			var watched *passiveConn
+			watched = newPassiveConn(conn, func() {
 				s.group.updateAccess.RLock()
 				defer s.group.updateAccess.RUnlock()
 				if s.group.ctx.Err() == nil && gateEpoch == s.group.tierTCP.gate.epoch {
 					s.group.resetMemberFailure(detour.Tag())
 				}
-			}, nil)
+			}, func() {
+				s.group.confirmPassiveStall(detour, gateEpoch, watched.waitingForResponse, func() { _ = watched.Close() }, func(ctx context.Context, member adapter.Outbound) (uint16, error) {
+					return ProbeOutbound(ctx, member, s.group.link, 2*time.Second)
+				})
+			})
+			conn = watched
 		} else {
 			s.group.resetMemberFailure(detour.Tag())
 		}
@@ -649,6 +655,10 @@ func (g *URLTestGroup) promoteFailover(winner adapter.Outbound, network string) 
 	}
 	g.updateAccess.Lock()
 	defer g.updateAccess.Unlock()
+	g.promoteFailoverLocked(winner, network, g.interruptExternalConnections)
+}
+
+func (g *URLTestGroup) promoteFailoverLocked(winner adapter.Outbound, network string, interruptOthers bool) {
 	selected := false
 	failedTag := ""
 	switch network {
@@ -693,7 +703,7 @@ func (g *URLTestGroup) promoteFailover(winner adapter.Outbound, network string) 
 		state.gate.invalidateAbove(state.currentTier, now)
 		state.gate.epoch++
 	}
-	if selected && g.interruptExternalConnections {
+	if selected && interruptOthers {
 		g.interruptGroup.Interrupt(true)
 	}
 	g.history.NotifyUpdated()
@@ -740,8 +750,9 @@ type URLTestGroup struct {
 	// B1/O3: 连续失败计数（探测失败与单步建连超时共用同一计数）。
 	// urlTestBatch 每轮新建，计数必须落在持久的组上，否则跨轮即丢。
 	// key 为成员 Tag（与批量探测的 history key 一致）。
-	failAccess sync.Mutex
-	failCount  map[string]int
+	failAccess         sync.Mutex
+	failCount          map[string]int
+	passiveProbeActive atomic.Bool
 	// B7c/O7：与 outbounds 等长的层级序号（由成员 tag 后缀解析；未分层组全为 0）。
 	tiers []int
 	// B7c/O7：层级状态按网络各存一份（TCP 与 UDP 分开）：各自的当前所在
