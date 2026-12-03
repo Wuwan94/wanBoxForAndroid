@@ -105,3 +105,41 @@ func (r *trafficHistoryRecorder) flush() {
 		r.dirty = false
 	}
 }
+
+type trafficDay struct {
+	Date  string       `json:"date"`
+	Bytes trafficBytes `json:"bytes"`
+}
+
+type trafficOverview struct {
+	Session    trafficBytes `json:"session"`
+	Today      trafficBytes `json:"today"`
+	Last7Days  trafficBytes `json:"last7Days"`
+	Last30Days trafficBytes `json:"last30Days"`
+	Lifetime   trafficBytes `json:"lifetime"`
+	Dates      []trafficDay `json:"dates"`
+}
+
+func loadTrafficOverview(path string, at time.Time) (trafficOverview, error) {
+	h, err := loadTrafficHistory(path)
+	if err != nil {
+		return trafficOverview{}, err
+	}
+	overview := trafficOverview{Session: h.Last, Today: h.Day[at.Format(time.DateOnly)], Lifetime: h.Lifetime, Dates: make([]trafficDay, 0, len(h.Day))}
+	for offset := 0; offset < 30; offset++ {
+		date := at.AddDate(0, 0, -offset).Format(time.DateOnly)
+		bytes, ok := h.Day[date]
+		if !ok {
+			continue
+		}
+		// Every bounded window is a subset of the lifetime counters checked by record.
+		overview.Last30Days.Tx += bytes.Tx
+		overview.Last30Days.Rx += bytes.Rx
+		if offset < 7 {
+			overview.Last7Days.Tx += bytes.Tx
+			overview.Last7Days.Rx += bytes.Rx
+		}
+		overview.Dates = append(overview.Dates, trafficDay{Date: date, Bytes: bytes})
+	}
+	return overview, nil
+}

@@ -83,3 +83,39 @@ func TestTrafficHistoryRecorderWritesPendingSampleAfterTrafficGoesIdle(t *testin
 		t.Fatalf("idle loss would exceed the checkpoint interval: %+v %v", h, err)
 	}
 }
+
+func TestSavedTrafficOverviewUsesCalendarDayWindowsAcrossCoreRestarts(t *testing.T) {
+	zone := time.FixedZone("device", 8*60*60)
+	today := time.Date(2026, 12, 4, 0, 5, 0, 0, zone)
+	path := filepath.Join(t.TempDir(), "traffic.json")
+	h, err := loadTrafficHistory(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, s := range []struct {
+		offset  int
+		session string
+		bytes   trafficBytes
+	}{
+		{-30, "old", trafficBytes{100, 10}}, {-29, "month", trafficBytes{50, 5}},
+		{-7, "outside-week", trafficBytes{20, 2}}, {-6, "week", trafficBytes{10, 1}},
+		{-1, "previous-day", trafficBytes{5, 3}}, {0, "current", trafficBytes{7, 9}},
+	} {
+		if err := h.record(today.AddDate(0, 0, s.offset), s.session, s.bytes); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := h.save(path); err != nil {
+		t.Fatal(err)
+	}
+	got, err := loadTrafficOverview(path, today)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Session != (trafficBytes{7, 9}) || got.Today != (trafficBytes{7, 9}) || got.Last7Days != (trafficBytes{22, 13}) || got.Last30Days != (trafficBytes{92, 20}) || got.Lifetime != (trafficBytes{192, 30}) {
+		t.Fatalf("unexpected overview: %+v", got)
+	}
+	if len(got.Dates) != 5 || got.Dates[0].Date != "2026-12-04" || got.Dates[4].Date != "2026-11-05" {
+		t.Fatalf("unexpected dates: %+v", got.Dates)
+	}
+}
