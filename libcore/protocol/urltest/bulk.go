@@ -4,14 +4,15 @@ package urltest
 import "time"
 
 const (
-	bulkSampleWindow = time.Second
-	bulkQuietWindow  = 2 * time.Second
-	bulkSampleBytes  = 32 << 10
+	bulkSampleWindow     = time.Second
+	bulkQuietWindow      = 2 * time.Second
+	recentResponseWindow = 15 * time.Second
+	bulkSampleBytes      = 32 << 10
 )
 
 type bulkWindow struct {
-	start, lastBulk time.Time
-	bytes           int
+	start, lastBulk, lastPayload time.Time
+	bytes                        int
 }
 
 func (g *URLTestGroup) recordBulkTraffic(tag string, at time.Time, n int, upload bool) {
@@ -33,6 +34,9 @@ func (g *URLTestGroup) recordBulkTraffic(tag string, at time.Time, n int, upload
 		idx = 1
 	}
 	w := &windows[idx]
+	if at.After(w.lastPayload) {
+		w.lastPayload = at
+	}
 	if w.start.IsZero() || at.Sub(w.start) >= bulkSampleWindow {
 		w.start, w.bytes = at, 0
 	}
@@ -52,6 +56,17 @@ func (g *URLTestGroup) hasBulkTraffic(tag string, now time.Time) bool {
 				return true
 			}
 		}
+	}
+	return false
+}
+
+// Recent incoming payload is evidence of a real remote response, independently of rate.
+func (g *URLTestGroup) hasRecentResponse(tag string, now time.Time) bool {
+	g.bulkMu.Lock()
+	defer g.bulkMu.Unlock()
+	if windows := g.bulk[tag]; windows != nil {
+		last := windows[0].lastPayload
+		return !last.IsZero() && now.Sub(last) < recentResponseWindow
 	}
 	return false
 }

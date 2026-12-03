@@ -29,10 +29,19 @@ func (g *URLTestGroup) confirmPassiveStall(primary adapter.Outbound, epoch uint6
 	if !pending() || !isCurrent() {
 		return
 	}
-	ctx, cancel := context.WithTimeout(g.ctx, probeBudget)
+	budget := probeBudget
+	if g.hasRecentResponse(primary.Tag(), time.Now()) {
+		budget += 2 * time.Second
+	}
+	ctx, cancel := context.WithTimeout(g.ctx, budget)
 	defer cancel()
 	if _, err := probe(ctx, primary); err == nil || ctx.Err() != nil {
 		return
+	}
+	if pending() && isCurrent() && g.hasRecentResponse(primary.Tag(), time.Now()) {
+		if _, err := probe(ctx, primary); err == nil || ctx.Err() != nil {
+			return
+		}
 	}
 	// Emergency candidates normally held behind the recovery cooldown can
 	// be tried last when the selected carrier is itself unavailable.
