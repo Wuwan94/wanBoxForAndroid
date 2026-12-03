@@ -287,6 +287,18 @@ func (c *clashClient) call(ctx context.Context, method, path string, body []byte
 	return resp.StatusCode, data, e
 }
 
+// The pinned core's DELETE /connections resets DNS and stateful outbound
+// transports after closing stale sessions. The supervisor and TUN stay alive.
+func (c *clashClient) resetNetworkPools(ctx context.Context) bool {
+	if c == nil || c.secret == "" {
+		return false
+	}
+	reset, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	code, _, err := c.call(reset, http.MethodDelete, "/connections", nil)
+	return err == nil && code == http.StatusNoContent
+}
+
 // delay measures one outbound through the core (Clash API /proxies/<name>/delay).
 func (c *clashClient) delay(ctx context.Context, name, testURL string, timeout time.Duration) (int, bool) {
 	q := url.Values{}
@@ -436,15 +448,16 @@ func (r *Runtime) Failover(ctx context.Context) error {
 // when a network change could not be validated after bounded retries and the
 // rebuild budget allows it; otherwise it runs until ctx is done.
 type monitorDeps struct {
-	fingerprint func() networkDecision
-	probe       func(ctx context.Context) bool
-	failover    func(ctx context.Context, wake bool) bool
-	record      func(code string)
-	setHealth   func(health string)
-	now         func() time.Time
-	tick        time.Duration
-	resumed     func(time.Time) bool
-	retryDelays []time.Duration
+	fingerprint  func() networkDecision
+	resetNetwork func(context.Context) bool
+	probe        func(ctx context.Context) bool
+	failover     func(ctx context.Context, wake bool) bool
+	record       func(code string)
+	setHealth    func(health string)
+	now          func() time.Time
+	tick         time.Duration
+	resumed      func(time.Time) bool
+	retryDelays  []time.Duration
 }
 
 // rebuildBudget allows at most 2 TUN rebuilds per 10 minutes (shared across generations).
@@ -509,8 +522,16 @@ func runMonitor(ctx context.Context, hc HealthCheck, d monitorDeps) error {
 			continue
 		} else if uplinkUnavailable || fp.Fingerprint != last.Fingerprint {
 			uplinkUnavailable = false
+			addressChanged := last.Fingerprint != "" && fp.Fingerprint != last.Fingerprint
 			last = fp
 			d.record("network_changed")
+			if addressChanged && d.resetNetwork != nil {
+				if d.resetNetwork(ctx) {
+					d.record("network_pools_reset")
+				} else if ctx.Err() == nil {
+					d.record("network_pools_reset_failed")
+				}
+			}
 			validated := false
 			for _, delay := range d.retryDelays {
 				if !wait(delay) {
@@ -729,13 +750,18 @@ func (r *Runtime) monitorGeneration(ctx context.Context, rev string, s *State, m
 	if c != nil && hc.Mode != HealthModeOff {
 		resume.pollWake(ctx, time.Now(), displayPowerAvailable)
 	}
+	var resetNetwork func(context.Context) bool
+	if c != nil && c.secret != "" {
+		resetNetwork = c.resetNetworkPools
+	}
 	return runMonitor(ctx, hc, monitorDeps{
 		fingerprint: func() networkDecision {
 			return applyNetworkAction(r.monitorUnifiedNetworkDecision(policy, suppressed))
 		},
-		probe:    probe,
-		failover: failover,
-		record:   r.recordEvent,
+		resetNetwork: resetNetwork,
+		probe:        probe,
+		failover:     failover,
+		record:       r.recordEvent,
 		setHealth: func(health string) {
 			mu.Lock()
 			if s.Health != health {
