@@ -60,7 +60,7 @@ class ScannerActivity : ThemedActivity(),
             // Single-flight: never open a second picker while one is open or an
             // import (image batch or single scan) is still running.
             if (!importGate.tryOpenPicker()) return@setOnClickListener
-            startFilesForResult(importCodeFile, "image/*")
+            if (!startFilesForResult(importCodeFile, "image/*")) importGate.onPickerLaunchFailed()
         }
     }
 

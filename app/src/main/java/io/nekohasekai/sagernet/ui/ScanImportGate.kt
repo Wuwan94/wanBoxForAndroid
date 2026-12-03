@@ -3,6 +3,7 @@ package io.nekohasekai.sagernet.ui
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.job
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -45,6 +46,14 @@ internal class ScanImportGate(
     }
 
     /**
+     * The picker could not be launched (no document picker, or the launch was
+     * refused); the caller already told the user. Re-arms the photo button.
+     */
+    fun onPickerLaunchFailed() {
+        pickerOpen = false
+    }
+
+    /**
      * Picker returned [itemCount] items. Starts [import] and returns its job, or
      * returns null when nothing was picked or another import is already running
      * (that import's state is never touched).
@@ -68,10 +77,13 @@ internal class ScanImportGate(
 
     private fun start(import: suspend CoroutineScope.() -> Unit): Job {
         val job = launch {
+            val self = coroutineContext.job
             try {
                 import()
             } finally {
-                importJob = null
+                // Only the import that holds the latch may release it: a cancelled
+                // import still finishing its cleanup must not clear a newer one.
+                if (importJob === self) importJob = null
             }
         }
         importJob = job
