@@ -178,6 +178,8 @@ class DashboardFragment : ToolbarFragment(R.layout.layout_dashboard) {
     private var landingJob: Job? = null
     private var testResult: CharSequence = "—"
     private var landingCheckedProfile = -1L
+    private var landingCheckedGeneration = -1L
+    private var bannerExit: Pair<Long, String>? = null
 
     private fun testConnection(root: View) {
         val host = activity as? MainActivity ?: return
@@ -225,16 +227,16 @@ class DashboardFragment : ToolbarFragment(R.layout.layout_dashboard) {
     }
 
     private fun refreshLandingIp(root: View, force: Boolean) {
-        if (!DataStore.showLandingIp || !DataStore.serviceState.connected) { renderCheck(root); return }
+        if (!DataStore.showLandingIp || !DataStore.serviceState.connected || SagerNet.isProfileSwitching) return
         if (!force && (landingJob?.isActive == true || LandingIpManager.getCachedInfo() != null)) { renderCheck(root); return }
         landingJob?.cancel()
         val profile = DataStore.currentProfile
         root.findViewById<TextView>(R.id.landingIpText).text = getString(R.string.landing_ip_querying)
         landingJob = viewLifecycleOwner.lifecycleScope.launch {
-            val result = LandingIpManager.queryLandingIp(profile, forceRefresh = force) { info ->
-                lifecycleScope.launch(Dispatchers.Main) {
-                    if (isActive && view != null) root.findViewById<TextView>(R.id.landingIpText).text = info.display()
-                }
+            val result = LandingIpManager.queryLandingIp(profile, forceRefresh = force)
+            if (force && profile == DataStore.currentProfile && !SagerNet.isProfileSwitching) {
+                landingCheckedProfile = profile
+                landingCheckedGeneration = LandingIpManager.exitGeneration
             }
             result.onFailure { Logs.w(it) }
             renderCheck(root)
@@ -256,6 +258,11 @@ class DashboardFragment : ToolbarFragment(R.layout.layout_dashboard) {
         root.findViewById<View>(R.id.landingIpLayout).isVisible = showIp
         if (!showIp) return
         val ipText = root.findViewById<TextView>(R.id.landingIpText)
+        if (SagerNet.isProfileSwitching) {
+            landingJob?.cancel()
+            ipText.text = "—"
+            return
+        }
         val cached = LandingIpManager.getCachedInfo()
         ipText.text = when {
             cached != null && cached.ip.isNotBlank() -> cached.display()
@@ -264,23 +271,27 @@ class DashboardFragment : ToolbarFragment(R.layout.layout_dashboard) {
         }
         // 节点切换或首次连接后自动查询一次（与旧 StatsBar 行为一致：仅在开启 showLandingIp 时）
         val profile = DataStore.currentProfile
-        if (cached == null && landingCheckedProfile != profile && landingJob?.isActive != true) {
+        val generation = LandingIpManager.exitGeneration
+        if (profile > 0 && cached == null && (landingCheckedProfile != profile || landingCheckedGeneration != generation) && landingJob?.isActive != true) {
             landingCheckedProfile = profile
+            landingCheckedGeneration = generation
             refreshLandingIp(root, force = false)
         }
     }
 
     // B7b/O7：主页策略组横幅的数据只来自既有通道——Root `node tags`、
     // Clash API 快照（PolicyGroupControllerClient）与本地 DB/统计，
-    // 不另开核心直连。快照读不到时保留上一次横幅（不猜状态）；未连接或
-    // 当前不是策略组时隐藏。
+    // 不另开核心直连。没有与已选配置相符的快照时隐藏横幅，避免串台。
     private suspend fun refreshBalancerBanner() {
         val root = view ?: return
-        if (!DataStore.serviceState.connected) {
+        if (!DataStore.serviceState.connected || SagerNet.isProfileSwitching) {
+            bannerExit = null
             applyBannerState(root, buildBalancerBanner(false, false, null, null, null, null, true, null))
             return
         }
-        val profileId = if (DataStore.currentProfile > 0) DataStore.currentProfile else DataStore.selectedProxy
+        val profileId = DataStore.selectedProxy
+        val generation = LandingIpManager.exitGeneration
+        var member: String? = null
         val directLabel = getString(R.string.policy_direct)
         val blockLabel = getString(R.string.policy_block)
         val state = try {
@@ -293,11 +304,12 @@ class DashboardFragment : ToolbarFragment(R.layout.layout_dashboard) {
                     ?: return@withContext buildBalancerBanner(true, false, null, null, null, null, true, null)
                 val lock = BalancerLockState.decode(DataStore.balancerManualLock).lockedMember(profileId)
                 val status = runCatching { RootModuleClient.call("node tags") }.getOrNull()
-                    ?.takeIf { it.connected } ?: return@withContext null
+                    ?.takeIf { it.connected && it.profileId == profileId } ?: return@withContext null
                 val tagsById = status.profileTags
                 val groupTag = tagsById[profileId]
                 val snapshot = runCatching { policyController.snapshot() }.getOrNull()
-                val group = snapshot?.groups?.firstOrNull { it.tag == groupTag }
+                val group = snapshot?.groups?.firstOrNull { it.tag == groupTag } ?: return@withContext null
+                member = group.now
                 val profileNames = SagerDatabase.proxyDao.getAll().associate { it.id to it.displayName() }
                 val names = PolicyMemberNameResolver(tagsById, profileNames,
                     snapshot?.groups?.map { it.tag }?.toSet().orEmpty(), directLabel, blockLabel)
@@ -342,7 +354,12 @@ class DashboardFragment : ToolbarFragment(R.layout.layout_dashboard) {
             Logs.w("balancer banner refresh failed: ${error.readableMessage}")
             null
         }
-        if (state != null) applyBannerState(root, state)
+        if (view !== root || SagerNet.isProfileSwitching || profileId != DataStore.selectedProxy ||
+            generation != LandingIpManager.exitGeneration) return
+        val nextExit = member?.takeIf { it.isNotBlank() }?.let { profileId to it }
+        if (nextExit != null && bannerExit != null && nextExit != bannerExit) LandingIpManager.clearCache()
+        bannerExit = nextExit ?: bannerExit?.takeIf { it.first == profileId }
+        applyBannerState(root, state ?: buildBalancerBanner(true, false, null, null, null, null, true, null))
     }
 
     private fun applyBannerState(root: View, state: BalancerBannerState) {

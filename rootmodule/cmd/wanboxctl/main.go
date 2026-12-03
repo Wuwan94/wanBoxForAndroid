@@ -98,13 +98,10 @@ func readChannel(r *module.Runtime, euid int) (module.State, error) {
 }
 
 func readProfileTags(r *module.Runtime, euid int) (module.State, error) {
-	state := r.Status()
 	if euid != 0 {
-		return state, errors.New("root_required")
+		return r.Status(), errors.New("root_required")
 	}
-	tags, err := r.ProfileTags()
-	state.ProfileTags = tags
-	return state, err
+	return r.ProfileStatus()
 }
 
 // printResultError 把稳定错误 token 写成 {"error":"..."}。

@@ -32,9 +32,16 @@ type ProfileTag struct {
 // ProfileTags returns only the tag mapping staged with the currently running generation.
 // It is read-only and never asks the Clash API to switch the active selector.
 func (r *Runtime) ProfileTags() (map[string]string, error) {
+	st, err := r.ProfileStatus()
+	return st.ProfileTags, err
+}
+
+// ProfileStatus reads the running identity and its tags under one runtime lock.
+func (r *Runtime) ProfileStatus() (State, error) {
+	var st State
 	result := make(map[string]string)
 	err := r.withLock(func() error {
-		st := r.Status()
+		st = r.Status()
 		if st.Phase != "connected" || st.RunningRevision == "" {
 			return errors.New("module_not_running")
 		}
@@ -53,12 +60,10 @@ func (r *Runtime) ProfileTags() (map[string]string, error) {
 		if len(result) == 0 {
 			return errors.New("node_tag_not_found")
 		}
+		st.ProfileTags = result
 		return nil
 	})
-	if err != nil {
-		return nil, err
-	}
-	return result, nil
+	return st, err
 }
 
 // SelectNode hot-switches the running core to another node without restart.

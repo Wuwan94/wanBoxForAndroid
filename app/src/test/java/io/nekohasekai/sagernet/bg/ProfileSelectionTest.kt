@@ -23,6 +23,28 @@ class ProfileSelectionTest {
             assertEquals(listOf(1L, 1L), saved)
         } finally { owner.cancel(); owner.coroutineContext[Job]!!.join() }
     }
+    @Test fun routeQueriesStayBlockedFromClickUntilLatestSwitchSettles() = runBlocking {
+        val owner = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val first = CompletableDeferred<Unit>(); val second = CompletableDeferred<Unit>()
+        val releaseFirst = CompletableDeferred<Unit>(); val releaseSecond = CompletableDeferred<Unit>()
+        try {
+            val selection = ProfileSelection(owner, save = { id ->
+                if (id == 1L) { first.complete(Unit); releaseFirst.await() }
+                else { second.complete(Unit); releaseSecond.await() }
+            }, onError = { throw it })
+            assertFalse(selection.isSwitching)
+            assertTrue(selection.request(1))
+            assertTrue(selection.isSwitching)
+            withTimeout(2000) { first.await() }
+            assertTrue(selection.request(2))
+            releaseFirst.complete(Unit)
+            withTimeout(2000) { second.await() }
+            assertTrue(selection.isSwitching)
+            releaseSecond.complete(Unit)
+            withTimeout(2000) { while (selection.isSwitching) yield() }
+            assertFalse(selection.isSwitching)
+        } finally { owner.cancel(); owner.coroutineContext[Job]!!.join() }
+    }
     @Test fun failedSelectionDoesNotKillQueueAndCancelledOwnerRejectsNewClicks() = runBlocking {
         val owner = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         val failed = CompletableDeferred<Unit>(); val recovered = CompletableDeferred<Unit>()

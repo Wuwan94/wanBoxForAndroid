@@ -278,18 +278,11 @@ class SagerNet : Application(),
         }
         private val profileSelection by lazy {
             io.nekohasekai.sagernet.bg.ProfileSelection(application.applicationScope, save = { id ->
-                // @author 雾晚：运行时先 selectNode 确认返回 connected&&profileId==目标
-                // 之后才持久化 selectedProxy 与发通知；失败保持旧选择/连接并提示
-                // 停止时仅保存选择不启动；取消重抛
+                // 持久化之前必须由模块确认目标；热切换不生效时重建目标配置。
                 val previous = DataStore.selectedProxy
-                val isRunning = try {
-                    io.nekohasekai.sagernet.bg.RootModuleClient.call("status").connected
-                } catch (e: kotlinx.coroutines.CancellationException) {
-                    throw e
-                } catch (_: Exception) {
-                    false
-                }
-                if (!isRunning) {
+                val status = io.nekohasekai.sagernet.bg.RootModuleClient.call("status")
+                if (!status.connected) {
+                    if (status.state.canStop) throw java.io.IOException("module_busy")
                     // 停止时仅保存选择，不启动
                     if (previous != id) {
                         DataStore.selectedProxy = id
@@ -300,17 +293,17 @@ class SagerNet : Application(),
                 }
                 // 运行时：通过控制器串行确认
                 val ok = try {
-                    // 直接调用 selectNode 并确认（控制器已处理并发）
-                    val s = io.nekohasekai.sagernet.bg.RootModuleClient.selectNode(id)
+                    val s = io.nekohasekai.sagernet.bg.RootModuleClient.selectNodeOrRebuild(id)
                     s.connected && s.profileId == id
                 } catch (e: kotlinx.coroutines.CancellationException) {
                     throw e
                 } catch (e: Exception) {
                     val code = io.nekohasekai.sagernet.bg.RootModuleClient.safeError(e)
-                    Logs.e("Node select failed ($code), keeping old connection")
-                    false
+                    Logs.e("Node switch failed ($code)")
+                    throw e
                 }
                 if (ok) {
+                    DataStore.currentProfile = id
                     // 确认后才持久化与通知
                     if (previous != id) {
                         DataStore.selectedProxy = id
@@ -318,19 +311,16 @@ class SagerNet : Application(),
                     }
                     io.nekohasekai.sagernet.widget.OwnBoxWidgetProvider.updateWidgets(application)
                 } else {
-                    // @author 雾晚：热切换失败，保持旧连接与旧选择，不做无意义的全量重载
-                    // （全量重载会读取 DataStore.selectedProxy 的旧值，无法切换到目标节点）
-                    // 抛出异常触发 onError 通知用户，由用户决定是否重试或手动重载
-                    val msg = "Node switch not confirmed for target $id, keeping old connection (selectedProxy=$previous)"
-                    Logs.e(msg)
-                    throw java.io.IOException("node_switch_not_confirmed:$id")
+                    Logs.e("Module did not confirm target profile $id")
+                    throw java.io.IOException("node_switch_not_confirmed")
                 }
-            }, onError = ::reportModuleError)
+            }, onError = ::reportModuleError, onRequest = io.nekohasekai.sagernet.utils.LandingIpManager::clearCache)
         }
+        val isProfileSwitching: Boolean get() = profileSelection.isSwitching
         fun selectProfile(id: Long) { profileSelection.request(id) }
 
         /** B1/O2d: 纯节点切换通道（上游 switchProfileService 的 wanBox 等价物）。
-         * 运行时走既有热切换通道（selectNode 确认后才持久化，失败保持旧连接与旧选择）；
+         * 运行时走串行切换通道（优先热切换，必要时重建，确认后才持久化）；
          * 停止时保存选择并连接（SwitchActivity 快捷选择保留“停止时也能连上”的能力），
          * 连接走规范的 startService() 入口，不直接调 RootModuleClient.startOrReload()。
          * 路由规则、代理模式及分组设置等配置类变更 MUST NOT 走这里，仍走
