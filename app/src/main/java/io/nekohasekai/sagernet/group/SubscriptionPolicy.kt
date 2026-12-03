@@ -12,6 +12,13 @@ internal enum class SubscriptionPolicy(val storedValue: String) {
     val requiresDirectConsent: Boolean get() = this != ProxyOnly
     val directConsentMarker: String? get() = if (requiresDirectConsent) "direct-ip-warning-v1:$storedValue" else null
 
+    // The chosen mode and its consent version are one stored value; partial writes cannot enable direct requests.
+    fun preferenceValue(acknowledged: Boolean): String? = when {
+        !requiresDirectConsent -> storedValue
+        acknowledged -> directConsentMarker
+        else -> null
+    }
+
     suspend fun <T> fetch(
         canFallback: (IOException) -> Boolean = { true },
         request: suspend (SubscriptionRoute) -> T,
@@ -28,6 +35,9 @@ internal enum class SubscriptionPolicy(val storedValue: String) {
     }
 
     companion object {
+        fun fromPreference(value: String?): SubscriptionPolicy =
+            entries.firstOrNull { it.preferenceValue(acknowledged = true) == value } ?: ProxyOnly
+
         fun effective(value: String?, consentMarker: String?): SubscriptionPolicy {
             val requested = from(value)
             return if (!requested.requiresDirectConsent || requested.directConsentMarker == consentMarker) requested else ProxyOnly

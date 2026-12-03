@@ -8,6 +8,18 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SubscriptionRouteTest {
+    @org.junit.Test fun storedChoiceRequiresAcknowledgingTheCurrentWarning() {
+        for (choice in listOf(SubscriptionPolicy.ProxyThenDirect, SubscriptionPolicy.DirectOnly)) {
+            assertEquals(null, choice.preferenceValue(acknowledged = false))
+            val confirmed = choice.preferenceValue(acknowledged = true)
+            assertEquals(choice, SubscriptionPolicy.fromPreference(confirmed))
+            assertEquals(SubscriptionPolicy.ProxyOnly, SubscriptionPolicy.fromPreference(choice.storedValue))
+            assertEquals(SubscriptionPolicy.ProxyOnly, SubscriptionPolicy.fromPreference("direct-ip-warning-v0:${choice.storedValue}"))
+        }
+        assertEquals(SubscriptionPolicy.ProxyOnly, SubscriptionPolicy.fromPreference(null))
+        assertEquals("proxy_only", SubscriptionPolicy.ProxyOnly.preferenceValue(acknowledged = false))
+    }
+
     @Test fun directCapableChoicesRequireExplicitConsentBeforeBecomingEffective() {
         for (value in listOf("proxy_then_direct", "direct_only")) {
             val choice = SubscriptionPolicy.from(value)
