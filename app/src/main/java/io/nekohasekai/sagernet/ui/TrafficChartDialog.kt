@@ -8,15 +8,21 @@ import android.graphics.Path
 import android.os.SystemClock
 import android.text.format.Formatter
 import android.view.View
+import android.widget.Button
 import android.widget.CheckBox
 import android.widget.LinearLayout
 import android.widget.RadioButton
 import android.widget.RadioGroup
 import android.widget.ScrollView
 import android.widget.TextView
+import androidx.lifecycle.lifecycleScope
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import io.nekohasekai.sagernet.R
+import io.nekohasekai.sagernet.bg.RootModuleClient
+import io.nekohasekai.sagernet.bg.SavedTrafficBytes
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import io.nekohasekai.sagernet.bg.proto.TrafficChannel
 import io.nekohasekai.sagernet.bg.proto.TrafficPlot
 
@@ -30,6 +36,8 @@ internal object TrafficChartDialog {
         val visible = TrafficChannel.entries.toMutableSet()
         val details = TextView(context)
         val totals = TextView(context)
+        val savedTotals = TextView(context)
+        val reload = Button(context).apply { setText(R.string.traffic_chart_reload) }
         val graphCaption = TextView(context).apply { setText(R.string.traffic_chart_marker) }
         val windows = RadioGroup(context).apply { orientation = RadioGroup.HORIZONTAL }
         val layout = LinearLayout(context).apply {
@@ -40,6 +48,8 @@ internal object TrafficChartDialog {
             addView(graphCaption)
             addView(details)
             addView(totals)
+            addView(savedTotals)
+            addView(reload)
         }
         fun size(value: Long) = if (value < 0) context.getString(R.string.traffic_chart_unknown) else Formatter.formatShortFileSize(context, value)
         fun repaint() {
@@ -90,8 +100,38 @@ internal object TrafficChartDialog {
                 graph.postDelayed(this, 1_000)
             }
         }
-        dialog.setOnDismissListener { graph.removeCallbacks(tick) }
+        var overviewJob: Job? = null
+        fun refreshOverview() {
+            overviewJob?.cancel()
+            reload.isEnabled = false
+            savedTotals.setText(R.string.traffic_chart_saved_loading)
+            overviewJob = host.lifecycleScope.launch {
+                val saved = RootModuleClient.readSavedTrafficOverview()
+                if (!dialog.isShowing) return@launch
+                fun row(label: String, bytes: SavedTrafficBytes) = context.getString(
+                    R.string.traffic_chart_totals_row, label, size(bytes.tx), size(bytes.rx),
+                )
+                savedTotals.text = if (saved == null) context.getString(R.string.traffic_chart_saved_unavailable) else buildString {
+                    appendLine(row(context.getString(R.string.traffic_chart_today), saved.today))
+                    appendLine(row(context.getString(R.string.traffic_chart_seven_days), saved.last7Days))
+                    appendLine(row(context.getString(R.string.traffic_chart_thirty_days), saved.last30Days))
+                    append(row(context.getString(R.string.traffic_chart_lifetime), saved.lifetime))
+                    if (saved.dates.isNotEmpty()) {
+                        append("\n\n")
+                        append(context.getString(R.string.traffic_chart_by_day))
+                        for (day in saved.dates) append("\n").append(row(day.date, day.bytes))
+                    }
+                }
+                reload.isEnabled = true
+            }
+        }
+        reload.setOnClickListener { refreshOverview() }
+        dialog.setOnDismissListener {
+            graph.removeCallbacks(tick)
+            overviewJob?.cancel()
+        }
         dialog.show()
+        refreshOverview()
         tick.run()
     }
 

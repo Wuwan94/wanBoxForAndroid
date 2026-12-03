@@ -13,4 +13,13 @@
     <string name="traffic_chart_proxy_down">代理下载</string>
     <string name="traffic_chart_direct_up">直连上传</string>
     <string name="traffic_chart_direct_down">直连下载</string>
+    <string name="traffic_chart_reload">刷新历史统计</string>
+    <string name="traffic_chart_saved_loading">正在读取历史统计…</string>
+    <string name="traffic_chart_saved_unavailable">历史统计暂不可用</string>
+    <string name="traffic_chart_totals_row">%1$s · 上传 %2$s · 下载 %3$s</string>
+    <string name="traffic_chart_today">今日</string>
+    <string name="traffic_chart_seven_days">近 7 天</string>
+    <string name="traffic_chart_thirty_days">近 30 天</string>
+    <string name="traffic_chart_lifetime">累计</string>
+    <string name="traffic_chart_by_day">按日期</string>
 </resources>

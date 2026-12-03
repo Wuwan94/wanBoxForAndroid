@@ -13,4 +13,13 @@
     <string name="traffic_chart_proxy_down">Proxy download</string>
     <string name="traffic_chart_direct_up">Direct upload</string>
     <string name="traffic_chart_direct_down">Direct download</string>
+    <string name="traffic_chart_reload">Refresh saved totals</string>
+    <string name="traffic_chart_saved_loading">Loading saved totals…</string>
+    <string name="traffic_chart_saved_unavailable">Saved totals unavailable</string>
+    <string name="traffic_chart_totals_row">%1$s · Upload %2$s · Download %3$s</string>
+    <string name="traffic_chart_today">Today</string>
+    <string name="traffic_chart_seven_days">Last 7 days</string>
+    <string name="traffic_chart_thirty_days">Last 30 days</string>
+    <string name="traffic_chart_lifetime">Lifetime</string>
+    <string name="traffic_chart_by_day">By date</string>
 </resources>

@@ -333,6 +333,18 @@ object RootModuleClient {
         return info
     }
 
+    internal suspend fun readSavedTrafficOverview(): SavedTrafficOverview? = withContext(Dispatchers.IO) {
+        val info = statusMutex.withLock { channelInfoLocked() } ?: return@withContext null
+        try {
+            SavedTrafficOverview.parse(RootModuleChannelTransport.trafficOverview(info))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // A missing optional view on an older module must not disable status reads.
+            null
+        }
+    }
+
     /**
      * Long-poll the status view over the loopback channel: the supervisor
      * holds the request until the module revision leaves [sinceRevision]
