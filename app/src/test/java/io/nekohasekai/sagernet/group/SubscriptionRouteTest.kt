@@ -8,6 +8,18 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SubscriptionRouteTest {
+    @Test fun directCapableChoicesRequireExplicitConsentBeforeBecomingEffective() {
+        for (value in listOf("proxy_then_direct", "direct_only")) {
+            val choice = SubscriptionPolicy.from(value)
+            assertTrue(choice.requiresDirectConsent)
+            assertEquals(SubscriptionPolicy.ProxyOnly, SubscriptionPolicy.effective(value, null))
+            assertEquals(SubscriptionPolicy.ProxyOnly, SubscriptionPolicy.effective(value, "obsolete:$value"))
+            assertEquals(choice, SubscriptionPolicy.effective(value, choice.directConsentMarker))
+        }
+        assertEquals(SubscriptionPolicy.ProxyOnly, SubscriptionPolicy.effective("direct_only", SubscriptionPolicy.ProxyThenDirect.directConsentMarker))
+        assertTrue(!SubscriptionPolicy.ProxyOnly.requiresDirectConsent)
+    }
+
     @Test fun unspecifiedAndUnknownSettingsDoNotAllowDirectFallback() = runBlocking {
         for (value in listOf(null, "", "future-policy")) {
             val attempts = mutableListOf<SubscriptionRoute>()

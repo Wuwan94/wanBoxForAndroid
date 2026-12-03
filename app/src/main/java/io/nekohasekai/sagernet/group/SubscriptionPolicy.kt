@@ -6,8 +6,11 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 
 internal enum class SubscriptionRoute { Proxy, Direct }
-internal enum class SubscriptionPolicy {
-    ProxyOnly, ProxyThenDirect, DirectOnly;
+internal enum class SubscriptionPolicy(val storedValue: String) {
+    ProxyOnly("proxy_only"), ProxyThenDirect("proxy_then_direct"), DirectOnly("direct_only");
+
+    val requiresDirectConsent: Boolean get() = this != ProxyOnly
+    val directConsentMarker: String? get() = if (requiresDirectConsent) "direct-ip-warning-v1:$storedValue" else null
 
     suspend fun <T> fetch(
         canFallback: (IOException) -> Boolean = { true },
@@ -25,6 +28,11 @@ internal enum class SubscriptionPolicy {
     }
 
     companion object {
+        fun effective(value: String?, consentMarker: String?): SubscriptionPolicy {
+            val requested = from(value)
+            return if (!requested.requiresDirectConsent || requested.directConsentMarker == consentMarker) requested else ProxyOnly
+        }
+
         fun from(value: String?): SubscriptionPolicy = when (value) {
             "proxy_then_direct" -> ProxyThenDirect
             "direct_only" -> DirectOnly
