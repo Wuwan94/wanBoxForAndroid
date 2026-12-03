@@ -270,3 +270,38 @@ func TestChannelWaitSeconds(t *testing.T) {
 		}
 	}
 }
+
+func TestTrafficOverviewChannelRequiresTokenAndReturnsSavedTotals(t *testing.T) {
+	r := newChannelTestRuntime(t)
+	history := trafficHistory{Day: make(map[string]trafficBytes)}
+	if err := history.record(time.Now(), "first", trafficBytes{Tx: 17, Rx: 39}); err != nil {
+		t.Fatal(err)
+	}
+	if err := history.save(r.path("traffic-history.json")); err != nil {
+		t.Fatal(err)
+	}
+	startTestChannel(t, r)
+	base, token := channelBase(t, r)
+	url := base + "/v1/traffic-overview"
+	if code, body := getChannel(t, url, ""); code != http.StatusForbidden || len(body) != 0 {
+		t.Fatalf("unauthenticated: %d %s", code, body)
+	}
+	code, body := getChannel(t, url, token)
+	var actual trafficOverview
+	if code != http.StatusOK || json.Unmarshal(body, &actual) != nil || actual.Lifetime != (trafficBytes{Tx: 17, Rx: 39}) {
+		t.Fatalf("overview: %d %s", code, body)
+	}
+	req, err := http.NewRequest(http.MethodPost, url, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("X-Wanbox-Token", token)
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusMethodNotAllowed {
+		t.Fatalf("POST status = %d", resp.StatusCode)
+	}
+}
