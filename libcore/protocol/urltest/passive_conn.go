@@ -15,6 +15,7 @@ type passiveConn struct {
 	state      passiveFirstByte
 	timer      *time.Timer
 	received   bool
+	reversed   bool
 	closed     bool
 	onResponse func()
 	onStall    func()
@@ -27,6 +28,15 @@ func newPassiveConn(conn net.Conn, onResponse, onStall func()) *passiveConn {
 
 func (c *passiveConn) Read(p []byte) (int, error) {
 	n, err := c.Conn.Read(p)
+	if c.reversed {
+		c.observeRequest(n)
+	} else {
+		c.observeResponse(n)
+	}
+	return n, err
+}
+
+func (c *passiveConn) observeResponse(n int) {
 	if n > 0 && c.onTraffic != nil {
 		c.onTraffic(n, false)
 	}
@@ -41,11 +51,19 @@ func (c *passiveConn) Read(p []byte) (int, error) {
 	if response != nil {
 		response()
 	}
-	return n, err
 }
 
 func (c *passiveConn) Write(p []byte) (int, error) {
 	n, err := c.Conn.Write(p)
+	if c.reversed {
+		c.observeResponse(n)
+	} else {
+		c.observeRequest(n)
+	}
+	return n, err
+}
+
+func (c *passiveConn) observeRequest(n int) {
 	if n > 0 && c.onTraffic != nil {
 		c.onTraffic(n, true)
 	}
@@ -63,7 +81,6 @@ func (c *passiveConn) Write(p []byte) (int, error) {
 		}
 		c.mu.Unlock()
 	}
-	return n, err
 }
 
 func (c *passiveConn) checkDeadline() {
@@ -100,7 +117,12 @@ func (c *passiveConn) Close() error {
 // WatchFirstResponse shares the payload-based TCP watchdog with the other
 // outbound groups. The callback must recheck pending after any async probe.
 func WatchFirstResponse(conn net.Conn, onResponse func(), onStall func(pending func() bool, closeStalled func())) net.Conn {
+	return watchFirstResponse(conn, false, onResponse, onStall)
+}
+
+func watchFirstResponse(conn net.Conn, reversed bool, onResponse func(), onStall func(func() bool, func())) net.Conn {
 	var watched *passiveConn
 	watched = newPassiveConn(conn, onResponse, func() { onStall(watched.waitingForResponse, func() { _ = watched.Close() }) })
+	watched.reversed = reversed
 	return watched
 }
