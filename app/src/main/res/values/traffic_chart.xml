@@ -22,4 +22,6 @@
     <string name="traffic_chart_thirty_days">Last 30 days</string>
     <string name="traffic_chart_lifetime">Lifetime</string>
     <string name="traffic_chart_by_day">By date</string>
+    <string name="traffic_chart_by_node">By node</string>
+    <string name="traffic_chart_by_app">By app</string>
 </resources>

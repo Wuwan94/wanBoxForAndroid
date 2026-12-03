@@ -22,4 +22,6 @@
     <string name="traffic_chart_thirty_days">近 30 天</string>
     <string name="traffic_chart_lifetime">累计</string>
     <string name="traffic_chart_by_day">按日期</string>
+    <string name="traffic_chart_by_node">按节点</string>
+    <string name="traffic_chart_by_app">按应用</string>
 </resources>

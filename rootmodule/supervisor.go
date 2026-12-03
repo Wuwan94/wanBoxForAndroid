@@ -397,10 +397,11 @@ func (r *Runtime) runGeneration(ctx context.Context, rev string, snapshot Snapsh
 	s.Core = p
 	persist()
 	mu.Unlock()
+	history := newTrafficHistoryRecorder(r.path("traffic-history.json"), rand.Text())
 	readerDone := make(chan struct{})
+	connPollDone := make(chan struct{})
 	go func() {
 		defer close(readerDone)
-		history := newTrafficHistoryRecorder(r.path("traffic-history.json"), rand.Text())
 		defer history.flush()
 		reader := bufio.NewReaderSize(output, 8192)
 		last := time.Time{}
@@ -431,7 +432,7 @@ func (r *Runtime) runGeneration(ctx context.Context, rev string, snapshot Snapsh
 				}
 				if json.Unmarshal([]byte(raw), &stats) == nil && len(stats.Tag) <= 512 && stats.Tx >= 0 && stats.Rx >= 0 && stats.DirectTx >= 0 && stats.DirectRx >= 0 {
 					last = time.Now()
-					history.observe(last, stats.TotalTx, stats.TotalRx)
+					history.observe(last, stats.Tag, stats.TotalTx, stats.TotalRx)
 					stats.TotalTx, stats.TotalRx = nil, nil // Lifetime totals are served separately.
 					if stats.ProcessCPUPercent != nil && *stats.ProcessCPUPercent < 0 {
 						stats.ProcessCPUPercent = nil
@@ -449,6 +450,19 @@ func (r *Runtime) runGeneration(ctx context.Context, rev string, snapshot Snapsh
 			}
 		}
 		_, _ = io.Copy(io.Discard, output) // Never block the core on a full pipe.
+	}()
+	go func() {
+		defer close(connPollDone)
+		ticker := time.NewTicker(10 * time.Second)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-childCtx.Done():
+				return
+			case now := <-ticker.C:
+				history.observeConnections(now, r.queryClashConnections(childCtx, rev))
+			}
+		}
 	}()
 	stderrDone := make(chan struct{})
 	go func() {
@@ -504,6 +518,7 @@ func (r *Runtime) runGeneration(ctx context.Context, rev string, snapshot Snapsh
 			}
 		case err := <-wait:
 			<-readerDone
+			<-connPollDone
 			<-stderrDone
 			if monitorAutoStop {
 				return autoStopExitResult(err)
@@ -523,6 +538,7 @@ func (r *Runtime) runGeneration(ctx context.Context, rev string, snapshot Snapsh
 			select {
 			case err := <-wait:
 				<-readerDone
+				<-connPollDone
 				if monitorAutoStop {
 					return autoStopExitResult(err)
 				}
@@ -543,6 +559,7 @@ func (r *Runtime) runGeneration(ctx context.Context, rev string, snapshot Snapsh
 				select {
 				case <-wait:
 					<-readerDone
+					<-connPollDone
 					if monitorAutoStop {
 						return errors.New("cleanup_timeout_no_restart")
 					}

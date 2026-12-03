@@ -124,6 +124,16 @@ internal object TrafficChartDialog {
                         append(context.getString(R.string.traffic_chart_by_day))
                         for (day in saved.dates) append("\n").append(row(day.date, day.bytes))
                     }
+                    if (saved.nodes.isNotEmpty()) {
+                        append("\n\n")
+                        append(context.getString(R.string.traffic_chart_by_node))
+                        for (node in saved.nodes) append("\n").append(row(node.name, node.bytes))
+                    }
+                    if (saved.apps.isNotEmpty()) {
+                        append("\n\n")
+                        append(context.getString(R.string.traffic_chart_by_app))
+                        for (app in saved.apps) append("\n").append(row(app.name, app.bytes))
+                    }
                 }
                 reload.isEnabled = true
             }

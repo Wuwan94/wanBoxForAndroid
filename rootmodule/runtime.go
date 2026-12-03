@@ -693,6 +693,62 @@ func (r *Runtime) queryClashStats(revision string, core ProcessIdentity) (tx, rx
 	return result.UploadTotal, result.DownloadTotal, count
 }
 
+// Per-connection counters identify the app from Clash metadata. The first
+// poll establishes baselines; the recorder counts only later deltas, so bytes
+// transferred before polling starts are not attributed to an app.
+func (r *Runtime) queryClashConnections(ctx context.Context, revision string) []connectionSample {
+	secret := r.clashAPISecret(revision)
+	if secret == "" || ctx == nil {
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, "GET", "http://127.0.0.1:9090/connections", nil)
+	if err != nil {
+		return nil
+	}
+	req.Header.Set("Authorization", "Bearer "+secret)
+	resp, err := loopbackClient.Do(req)
+	if err != nil {
+		return nil
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != 200 {
+		return nil
+	}
+	const maxResp = 1 << 20
+	data, err := io.ReadAll(io.LimitReader(resp.Body, maxResp+1))
+	if err != nil || len(data) > maxResp {
+		return nil
+	}
+	var result struct {
+		Connections []struct {
+			ID       string `json:"id"`
+			Upload   int64  `json:"upload"`
+			Download int64  `json:"download"`
+			Metadata struct {
+				ProcessPath string `json:"processPath"`
+				Process     string `json:"process"`
+			} `json:"metadata"`
+		} `json:"connections"`
+	}
+	if json.Unmarshal(data, &result) != nil {
+		return nil
+	}
+	samples := make([]connectionSample, 0, len(result.Connections))
+	for _, conn := range result.Connections {
+		if conn.Upload < 0 || conn.Download < 0 || len(samples) >= 512 {
+			continue
+		}
+		app := strings.TrimSpace(conn.Metadata.ProcessPath)
+		if app == "" {
+			app = strings.TrimSpace(conn.Metadata.Process)
+		}
+		samples = append(samples, connectionSample{id: conn.ID, app: app, tx: uint64(conn.Upload), rx: uint64(conn.Download)})
+	}
+	return samples
+}
+
 // @author 雾晚：填充本地遥测数据（无 HTTP）。
 // Runtime.Status() 必须保持快速本地检查，不访问网络。
 // Tx/Rx/connectionCount 由专用 dashboard 命令在 CLI 层显式获取，
