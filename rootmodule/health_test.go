@@ -5,6 +5,7 @@ package module
 import (
 	"context"
 	"errors"
+	"net/netip"
 	"os"
 	"sync"
 	"sync/atomic"
@@ -364,4 +365,61 @@ func TestIgnoredInterfaces(t *testing.T) {
 		}
 	}
 	_ = networkFingerprint()
+}
+
+func TestUplinkFingerprintSeparatesRoamingFromIPv6PrivacyRotation(t *testing.T) {
+	snapshot := func(v4, stable, temp string, temporary bool) string {
+		return uplinkAddressFingerprint([]uplinkAddress{
+			{name: "rmnet0", prefix: netip.MustParsePrefix(v4)},
+			{name: "rmnet0", prefix: netip.MustParsePrefix(stable)},
+			{name: "rmnet0", prefix: netip.MustParsePrefix(temp), temporary: temporary},
+			{name: "rmnet0", prefix: netip.MustParsePrefix(temp), temporary: temporary},
+		})
+	}
+	base := snapshot("192.0.2.1/24", "2001:db8:1::1/64", "2001:db8:1::33/64", true)
+	for _, tc := range []struct {
+		name, v4, stable, temp string
+		temporary, same        bool
+	}{
+		{"temporary rotation", "192.0.2.1/24", "2001:db8:1::1/64", "2001:db8:1::44/64", true, true},
+		{"IPv4 change", "192.0.2.2/24", "2001:db8:1::1/64", "2001:db8:1::44/64", true, false},
+		{"stable IPv6 change", "192.0.2.1/24", "2001:db8:1::2/64", "2001:db8:1::44/64", true, false},
+		{"temporary prefix change", "192.0.2.1/24", "2001:db8:1::1/64", "2001:db8:2::44/64", true, false},
+		{"flag unknown", "192.0.2.1/24", "2001:db8:1::1/64", "2001:db8:1::44/64", false, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if same := snapshot(tc.v4, tc.stable, tc.temp, tc.temporary) == base; same != tc.same {
+				t.Fatalf("same fingerprint = %v, want %v", same, tc.same)
+			}
+		})
+	}
+}
+
+func TestMonitorValidatesRecoveredUplinkEvenWhenAddressUnchanged(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	var calls int
+	var validated bool
+	err := runMonitor(ctx, HealthCheck{Mode: HealthModeOff, IntervalSeconds: 60}, monitorDeps{
+		fingerprint: func() networkDecision {
+			calls++
+			switch calls {
+			case 2:
+				return networkDecision{}
+			case 4:
+				cancel()
+			}
+			return networkDecision{Fingerprint: "uplink-a"}
+		},
+		probe: func(context.Context) bool { return true },
+		record: func(event string) {
+			if event == "network_validated" {
+				validated = true
+			}
+		},
+		setHealth: func(string) {}, now: time.Now, tick: time.Millisecond, retryDelays: []time.Duration{0},
+	})
+	if err != nil || !validated {
+		t.Fatalf("same-address reconnection was not revalidated: %v", err)
+	}
 }

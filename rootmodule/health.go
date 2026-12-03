@@ -19,6 +19,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"sort"
 	"strconv"
@@ -148,7 +149,8 @@ func networkFingerprint() string {
 	if e != nil {
 		return ""
 	}
-	var parts []string
+	temporary := temporaryUplinkAddresses()
+	var addresses []uplinkAddress
 	for _, iface := range ifaces {
 		if iface.Flags&net.FlagUp == 0 || iface.Flags&net.FlagLoopback != 0 || ignoredInterface(iface.Name) {
 			continue
@@ -162,8 +164,46 @@ func networkFingerprint() string {
 			if !ok || !ipnet.IP.IsGlobalUnicast() || ipnet.IP.IsLinkLocalUnicast() {
 				continue
 			}
-			parts = append(parts, iface.Name+"="+ipnet.IP.String())
+			ip, ok := netip.AddrFromSlice(ipnet.IP)
+			bits, _ := ipnet.Mask.Size()
+			if ok {
+				addresses = append(addresses, uplinkAddress{name: iface.Name, prefix: netip.PrefixFrom(ip.Unmap(), bits), temporary: temporary[uplinkAddressKey{index: iface.Index, ip: ip}]})
+			}
 		}
+	}
+	return uplinkAddressFingerprint(addresses)
+}
+
+type uplinkAddressKey struct {
+	index int
+	ip    netip.Addr
+}
+
+type uplinkAddress struct {
+	name      string
+	prefix    netip.Prefix
+	temporary bool
+}
+
+func uplinkAddressFingerprint(addresses []uplinkAddress) string {
+	keys := make(map[string]struct{}, len(addresses))
+	for _, addr := range addresses {
+		ip := addr.prefix.Addr()
+		if !ip.IsValid() {
+			continue
+		}
+		value := ip.String()
+		if ip.Is6() && addr.temporary && addr.prefix.IsValid() {
+			value = addr.prefix.Masked().String()
+		}
+		keys[addr.name+"="+value] = struct{}{}
+	}
+	parts := make([]string, 0, len(keys))
+	for key := range keys {
+		parts = append(parts, key)
+	}
+	if len(parts) == 0 {
+		return ""
 	}
 	sort.Strings(parts)
 	sum := sha256.Sum256([]byte(strings.Join(parts, ",")))
@@ -419,6 +459,7 @@ var failoverBudget = &budget{window: time.Hour, max: 3}
 
 func runMonitor(ctx context.Context, hc HealthCheck, d monitorDeps) error {
 	last := d.fingerprint()
+	uplinkUnavailable := last.Fingerprint == ""
 	if last.Suspend {
 		return errAutoStop
 	}
@@ -444,7 +485,12 @@ func runMonitor(ctx context.Context, hc HealthCheck, d monitorDeps) error {
 		}
 		if fp := d.fingerprint(); fp.Suspend {
 			return errAutoStop
-		} else if fp.Fingerprint != "" && fp.Fingerprint != last.Fingerprint {
+		} else if fp.Fingerprint == "" {
+			// No usable address yet; do not probe a stale route or consume a rebuild.
+			uplinkUnavailable = true
+			continue
+		} else if uplinkUnavailable || fp.Fingerprint != last.Fingerprint {
+			uplinkUnavailable = false
 			last = fp
 			d.record("network_changed")
 			validated := false
