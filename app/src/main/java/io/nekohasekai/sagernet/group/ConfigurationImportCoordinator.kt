@@ -19,7 +19,8 @@ import kotlinx.coroutines.withContext
  *
  * Behavior is preserved from the fragment's original implementation:
  * failure positions come from [ImportParseReport.merge] (a single 1-based
- * sequence across ZIP entries), failure sources are stamped exactly as
+ * sequence of the items' original positions across ZIP entries; a skipped
+ * subscription entry keeps its slot), failure sources are stamped exactly as
  * before, and a subscription link in a plain single-link file still ends
  * the import via [ImportOutcome.subscriptions]. One deliberate fix (N7): a
  * subscription link inside one ZIP entry no longer aborts the whole
@@ -113,17 +114,17 @@ class ConfigurationImportCoordinator(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: SubscriptionFoundException) {
+                // Collected instead of imported, but the entry still occupies its source
+                // position: the parser only throws for a single-candidate input, so it
+                // spans exactly one item and later failures keep their original numbers.
                 subscriptions.add(e.link)
-                continue
+                ImportParseReport.skippedItems(1)
             }
             entryReports.add(report to "$fileName [${entryIndex + 1}] $name")
         }
-        if (entryReports.isEmpty()) {
-            // Every entry was a subscription link; nothing to create.
-            return ImportOutcome(0, emptyList(), subscriptions, null)
-        }
         val merged = ImportParseReport.merge(entryReports)
         if (merged.proxies.isEmpty()) {
+            // Includes an archive of subscription entries only: nothing to create or report.
             return ImportOutcome(0, merged.failures, subscriptions, null)
         }
         val outcome = create(merged.proxies, merged.failures)

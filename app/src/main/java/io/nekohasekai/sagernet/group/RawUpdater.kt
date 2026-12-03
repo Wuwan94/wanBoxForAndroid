@@ -487,7 +487,9 @@ object RawUpdater : GroupUpdater() {
 
         val proxies = mutableListOf<AbstractBean>()
         val clashFailures = mutableListOf<ImportFailure>()
-        var linkFailures: List<ImportFailure> = emptyList()
+        // Share-link parse whose failures are reported when nothing parsed; its itemCount
+        // also counts links skipped without a failure (subscription lines in a batch).
+        var linkReport: ImportParseReport? = null
         var clashEntryFailures = 0
         fun done(found: List<AbstractBean>, failures: List<ImportFailure> = emptyList()) =
             ImportParseReport(found, failures)
@@ -1265,7 +1267,7 @@ object RawUpdater : GroupUpdater() {
             if (parsed.proxies.isNotEmpty()) {
                 return parsed
             }
-            linkFailures = parsed.failures
+            linkReport = parsed
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (ignored: Exception) {
@@ -1279,7 +1281,7 @@ object RawUpdater : GroupUpdater() {
             if (parsed.proxies.isNotEmpty()) {
                 return parsed
             }
-            if (parsed.failures.isNotEmpty()) linkFailures = parsed.failures
+            if (parsed.failures.isNotEmpty() || linkReport?.failures.isNullOrEmpty()) linkReport = parsed
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: SubscriptionFoundException) {
@@ -1291,7 +1293,8 @@ object RawUpdater : GroupUpdater() {
         if (preserveSubscriptionBehavior) {
             kotlinx.coroutines.currentCoroutineContext()[SubscriptionParseFailures]?.commit(clashEntryFailures)
         }
-        return done(emptyList(), clashFailures.ifEmpty { linkFailures })
+        if (clashFailures.isNotEmpty()) return done(emptyList(), clashFailures)
+        return ImportParseReport(emptyList(), linkReport?.failures.orEmpty(), linkReport?.itemCount ?: 0)
     }
 
     fun clashCipher(cipher: String): String {
