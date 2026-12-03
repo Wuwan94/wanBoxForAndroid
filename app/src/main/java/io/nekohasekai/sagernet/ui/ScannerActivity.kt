@@ -33,7 +33,6 @@ import io.nekohasekai.sagernet.group.MultiImageImportReport
 import io.nekohasekai.sagernet.group.RawUpdater
 import io.nekohasekai.sagernet.ktx.deduplicateProxies
 import io.nekohasekai.sagernet.ktx.*
-import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 
 
@@ -60,23 +59,13 @@ class ScannerActivity : ThemedActivity(),
         binding.ivPhotoLibrary.setOnClickListener {
             // Single-flight: never open a second picker while one is open or an
             // import (image batch or single scan) is still running.
-            if (pickerOpen || finished.get() || importJob?.isActive == true) {
-                return@setOnClickListener
-            }
-            pickerOpen = true
-            startFilesForResult(importCodeFile, "image/*")
+            if (!importGate.tryOpenPicker()) return@setOnClickListener
+            if (!startFilesForResult(importCodeFile, "image/*")) importGate.onPickerLaunchFailed()
         }
     }
 
     val importCodeFile = registerForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
-        pickerOpen = false
-        if (importJob?.isActive == true) {
-            // A batch or scan import is already running; never reset its state.
-            Logs.w("ScannerActivity: picker result ignored, an import is already running")
-            return@registerForActivityResult
-        }
-        if (uris.isEmpty()) return@registerForActivityResult
-        importJob = runOnDefaultDispatcher {
+        val started = importGate.onPickerResult(uris.size) {
             // Batch state is local to this run; nothing on the Activity is shared
             // between batches, so overlapping batches cannot corrupt each other.
             val batch = MultiImageImportReport()
@@ -122,21 +111,18 @@ class ScannerActivity : ThemedActivity(),
                     if (isFinishing || isDestroyed) return@onMainDispatcher
                     Toast.makeText(app, e.readableMessage, Toast.LENGTH_LONG).show()
                 }
-            } finally {
-                importJob = null
             }
+        }
+        if (started == null && uris.isNotEmpty()) {
+            // A batch or scan import is already running; never reset its state.
+            Logs.w("ScannerActivity: picker result ignored, an import is already running")
         }
     }
 
-    var finished = AtomicBoolean(false)
     var importedN = AtomicInteger(0)
 
-    /** The one import (image batch or single scan) currently running, if any. */
-    @Volatile
-    private var importJob: Job? = null
-
-    /** True between launching the image picker and its result callback. */
-    private var pickerOpen = false
+    /** Single-flight latch shared by the image picker, batch import and scans. */
+    private val importGate = ScanImportGate { block -> runOnDefaultDispatcher(block) }
 
     private suspend fun saveMultiImportResults(batch: MultiImageImportReport): Int {
         if (batch.pendingProxies.isEmpty()) return 0
@@ -179,14 +165,8 @@ class ScannerActivity : ThemedActivity(),
         // Single-flight gate shared with the image picker: while any import is
         // running, scans are ignored so they cannot start a competing import
         // or finish the Activity early.
-        if (importJob?.isActive == true) return true
-        if (!multi && finished.getAndSet(true)) return true
-        importJob = runOnDefaultDispatcher {
-            try {
-                importResult(result, if (multi) MultiImageImportReport() else null)
-            } finally {
-                importJob = null
-            }
+        importGate.onScanResult(multi) {
+            importResult(result, if (multi) MultiImageImportReport() else null)
         }
         return true
     }
