@@ -100,7 +100,7 @@ func (f *fakeMonitor) deps() monitorDeps {
 	return monitorDeps{
 		fingerprint: func() networkDecision { f.mu.Lock(); defer f.mu.Unlock(); return networkDecision{Fingerprint: f.fp} },
 		probe:       func(context.Context) bool { f.mu.Lock(); defer f.mu.Unlock(); return f.probeOK },
-		failover: func(context.Context) bool {
+		failover: func(context.Context, bool) bool {
 			f.mu.Lock()
 			defer f.mu.Unlock()
 			f.failovers++
@@ -284,7 +284,7 @@ func TestMonitorAutoModeRequiresConsecutiveStreak(t *testing.T) {
 			}
 			return true
 		},
-		failover:    func(context.Context) bool { atomic.AddInt32(&failovers, 1); return true },
+		failover:    func(context.Context, bool) bool { atomic.AddInt32(&failovers, 1); return true },
 		record:      func(string) {},
 		setHealth:   func(string) {},
 		now:         func() time.Time { mu.Lock(); defer mu.Unlock(); clock = clock.Add(time.Hour); return clock },
@@ -450,5 +450,34 @@ func TestMonitorResumeProbeKeepsScheduledHealthCheck(t *testing.T) {
 	})
 	if len(probes) != 2 || probes[0] != 20*time.Second || probes[1] != time.Minute {
 		t.Fatalf("health checks at %v, want [20s 1m]", probes)
+	}
+}
+
+func TestMonitorConfirmedResumeOutageFailsOverWithoutWaitingForCadence(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
+	defer cancel()
+	previousBudget := failoverBudget
+	failoverBudget = &budget{window: time.Hour, max: 3}
+	t.Cleanup(func() { failoverBudget = previousBudget })
+	start := time.Unix(1000, 0)
+	var elapsed time.Duration
+	probes, switches := 0, 0
+	_ = runMonitor(ctx, HealthCheck{Mode: HealthModeAuto, IntervalSeconds: 60, Threshold: 3}, monitorDeps{
+		fingerprint: func() networkDecision { return networkDecision{Fingerprint: "same"} },
+		probe:       func(context.Context) bool { probes++; return false },
+		failover: func(context.Context, bool) bool {
+			switches++
+			if elapsed != 10*time.Second {
+				t.Errorf("failover at %v, want 10s", elapsed)
+			}
+			cancel()
+			return true
+		},
+		record: func(string) {}, setHealth: func(string) {},
+		now: func() time.Time { return start.Add(elapsed) }, tick: time.Millisecond,
+		resumed: func(time.Time) bool { elapsed += 10 * time.Second; return elapsed == 10*time.Second },
+	})
+	if switches != 1 || probes != 2 {
+		t.Fatalf("got %d switches after %d probes, want 1 after 2", switches, probes)
 	}
 }

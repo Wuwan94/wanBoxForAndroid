@@ -323,13 +323,7 @@ func (c *clashClient) selector(ctx context.Context) (now string, all []string, e
 // maxFailoverCandidates bounds how many members one failover round probes.
 const maxFailoverCandidates = 24
 
-// bestCandidate probes the selector members (excluding the current one) in
-// parallel and returns the fastest healthy tag.
-func (c *clashClient) bestCandidate(ctx context.Context, now string, all []string, testURL string) (string, bool) {
-	type result struct {
-		tag   string
-		delay int
-	}
+func failoverCandidates(now string, all []string) []string {
 	var candidates []string
 	for _, tag := range all {
 		if tag != now && tag != "" && tag != "direct" && tag != "block" {
@@ -338,6 +332,28 @@ func (c *clashClient) bestCandidate(ctx context.Context, now string, all []strin
 		if len(candidates) >= maxFailoverCandidates {
 			break
 		}
+	}
+	return candidates
+}
+
+func (c *clashClient) bestCandidate(ctx context.Context, now string, all []string, testURL string) (string, bool) {
+	return c.fastestHealthy(ctx, failoverCandidates(now, all), testURL)
+}
+
+func (c *clashClient) bestWakeCandidate(ctx context.Context, now string, all []string, testURL string) (string, bool) {
+	candidates := failoverCandidates(now, all)
+	head := min(3, len(candidates))
+	if tag, ok := c.fastestHealthy(ctx, candidates[:head], testURL); ok || ctx.Err() != nil {
+		return tag, ok
+	}
+	return c.fastestHealthy(ctx, candidates[head:], testURL)
+}
+
+// fastestHealthy probes the supplied batch in parallel and returns the quickest healthy tag.
+func (c *clashClient) fastestHealthy(ctx context.Context, candidates []string, testURL string) (string, bool) {
+	type result struct {
+		tag   string
+		delay int
 	}
 	results := make(chan result, len(candidates))
 	sem := make(chan struct{}, 4)
@@ -421,7 +437,7 @@ func (r *Runtime) Failover(ctx context.Context) error {
 type monitorDeps struct {
 	fingerprint func() networkDecision
 	probe       func(ctx context.Context) bool
-	failover    func(ctx context.Context) bool
+	failover    func(ctx context.Context, wake bool) bool
 	record      func(code string)
 	setHealth   func(health string)
 	now         func() time.Time
@@ -535,7 +551,15 @@ func runMonitor(ctx context.Context, hc HealthCheck, d monitorDeps) error {
 		if due {
 			nextHealth = d.now().Add(interval)
 		}
-		if d.probe(ctx) {
+		healthy := d.probe(ctx)
+		if resume && !healthy && ctx.Err() == nil {
+			// An early failure may be a transient stall during wake-up.
+			healthy = d.probe(ctx)
+		}
+		if ctx.Err() != nil {
+			return nil
+		}
+		if healthy {
 			if degraded {
 				d.record("node_recovered")
 				d.setHealth("ok")
@@ -544,12 +568,11 @@ func runMonitor(ctx context.Context, hc HealthCheck, d monitorDeps) error {
 			degraded = false
 			continue
 		}
-		if !due {
-			// An early sample is not part of the periodic failure streak.
-			continue
+		if due {
+			failures++
 		}
-		failures++
-		if failures < hc.Threshold || degraded {
+		// Wake confirmation is independent of the periodic failure streak.
+		if degraded || (!resume && failures < hc.Threshold) {
 			continue
 		}
 		degraded = true
@@ -567,7 +590,7 @@ func runMonitor(ctx context.Context, hc HealthCheck, d monitorDeps) error {
 		// failure streak builds up (Fail-Closed: stay on the known node
 		// rather than thrash the selector).
 		if hc.Mode == HealthModeAuto {
-			if failoverBudget.allow(d.now()) && d.failover(ctx) {
+			if failoverBudget.allow(d.now()) && d.failover(ctx, resume) {
 				d.record("node_failover")
 				failures = 0
 				degraded = false
@@ -604,7 +627,7 @@ func (r *Runtime) monitorGeneration(ctx context.Context, rev string, s *State, m
 		_, ok := c.delay(pctx, clashProxySelector, hc.URL, 5*time.Second)
 		return ok
 	}
-	failover := func(ctx context.Context) bool {
+	failover := func(ctx context.Context, wake bool) bool {
 		if c == nil {
 			return false
 		}
@@ -614,7 +637,11 @@ func (r *Runtime) monitorGeneration(ctx context.Context, rev string, s *State, m
 		if e != nil {
 			return false
 		}
-		tag, ok := c.bestCandidate(fctx, now, all, hc.URL)
+		pick := c.bestCandidate
+		if wake {
+			pick = c.bestWakeCandidate
+		}
+		tag, ok := pick(fctx, now, all, hc.URL)
 		if !ok {
 			return false
 		}
