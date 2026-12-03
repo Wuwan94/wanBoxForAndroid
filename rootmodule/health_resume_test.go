@@ -25,3 +25,35 @@ func TestResumeDetectorRequiresThirtySecondsOfSleepAndDebounces(t *testing.T) {
 		}
 	}
 }
+
+func TestDisplayWakeRequiresMoreThanThirtySecondsAndSharesResumeCooldown(t *testing.T) {
+	base := time.Unix(42, 0)
+	var wake resumeDetector
+	for _, tc := range []struct {
+		seconds int
+		dump    string
+		want    bool
+	}{
+		{0, "  mWakefulness=Awake\n", false},
+		{5, "  mWakefulness=Dozing\n", false},
+		{35, "  mWakefulness=Awake\n", false},
+		{40, "  mWakefulness=Asleep\n", false},
+		{75, "  mWakefulness=Awake\n", true},
+		{80, "  mWakefulness=Asleep\n", false},
+		{100, "power service unavailable", false},
+		{120, "  mWakefulness=Awake\n", false},
+	} {
+		if got := wake.observeDisplay(base.Add(time.Duration(tc.seconds)*time.Second), tc.dump); got != tc.want {
+			t.Errorf("display wake at %ds: got %v want %v", tc.seconds, got, tc.want)
+		}
+	}
+	var shared resumeDetector
+	shared.observeDisplay(base, "mWakefulness=Asleep")
+	shared.observe(base.Add(30*time.Second), 500*time.Second)
+	if !shared.observe(base.Add(35*time.Second), 540*time.Second) {
+		t.Fatal("expected suspend wake after sufficient sleep")
+	}
+	if shared.observeDisplay(base.Add(35*time.Second), "mWakefulness=Awake") {
+		t.Fatal("same transition must not cause a second wake")
+	}
+}

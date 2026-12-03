@@ -21,6 +21,7 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
+	"os"
 	"sort"
 	"strconv"
 	"strings"
@@ -723,8 +724,10 @@ func (r *Runtime) monitorGeneration(ctx context.Context, rev string, s *State, m
 		return d
 	}
 	var resume resumeDetector
+	_, displayPowerErr := os.Stat("/system/bin/dumpsys")
+	displayPowerAvailable := displayPowerErr == nil
 	if c != nil && hc.Mode != HealthModeOff {
-		resume.poll(time.Now())
+		resume.pollWake(ctx, time.Now(), displayPowerAvailable)
 	}
 	return runMonitor(ctx, hc, monitorDeps{
 		fingerprint: func() networkDecision {
@@ -742,7 +745,7 @@ func (r *Runtime) monitorGeneration(ctx context.Context, rev string, s *State, m
 			mu.Unlock()
 		},
 		now:         time.Now,
-		resumed:     func(now time.Time) bool { return c != nil && resume.poll(now) },
+		resumed:     func(now time.Time) bool { return c != nil && resume.pollWake(ctx, now, displayPowerAvailable) },
 		tick:        5 * time.Second,
 		retryDelays: []time.Duration{3 * time.Second, 5 * time.Second, 10 * time.Second},
 	})
