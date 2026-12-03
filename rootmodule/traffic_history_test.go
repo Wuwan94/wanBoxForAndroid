@@ -1,0 +1,46 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package module
+
+import (
+	"path/filepath"
+	"testing"
+	"time"
+)
+
+func TestTrafficHistoryPersistsDeltasWithoutDoubleCountingAcrossRestarts(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "traffic.json")
+	day := time.Date(2026, 12, 3, 1, 0, 0, 0, time.UTC)
+	for _, sample := range []struct {
+		when    time.Time
+		session string
+		bytes   trafficBytes
+	}{
+		{day, "core-a", trafficBytes{100, 40}},
+		{day, "core-a", trafficBytes{100, 40}},
+		{day, "core-a", trafficBytes{150, 70}},
+		{day.AddDate(0, 0, 1), "core-a", trafficBytes{200, 80}},
+		{day.AddDate(0, 0, 1), "core-b", trafficBytes{7, 8}},
+		{day.AddDate(0, 0, 1), "core-b", trafficBytes{9, 10}},
+	} {
+		h, err := loadTrafficHistory(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := h.record(sample.when, sample.session, sample.bytes); err != nil {
+			t.Fatal(err)
+		}
+		if err := h.save(path); err != nil {
+			t.Fatal(err)
+		}
+	}
+	h, err := loadTrafficHistory(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if h.Lifetime != (trafficBytes{209, 90}) || h.Day["2026-12-03"] != (trafficBytes{150, 70}) || h.Day["2026-12-04"] != (trafficBytes{59, 20}) {
+		t.Fatalf("wrong totals after reopening history: %+v", h)
+	}
+	if h.Last != (trafficBytes{9, 10}) {
+		t.Fatalf("wrong current core session: %+v", h.Last)
+	}
+}
