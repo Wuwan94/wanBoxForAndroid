@@ -177,6 +177,7 @@ object DataStore : OnPreferenceDataStoreChangeListener {
         get() = !mixedInboundDisabled && mixedUsername.isNotBlank()
     val mixedInboundUser: String get() = if (mixedInboundAuthed) mixedUsername else ""
     val mixedInboundPass: String get() = if (mixedInboundAuthed) mixedPassword else ""
+    var subscriptionConnectionPolicy by configurationStore.string(Key.SUBSCRIPTION_CONNECTION_POLICY) { "" }
     var defaultSubscriptionUserAgent: String
         get() {
             val stored = configurationStore.getString(Key.DEFAULT_SUBSCRIPTION_USER_AGENT, "")

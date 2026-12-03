@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="subscription_connection_policy">Subscription update connection</string>
+    <string name="subscription_connection_proxy_only">Proxy only (default)</string>
+    <string name="subscription_connection_proxy_then_direct">Try proxy, then connect directly</string>
+    <string name="subscription_connection_direct_only">Direct only</string>
+    <string name="subscription_connection_real_ip_warning">A direct request may reveal your real IP address to the subscription provider. This choice applies to automatic updates too.</string>
+    <string name="subscription_connection_allow_direct">Allow direct requests</string>
+</resources>

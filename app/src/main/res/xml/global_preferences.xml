@@ -361,6 +361,12 @@
 
         </moe.matsuri.nb4a.ui.ExpandablePreferenceCategory>
 
+        <Preference
+            app:icon="@drawable/ic_line_http"
+            app:key="subscriptionConnectionPolicy"
+            app:persistent="false"
+            app:title="@string/subscription_connection_policy" />
+
         <io.nekohasekai.sagernet.widget.SubscriptionUserAgentPreference
             app:icon="@drawable/ic_line_http"
             app:key="defaultSubscriptionUserAgent"
