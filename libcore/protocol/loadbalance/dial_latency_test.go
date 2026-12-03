@@ -81,12 +81,12 @@ func TestApplicationDialsPreserveProbeLatency(t *testing.T) {
 			if stats.latencyEmaMs.Load() != 250 {
 				t.Fatalf("application dials polluted probe EMA: %d", stats.latencyEmaMs.Load())
 			}
-			if stats.consecutiveFails.Load() != 0 || stats.successDials.Load() != 21 || stats.totalDials.Load() != 22 {
-				t.Fatal("dial success/failure accounting changed")
+			if stats.consecutiveFails.Load() != 1 || stats.successDials.Load() != 21 || stats.totalDials.Load() != 22 {
+				t.Fatal("an association without a reply cleared prior failure evidence or changed dial accounting")
 			}
 			stats.recordSuccess(100)
-			if stats.latencyEmaMs.Load() != 220 {
-				t.Fatal("health probe no longer updates EMA")
+			if stats.latencyEmaMs.Load() != 220 || stats.consecutiveFails.Load() != 0 {
+				t.Fatal("verified health probe did not refresh EMA and failure evidence")
 			}
 			lb.outbounds[0] = dialFixture{failure: errors.New("network unavailable")}
 			var err error

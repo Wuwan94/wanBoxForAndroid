@@ -65,12 +65,12 @@ type nodeStats struct {
 
 // @author 雾晚: keep application dial time out of health-probe latency.
 func (s *nodeStats) recordDialSuccess() {
-	s.consecutiveFails.Store(0)
 	s.totalDials.Add(1)
 	s.successDials.Add(1)
 }
 
 func (s *nodeStats) recordSuccess(latencyMs int64) {
+	s.consecutiveFails.Store(0)
 	s.recordDialSuccess()
 	if latencyMs > 0 {
 		old := s.latencyEmaMs.Load()

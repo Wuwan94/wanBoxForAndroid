@@ -371,7 +371,7 @@ func (s *URLTest) InterfaceUpdated(ctx context.Context) {
 
 // dialOne 尝试单个候选。bounded 为真（还有后备候选可试）时施加 3 秒单步超时，
 // 黑洞候选超时后计入该候选的连续失败；立即失败与父上下文取消不计入。
-// 成功时复位该候选的连续失败计数；TCP 仅接受开始时门代次仍有效的结果。
+// TCP 只有收到回包且门代次仍有效才复位连续失败；UDP 建连不是健康证据。
 func (s *URLTest) dialOne(ctx context.Context, bounded bool, detour adapter.Outbound, network string, destination M.Socksaddr) (net.Conn, error) {
 	attemptCtx := ctx
 	var cancel context.CancelFunc
@@ -405,8 +405,6 @@ func (s *URLTest) dialOne(ctx context.Context, bounded bool, detour adapter.Outb
 				s.group.recordBulkTraffic(detour.Tag(), time.Now(), n, upload)
 			}
 			conn = watched
-		} else {
-			s.group.resetMemberFailure(detour.Tag())
 		}
 		return conn, nil
 	}
@@ -416,7 +414,7 @@ func (s *URLTest) dialOne(ctx context.Context, bounded bool, detour adapter.Outb
 	return nil, err
 }
 
-// listenOne 是 dialOne 的 UDP 对应物。
+// listenOne 是 dialOne 的 UDP 对应物；仅建立关联、单向写入或关闭都不是回包证据。
 func (s *URLTest) listenOne(ctx context.Context, bounded bool, detour adapter.Outbound, destination M.Socksaddr) (net.PacketConn, error) {
 	attemptCtx := ctx
 	var cancel context.CancelFunc
@@ -426,7 +424,6 @@ func (s *URLTest) listenOne(ctx context.Context, bounded bool, detour adapter.Ou
 	}
 	conn, err := detour.ListenPacket(attemptCtx, destination)
 	if err == nil {
-		s.group.resetMemberFailure(detour.Tag())
 		return conn, nil
 	}
 	if bounded && attemptCtx.Err() != nil && ctx.Err() == nil {

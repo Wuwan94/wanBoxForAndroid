@@ -139,7 +139,7 @@ func TestOnlyRemoteTCPResponseResetsMemberFailures(t *testing.T) {
 	}
 }
 
-func TestUDPDialSuccessResetsMemberFailures(t *testing.T) {
+func TestUDPDialWithoutReplyPreservesMemberFailures(t *testing.T) {
 	primary := newImmediateSuccessOutbound("primary [T1]")
 	group := tierGroup(t, primary)
 	storeTierHistory(t, group, primary.Tag(), 100)
@@ -156,8 +156,8 @@ func TestUDPDialSuccessResetsMemberFailures(t *testing.T) {
 	if err != nil {
 		t.Fatalf("UDP DialContext returned an error: %v", err)
 	}
-	if got := memberFailureCount(group, primary.Tag()); got != 0 {
-		t.Fatalf("successful UDP dial left %d consecutive failures, want 0", got)
+	if got := memberFailureCount(group, primary.Tag()); got != 1 {
+		t.Fatalf("UDP association alone changed prior failure evidence: got %d, want 1", got)
 	}
 }
 
