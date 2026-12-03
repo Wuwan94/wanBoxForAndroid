@@ -56,11 +56,13 @@ var (
 )
 
 type nodeStats struct {
-	consecutiveFails atomic.Int32
-	lastFailTime     atomic.Int64 // UnixMilli
-	totalDials       atomic.Int64
-	successDials     atomic.Int64
-	latencyEmaMs     atomic.Int64
+	consecutiveFails   atomic.Int32
+	lastFailTime       atomic.Int64 // UnixMilli
+	totalDials         atomic.Int64
+	successDials       atomic.Int64
+	latencyEmaMs       atomic.Int64
+	lastResponseTime   atomic.Int64
+	passiveProbeActive atomic.Bool
 }
 
 // @author 雾晚: keep application dial time out of health-probe latency.
@@ -803,6 +805,9 @@ func (s *LoadBalance) DialContext(ctx context.Context, network string, destinati
 						s.activeConns[idx].Add(-1)
 					},
 				}
+			}
+			if N.NetworkName(network) == N.NetworkTCP {
+				conn = s.watchFirstResponse(conn, idx, indices)
 			}
 			return s.interruptGroup.NewConn(conn, interrupt.IsExternalConnectionFromContext(ctx), interrupt.IsResourceDownloadFromContext(ctx)), nil
 		}

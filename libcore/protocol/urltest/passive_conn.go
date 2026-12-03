@@ -96,3 +96,11 @@ func (c *passiveConn) Close() error {
 	c.mu.Unlock()
 	return c.Conn.Close()
 }
+
+// WatchFirstResponse shares the payload-based TCP watchdog with the other
+// outbound groups. The callback must recheck pending after any async probe.
+func WatchFirstResponse(conn net.Conn, onResponse func(), onStall func(pending func() bool, closeStalled func())) net.Conn {
+	var watched *passiveConn
+	watched = newPassiveConn(conn, onResponse, func() { onStall(watched.waitingForResponse, func() { _ = watched.Close() }) })
+	return watched
+}
