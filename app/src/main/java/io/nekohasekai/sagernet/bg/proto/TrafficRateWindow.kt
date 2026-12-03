@@ -2,22 +2,38 @@
 package io.nekohasekai.sagernet.bg.proto
 
 internal data class TrafficRates(val proxyUp: Long, val proxyDown: Long, val directUp: Long, val directDown: Long)
-internal data class TimedTrafficRates(val timeMs: Long, val rates: TrafficRates)
+internal data class TimedTrafficRates(
+    val timeMs: Long,
+    val rates: TrafficRates,
+    val carrierChanged: Boolean = false,
+)
 
 /** In-memory graph history; callers provide monotonic elapsed times, not wall-clock dates. */
 internal class TrafficRateWindow {
     private val samples = ArrayDeque<TimedTrafficRates>()
 
-    @Synchronized fun add(timeMs: Long, rates: TrafficRates) {
+    private var lastCarrier: String? = null
+
+    @Synchronized fun add(timeMs: Long, rates: TrafficRates, carrier: String? = null) {
         require(timeMs >= 0)
         val last = samples.lastOrNull()
-        if (last != null) {
-            if (last.timeMs > timeMs) return
-            if (last.timeMs / 1000 == timeMs / 1000) samples.removeLast()
+        if (last != null && last.timeMs > timeMs) return
+        var switched = false
+        if (!carrier.isNullOrBlank()) {
+            switched = lastCarrier != null && lastCarrier != carrier
+            lastCarrier = carrier
         }
-        samples.addLast(TimedTrafficRates(timeMs, rates))
+        if (last != null && last.timeMs / 1000 == timeMs / 1000) {
+            switched = samples.removeLast().carrierChanged || switched
+        }
+        samples.addLast(TimedTrafficRates(timeMs, rates, switched))
         val oldest = timeMs - 600_000L
         while (samples.first().timeMs < oldest) samples.removeFirst()
+    }
+
+    @Synchronized fun clear() {
+        samples.clear()
+        lastCarrier = null
     }
 
     @Synchronized fun points(nowMs: Long, minutes: Int): List<TimedTrafficRates> {

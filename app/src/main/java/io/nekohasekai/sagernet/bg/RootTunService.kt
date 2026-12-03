@@ -81,7 +81,9 @@ class RootTunService : Service(), BaseService.Interface {
                             moduleHealth = status.health,
                             moduleLastReason = status.lastReason.ifBlank { status.lastExit },
                             moduleError = status.error,
-                            commFailures = 0
+                            commFailures = 0,
+                            observedTrafficRates = status.connected && stats != null,
+                            observedCarrierTag = stats?.tag,
                         ))
                     }
                 } catch (e: CancellationException) { throw e }

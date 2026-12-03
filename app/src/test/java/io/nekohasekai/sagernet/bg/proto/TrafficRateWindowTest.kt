@@ -27,3 +27,20 @@ class TrafficRateWindowTest {
         assertEquals(601, series.points(700_000, 10).size)
     }
 }
+
+class TrafficRateMarkersTest {
+    @org.junit.Test fun carrierChangesMarkRealSamplesAndNeverCarryAcrossSessions() {
+        val series = TrafficRateWindow()
+        val rates = TrafficRates(10, 20, 30, 40)
+        series.add(1000, rates, "node-a")
+        series.add(2000, rates, "node-b")
+        series.add(2500, rates, "node-b")
+        series.add(3000, rates, null)
+        series.add(4000, rates, "node-b")
+        series.add(5000, rates, "node-c")
+        assertEquals(listOf(2500L, 5000L), series.points(6000, 1).filter { it.carrierChanged }.map { it.timeMs })
+        series.clear()
+        series.add(10_000, rates, "node-d")
+        assertEquals(false, series.points(10_000, 1).single().carrierChanged)
+    }
+}
