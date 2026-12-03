@@ -54,3 +54,43 @@ func rootTrafficRate(tags []string, direction string, elapsed float64, query fun
 	}
 	return int64(rate)
 }
+
+// rootTrafficTotals follows a single root core instance. Rates and exact totals
+// share each counter read because QueryStats consumes the interval sample.
+type rootTrafficTotals struct{ tx, rx uint64 }
+
+type rootTrafficSample struct {
+	Tag      string `json:"tag"`
+	Tx       int64  `json:"tx"`
+	Rx       int64  `json:"rx"`
+	DirectTx int64  `json:"directTx"`
+	DirectRx int64  `json:"directRx"`
+	TotalTx  uint64 `json:"totalTx"`
+	TotalRx  uint64 `json:"totalRx"`
+}
+
+func (t *rootTrafficTotals) sample(tag string, proxy, direct []string, elapsed float64, query func(string, string) int64) rootTrafficSample {
+	count := func(tag, direction string) int64 {
+		value := query(tag, direction)
+		if value > 0 {
+			target := &t.tx
+			if direction == "downlink" {
+				target = &t.rx
+			}
+			if uint64(value) > math.MaxUint64-*target {
+				*target = math.MaxUint64
+			} else {
+				*target += uint64(value)
+			}
+		}
+		return value
+	}
+	return rootTrafficSample{
+		Tag:      tag,
+		Tx:       rootTrafficRate(proxy, "uplink", elapsed, count),
+		Rx:       rootTrafficRate(proxy, "downlink", elapsed, count),
+		DirectTx: rootTrafficRate(direct, "uplink", elapsed, count),
+		DirectRx: rootTrafficRate(direct, "downlink", elapsed, count),
+		TotalTx:  t.tx, TotalRx: t.rx,
+	}
+}

@@ -54,6 +54,7 @@ func RunRootBox(configPath, assetsPath, pidPath, readyPath, stopPath string, sup
 	defer func() { cancel(); <-watchdogDone }()
 	go func() {
 		defer close(watchdogDone)
+		var totals rootTrafficTotals
 		lastSample := time.Now()
 		ticker := time.NewTicker(time.Second)
 		defer ticker.Stop()
@@ -70,15 +71,9 @@ func RunRootBox(configPath, assetsPath, pidPath, readyPath, stopPath string, sup
 					elapsed := time.Since(lastSample).Seconds()
 					lastSample = time.Now()
 					if elapsed > 0 {
-						payload, _ := json.Marshal(struct {
-							Tag      string `json:"tag"`
-							Tx       int64  `json:"tx"`
-							Rx       int64  `json:"rx"`
-							DirectTx int64  `json:"directTx"`
-							DirectRx int64  `json:"directRx"`
-						}{
-							core.box.CurrentOutboundTag(), rootTrafficRate(core.proxy, "uplink", elapsed, core.box.QueryStats), rootTrafficRate(core.proxy, "downlink", elapsed, core.box.QueryStats), rootTrafficRate(core.direct, "uplink", elapsed, core.box.QueryStats), rootTrafficRate(core.direct, "downlink", elapsed, core.box.QueryStats),
-						})
+						payload, _ := json.Marshal(totals.sample(
+							core.box.CurrentOutboundTag(), core.proxy, core.direct, elapsed, core.box.QueryStats,
+						))
 						fmt.Println("WANBOX_STATS:" + string(payload))
 					}
 				}
