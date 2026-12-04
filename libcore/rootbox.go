@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"libcore/protocol/urltest"
 	"net/url"
 	"os"
 	"os/signal"
@@ -15,9 +16,36 @@ import (
 	"time"
 
 	box "github.com/sagernet/sing-box"
+	"github.com/sagernet/sing-box/adapter"
 	"github.com/sagernet/sing-box/option"
 	"github.com/sagernet/sing/service"
 )
+
+// rootSingleCarrier unwraps only singleton selectors; non-singleton policy groups keep their own health watchdogs.
+func rootSingleCarrier(outbound adapter.Outbound, lookup func(string) (adapter.Outbound, bool)) adapter.Outbound {
+	if group, ok := outbound.(adapter.OutboundGroup); ok {
+		members := group.All()
+		if len(members) != 1 {
+			return nil
+		}
+		var found bool
+		outbound, found = lookup(members[0])
+		if !found {
+			return nil
+		}
+		if _, nested := outbound.(adapter.OutboundGroup); nested {
+			return nil
+		}
+	}
+	if outbound == nil {
+		return nil
+	}
+	switch outbound.Type() {
+	case "direct", "block", "dns", "selector", "urltest", "loadbalance":
+		return nil
+	}
+	return outbound
+}
 
 // RunRootBox is owned by the module supervisor, never by an Android App PID.
 // @author 雾晚
@@ -126,6 +154,20 @@ func RunRootBox(configPath, assetsPath, pidPath, readyPath, stopPath string, sup
 	stats := &BoxInstance{Box: instance}
 	proxyTags, directTags := rootTrafficTags(options.Outbounds, options.Endpoints)
 	stats.SetV2rayStats(strings.Join(append(append([]string{}, proxyTags...), directTags...), "\n"))
+	if carrier := rootSingleCarrier(instance.Outbound().Default(), instance.Outbound().Outbound); carrier != nil {
+		var probe struct {
+			URL string `json:"url"`
+		}
+		if data, err := os.ReadFile(filepath.Join(filepath.Dir(configPath), "files", "health_check.json")); err == nil {
+			_ = json.Unmarshal(data, &probe)
+		}
+		instance.Router().AppendTracker(urltest.NewSingleCarrierTracker(ctx, carrier, probe.URL, func() {
+			if dns := service.FromContext[adapter.DNSRouter](ctx); dns != nil {
+				dns.ResetNetwork()
+			}
+		}))
+	}
+
 	if err = instance.Start(); err != nil {
 		return err
 	}

@@ -5,6 +5,7 @@ package module
 import (
 	"context"
 	"errors"
+	"net/netip"
 	"os"
 	"sync"
 	"sync/atomic"
@@ -99,7 +100,7 @@ func (f *fakeMonitor) deps() monitorDeps {
 	return monitorDeps{
 		fingerprint: func() networkDecision { f.mu.Lock(); defer f.mu.Unlock(); return networkDecision{Fingerprint: f.fp} },
 		probe:       func(context.Context) bool { f.mu.Lock(); defer f.mu.Unlock(); return f.probeOK },
-		failover: func(context.Context) bool {
+		failover: func(context.Context, bool) bool {
 			f.mu.Lock()
 			defer f.mu.Unlock()
 			f.failovers++
@@ -283,7 +284,7 @@ func TestMonitorAutoModeRequiresConsecutiveStreak(t *testing.T) {
 			}
 			return true
 		},
-		failover:    func(context.Context) bool { atomic.AddInt32(&failovers, 1); return true },
+		failover:    func(context.Context, bool) bool { atomic.AddInt32(&failovers, 1); return true },
 		record:      func(string) {},
 		setHealth:   func(string) {},
 		now:         func() time.Time { mu.Lock(); defer mu.Unlock(); clock = clock.Add(time.Hour); return clock },
@@ -364,4 +365,119 @@ func TestIgnoredInterfaces(t *testing.T) {
 		}
 	}
 	_ = networkFingerprint()
+}
+
+func TestUplinkFingerprintSeparatesRoamingFromIPv6PrivacyRotation(t *testing.T) {
+	snapshot := func(v4, stable, temp string, temporary bool) string {
+		return uplinkAddressFingerprint([]uplinkAddress{
+			{name: "rmnet0", prefix: netip.MustParsePrefix(v4)},
+			{name: "rmnet0", prefix: netip.MustParsePrefix(stable)},
+			{name: "rmnet0", prefix: netip.MustParsePrefix(temp), temporary: temporary},
+			{name: "rmnet0", prefix: netip.MustParsePrefix(temp), temporary: temporary},
+		})
+	}
+	base := snapshot("192.0.2.1/24", "2001:db8:1::1/64", "2001:db8:1::33/64", true)
+	for _, tc := range []struct {
+		name, v4, stable, temp string
+		temporary, same        bool
+	}{
+		{"temporary rotation", "192.0.2.1/24", "2001:db8:1::1/64", "2001:db8:1::44/64", true, true},
+		{"IPv4 change", "192.0.2.2/24", "2001:db8:1::1/64", "2001:db8:1::44/64", true, false},
+		{"stable IPv6 change", "192.0.2.1/24", "2001:db8:1::2/64", "2001:db8:1::44/64", true, false},
+		{"temporary prefix change", "192.0.2.1/24", "2001:db8:1::1/64", "2001:db8:2::44/64", true, false},
+		{"flag unknown", "192.0.2.1/24", "2001:db8:1::1/64", "2001:db8:1::44/64", false, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if same := snapshot(tc.v4, tc.stable, tc.temp, tc.temporary) == base; same != tc.same {
+				t.Fatalf("same fingerprint = %v, want %v", same, tc.same)
+			}
+		})
+	}
+}
+
+func TestMonitorValidatesRecoveredUplinkEvenWhenAddressUnchanged(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	var calls int
+	var validated bool
+	err := runMonitor(ctx, HealthCheck{Mode: HealthModeOff, IntervalSeconds: 60}, monitorDeps{
+		fingerprint: func() networkDecision {
+			calls++
+			switch calls {
+			case 2:
+				return networkDecision{}
+			case 4:
+				cancel()
+			}
+			return networkDecision{Fingerprint: "uplink-a"}
+		},
+		probe: func(context.Context) bool { return true },
+		record: func(event string) {
+			if event == "network_validated" {
+				validated = true
+			}
+		},
+		setHealth: func(string) {}, now: time.Now, tick: time.Millisecond, retryDelays: []time.Duration{0},
+	})
+	if err != nil || !validated {
+		t.Fatalf("same-address reconnection was not revalidated: %v", err)
+	}
+}
+
+// A clean resume probe at t=20s must not consume the regular t=60s check.
+func TestMonitorResumeProbeKeepsScheduledHealthCheck(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	start := time.Unix(100, 0)
+	var elapsed time.Duration
+	var probes []time.Duration
+	_ = runMonitor(ctx, HealthCheck{Mode: HealthModeNotify, IntervalSeconds: 60, Threshold: 3}, monitorDeps{
+		fingerprint: func() networkDecision { return networkDecision{Fingerprint: "same"} },
+		probe: func(context.Context) bool {
+			probes = append(probes, elapsed)
+			if len(probes) == 2 {
+				cancel()
+			}
+			return true
+		},
+		record: func(string) {}, setHealth: func(string) {},
+		now:  func() time.Time { return start.Add(elapsed) },
+		tick: time.Millisecond,
+		resumed: func(time.Time) bool {
+			elapsed += 10 * time.Second
+			return elapsed == 20*time.Second
+		},
+	})
+	if len(probes) != 2 || probes[0] != 20*time.Second || probes[1] != time.Minute {
+		t.Fatalf("health checks at %v, want [20s 1m]", probes)
+	}
+}
+
+func TestMonitorConfirmedResumeOutageFailsOverWithoutWaitingForCadence(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
+	defer cancel()
+	previousBudget := failoverBudget
+	failoverBudget = &budget{window: time.Hour, max: 3}
+	t.Cleanup(func() { failoverBudget = previousBudget })
+	start := time.Unix(1000, 0)
+	var elapsed time.Duration
+	probes, switches := 0, 0
+	_ = runMonitor(ctx, HealthCheck{Mode: HealthModeAuto, IntervalSeconds: 60, Threshold: 3}, monitorDeps{
+		fingerprint: func() networkDecision { return networkDecision{Fingerprint: "same"} },
+		probe:       func(context.Context) bool { probes++; return false },
+		failover: func(context.Context, bool) bool {
+			switches++
+			if elapsed != 10*time.Second {
+				t.Errorf("failover at %v, want 10s", elapsed)
+			}
+			cancel()
+			return true
+		},
+		record: func(string) {}, setHealth: func(string) {},
+		now: func() time.Time { return start.Add(elapsed) }, tick: time.Millisecond,
+		resumed: func(time.Time) bool { elapsed += 10 * time.Second; return elapsed == 10*time.Second },
+	})
+	if switches != 1 || probes != 2 {
+		t.Fatalf("got %d switches after %d probes, want 1 after 2", switches, probes)
+	}
 }

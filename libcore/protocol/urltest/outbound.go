@@ -49,8 +49,8 @@ const urlTestProbePenalty = uint16(300)
 const tierFallbackIndex = 1 << 30
 
 // B7c/O7 回切双重门槛：与 Kotlin 侧 TierRecoveryGate 同一取值
-// （连续 3 轮健康检查 + 距上次失败满 60 秒）。
-const tierSwitchBackMinChecks = 3
+// （连续 2 轮健康检查 + 距上次失败满 60 秒）。
+const tierSwitchBackMinChecks = 2
 const tierSwitchBackMinFailureFree = 60 * time.Second
 
 // parseTierTagIndex 解析层级 tag 后缀。返回 (层级序号, 是否分层 tag)。
@@ -371,7 +371,7 @@ func (s *URLTest) InterfaceUpdated(ctx context.Context) {
 
 // dialOne 尝试单个候选。bounded 为真（还有后备候选可试）时施加 3 秒单步超时，
 // 黑洞候选超时后计入该候选的连续失败；立即失败与父上下文取消不计入。
-// 成功时复位该候选的连续失败计数；TCP 仅接受开始时门代次仍有效的结果。
+// TCP 只有收到回包且门代次仍有效才复位连续失败；UDP 建连不是健康证据。
 func (s *URLTest) dialOne(ctx context.Context, bounded bool, detour adapter.Outbound, network string, destination M.Socksaddr) (net.Conn, error) {
 	attemptCtx := ctx
 	var cancel context.CancelFunc
@@ -389,13 +389,22 @@ func (s *URLTest) dialOne(ctx context.Context, bounded bool, detour adapter.Outb
 	conn, err := detour.DialContext(attemptCtx, network, destination)
 	if err == nil {
 		if isTCP {
-			s.group.updateAccess.RLock()
-			if gateEpoch == s.group.tierTCP.gate.epoch {
-				s.group.resetMemberFailure(detour.Tag())
+			var watched *passiveConn
+			watched = newPassiveConn(conn, func() {
+				s.group.updateAccess.RLock()
+				defer s.group.updateAccess.RUnlock()
+				if s.group.ctx.Err() == nil && gateEpoch == s.group.tierTCP.gate.epoch {
+					s.group.resetMemberFailure(detour.Tag())
+				}
+			}, func() {
+				s.group.confirmPassiveStall(detour, gateEpoch, watched.waitingForResponse, func() { _ = watched.Close() }, func(ctx context.Context, member adapter.Outbound) (uint16, error) {
+					return ProbeOutbound(ctx, member, s.group.link, 2*time.Second)
+				})
+			})
+			watched.onTraffic = func(n int, upload bool) {
+				s.group.recordBulkTraffic(detour.Tag(), time.Now(), n, upload)
 			}
-			s.group.updateAccess.RUnlock()
-		} else {
-			s.group.resetMemberFailure(detour.Tag())
+			conn = watched
 		}
 		return conn, nil
 	}
@@ -405,7 +414,7 @@ func (s *URLTest) dialOne(ctx context.Context, bounded bool, detour adapter.Outb
 	return nil, err
 }
 
-// listenOne 是 dialOne 的 UDP 对应物。
+// listenOne 是 dialOne 的 UDP 对应物；仅建立关联、单向写入或关闭都不是回包证据。
 func (s *URLTest) listenOne(ctx context.Context, bounded bool, detour adapter.Outbound, destination M.Socksaddr) (net.PacketConn, error) {
 	attemptCtx := ctx
 	var cancel context.CancelFunc
@@ -415,7 +424,6 @@ func (s *URLTest) listenOne(ctx context.Context, bounded bool, detour adapter.Ou
 	}
 	conn, err := detour.ListenPacket(attemptCtx, destination)
 	if err == nil {
-		s.group.resetMemberFailure(detour.Tag())
 		return conn, nil
 	}
 	if bounded && attemptCtx.Err() != nil && ctx.Err() == nil {
@@ -636,7 +644,7 @@ func (g *URLTestGroup) failoverCandidates(primary adapter.Outbound, network stri
 // promoteFailover 把故障转移成功的成员提升为当前选择，并按组选项决定是否
 // 中断现有连接；下次建连直接走成功成员，不必重复等待坏主选超时。
 // P2-1：这里是数据面的一次性提升，不是层级裁决——currentTier 只由轮次收尾
-// 的层级门（3 轮健康 + 60 秒无失败）推进，故障转移不得直接改写，否则回切
+// 的层级门（2 轮健康 + 60 秒无失败）推进，故障转移不得直接改写，否则回切
 // 迟滞会被一次建连失败永久跳过。
 // P2（本轮复审）：提升同时作废受影响层及所有更高层的旧恢复资格——降级前
 // 累计的连续健康轮次早于这次真实拨号失败，不能拿来直接回切；只影响被拨的
@@ -647,6 +655,10 @@ func (g *URLTestGroup) promoteFailover(winner adapter.Outbound, network string) 
 	}
 	g.updateAccess.Lock()
 	defer g.updateAccess.Unlock()
+	g.promoteFailoverLocked(winner, network, g.interruptExternalConnections)
+}
+
+func (g *URLTestGroup) promoteFailoverLocked(winner adapter.Outbound, network string, interruptOthers bool) {
 	selected := false
 	failedTag := ""
 	switch network {
@@ -691,7 +703,7 @@ func (g *URLTestGroup) promoteFailover(winner adapter.Outbound, network string) 
 		state.gate.invalidateAbove(state.currentTier, now)
 		state.gate.epoch++
 	}
-	if selected && g.interruptExternalConnections {
+	if selected && interruptOthers {
 		g.interruptGroup.Interrupt(true)
 	}
 	g.history.NotifyUpdated()
@@ -738,8 +750,11 @@ type URLTestGroup struct {
 	// B1/O3: 连续失败计数（探测失败与单步建连超时共用同一计数）。
 	// urlTestBatch 每轮新建，计数必须落在持久的组上，否则跨轮即丢。
 	// key 为成员 Tag（与批量探测的 history key 一致）。
-	failAccess sync.Mutex
-	failCount  map[string]int
+	failAccess         sync.Mutex
+	failCount          map[string]int
+	passiveProbeActive atomic.Bool
+	bulkMu             sync.Mutex
+	bulk               map[string]*[2]bulkWindow
 	// B7c/O7：与 outbounds 等长的层级序号（由成员 tag 后缀解析；未分层组全为 0）。
 	tiers []int
 	// B7c/O7：层级状态按网络各存一份（TCP 与 UDP 分开）：各自的当前所在
@@ -768,7 +783,7 @@ type tierRecoveryGateState struct {
 }
 
 // invalidateTier 作废某一层的恢复资格：连续健康轮次归零，并重新盖失败戳，
-// 使回切仍需重新满足「连续 3 轮新成功 + 60 秒无失败」。
+// 使回切仍需重新满足「连续 2 轮新成功 + 60 秒无失败」。
 func (s *tierRecoveryGateState) invalidateTier(tier int, now time.Time) {
 	if s == nil {
 		return
@@ -1072,6 +1087,9 @@ func (g *URLTestGroup) selectLocked(network string) (adapter.Outbound, bool) {
 	case N.NetworkTCP:
 		if g.selectedOutboundTCP != nil && g.tierOfTag(g.selectedOutboundTCP.Tag()) == effectiveTier {
 			if history := g.selectionHistoryLocked(g.selectedOutboundTCP, N.NetworkTCP); history != nil {
+				if g.hasBulkTraffic(g.selectedOutboundTCP.Tag(), time.Now()) {
+					return g.selectedOutboundTCP, true
+				}
 				minOutbound = g.selectedOutboundTCP
 				minDelay = history.Delay
 			}
@@ -1079,6 +1097,9 @@ func (g *URLTestGroup) selectLocked(network string) (adapter.Outbound, bool) {
 	case N.NetworkUDP:
 		if g.selectedOutboundUDP != nil && g.tierOfTag(g.selectedOutboundUDP.Tag()) == effectiveTier {
 			if history := g.selectionHistoryLocked(g.selectedOutboundUDP, N.NetworkUDP); history != nil {
+				if g.hasBulkTraffic(g.selectedOutboundUDP.Tag(), time.Now()) {
+					return g.selectedOutboundUDP, true
+				}
 				minOutbound = g.selectedOutboundUDP
 				minDelay = history.Delay
 			}

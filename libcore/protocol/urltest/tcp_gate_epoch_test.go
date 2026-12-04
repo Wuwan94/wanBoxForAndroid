@@ -104,39 +104,42 @@ func (o *immediateSuccessOutbound) ListenPacket(context.Context, M.Socksaddr) (n
 	return nil, net.ErrClosed
 }
 
-func TestCurrentEpochTCPDialSuccessResetsMemberFailures(t *testing.T) {
-	primary := newImmediateSuccessOutbound("primary [T1]")
+func TestOnlyRemoteTCPResponseResetsMemberFailures(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer server.Close()
+	primary := newControlledTCPSuccessOutbound("primary [T1]", server.Listener.Addr().String())
+	releaseOnce(t, primary.release)()
 	group := tierGroup(t, primary)
 	storeTierHistory(t, group, primary.Tag(), 100)
 	group.selectedOutboundTCP = primary
-	if got := group.applyMemberFailure(primary.Tag()); got != 1 {
-		t.Fatalf("initial consecutive failure count = %d, want 1", got)
-	}
+	group.applyMemberFailure(primary.Tag())
 
-	group.updateAccess.RLock()
-	startEpoch := group.tierTCP.gate.epoch
-	group.updateAccess.RUnlock()
 	urlTest := &URLTest{group: group, logger: log.NewNOPFactory().Logger()}
 	conn, err := urlTest.DialContext(context.Background(), N.NetworkTCP, M.ParseSocksaddr("127.0.0.1:443"))
-	if conn != nil {
-		defer conn.Close()
-	}
 	if err != nil {
-		t.Fatalf("TCP DialContext returned an error: %v", err)
+		t.Fatal(err)
 	}
-
-	group.updateAccess.RLock()
-	endEpoch := group.tierTCP.gate.epoch
-	group.updateAccess.RUnlock()
-	if endEpoch != startEpoch {
-		t.Fatalf("TCP recovery-gate epoch changed during successful dial: %d -> %d", startEpoch, endEpoch)
+	defer conn.Close()
+	if got := memberFailureCount(group, primary.Tag()); got != 1 {
+		t.Fatalf("dial without remote evidence reset %d consecutive failures, want 1", got)
+	}
+	if err := conn.SetDeadline(time.Now().Add(3 * time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := conn.Write([]byte("HEAD / HTTP/1.1\r\nHost: localhost\r\n\r\n")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := conn.Read(make([]byte, 1)); err != nil {
+		t.Fatal(err)
 	}
 	if got := memberFailureCount(group, primary.Tag()); got != 0 {
-		t.Fatalf("successful TCP dial at unchanged epoch left %d consecutive failures, want 0", got)
+		t.Fatalf("a received remote byte left %d consecutive failures, want 0", got)
 	}
 }
 
-func TestUDPDialSuccessResetsMemberFailures(t *testing.T) {
+func TestUDPDialWithoutReplyPreservesMemberFailures(t *testing.T) {
 	primary := newImmediateSuccessOutbound("primary [T1]")
 	group := tierGroup(t, primary)
 	storeTierHistory(t, group, primary.Tag(), 100)
@@ -153,8 +156,8 @@ func TestUDPDialSuccessResetsMemberFailures(t *testing.T) {
 	if err != nil {
 		t.Fatalf("UDP DialContext returned an error: %v", err)
 	}
-	if got := memberFailureCount(group, primary.Tag()); got != 0 {
-		t.Fatalf("successful UDP dial left %d consecutive failures, want 0", got)
+	if got := memberFailureCount(group, primary.Tag()); got != 1 {
+		t.Fatalf("UDP association alone changed prior failure evidence: got %d, want 1", got)
 	}
 }
 

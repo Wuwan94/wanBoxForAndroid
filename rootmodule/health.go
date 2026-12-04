@@ -19,7 +19,9 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
+	"os"
 	"sort"
 	"strconv"
 	"strings"
@@ -148,7 +150,8 @@ func networkFingerprint() string {
 	if e != nil {
 		return ""
 	}
-	var parts []string
+	temporary := temporaryUplinkAddresses()
+	var addresses []uplinkAddress
 	for _, iface := range ifaces {
 		if iface.Flags&net.FlagUp == 0 || iface.Flags&net.FlagLoopback != 0 || ignoredInterface(iface.Name) {
 			continue
@@ -162,8 +165,46 @@ func networkFingerprint() string {
 			if !ok || !ipnet.IP.IsGlobalUnicast() || ipnet.IP.IsLinkLocalUnicast() {
 				continue
 			}
-			parts = append(parts, iface.Name+"="+ipnet.IP.String())
+			ip, ok := netip.AddrFromSlice(ipnet.IP)
+			bits, _ := ipnet.Mask.Size()
+			if ok {
+				addresses = append(addresses, uplinkAddress{name: iface.Name, prefix: netip.PrefixFrom(ip.Unmap(), bits), temporary: temporary[uplinkAddressKey{index: iface.Index, ip: ip}]})
+			}
 		}
+	}
+	return uplinkAddressFingerprint(addresses)
+}
+
+type uplinkAddressKey struct {
+	index int
+	ip    netip.Addr
+}
+
+type uplinkAddress struct {
+	name      string
+	prefix    netip.Prefix
+	temporary bool
+}
+
+func uplinkAddressFingerprint(addresses []uplinkAddress) string {
+	keys := make(map[string]struct{}, len(addresses))
+	for _, addr := range addresses {
+		ip := addr.prefix.Addr()
+		if !ip.IsValid() {
+			continue
+		}
+		value := ip.String()
+		if ip.Is6() && addr.temporary && addr.prefix.IsValid() {
+			value = addr.prefix.Masked().String()
+		}
+		keys[addr.name+"="+value] = struct{}{}
+	}
+	parts := make([]string, 0, len(keys))
+	for key := range keys {
+		parts = append(parts, key)
+	}
+	if len(parts) == 0 {
+		return ""
 	}
 	sort.Strings(parts)
 	sum := sha256.Sum256([]byte(strings.Join(parts, ",")))
@@ -246,6 +287,18 @@ func (c *clashClient) call(ctx context.Context, method, path string, body []byte
 	return resp.StatusCode, data, e
 }
 
+// The pinned core's DELETE /connections resets DNS and stateful outbound
+// transports after closing stale sessions. The supervisor and TUN stay alive.
+func (c *clashClient) resetNetworkPools(ctx context.Context) bool {
+	if c == nil || c.secret == "" {
+		return false
+	}
+	reset, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	code, _, err := c.call(reset, http.MethodDelete, "/connections", nil)
+	return err == nil && code == http.StatusNoContent
+}
+
 // delay measures one outbound through the core (Clash API /proxies/<name>/delay).
 func (c *clashClient) delay(ctx context.Context, name, testURL string, timeout time.Duration) (int, bool) {
 	q := url.Values{}
@@ -283,13 +336,7 @@ func (c *clashClient) selector(ctx context.Context) (now string, all []string, e
 // maxFailoverCandidates bounds how many members one failover round probes.
 const maxFailoverCandidates = 24
 
-// bestCandidate probes the selector members (excluding the current one) in
-// parallel and returns the fastest healthy tag.
-func (c *clashClient) bestCandidate(ctx context.Context, now string, all []string, testURL string) (string, bool) {
-	type result struct {
-		tag   string
-		delay int
-	}
+func failoverCandidates(now string, all []string) []string {
 	var candidates []string
 	for _, tag := range all {
 		if tag != now && tag != "" && tag != "direct" && tag != "block" {
@@ -298,6 +345,28 @@ func (c *clashClient) bestCandidate(ctx context.Context, now string, all []strin
 		if len(candidates) >= maxFailoverCandidates {
 			break
 		}
+	}
+	return candidates
+}
+
+func (c *clashClient) bestCandidate(ctx context.Context, now string, all []string, testURL string) (string, bool) {
+	return c.fastestHealthy(ctx, failoverCandidates(now, all), testURL)
+}
+
+func (c *clashClient) bestWakeCandidate(ctx context.Context, now string, all []string, testURL string) (string, bool) {
+	candidates := failoverCandidates(now, all)
+	head := min(3, len(candidates))
+	if tag, ok := c.fastestHealthy(ctx, candidates[:head], testURL); ok || ctx.Err() != nil {
+		return tag, ok
+	}
+	return c.fastestHealthy(ctx, candidates[head:], testURL)
+}
+
+// fastestHealthy probes the supplied batch in parallel and returns the quickest healthy tag.
+func (c *clashClient) fastestHealthy(ctx context.Context, candidates []string, testURL string) (string, bool) {
+	type result struct {
+		tag   string
+		delay int
 	}
 	results := make(chan result, len(candidates))
 	sem := make(chan struct{}, 4)
@@ -379,14 +448,16 @@ func (r *Runtime) Failover(ctx context.Context) error {
 // when a network change could not be validated after bounded retries and the
 // rebuild budget allows it; otherwise it runs until ctx is done.
 type monitorDeps struct {
-	fingerprint func() networkDecision
-	probe       func(ctx context.Context) bool
-	failover    func(ctx context.Context) bool
-	record      func(code string)
-	setHealth   func(health string)
-	now         func() time.Time
-	tick        time.Duration
-	retryDelays []time.Duration
+	fingerprint  func() networkDecision
+	resetNetwork func(context.Context) bool
+	probe        func(ctx context.Context) bool
+	failover     func(ctx context.Context, wake bool) bool
+	record       func(code string)
+	setHealth    func(health string)
+	now          func() time.Time
+	tick         time.Duration
+	resumed      func(time.Time) bool
+	retryDelays  []time.Duration
 }
 
 // rebuildBudget allows at most 2 TUN rebuilds per 10 minutes (shared across generations).
@@ -419,6 +490,7 @@ var failoverBudget = &budget{window: time.Hour, max: 3}
 
 func runMonitor(ctx context.Context, hc HealthCheck, d monitorDeps) error {
 	last := d.fingerprint()
+	uplinkUnavailable := last.Fingerprint == ""
 	if last.Suspend {
 		return errAutoStop
 	}
@@ -444,9 +516,22 @@ func runMonitor(ctx context.Context, hc HealthCheck, d monitorDeps) error {
 		}
 		if fp := d.fingerprint(); fp.Suspend {
 			return errAutoStop
-		} else if fp.Fingerprint != "" && fp.Fingerprint != last.Fingerprint {
+		} else if fp.Fingerprint == "" {
+			// No usable address yet; do not probe a stale route or consume a rebuild.
+			uplinkUnavailable = true
+			continue
+		} else if uplinkUnavailable || fp.Fingerprint != last.Fingerprint {
+			uplinkUnavailable = false
+			addressChanged := last.Fingerprint != "" && fp.Fingerprint != last.Fingerprint
 			last = fp
 			d.record("network_changed")
+			if addressChanged && d.resetNetwork != nil {
+				if d.resetNetwork(ctx) {
+					d.record("network_pools_reset")
+				} else if ctx.Err() == nil {
+					d.record("network_pools_reset_failed")
+				}
+			}
 			validated := false
 			for _, delay := range d.retryDelays {
 				if !wait(delay) {
@@ -477,11 +562,26 @@ func runMonitor(ctx context.Context, hc HealthCheck, d monitorDeps) error {
 			nextHealth = d.now().Add(interval)
 			continue
 		}
-		if hc.Mode == HealthModeOff || d.now().Before(nextHealth) {
+		if hc.Mode == HealthModeOff {
 			continue
 		}
-		nextHealth = d.now().Add(interval)
-		if d.probe(ctx) {
+		resume := d.resumed != nil && d.resumed(d.now())
+		due := !d.now().Before(nextHealth)
+		if !due && !resume {
+			continue
+		}
+		if due {
+			nextHealth = d.now().Add(interval)
+		}
+		healthy := d.probe(ctx)
+		if resume && !healthy && ctx.Err() == nil {
+			// An early failure may be a transient stall during wake-up.
+			healthy = d.probe(ctx)
+		}
+		if ctx.Err() != nil {
+			return nil
+		}
+		if healthy {
 			if degraded {
 				d.record("node_recovered")
 				d.setHealth("ok")
@@ -490,8 +590,11 @@ func runMonitor(ctx context.Context, hc HealthCheck, d monitorDeps) error {
 			degraded = false
 			continue
 		}
-		failures++
-		if failures < hc.Threshold || degraded {
+		if due {
+			failures++
+		}
+		// Wake confirmation is independent of the periodic failure streak.
+		if degraded || (!resume && failures < hc.Threshold) {
 			continue
 		}
 		degraded = true
@@ -509,7 +612,7 @@ func runMonitor(ctx context.Context, hc HealthCheck, d monitorDeps) error {
 		// failure streak builds up (Fail-Closed: stay on the known node
 		// rather than thrash the selector).
 		if hc.Mode == HealthModeAuto {
-			if failoverBudget.allow(d.now()) && d.failover(ctx) {
+			if failoverBudget.allow(d.now()) && d.failover(ctx, resume) {
 				d.record("node_failover")
 				failures = 0
 				degraded = false
@@ -546,7 +649,7 @@ func (r *Runtime) monitorGeneration(ctx context.Context, rev string, s *State, m
 		_, ok := c.delay(pctx, clashProxySelector, hc.URL, 5*time.Second)
 		return ok
 	}
-	failover := func(ctx context.Context) bool {
+	failover := func(ctx context.Context, wake bool) bool {
 		if c == nil {
 			return false
 		}
@@ -556,7 +659,11 @@ func (r *Runtime) monitorGeneration(ctx context.Context, rev string, s *State, m
 		if e != nil {
 			return false
 		}
-		tag, ok := c.bestCandidate(fctx, now, all, hc.URL)
+		pick := c.bestCandidate
+		if wake {
+			pick = c.bestWakeCandidate
+		}
+		tag, ok := pick(fctx, now, all, hc.URL)
 		if !ok {
 			return false
 		}
@@ -637,13 +744,24 @@ func (r *Runtime) monitorGeneration(ctx context.Context, rev string, s *State, m
 		}
 		return d
 	}
+	var resume resumeDetector
+	_, displayPowerErr := os.Stat("/system/bin/dumpsys")
+	displayPowerAvailable := displayPowerErr == nil
+	if c != nil && hc.Mode != HealthModeOff {
+		resume.pollWake(ctx, time.Now(), displayPowerAvailable)
+	}
+	var resetNetwork func(context.Context) bool
+	if c != nil && c.secret != "" {
+		resetNetwork = c.resetNetworkPools
+	}
 	return runMonitor(ctx, hc, monitorDeps{
 		fingerprint: func() networkDecision {
 			return applyNetworkAction(r.monitorUnifiedNetworkDecision(policy, suppressed))
 		},
-		probe:    probe,
-		failover: failover,
-		record:   r.recordEvent,
+		resetNetwork: resetNetwork,
+		probe:        probe,
+		failover:     failover,
+		record:       r.recordEvent,
 		setHealth: func(health string) {
 			mu.Lock()
 			if s.Health != health {
@@ -653,6 +771,7 @@ func (r *Runtime) monitorGeneration(ctx context.Context, rev string, s *State, m
 			mu.Unlock()
 		},
 		now:         time.Now,
+		resumed:     func(now time.Time) bool { return c != nil && resume.pollWake(ctx, now, displayPowerAvailable) },
 		tick:        5 * time.Second,
 		retryDelays: []time.Duration{3 * time.Second, 5 * time.Second, 10 * time.Second},
 	})

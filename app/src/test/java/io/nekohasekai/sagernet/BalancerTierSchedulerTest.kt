@@ -169,14 +169,13 @@ class BalancerTierSchedulerTest {
         assertEquals(2L, held.memberId)
         assertEquals(1, held.tierIndex)
 
-        // 再过 2 轮检查（共 3 轮），但距失败仅 50 秒（< 60 秒）→ 仍不回切。
-        gate.recordRound(0, true, 30_000L)
+        // 两轮通过，但无失败时间仍不足 60 秒，不回切。
         gate.recordRound(0, true, 50_000L)
-        assertEquals(3, gate.healthyChecks(0))
+        assertEquals(2, gate.healthyChecks(0))
         val held2 = selectTieredMember(ms, tiers, health, 300, 2L, gate, 50_000L)
         assertEquals(2L, held2.memberId)
 
-        // 距失败满 60 秒且 3 轮健康 → 回切层级 1。
+        // 冷静期结束，恰好两轮健康即可回切。
         val back = selectTieredMember(ms, tiers, health, 300, 2L, gate, 60_000L)
         assertEquals(1L, back.memberId)
         assertEquals(0, back.tierIndex)
