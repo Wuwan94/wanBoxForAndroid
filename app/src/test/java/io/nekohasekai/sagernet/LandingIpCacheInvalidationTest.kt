@@ -44,7 +44,10 @@ class LandingIpCacheInvalidationTest {
     @Test fun getCachedInfoReadsRunningProfile() {
         val source = File("src/main/java/io/nekohasekai/sagernet/utils/LandingIpManager.kt").readText()
         // 读缓存用 currentProfile（实际在跑的成员），不是 selectedProxy（组 id）
-        assertTrue(source.contains("fun getCachedInfo(): LandingIpInfo? = cache.get(DataStore.currentProfile)"))
+        val entry = source.substringAfter("fun getCachedInfo(): LandingIpInfo?")
+            .substringBefore("fun getCachedInfoFor(")
+        assertTrue(entry.contains("gate.ifCurrent(exitGeneration)"))
+        assertTrue(entry.contains("cache.get(DataStore.currentProfile)"))
         assertFalse(source.contains("cache.get(DataStore.selectedProxy)"))
     }
 

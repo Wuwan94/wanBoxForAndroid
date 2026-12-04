@@ -587,12 +587,8 @@ object RootModuleClient {
                 ServiceToggleAction.RESUME -> { call("resume"); action }
                 ServiceToggleAction.START -> {
                     if (profileId >= 0L && status.state.canStop && status.profileId != profileId) {
-                        // B1/O2d: 运行中切到另一节点 → 走热切换（selector 直接切成员），
-                        // 不做完整配置重建，现有连接不断。确认失败时保持旧连接与旧选择
-                        // 并报错（与 selectProfile 通道一致），不静默回退到全量重载。
-                        // 注意：已持有 changes 锁，直接 call("node select …")，
-                        // 不得调 selectNode()（会重复加锁死锁）。
-                        val switched = call("node select $profileId")
+                        // Already holding the module mutation lock; use the locked switch path.
+                        val switched = selectNodeOrRebuildLocked(profileId)
                         if (switched.connected && switched.profileId == profileId) {
                             if (DataStore.selectedProxy != profileId) {
                                 val previous = DataStore.selectedProxy
@@ -622,7 +618,7 @@ object RootModuleClient {
         }
     }
 
-    private suspend fun startOrReloadLocked(startIfStopped: Boolean, beforeStatus: Status? = null, confirmedWarning: OutboundReferenceWarning? = null, restoringGroupDraft: Boolean = false, routeSnapshot: io.nekohasekai.sagernet.route.RootRouteBuildSnapshot? = null): Status {
+    private suspend fun startOrReloadLocked(startIfStopped: Boolean, beforeStatus: Status? = null, confirmedWarning: OutboundReferenceWarning? = null, restoringGroupDraft: Boolean = false, routeSnapshot: io.nekohasekai.sagernet.route.RootRouteBuildSnapshot? = null, targetProfileId: Long = DataStore.selectedProxy): Status {
         val routes = routeSnapshot ?: io.nekohasekai.sagernet.route.RootRouteBuildSnapshot.capture()
         val warning = prepareOutboundWarningLocked(startIfStopped, routes)
         if (warning != null && (warning.issues != confirmedWarning?.issues ||
@@ -634,7 +630,7 @@ object RootModuleClient {
         // @author 雾晚: rule edits use module truth, never a stale UI/Binder state.
         if (RootModuleDataUpdate.pending()) throw IOException("data_update_pending")
         if (before.phase == "disabled") throw IOException("module_disabled_or_missing")
-        val profile = routes.allProfiles().firstOrNull { it.id == DataStore.selectedProxy }
+        val profile = routes.allProfiles().firstOrNull { it.id == targetProfileId }
             ?: if (!startIfStopped && !before.state.canStop) return before else throw IOException("profile_missing")
         // @author 雾晚: refresh cross-user UIDs (TTL-cached) so per-app rules
         // cover secondary users / cloned apps.
@@ -874,6 +870,19 @@ object RootModuleClient {
     suspend fun selectNode(profileId: Long): Status {
         require(profileId > 0)
         return changes.withLock { call("node select $profileId") }
+    }
+    internal suspend fun selectNodeOrRebuild(profileId: Long): Status = withContext(Dispatchers.IO) {
+        require(profileId > 0)
+        changes.withLock { selectNodeOrRebuildLocked(profileId) }
+    }
+
+    private suspend fun selectNodeOrRebuildLocked(profileId: Long): Status = switchWithRebuild(
+        profileId, hot = { call("node select $profileId") },
+        confirmed = { it.connected && it.profileId == profileId },
+    ) { target ->
+        val before = callFreshStatus()
+        if (!before.connected || before.profileId == target) before
+        else startOrReloadLocked(startIfStopped = false, beforeStatus = before, targetProfileId = target)
     }
     internal suspend fun finishInstallerSelection(id: String) {
         require(id.matches(Regex("[a-f0-9]{32}")))
