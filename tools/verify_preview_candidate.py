@@ -50,11 +50,25 @@ def probe_apk(path, *, aapt, apksigner):
         r"^Number of signers: ([0-9]+)\s*$", signature, re.MULTILINE
     ) != ["1"]:
         raise ValueError("APK must have exactly one verified signing certificate")
+    # F4：成品 APK 必须同时带 v1 / v2 / v3 签名块，且三者都用同一张证书。
+    # apksigner verify --verbose 会逐块输出 "Verified using vN scheme (...): true/false"，
+    # 这里要求三块都存在且为 true；任一缺失或为 false 即拒收候选。
+    schemes = dict(re.findall(
+        r"^Verified using (v[123]) scheme \([^)]*\): (true|false)\s*$",
+        signature, re.MULTILINE,
+    ))
+    missing = [scheme for scheme in ("v1", "v2", "v3") if schemes.get(scheme) != "true"]
+    if missing:
+        raise ValueError(
+            "APK must verify under v1/v2/v3 signature schemes; not verified: "
+            + ", ".join(missing)
+        )
     package_name, version_code, version_name = package[0]
     return {
         "package_name": package_name, "version_name": version_name,
         "apk_version_code": int(version_code),
         "certificate_sha256": certificates[0].lower(), "signer_count": 1, "thin": True,
+        "signature_schemes": {scheme: schemes[scheme] for scheme in ("v1", "v2", "v3")},
     }
 
 

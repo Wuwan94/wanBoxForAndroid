@@ -1,12 +1,12 @@
-# v3.0.21-preview.4 发行说明（候选）
+# v3.0.21-preview.4 发行说明
 
-**状态：未发布的稳定性预览版候选。** 正式版为 [v3.0.19](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.19)；最近已发布预览为 [v3.0.21-preview.3](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.21-preview.3)。
+**状态：已发布的稳定性预览版。** 正式版为 [v3.0.19](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.19)；最近已发布预览为 [v3.0.21-preview.3](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.21-preview.3)。
 
 本版收录 `v3.0.21-preview.3` 之后合入 `main` 的 [PR #154](https://github.com/Wuwan94/wanBoxForAndroid/pull/154)、[#155](https://github.com/Wuwan94/wanBoxForAndroid/pull/155)、[#156](https://github.com/Wuwan94/wanBoxForAndroid/pull/156) 与 [#157](https://github.com/Wuwan94/wanBoxForAndroid/pull/157)，即基于 OwnBox `v26.12.1` 的上游对标移植。内核不变（`SINGBOX_VERSION=v1.15.0-alpha.16`）。
 
 ### 【签名：Release APK v1+v2+v3 三重签名】
 
-- [PR #154](https://github.com/Wuwan94/wanBoxForAndroid/pull/154)（合并提交 `73cc30a2a032bcec6f1c872e91dbae84b513ec05`）：`release` 签名配置显式启用 v1、v2、v3 三重签名，提升 Android 新系统及各品牌系统安装器兼容性；补静态断言防止回退成仅 v2 签名。Release APK 已实测 `apksigner` 校验通过（API 24–27 含 v2，API 28–32 含 v3，API 23 含 v1），证书一致。
+- [PR #154](https://github.com/Wuwan94/wanBoxForAndroid/pull/154)（合并提交 `73cc30a2a032bcec6f1c872e91dbae84b513ec05`）：`release` 签名配置显式启用 v1、v2、v3 三重签名；补静态断言防止回退成仅 v2 签名。本项目 `minSdk=31`，v2 / v3 已覆盖全部支持的系统，v1 对本项目支持的设备没有安装兼容性收益，保留它只使 APK 增大约 91 KB；是否保留 v1 由仓库维护者决定。签名块由 `tools/verify_preview_candidate.py` 对成品 APK 断言 v1/v2/v3 三块均存在且为 true、证书唯一且与发布证据一致（该断言自本次复审起加入）；此前 PR #154 的 CI 只在 `3.0.19` 命名的包上跑过 `apksigner`，未对本预览 APK 实测。
 
 ### 【策略组：切换状态串台与落地 IP 旧出口修复】
 
@@ -30,6 +30,10 @@
 ---
 
 ## 历史归档
+
+### v3.0.21-preview.3 已发布说明
+
+`3.0.21` 预览线第三版（`Preview Build` run `47070117239`，tag `7419d76c`，APK `10248` / 模块 `2049`）：收录 [PR #149](https://github.com/Wuwan94/wanBoxForAndroid/pull/149) 与 [#150](https://github.com/Wuwan94/wanBoxForAndroid/pull/150)，即 preview.2 复审的两项 P2 修复——扫码页相册选择器无法启动时单飞门闩不再永久卡住（门闩抽成 `ScanImportGate` 并补 17 条回归测试）；ZIP 导入报告里排在被跳过订阅条目之后的失败编号恢复为来源原始位置。资产与 SHA-256 见[版本对照](https://github.com/Wuwan94/wanBoxForAndroid/blob/main/docs/current-version.zh-CN.md)，逐版明细见 [CHANGELOG](https://github.com/Wuwan94/wanBoxForAndroid/blob/main/CHANGELOG.md)。
 
 ### v3.0.21-preview.2 已发布说明
 

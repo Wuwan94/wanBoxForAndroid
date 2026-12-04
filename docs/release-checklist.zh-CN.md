@@ -10,7 +10,7 @@
 - 模块拥有代理生命周期；管理器为瘦 APK，不引入多内核、不恢复 VPN、不重做 UI。
 - 不删除或改名设置键、不改默认值；TLS 默认证书验证；日志不得含备份内容、节点凭据、订阅原文。
 - 本版元数据：正式线 `3.0.19 / 2044`（APK `10220`、模块 `2044`）；当前源码预览线 `3.0.21-preview.4 / 2049`（未发布候选，派生 APK `10249`、模块 `2049`）；正式线 `SINGBOX_VERSION` 口径不变（主线内核另见上条）。
-- 正式发布时保留的预览 `v3.0.19-preview.4`（`10219 / 2043`，tag `cfb1e25c`，现行资产源提交 `303aa996`）仍在 Releases 中（正式发布不执行 `prune_prereleases.py`）；已装 preview.4 的设备可由 `10219 → 10220` 覆盖升级。
+- 预览 `v3.0.19-preview.4`（`10219 / 2043`，tag `cfb1e25c`，现行资产源提交 `303aa996`）的 Release 与 tag 已按单预览策略清理（原链接现为 404），只保留在 CHANGELOG 与版本对照的历史记录中；已装该版的设备可由 `10219 → 10220` 覆盖升级到正式版。
 
 ## 版本规则（`nb4a.properties`）
 
@@ -34,7 +34,7 @@
 | G4 | tag == `v$VERSION_NAME`；tag 不存在；dispatch 的 `approved_sha` == `github.sha` | 停止 |
 | G5 | `version_code.py --enforce`：APK `> 10065`、模块 `> 2013` | 停止 |
 | G6 | `aapt`：包名 / `versionName=3.0.19` / `versionCode=10220` / `minSdk=31` / `targetSdk=35`；`verify_apk_abi.py --thin`；`lib/` 条目为 0 | 停止 |
-| G7 | `apksigner`：v2 验签 + 证书 `80ecee…21f6`；**下载 v3.0.11 实际 APK 做跨版本包名 / 签名 / 版本码比对** | 停止 |
+| G7 | `apksigner`：v1 / v2 / v3 签名块全验（`Verified using vN scheme: true`）+ 证书 `80ecee…21f6`；**下载 v3.0.11 实际 APK 做跨版本包名 / 签名 / 版本码比对** | 停止 |
 | G8 | 正式模块 `--channel formal`；`module.prop` 为 `3.0.19` / `2044`；ZIP 完整性 | 停止 |
 | G9 | 普通模块 ZIP 与带管理器 ZIP 均通过 `python3 -m zipfile -t` | 停止 |
 | G10 | 资产白名单恰为 `{APK, 普通模块 ZIP, 带管理器 ZIP, SHA256SUMS}` | 停止 |
@@ -55,7 +55,7 @@ S4 阶段二（正式上架）：二次触发 release.yml，tag=v3.0.19、publis
    填入阶段一的 candidate_run_id 与 expected_checksums_sha256
 S5 发布后回读 Release API：prerelease=false、四件套名称/大小/SHA256 吻合、
    tag / targetCommitish / APPROVED_SHA / APK 内 version-control-info 四处同源、
-   v3.0.17、v3.0.14、v3.0.11 与 v3.0.19-preview.4 均完好保留
+   v3.0.17、v3.0.14、v3.0.11 均完好保留；v3.0.19-preview.4 已按单预览策略清理
 S6 收尾 PR：把候选/正式 run ID、实测字节与 SHA-256 回填到本清单与版本对照
 ```
 
@@ -67,7 +67,7 @@ S6 收尾 PR：把候选/正式 run ID、实测字节与 SHA-256 回填到本清
 - 升版 PR #122：`Verify Android Build` run `46141511624` 首跑同样红在 `GroupDraftAbandonPersistenceTest` / `OutboundReferenceAlarmTest` / `SubscriptionGroupOwnershipTest`（`activeRootIsTarget=false`），重跑后 debug 与 release 两轮插桩全绿；2026-11-28T12:39:48Z 以 `--merge` 合入，合并提交 `40a493b04110c3b604add0d989484c5328107d1c`（即 `APPROVED_SHA`），分支已删除。本地另跑 tools 136 项、diagnostics 15 项、rootmodule 30 项、`test_geo_assets` 4 项、`check_current_version_docs`、`version_code --enforce`（`10220 / 2044 / upgrade feasible True`）、`--check-kotlin`、`--check-app-tag`、`git diff --check`，全部通过。
 - 阶段一（候选）：`Release Build` run `46145795043`（`tag=v3.0.19`、`publish_release=false`、`approved_sha=40a493b`、ref=main）四作业全 success，`Publish Release` skipped。候选 `SHA256SUMS` 自身 SHA-256 `0d9a403d9344c7ceec18e903a1e86e78a7570e22617a81a73afa9689326fe0c0`（315 B）；APK `6384919` B、普通模块 `18333487` B、合一包 `23994309` B，APK + 模块 `24718406` B（23.57 MiB）< `27262976` B。
 - 阶段二（正式）：`Release Build` run `46147428482` 带 `candidate_run_id=46145795043` 与 `expected_checksums_sha256=0d9a403d…6fe0c0`，四作业全 success，2026-11-28T13:25:53Z 上架。
-- 发布后回读：`prerelease=false`、`draft=false`、`isLatest=true`、资产 4 个且名称/大小/digest 与候选逐项一致；tag / `targetCommitish` / APK 内 `version-control-info` / `APPROVED_SHA` 四处同为 `40a493b`；APK 内 `lib/` 条目为 0，`assets/sing-box/geosite.version.txt` 为 `20261127135030`（GeoSite 前移生效）、`geoip.version.txt` 为 `20261012`；模块 `module.prop` 为 `3.0.19` / `2044` 且含 4 个 `webroot/` 文件；`v3.0.17`、`v3.0.14`、`v3.0.11` 与 `v3.0.19-preview.4` 均保留（正式版不触发 prune）。真机矩阵仍未执行。
+- 发布后回读：`prerelease=false`、`draft=false`、`isLatest=true`、资产 4 个且名称/大小/digest 与候选逐项一致；tag / `targetCommitish` / APK 内 `version-control-info` / `APPROVED_SHA` 四处同为 `40a493b`；APK 内 `lib/` 条目为 0，`assets/sing-box/geosite.version.txt` 为 `20261127135030`（GeoSite 前移生效）、`geoip.version.txt` 为 `20261012`；模块 `module.prop` 为 `3.0.19` / `2044` 且含 4 个 `webroot/` 文件；`v3.0.17`、`v3.0.14`、`v3.0.11` 均保留，`v3.0.19-preview.4` 已按单预览策略清理（正式版不触发 prune）。真机矩阵仍未执行。
 
 ## 历史：v3.0.17 正式版发布证据
 

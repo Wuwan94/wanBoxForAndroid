@@ -43,7 +43,11 @@ class CandidateAssetsTest(unittest.TestCase):
             f"versionName='{self.current['version_name']}' platformBuildVersionCode='35'\n"
         )
         self.signature = (
-            "Verifies\nNumber of signers: 1\nSigner #1 certificate SHA-256 digest: "
+            "Verifies\n"
+            "Verified using v1 scheme (JAR signing): true\n"
+            "Verified using v2 scheme (APK Signature Scheme v2): true\n"
+            "Verified using v3 scheme (APK Signature Scheme v3): true\n"
+            "Number of signers: 1\nSigner #1 certificate SHA-256 digest: "
             + self.evidence_data["certificate_sha256"] + "\n"
         )
         sdk_patch = patch.object(candidate.subprocess, "run", side_effect=self.sdk_result)
@@ -101,11 +105,42 @@ class CandidateAssetsTest(unittest.TestCase):
 
     def test_modern_v2_signer_output_format_is_accepted(self):
         self.signature = (
-            "Verifies\nNumber of signers: 1\nV2 Signer: certificate SHA-256 digest: "
+            "Verifies\n"
+            "Verified using v1 scheme (JAR signing): true\n"
+            "Verified using v2 scheme (APK Signature Scheme v2): true\n"
+            "Verified using v3 scheme (APK Signature Scheme v3): true\n"
+            "Number of signers: 1\nV2 Signer: certificate SHA-256 digest: "
             + self.evidence_data["certificate_sha256"] + "\n"
         )
         report = self.validate()
         self.assertEqual(self.evidence_data["certificate_sha256"], report["apk"]["certificate_sha256"])
+
+    def test_all_three_signature_schemes_are_reported(self):
+        report = self.validate()
+        self.assertEqual(
+            {"v1": "true", "v2": "true", "v3": "true"},
+            report["apk"]["signature_schemes"],
+        )
+
+    def test_missing_signature_scheme_is_rejected(self):
+        for scheme in ("v1", "v2", "v3"):
+            with self.subTest(scheme=scheme):
+                self.signature = "\n".join(
+                    line for line in self.signature.splitlines()
+                    if not line.startswith(f"Verified using {scheme} scheme")
+                ) + "\n"
+                with self.assertRaisesRegex(ValueError, "v1/v2/v3 signature schemes"):
+                    self.validate()
+
+    def test_unverified_signature_scheme_is_rejected(self):
+        original = self.signature
+        self.signature = original.replace(
+            "Verified using v2 scheme (APK Signature Scheme v2): true",
+            "Verified using v2 scheme (APK Signature Scheme v2): false",
+        )
+        with self.assertRaisesRegex(ValueError, "not verified: v2"):
+            self.validate()
+        self.signature = original
 
     def test_old_apk_code_or_name_is_rejected(self):
         original = self.badging
