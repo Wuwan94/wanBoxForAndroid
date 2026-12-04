@@ -37,14 +37,18 @@ object RootModuleClient {
     private suspend fun prepareOutboundWarningLocked(
         startIfStopped: Boolean,
         snapshot: io.nekohasekai.sagernet.route.RootRouteBuildSnapshot,
+        targetProfileId: Long? = null,
     ): OutboundReferenceWarning? {
         val issues = snapshot.issues()
         if (issues.isEmpty()) {
             pendingOutboundWarning.set(null)
             return null
         }
-        return pendingOutboundWarning.get()?.takeIf { it.issues == issues && it.startIfStopped == startIfStopped }
-            ?: OutboundReferenceWarning(java.util.UUID.randomUUID().toString(), startIfStopped, issues)
+        // 复用未确认的警告时必须连目标一起相同：目标变了就是一次新的决策，
+        // 不能让「为旧目标弹出的确认」被拿去重建新目标。
+        return pendingOutboundWarning.get()
+            ?.takeIf { it.issues == issues && it.startIfStopped == startIfStopped && it.targetProfileId == targetProfileId }
+            ?: OutboundReferenceWarning(java.util.UUID.randomUUID().toString(), startIfStopped, issues, targetProfileId)
                 .also { pendingOutboundWarning.set(it) }
     }
 
@@ -68,7 +72,12 @@ object RootModuleClient {
         RootModuleDataUpdate.applyInstallerSelection()
         changes.withLock {
             // Revalidate restored/current rules under the same lock as config application.
-            startOrReloadLocked(startIfStopped, confirmedWarning = confirmedWarning)
+            // C1：按警告里记下的目标重建，而不是回落到 DataStore.selectedProxy（旧节点）。
+            startOrReloadLocked(
+                startIfStopped,
+                confirmedWarning = confirmedWarning,
+                targetProfileId = confirmedWarning.targetProfileId ?: DataStore.selectedProxy,
+            )
         }
     }
 
@@ -480,7 +489,12 @@ object RootModuleClient {
             throw IOException("module_timeout", error)
         }
     }
-    fun safeError(error: Exception): String = error.message?.takeIf { it.matches(Regex("[a-z_]{1,80}")) } ?: "module_operation_failed"
+    // C3：稳定错误码允许带「:<数字>」后缀（如 node_switch_not_confirmed:2002），
+    // 剥离后缀再校验，否则整串会被降级成通用失败文案、丢掉专属提示。
+    // 仍然只放行 [a-z_] 与数字，不回显任何用户数据。
+    fun safeError(error: Exception): String =
+        error.message?.substringBefore(':')?.takeIf { it.matches(Regex("[a-z_]{1,80}")) }
+            ?: "module_operation_failed"
 
     // B5：结果返回型命令（diagnostics export / node urltest / node speedtest）
     // 的 stdout 是结果 JSON 或 {"error":"<stable_token>"}；非 JSON 一律按协议错误处理。
@@ -591,7 +605,14 @@ object RootModuleClient {
         tryWithChangesLock {
             val status = callFreshStatus()
             when (val action = serviceToggleAction(status.state, profileId, status.profileId)) {
-                ServiceToggleAction.IGNORE -> action
+                // C3：过渡态（模块启动中 / 停止中）点选节点此前静默返回 IGNORE，
+                // 用户点了没反应也不知道原因。带明确目标时抛出原因，由 UI 提示。
+                ServiceToggleAction.IGNORE -> {
+                    if (profileId >= 0L && profileId != status.profileId) {
+                        throw IOException("module_busy")
+                    }
+                    action
+                }
                 ServiceToggleAction.STOP -> {
                     call("stop")
                     action
@@ -632,9 +653,11 @@ object RootModuleClient {
 
     private suspend fun startOrReloadLocked(startIfStopped: Boolean, beforeStatus: Status? = null, confirmedWarning: OutboundReferenceWarning? = null, restoringGroupDraft: Boolean = false, routeSnapshot: io.nekohasekai.sagernet.route.RootRouteBuildSnapshot? = null, targetProfileId: Long = DataStore.selectedProxy): Status {
         val routes = routeSnapshot ?: io.nekohasekai.sagernet.route.RootRouteBuildSnapshot.capture()
-        val warning = prepareOutboundWarningLocked(startIfStopped, routes)
+        // C1：警告必须记住这次重建的目标，确认路径据此重建而非回落到旧节点。
+        val warning = prepareOutboundWarningLocked(startIfStopped, routes, targetProfileId.takeIf { it != DataStore.selectedProxy })
         if (warning != null && (warning.issues != confirmedWarning?.issues ||
-                warning.startIfStopped != confirmedWarning?.startIfStopped)) throw OutboundReferenceWarningRequired(warning)
+                warning.startIfStopped != confirmedWarning?.startIfStopped ||
+                warning.targetProfileId != confirmedWarning?.targetProfileId)) throw OutboundReferenceWarningRequired(warning)
         if (warning != null && !pendingOutboundWarning.compareAndSet(warning, null))
             throw IOException("outbound_confirmation_expired")
         if (!restoringGroupDraft && io.nekohasekai.sagernet.group.editor.GroupLocalPreparation.pending()) throw IOException("group_editor_recovery_required")
@@ -873,6 +896,32 @@ object RootModuleClient {
 
     suspend fun stop() = changes.withLock { call("stop") }
     suspend fun resume() = changes.withLock { call("resume") }
+
+    /**
+     * C3：进程在切换中途被杀后的启动对账。
+     *
+     * 切换成功才写 DataStore.selectedProxy（见 toggleService 的 START 分支），
+     * 所以「模块已切到新节点、但管理器还没来得及落库就被杀」时，selectedProxy 仍停在
+     * 旧节点。下次任何重建（startOrReloadLocked 默认取 selectedProxy）都会悄悄回退到
+     * 旧节点，用户以为在新节点上。
+     *
+     * 这里以模块确认值为准把 selectedProxy 对齐过去。只在模块确实 connected、
+     * 且报出的 profileId 是库里存在的节点时才改写，避免把模块的临时态或
+     * 已删除节点的残留 id 写进偏好。
+     *
+     * @return 实际对齐到的 profileId；无需或无法对齐时返回 null。
+     */
+    internal suspend fun reconcileSelectionWithModule(): Long? = withContext(Dispatchers.IO) {
+        val status = runCatching { callFreshStatus() }.getOrNull() ?: return@withContext null
+        if (!status.connected) return@withContext null
+        val actual = status.profileId
+        if (actual <= 0L || actual == DataStore.selectedProxy) return@withContext null
+        if (io.nekohasekai.sagernet.database.ProfileManager.getProfile(actual) == null) return@withContext null
+        val previous = DataStore.selectedProxy
+        DataStore.selectedProxy = actual
+        io.nekohasekai.sagernet.database.ProfileManager.postUpdate(previous, noTraffic = true)
+        actual
+    }
     /**
      * Hot-switch the running core to another node without restart.
      * Serialized with config applies; any failure must make the caller fall back

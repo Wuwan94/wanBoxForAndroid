@@ -107,7 +107,9 @@ class NodeHotSwitchPolicyTest {
 
     @Test fun hotSwitchErrorsMapToDedicatedMessage() {
         val source = File("src/main/java/io/nekohasekai/sagernet/bg/RootModuleErrors.kt").readText()
-        assertTrue(source.contains("\"node_tag_not_found\", \"node_select_failed\", \"node_select_not_confirmed\","))
+        // C3：node_select_not_confirmed 从通用「热切换失败」拆出，走专属文案——
+        // 它表示模块未确认、节点根本没切，而非已回退到完整应用。
+        assertTrue(source.contains("\"node_tag_not_found\", \"node_select_failed\","))
         assertTrue(source.contains("R.string.root_module_node_switch_failed"))
         val en = File("src/main/res/values/root_module.xml").readText()
         val zh = File("src/main/res/values-zh-rCN/root_module.xml").readText()

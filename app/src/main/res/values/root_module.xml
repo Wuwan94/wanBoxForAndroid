@@ -3,6 +3,8 @@
 <resources>
     <string name="root_module_action_failed">Module operation failed. Grant Root permission, install and enable the matching wanBox module, then retry. Invalid configurations keep the last working snapshot.</string>
     <string name="root_module_node_switch_failed">Node hot-switch failed; the saved selection is kept and a full apply was used instead. If this repeats, export the application log.</string>
+    <string name="root_module_busy">Another module operation is still running. Wait for it to finish, then retry.</string>
+    <string name="root_module_node_switch_not_confirmed">The module did not confirm the node switch, so it was not applied and you stay on the current node. Retry once the module finishes starting.</string>
     <string name="root_module_revision_conflict">The configuration was changed elsewhere and this apply was rejected to avoid overwriting it. The list has been refreshed; please retry your change.</string>
     <string name="root_module_managed_network">Module networking is managed independently. This Android Service option does not apply; its saved value is retained.</string>
     <string name="root_tun_settings">Root TUN settings</string>

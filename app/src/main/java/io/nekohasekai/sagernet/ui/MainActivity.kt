@@ -133,6 +133,11 @@ class MainActivity : ThemedActivity(),
             return
         }
         MessageStore.setCurrentActivity(this)
+        // C3：进程若在切换中途被杀，模块已切到新节点但 selectedProxy 还停在旧节点，
+        // 下次重建会悄悄回退。启动时以模块确认值为准对齐一次。
+        lifecycleScope.launch {
+            runCatching { io.nekohasekai.sagernet.bg.RootModuleClient.reconcileSelectionWithModule() }
+        }
         lifecycleScope.launch {
             repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
                 SagerNet.commandController.state.collect {

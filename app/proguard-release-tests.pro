@@ -93,10 +93,12 @@
 }
 -keep class io.nekohasekai.sagernet.bg.OutboundReferenceWarning {
     public static final io.nekohasekai.sagernet.bg.OutboundReferenceWarning$Companion Companion;
-    public <init>(java.lang.String, boolean, java.util.List);
+    public <init>(java.lang.String, boolean, java.util.List, java.lang.Long);
+    public <init>(java.lang.String, boolean, java.util.List, java.lang.Long, int, kotlin.jvm.internal.DefaultConstructorMarker);
     public java.lang.String getRequestToken();
     public boolean getStartIfStopped();
     public java.util.List getIssues();
+    public java.lang.Long getTargetProfileId();
 }
 -keep class io.nekohasekai.sagernet.bg.OutboundReferenceWarning$Companion {
     public io.nekohasekai.sagernet.bg.OutboundReferenceWarning$PendingReview queuePendingReview(android.content.Context, boolean);
