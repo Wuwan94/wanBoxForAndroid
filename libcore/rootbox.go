@@ -22,6 +22,11 @@ import (
 )
 
 // rootSingleCarrier unwraps only singleton selectors; non-singleton policy groups keep their own health watchdogs.
+//
+// Deprecated（B2）：生产已改用 urltest.ChainTracker 按 metadata.OutboundChain
+// 的实际叶子归属，本函数不再被 RunRootBox 调用。保留仅为兼容既有测试与
+// 排查对照；它无法覆盖「手选多成员 selector」与「单成员组路由目标是 proxy」
+// 两种真实模块配置形态，这正是 B2 的根因。
 func rootSingleCarrier(outbound adapter.Outbound, lookup func(string) (adapter.Outbound, bool)) adapter.Outbound {
 	if group, ok := outbound.(adapter.OutboundGroup); ok {
 		members := group.All()
@@ -154,19 +159,23 @@ func RunRootBox(configPath, assetsPath, pidPath, readyPath, stopPath string, sup
 	stats := &BoxInstance{Box: instance}
 	proxyTags, directTags := rootTrafficTags(options.Outbounds, options.Endpoints)
 	stats.SetV2rayStats(strings.Join(append(append([]string{}, proxyTags...), directTags...), "\n"))
-	if carrier := rootSingleCarrier(instance.Outbound().Default(), instance.Outbound().Outbound); carrier != nil {
-		var probe struct {
-			URL string `json:"url"`
-		}
-		if data, err := os.ReadFile(filepath.Join(filepath.Dir(configPath), "files", "health_check.json")); err == nil {
-			_ = json.Unmarshal(data, &probe)
-		}
-		instance.Router().AppendTracker(urltest.NewSingleCarrierTracker(ctx, carrier, probe.URL, func() {
+	// B1/B2：按 metadata.OutboundChain 归属挂首包看门狗。alpha.16 的 Router
+	// 把组解析到叶子成员后直接拨号，不经过组的 DialContext，因此必须在这里
+	// 接管真实路由流量；单节点场景也按链上的实际叶子判定，不再依赖
+	// 「selector 单成员解包 + tag 相等」。
+	var probe struct {
+		URL string `json:"url"`
+	}
+	if data, err := os.ReadFile(filepath.Join(filepath.Dir(configPath), "files", "health_check.json")); err == nil {
+		_ = json.Unmarshal(data, &probe)
+	}
+	instance.Router().AppendTracker(urltest.NewChainTracker(ctx,
+		urltest.NewSingleCarrierTracker(ctx, nil, probe.URL, func() {
 			if dns := service.FromContext[adapter.DNSRouter](ctx); dns != nil {
 				dns.ResetNetwork()
 			}
-		}))
-	}
+		}),
+	))
 
 	if err = instance.Start(); err != nil {
 		return err

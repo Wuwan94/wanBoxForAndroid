@@ -286,6 +286,29 @@ index 0000000..cff459e
 +type ConfigChecker interface {
 +	CheckConfig() error
 +}
+diff --git a/adapter/connections.go b/adapter/connections.go
+index a0b9c0e..3360910 100644
+--- a/adapter/connections.go
++++ b/adapter/connections.go
+@@ -3,6 +3,7 @@ package adapter
+ import (
+ 	"context"
+ 	"net"
++	"net/netip"
+ 
+ 	N "github.com/sagernet/sing/common/network"
+ )
+@@ -11,6 +12,10 @@ type ConnectionManager interface {
+ 	Lifecycle
+ 	Count() int
+ 	CloseAll()
++	// CloseAllExceptLocalAddrs 只关闭本地地址不在 keep 集合内的连接。
++	// keep 为空时等价于 CloseAll。用于换 IP 时只清理绑定到已失效地址的
++	// 连接，不连带清掉其他网卡上的活动连接。
++	CloseAllExceptLocalAddrs(keep map[netip.Addr]bool)
+ 	TrackConn(conn net.Conn) net.Conn
+ 	TrackPacketConn(conn net.PacketConn) net.PacketConn
+ 	NewConnection(ctx context.Context, this N.Dialer, conn net.Conn, metadata InboundContext, onClose N.CloseHandlerFunc)
 diff --git a/adapter/ebpf.go b/adapter/ebpf.go
 new file mode 100644
 index 0000000..7ec6120
@@ -12449,8 +12472,66 @@ index 0000000..447582f
 +		})
 +	}
 +}
+diff --git a/dns/reset_scope_test.go b/dns/reset_scope_test.go
+new file mode 100644
+index 0000000..0f5e7f9
+--- /dev/null
++++ b/dns/reset_scope_test.go
+@@ -0,0 +1,52 @@
++// SPDX-License-Identifier: GPL-3.0-or-later
++package dns
++
++import (
++	"context"
++	"testing"
++
++	mdns "github.com/miekg/dns"
++	"github.com/sagernet/sing-box/adapter"
++	"github.com/sagernet/sing/common/metadata"
++)
++
++// resetScopeTransport 只实现判定所需的 Type()，避免与 router_race_test.go
++// 里功能完整的 fakeDNSTransport 重名。
++type resetScopeTransport struct {
++	typ string
++}
++
++func (f *resetScopeTransport) Type() string { return f.typ }
++func (f *resetScopeTransport) Tag() string  { return f.typ }
++func (f *resetScopeTransport) Reset()       {}
++
++func (f *resetScopeTransport) Start(adapter.StartStage, *adapter.Scope) error { return nil }
++func (f *resetScopeTransport) Close() error                                   { return nil }
++func (f *resetScopeTransport) Dependencies() []string                         { return nil }
++func (f *resetScopeTransport) Exchange(context.Context, *mdns.Msg) (*mdns.Msg, error) {
++	return nil, nil
++}
++
++func (f *resetScopeTransport) ExchangeAsync(context.Context, *mdns.Msg, func(*mdns.Msg, error)) {
++}
++
++var _ adapter.DNSTransport = (*resetScopeTransport)(nil)
++var _ = metadata.Socksaddr{}
++
++// TestIsRemoteDNSTransport 断言 DNS 重置范围只覆盖远程 DNS（B4）：
++// local/hosts/fakeip/group 不持有需要随地址变更失效的连接，重置它们只是抖动。
++func TestIsRemoteDNSTransport(t *testing.T) {
++	for _, name := range []string{"udp", "tcp", "tls", "https", "quic", "h3"} {
++		if !isRemoteDNSTransport(&resetScopeTransport{typ: name}) {
++			t.Fatalf("B4: %s must be treated as remote DNS", name)
++		}
++	}
++	for _, name := range []string{"local", "hosts", "fakeip", "group"} {
++		if isRemoteDNSTransport(&resetScopeTransport{typ: name}) {
++			t.Fatalf("B4: %s must not be reset as remote DNS", name)
++		}
++	}
++	if isRemoteDNSTransport(nil) {
++		t.Fatal("B4: nil transport must not be treated as remote DNS")
++	}
++}
 diff --git a/dns/router.go b/dns/router.go
-index 9834ad6..0391233 100644
+index 9834ad6..ca4f811 100644
 --- a/dns/router.go
 +++ b/dns/router.go
 @@ -1104,6 +1104,8 @@ func (r *Router) prepareExchange(ctx context.Context, message *mDNS.Msg) (*dnsEx
@@ -12471,6 +12552,42 @@ index 9834ad6..0391233 100644
  	metadata.Domain = FqdnToDomain(domain)
  	metadata.DNSResponse = nil
  	metadata.NamedDNSResponses = nil
+@@ -1490,9 +1494,34 @@ func (r *Router) LookupECHPublicName(domain string) string {
+ 	return publicName
+ }
+ 
++// ResetNetwork 只重置「远程 DNS」传输层。
++//
++// B4：原先对所有 transport 一律 Reset()，换 IP 时会把 local/hosts/fakeip 等
++// 本地传输一并清掉。规格要求 Go 侧 DNS 重置范围收窄到「远程 DNS」：
++// 本地传输不持有需要随地址变更失效的连接，重置它们只是无谓的抖动。
++//
++// TransportManager.Transports() 返回所有已注册的 transport，group 的成员
++// 也在其中（GroupTransport 自身不持有连接，其 Reset() 本就是空实现），因此
++// 直接按类型筛选即可，无需递归。
+ func (r *Router) ResetNetwork() {
+ 	for _, transport := range r.transport.Transports() {
+-		transport.Reset()
++		if isRemoteDNSTransport(transport) {
++			transport.Reset()
++		}
++	}
++}
++
++// isRemoteDNSTransport 判定一个 DNS transport 是否属于「远程 DNS」。
++func isRemoteDNSTransport(transport adapter.DNSTransport) bool {
++	if transport == nil {
++		return false
++	}
++	switch transport.Type() {
++	case C.DNSTypeUDP, C.DNSTypeTCP, C.DNSTypeTLS, C.DNSTypeHTTPS,
++		C.DNSTypeQUIC, C.DNSTypeHTTP3:
++		return true
++	default:
++		return false
+ 	}
+ }
+ 
 diff --git a/dns/router_sniff_test.go b/dns/router_sniff_test.go
 new file mode 100644
 index 0000000..9c2f914
@@ -62075,8 +62192,62 @@ index 0000000..4d9c4b7
 +	require.ErrorIs(t, p.(*ProviderRemote).fetch(ctx, true), context.Canceled)
 +	require.True(t, called)
 +}
+diff --git a/route/conn.go b/route/conn.go
+index e62b5c8..96e6eb6 100644
+--- a/route/conn.go
++++ b/route/conn.go
+@@ -82,6 +82,49 @@ func (m *ConnectionManager) CloseAll() {
+ 	}
+ }
+ 
++// CloseAllExceptLocalAddrs 只关闭本地地址不在 keep 集合内的连接。
++//
++// B4：换 IP 时原先调用 CloseAll() 清掉全部连接，热点打开或蜂窝辅网卡换地址
++// 会连带清掉主网卡上的活动连接。这里按连接的本地地址筛选：仍绑定在存活
++// 本地地址上的连接保持不动，只有绑定到已失效地址的连接被关闭。
++//
++// keep 为空时等价于 CloseAll（没有任何本地地址存活）。
++func (m *ConnectionManager) CloseAllExceptLocalAddrs(keep map[netip.Addr]bool) {
++	if len(keep) == 0 {
++		m.CloseAll()
++		return
++	}
++	m.access.Lock()
++	var closers []io.Closer
++	for element := m.connections.Front(); element != nil; {
++		nextElement := element.Next()
++		closer := element.Value
++		if !connBoundToAny(closer, keep) {
++			closers = append(closers, closer)
++			m.connections.Remove(element)
++		}
++		element = nextElement
++	}
++	m.access.Unlock()
++	for _, closer := range closers {
++		common.Close(closer)
++	}
++}
++
++// connBoundToAny 判定一条被跟踪连接的本地地址是否仍在 keep 集合内。
++// 取不到本地地址（已被包装层剥离）时按「不保留」处理，避免留下已失效连接。
++func connBoundToAny(closer io.Closer, keep map[netip.Addr]bool) bool {
++	conn, ok := closer.(net.Conn)
++	if !ok {
++		return false
++	}
++	local := M.SocksaddrFromNet(conn.LocalAddr())
++	if !local.IsValid() || !local.Addr.IsValid() {
++		return false
++	}
++	return keep[local.Addr]
++}
++
+ func (m *ConnectionManager) TrackConn(conn net.Conn) net.Conn {
+ 	tracked := &trackedConn{
+ 		Conn:        conn,
 diff --git a/route/network.go b/route/network.go
-index 99b8f1d..9623e28 100644
+index 99b8f1d..96e730c 100644
 --- a/route/network.go
 +++ b/route/network.go
 @@ -45,6 +45,7 @@ type NetworkManager struct {
@@ -62096,6 +62267,66 @@ index 99b8f1d..9623e28 100644
  			if err != nil {
  				if err != os.ErrInvalid {
  					r.logger.Warn(E.Cause(err, "create WIFI monitor"))
+@@ -498,9 +499,48 @@ func (r *NetworkManager) UpdateWIFIState(ctx context.Context) {
+ 	r.onWIFIStateChanged(state)
+ }
+ 
++// liveLocalAddrs 返回当前所有网卡上仍存活的本地地址。
++//
++// B4：换 IP 时只关闭绑定到已失效地址的连接，仍绑定在存活地址上的活动连接
++// 保持不动。取不到接口列表时返回空集合，调用方退化为 CloseAll（宁可多关，
++// 也不留下已失效的连接）。
++func liveLocalAddrs() map[netip.Addr]bool {
++	interfaces, err := net.Interfaces()
++	if err != nil {
++		return nil
++	}
++	live := make(map[netip.Addr]bool)
++	for _, iface := range interfaces {
++		if iface.Flags&net.FlagUp == 0 {
++			continue
++		}
++		addrs, err := iface.Addrs()
++		if err != nil {
++			continue
++		}
++		for _, addr := range addrs {
++			var ip netip.Addr
++			switch value := addr.(type) {
++			case *net.IPNet:
++				ip, _ = netip.AddrFromSlice(value.IP)
++			case *net.IPAddr:
++				ip, _ = netip.AddrFromSlice(value.IP)
++			default:
++				continue
++			}
++			if ip.IsValid() {
++				live[ip.Unmap()] = true
++			}
++		}
++	}
++	return live
++}
++
+ func (r *NetworkManager) ResetNetwork(ctx context.Context) {
+ 	if r.connectionManager != nil {
+-		r.connectionManager.CloseAll()
++		// B4：只关闭绑定到已失效本地地址的连接。热点打开或蜂窝辅网卡换地址
++		// 时，主网卡上仍存活的活动连接不得被连带清掉。
++		r.connectionManager.CloseAllExceptLocalAddrs(liveLocalAddrs())
+ 	}
+ 
+ 	for _, endpoint := range r.endpoint.Endpoints() {
+@@ -527,8 +567,7 @@ func (r *NetworkManager) ResetNetwork(ctx context.Context) {
+ 	r.router.ResetNetwork()
+ }
+ 
+-func (r *NetworkManager) FlushSystemDNSCache() {
+-	r.interfaceUpdateAccess.Lock()
++func (r *NetworkManager) FlushSystemDNSCache() {	r.interfaceUpdateAccess.Lock()
+ 	started := r.startedCtx != nil
+ 	r.interfaceUpdateAccess.Unlock()
+ 	if !started {
 diff --git a/route/network_ebpf.go b/route/network_ebpf.go
 new file mode 100644
 index 0000000..bc6d3c8
@@ -62146,6 +62377,114 @@ index 0000000..829029c
 +package route
 +
 +type ebpfSelfBypassState struct{}
+diff --git a/route/reset_scope_test.go b/route/reset_scope_test.go
+new file mode 100644
+index 0000000..c49c1dc
+--- /dev/null
++++ b/route/reset_scope_test.go
+@@ -0,0 +1,102 @@
++// SPDX-License-Identifier: GPL-3.0-or-later
++package route
++
++import (
++	"context"
++	"net"
++	"net/netip"
++	"testing"
++
++	"github.com/sagernet/sing-box/common/urltest"
++	M "github.com/sagernet/sing/common/metadata"
++	"github.com/sagernet/sing/service"
++)
++
++// newTestConnectionManager 用带 history storage 的 context 构造管理器。
++func newTestConnectionManager() *ConnectionManager {
++	ctx := service.ContextWithPtr(context.Background(), urltest.NewHistoryStorage())
++	return NewConnectionManager(ctx, nil)
++}
++
++// boundFixture 是一条只用于测试的「已绑定到某本地地址」的连接。
++type boundFixture struct {
++	net.Conn
++	local  net.Addr
++	closed bool
++}
++
++func (f *boundFixture) LocalAddr() net.Addr { return f.local }
++
++func (f *boundFixture) Close() error {
++	f.closed = true
++	return nil
++}
++
++func newBoundFixture(addr string) *boundFixture {
++	return &boundFixture{local: M.ParseSocksaddr(addr)}
++}
++
++// TestCloseAllExceptLocalAddrsKeepsLiveConnections 是 B4 的行为测试：
++// 换 IP 时只关闭绑定到已失效本地地址的连接，主网卡上仍存活的活动连接
++// 不得被连带清掉。旧实现无条件 CloseAll()，会把全部连接一起关掉。
++func TestCloseAllExceptLocalAddrsKeepsLiveConnections(t *testing.T) {
++	manager := newTestConnectionManager()
++
++	live := newBoundFixture("192.168.1.10:443")
++	stale := newBoundFixture("10.0.0.5:443")
++	liveTracked := manager.TrackConn(live)
++	staleTracked := manager.TrackConn(stale)
++	defer liveTracked.Close()
++	defer staleTracked.Close()
++
++	keep := map[netip.Addr]bool{netip.MustParseAddr("192.168.1.10"): true}
++	manager.CloseAllExceptLocalAddrs(keep)
++
++	if liveTracked.(*trackedConn).Conn == nil {
++		t.Fatal("B4: connection bound to a live local address was closed")
++	}
++	if manager.Count() != 1 {
++		t.Fatalf("B4: expected only the live connection to remain tracked, got %d", manager.Count())
++	}
++}
++
++// TestCloseAllExceptLocalAddrsWithEmptyKeepClosesAll 断言 keep 为空时
++// 退化为 CloseAll：没有任何本地地址存活时，宁可多关也不留失效连接。
++func TestCloseAllExceptLocalAddrsWithEmptyKeepClosesAll(t *testing.T) {
++	manager := newTestConnectionManager()
++	manager.TrackConn(newBoundFixture("192.168.1.10:443"))
++	manager.TrackConn(newBoundFixture("10.0.0.5:443"))
++
++	manager.CloseAllExceptLocalAddrs(nil)
++
++	if manager.Count() != 0 {
++		t.Fatalf("B4: empty keep set must close everything, %d connections remain", manager.Count())
++	}
++}
++
++// TestCloseAllExceptLocalAddrsClosesUnresolvableLocalAddr 断言取不到本地地址
++// 的连接按「不保留」处理，避免留下已失效连接。
++func TestCloseAllExceptLocalAddrsClosesUnresolvableLocalAddr(t *testing.T) {
++	manager := newTestConnectionManager()
++	manager.TrackConn(&boundFixture{local: nil})
++
++	keep := map[netip.Addr]bool{netip.MustParseAddr("192.168.1.10"): true}
++	manager.CloseAllExceptLocalAddrs(keep)
++
++	if manager.Count() != 0 {
++		t.Fatalf("B4: connection without a resolvable local address must be closed, %d remain", manager.Count())
++	}
++}
++
++// TestLiveLocalAddrsIncludesUpInterfaces 断言只统计处于 Up 状态的网卡地址。
++func TestLiveLocalAddrsIncludesUpInterfaces(t *testing.T) {
++	addrs := liveLocalAddrs()
++	if len(addrs) == 0 {
++		t.Skip("no up interface with addresses in this environment")
++	}
++	for addr := range addrs {
++		if !addr.IsValid() {
++			t.Fatalf("B4: invalid address %v in live set", addr)
++		}
++	}
++}
 diff --git a/route/router.go b/route/router.go
 index e183d5a..e91cc50 100644
 --- a/route/router.go
