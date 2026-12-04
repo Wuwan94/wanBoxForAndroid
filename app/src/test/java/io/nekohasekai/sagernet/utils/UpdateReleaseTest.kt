@@ -105,11 +105,11 @@ class UpdateReleaseTest {
             UpdateRelease.Version(3L, 0L, 11L, null),
             UpdateRelease.parseVersion("3.0.11"),
         )
-        for (n in 1..4) {
+        for (n in 1..9) {
             assertEquals(n, UpdateRelease.parseVersion("v3.0.13-preview.$n")!!.preview)
         }
         for (bad in listOf(
-            "v3.0.13-preview.5", "v3.0.13-preview.0", "v3.0.13-preview",
+            "v3.0.13-preview.10", "v3.0.13-preview.0", "v3.0.13-preview",
             "v3.0.13-preview.1-rc", "v3.0.13-preview.1 — 稳定性预览",
             "wanBox v3.0.13-preview.1（新增 12 项修复）", "v3.0.13+build.7",
             "v999999999999.0.1-preview.1", "v-3.0.13-preview.1", "v3.0.13-preview.01",
@@ -171,7 +171,7 @@ class UpdateReleaseTest {
         val invalid = listOf(
             record("v3.0.13-preview.2", draft = true),
             record("wanBox v3.0.13-preview.2 — 预览"),
-            record("v3.0.13-preview.9"),
+            record("v3.0.13-preview.10"),
         )
         assertEquals(
             UpdateRelease.Reason.NO_RELEASE,
@@ -350,14 +350,14 @@ class UpdateReleaseTest {
     }
 
     @Test
-    fun preview1Through4AreCompatibleWithVersionCodeRule() {
+    fun preview1Through9AreCompatibleWithVersionCodeRule() {
         var previous = UpdateRelease.parseVersion("v3.0.13-preview.1")!!
-        for (n in 2..4) {
+        for (n in 2..9) {
             val current = UpdateRelease.parseVersion("v3.0.13-preview.$n")!!
             assertTrue(current > previous)
             previous = current
         }
-        assertNull(UpdateRelease.parseVersion("v3.0.13-preview.5"))
+        assertNull(UpdateRelease.parseVersion("v3.0.13-preview.10"))
         assertNull(UpdateRelease.parseVersion("v3.0.13-preview.0"))
     }
 

@@ -33,7 +33,7 @@ object UpdateRelease {
     const val MAX_PAGES = 5
 
     /**
-     * 严格语义版本。预览序号 1..4 与 `tools/version_code.py` 的版本码规则一致；
+     * 严格语义版本。预览序号 1..9 与 `tools/version_code.py` 的版本码规则一致；
      * 数字用 Long 保存，避免宽松比较把超大数字截断或吞掉。
      */
     data class Version(
