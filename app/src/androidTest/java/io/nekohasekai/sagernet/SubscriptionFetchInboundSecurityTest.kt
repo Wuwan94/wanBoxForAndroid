@@ -93,7 +93,7 @@ class SubscriptionFetchInboundSecurityTest {
 
     @Test fun runtimeInboundIsAuthenticatedRandomPerGenerationAndUidGated() {
         val proxy = proxyEntity(99101)
-        val previousMixedDisabled = DataStore.mixedInboundDisabled
+        val previousMixedDisabled = DataStore.disableMixedInbound
         try {
             DataStore.globalCustomConfig = ""
             DataStore.globalMode = false
@@ -140,13 +140,13 @@ class SubscriptionFetchInboundSecurityTest {
             assertNotEquals(password, secondInbound.getJSONArray("users").getJSONObject(0).optString("password"))
 
             // Disabling the shared mixed inbound must not disable the dedicated one.
-            DataStore.mixedInboundDisabled = true
+            DataStore.disableMixedInbound = true
             val withoutMixed = JSONObject(buildConfig(proxy, forTest = false, forExport = false).config)
             assertNotNull(inbound(withoutMixed, TAG_SUB_FETCH))
             assertEquals(null, inbound(withoutMixed, "mixed-in"))
             assertEquals(3, subFetchRules(withoutMixed).size)
         } finally {
-            DataStore.mixedInboundDisabled = previousMixedDisabled
+            DataStore.disableMixedInbound = previousMixedDisabled
         }
     }
 
