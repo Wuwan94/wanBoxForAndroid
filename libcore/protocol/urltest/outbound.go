@@ -35,6 +35,10 @@ import (
 // @author 雾晚: 每轮测速的总预算硬上限；启动、手动与定时轮次共用，成员多或全部超时也不让一轮探测无限拖长。
 const probeBudget = 5 * time.Second
 
+// probeMemberTimeout 是单次成员探测的超时。所有探测调用点（看门狗复查、
+// 故障转移候选、单节点确认）共用同一取值，不再各处写死 2 秒。
+const probeMemberTimeout = 2 * time.Second
+
 // B1/O3: 单步建连超时取 3 秒——用户已拍板（与 wanBox 现有探针超时对齐，
 // 不用上游 8.13 的动态 2–4.5 秒）。仅用于“还有后备候选可试”的尝试；
 // 最后一个候选不限时，避免单节点组里一次慢握手被直接掐断。
@@ -753,8 +757,14 @@ type URLTestGroup struct {
 	failAccess         sync.Mutex
 	failCount          map[string]int
 	passiveProbeActive atomic.Bool
-	bulkMu             sync.Mutex
-	bulk               map[string]*[2]bulkWindow
+	// B10：热路径（每次读写）只做原子累加，不再拿组级锁；
+	// 只有首次见到某个成员 tag 时才持锁创建条目。
+	bulk bulkStore
+	// B6：看门狗判定假死的成员进入冷静期，须连续 2 轮稳定探测 +
+	// 无失败窗口后才允许被选回，与跨层回切门槛一致。
+	demotion memberDemotion
+	// B8：两次被动探活之间的最小间隔，避免探测风暴。
+	passiveProbeGate probeIntervalGate
 	// B7c/O7：与 outbounds 等长的层级序号（由成员 tag 后缀解析；未分层组全为 0）。
 	tiers []int
 	// B7c/O7：层级状态按网络各存一份（TCP 与 UDP 分开）：各自的当前所在
@@ -892,6 +902,7 @@ func NewURLTestGroup(ctx context.Context, outboundManager adapter.OutboundManage
 		tiers:                        tiers,
 		tierTCP:                      newTierNetworkState(),
 		tierUDP:                      newTierNetworkState(),
+		passiveProbeGate:             probeIntervalGate{interval: passiveProbeMinInterval},
 	}, nil
 }
 
@@ -1110,6 +1121,11 @@ func (g *URLTestGroup) selectLocked(network string) (adapter.Outbound, bool) {
 			continue
 		}
 		if !common.Contains(detour.Network(), network) {
+			continue
+		}
+		// B6：看门狗刚判定假死的成员在冷静期内不得被选回，
+		// 须连续 2 轮稳定探测 + 无失败窗口后才恢复资格。
+		if g.memberDemoted(detour.Tag(), time.Now()) {
 			continue
 		}
 		history := g.selectionHistoryLocked(detour, network)
@@ -1750,6 +1766,9 @@ func (b *urlTestBatch) probeMemberTCP(detour adapter.Outbound, link string, inte
 		})
 		if b.group != nil {
 			b.group.resetMemberFailure(tag)
+			// B6：一次新的成功观测推进看门狗冷静期；连续 2 轮 + 无失败
+			// 窗口达标后才允许该成员被重新选回。
+			b.group.recordMemberRecovery(tag, time.Now())
 		}
 	}
 	if b.group != nil {

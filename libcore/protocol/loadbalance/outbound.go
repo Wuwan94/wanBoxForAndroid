@@ -63,6 +63,10 @@ type nodeStats struct {
 	latencyEmaMs       atomic.Int64
 	lastResponseTime   atomic.Int64
 	passiveProbeActive atomic.Bool
+	// B7：看门狗判定假死的时间与恢复进度。原先只维持 10 秒就重新参与
+	// 选路，现在必须与 B6 同门槛：连续 2 次稳定探测 + 无失败窗口。
+	passiveDemotedAt  atomic.Int64 // UnixMilli
+	passiveRecoveryOK atomic.Int32
 }
 
 // @author 雾晚: keep application dial time out of health-probe latency.
@@ -74,6 +78,8 @@ func (s *nodeStats) recordDialSuccess() {
 func (s *nodeStats) recordSuccess(latencyMs int64) {
 	s.consecutiveFails.Store(0)
 	s.recordDialSuccess()
+	// B7：一次新的健康探测观测推进看门狗恢复门槛。
+	s.recordPassiveRecovery(time.Now().UnixMilli())
 	if latencyMs > 0 {
 		old := s.latencyEmaMs.Load()
 		if old <= 0 {
@@ -83,6 +89,37 @@ func (s *nodeStats) recordSuccess(latencyMs int64) {
 			s.latencyEmaMs.Store(newEma)
 		}
 	}
+}
+
+// markPassiveDemoted 记录看门狗判定该成员假死（B7）。
+func (s *nodeStats) markPassiveDemoted(now int64) {
+	s.passiveDemotedAt.Store(now)
+	s.passiveRecoveryOK.Store(0)
+}
+
+// recordPassiveRecovery 累计恢复期的健康观测；达标后解除看门狗冷静期。
+func (s *nodeStats) recordPassiveRecovery(now int64) {
+	demotedAt := s.passiveDemotedAt.Load()
+	if demotedAt == 0 {
+		return
+	}
+	if s.passiveRecoveryOK.Add(1) >= passiveRecoveryMinChecks &&
+		now-demotedAt >= passiveRecoveryMinFailureFree.Milliseconds() {
+		s.passiveDemotedAt.Store(0)
+		s.passiveRecoveryOK.Store(0)
+	}
+}
+
+// passiveDemoted 判定该成员是否仍处于看门狗冷静期（B7）。
+func (s *nodeStats) passiveDemoted(now int64) bool {
+	demotedAt := s.passiveDemotedAt.Load()
+	if demotedAt == 0 {
+		return false
+	}
+	if now-demotedAt < passiveRecoveryMinFailureFree.Milliseconds() {
+		return true
+	}
+	return s.passiveRecoveryOK.Load() < passiveRecoveryMinChecks
 }
 
 func (s *nodeStats) recordFailure() {
@@ -498,6 +535,10 @@ func hashDestination(ctx context.Context, dest M.Socksaddr) uint32 {
 func (s *LoadBalance) isNodeDegraded(idx int, now int64) bool {
 	if idx < 0 || idx >= len(s.stats) || s.stats[idx] == nil {
 		return false
+	}
+	// B7：看门狗判定假死的成员在通过与 B6 相同的恢复门槛前不再被选中。
+	if s.stats[idx].passiveDemoted(now) {
+		return true
 	}
 	fails := s.stats[idx].consecutiveFails.Load()
 	lastFail := s.stats[idx].lastFailTime.Load()

@@ -13,6 +13,12 @@ import (
 	"github.com/sagernet/sing/service"
 )
 
+// B7：与 URLTest 侧 B6 同一恢复门槛——连续 2 次稳定探测 + 60 秒无失败。
+const (
+	passiveRecoveryMinChecks      = 2
+	passiveRecoveryMinFailureFree = 60 * time.Second
+)
+
 func (s *LoadBalance) watchFirstResponse(conn net.Conn, idx int, candidates []int) net.Conn {
 	if s.ctx == nil || idx >= len(s.stats) || s.stats[idx] == nil {
 		return conn
@@ -44,7 +50,8 @@ func (s *LoadBalance) watchFirstResponse(conn net.Conn, idx int, candidates []in
 		if _, err := probe(s.outbounds[idx]); err == nil || !current() || ctx.Err() != nil {
 			return
 		}
-		if lastResponse > 0 && time.Now().UnixMilli()-lastResponse < 30_000 {
+		// B11：「近期有回包」窗口与 URLTest 侧统一为同一常量，不再各写 30 秒。
+		if lastResponse > 0 && time.Now().UnixMilli()-lastResponse < urltestPkg.RecentResponseWindow.Milliseconds() {
 			if _, err := probe(s.outbounds[idx]); err == nil || !current() || ctx.Err() != nil {
 				return
 			}
@@ -68,6 +75,9 @@ func (s *LoadBalance) watchFirstResponse(conn net.Conn, idx int, candidates []in
 				return
 			}
 			stats.lastFailTime.Store(time.Now().UnixMilli())
+			// B7：被判定假死的成员进入冷静期，须通过与 B6 相同的恢复门槛
+			// 才重新参与选路，不再只维持 10 秒。
+			stats.markPassiveDemoted(time.Now().UnixMilli())
 			for found := stats.consecutiveFails.Load(); found < 2 && !stats.consecutiveFails.CompareAndSwap(found, 2); found = stats.consecutiveFails.Load() {
 			}
 			s.stats[next].recordSuccess(int64(delay))
