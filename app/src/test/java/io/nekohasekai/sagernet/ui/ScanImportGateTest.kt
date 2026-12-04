@@ -46,9 +46,9 @@ class ScanImportGateTest {
         val hold = CompletableDeferred<Unit>()
         var runs = 0
 
-        val first = gate.onScanResult(multi = false) { runs++; hold.await() }
+        val first = gate.onScanResult { runs++; hold.await() }
         // The camera keeps delivering the same code every frame.
-        val repeats = (1..5).map { gate.onScanResult(multi = false) { runs++ } }
+        val repeats = (1..5).map { gate.onScanResult { runs++ } }
         settle()
 
         assertNotNull(first)
@@ -60,26 +60,9 @@ class ScanImportGateTest {
         settle()
         assertFalse(gate.isImporting)
         // One single scan per Activity: later frames stay rejected after it ends.
-        assertNull(gate.onScanResult(multi = false) { runs++ })
+        assertNull(gate.onScanResult { runs++ })
         settle()
         assertEquals(1, runs)
-    }
-
-    @Test
-    fun multiScansStaySingleFlightButAreNotOneShot() {
-        val hold = CompletableDeferred<Unit>()
-        var runs = 0
-
-        assertNotNull(gate.onScanResult(multi = true) { runs++; hold.await() })
-        assertNull(gate.onScanResult(multi = true) { runs++ })
-        settle()
-        assertEquals(1, runs)
-
-        hold.complete(Unit)
-        settle()
-        assertNotNull(gate.onScanResult(multi = true) { runs++ })
-        settle()
-        assertEquals(2, runs)
     }
 
     @Test
@@ -89,21 +72,23 @@ class ScanImportGateTest {
     }
 
     @Test
-    fun pickerTapWhileScanImportRunsIsRejected() {
+    fun pickerTapWhileImportRunsIsRejected() {
         val hold = CompletableDeferred<Unit>()
-        gate.onScanResult(multi = true) { hold.await() }
+        assertTrue(gate.tryOpenPicker())
+        val batch = gate.onPickerResult(itemCount = 2) { hold.await() }
         settle()
 
         assertFalse(gate.tryOpenPicker())
 
         hold.complete(Unit)
         settle()
+        assertNotNull(batch)
         assertTrue(gate.tryOpenPicker())
     }
 
     @Test
     fun pickerTapAfterSingleScanIsRejectedEvenOnceTheScanEnded() {
-        gate.onScanResult(multi = false) { }
+        gate.onScanResult { }
         settle()
 
         assertFalse(gate.isImporting)
@@ -118,8 +103,8 @@ class ScanImportGateTest {
         val batch = gate.onPickerResult(itemCount = 3) { hold.await() }
         settle()
 
-        assertNull(gate.onScanResult(multi = false) { scanRuns++ })
-        assertNull(gate.onScanResult(multi = true) { scanRuns++ })
+        assertNull(gate.onScanResult { scanRuns++ })
+        assertNull(gate.onScanResult { scanRuns++ })
         settle()
 
         assertEquals(0, scanRuns)
@@ -134,7 +119,7 @@ class ScanImportGateTest {
         val hold = CompletableDeferred<Unit>()
         var batchRuns = 0
         assertTrue(gate.tryOpenPicker())
-        val scan = gate.onScanResult(multi = false) { hold.await() }
+        val scan = gate.onScanResult { hold.await() }
         settle()
 
         assertNull(gate.onPickerResult(itemCount = 2) { batchRuns++ })
@@ -233,7 +218,8 @@ class ScanImportGateTest {
         var newRuns = 0
         var extraRuns = 0
 
-        val old = gate.onScanResult(multi = true) {
+        assertTrue(gate.tryOpenPicker())
+        val old = gate.onPickerResult(itemCount = 2) {
             try {
                 CompletableDeferred<Unit>().await()
             } finally {
@@ -247,7 +233,8 @@ class ScanImportGateTest {
         assertFalse(old.isActive)
 
         // The old import is no longer active, so a new one may start...
-        val fresh = gate.onScanResult(multi = true) { newRuns++; newHold.await() }
+        assertTrue(gate.tryOpenPicker())
+        val fresh = gate.onPickerResult(itemCount = 2) { newRuns++; newHold.await() }
         settle()
         assertNotNull(fresh)
         assertEquals(1, newRuns)
@@ -257,7 +244,6 @@ class ScanImportGateTest {
         settle()
         assertTrue(fresh!!.isActive)
         assertTrue(gate.isImporting)
-        assertNull(gate.onScanResult(multi = true) { extraRuns++ })
         assertFalse(gate.tryOpenPicker())
         settle()
         assertEquals(0, extraRuns)

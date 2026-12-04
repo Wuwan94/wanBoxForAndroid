@@ -276,9 +276,26 @@ fun Fragment.safeSnackbar(@StringRes textId: Int) {
     if (text.isNotEmpty()) safeSnackbar(text)
 }
 
-/** Returns false when no picker could be launched (the snackbar already told the user). */
+/**
+ * Launches a file picker. Returns false when no picker could be launched
+ * (the caller is expected to re-arm whatever latch it opened).
+ *
+ * E2：两个重载原本返回值不统一（Activity 版返回 Boolean、Fragment 版返回 Unit），
+ * 调用方无法一致地判断「选择器是否真的打开了」。这里统一为 Boolean，
+ * 并把重复的三份 try/catch 收进一个共享实现。
+ */
 fun ThemedActivity.startFilesForResult(
     launcher: ActivityResultLauncher<String>, input: String
+): Boolean = launchFilePicker(launcher, input) { snackbar(getString(R.string.file_manager_missing)).show() }
+
+fun Fragment.startFilesForResult(
+    launcher: ActivityResultLauncher<String>, input: String
+): Boolean = launchFilePicker(launcher, input) { safeSnackbar(R.string.file_manager_missing) }
+
+private inline fun launchFilePicker(
+    launcher: ActivityResultLauncher<String>,
+    input: String,
+    onUnavailable: () -> Unit,
 ): Boolean {
     try {
         launcher.launch(input)
@@ -286,19 +303,8 @@ fun ThemedActivity.startFilesForResult(
     } catch (_: ActivityNotFoundException) {
     } catch (_: SecurityException) {
     }
-    snackbar(getString(R.string.file_manager_missing)).show()
+    onUnavailable()
     return false
-}
-
-fun Fragment.startFilesForResult(
-    launcher: ActivityResultLauncher<String>, input: String
-) {
-    try {
-        return launcher.launch(input)
-    } catch (_: ActivityNotFoundException) {
-    } catch (_: SecurityException) {
-    }
-    safeSnackbar(R.string.file_manager_missing)
 }
 
 fun Fragment.needReload() {

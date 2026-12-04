@@ -129,6 +129,8 @@ class ConfigurationImportCoordinatorTest {
         val recorder = Recorder()
         val outcome = coordinator(recorder).importZipEntries(
             fileName = "bundle.zip",
+            // #N 是整个压缩包内的项目序号（一个条目可占多个号），
+            // 第几个文件看 failure.source 的 [zip [k] 名]。
             entries = listOf(
                 "sub.txt" to subscriptionLink,
                 "nodes.txt" to goodVless,
@@ -194,11 +196,11 @@ class ConfigurationImportCoordinatorTest {
         val outcome = coordinator(recorder).importZipEntries(
             fileName = "bundle.zip",
             entries = listOf(
-                "a.txt" to listOf(brokenVless, brokenVless).joinToString("\n"), // 条目 1、2：连续失败
-                "sub1.txt" to subscriptionLink,                                // 条目 3：跳过
-                "sub2.txt" to subscriptionLink,                                // 条目 4：跳过
-                "b.txt" to listOf(goodTrojan, brokenVless).joinToString("\n"),  // 条目 5 成功、6 失败
-                "c.txt" to brokenVless,                                        // 条目 7：失败
+                "a.txt" to listOf(brokenVless, brokenVless).joinToString("\n"), // 项目 1、2：连续失败
+                "sub1.txt" to subscriptionLink,                                // 项目 3：跳过
+                "sub2.txt" to subscriptionLink,                                // 项目 4：跳过
+                "b.txt" to listOf(goodTrojan, brokenVless).joinToString("\n"),  // 项目 5 成功、6 失败
+                "c.txt" to brokenVless,                                        // 项目 7：失败
             ),
             noSupportedItemsReason = noItems,
         )

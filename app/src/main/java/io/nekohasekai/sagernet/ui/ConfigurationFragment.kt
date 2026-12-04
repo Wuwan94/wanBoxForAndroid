@@ -1299,10 +1299,33 @@ class ConfigurationFragment @JvmOverloads constructor(
                     }
                     when {
                         outcome.subscriptions.isNotEmpty() -> {
-                            // Same jump the old SubscriptionFoundException catch
-                            // performed; it preempts the result display.
-                            val link = outcome.subscriptions.first()
-                            ((activity as? MainActivity) ?: (MessageStore.getCurrentActivity() as? MainActivity))?.importSubscription(link.toUri())
+                            // E1：跳转订阅前必须先展示同一份导入报告——ZIP 里其他条目
+                            // 新建的节点与失败不得被吞掉。修复前这里直接跳转，
+                            // 用户只看到跳到订阅页，既不知道新增了几个也不知道哪些失败了。
+                            val plan = io.nekohasekai.sagernet.group.ImportOutcomeReport.plan(outcome)
+                            // onDismiss 必须是 () -> Unit，且 MainActivity.importSubscription
+                            // 是 suspend——因此这里显式声明返回 Unit，并在生命周期绑定的
+                            // dispatcher 里启动跳转，不在 lambda 里直接调 suspend。
+                            val jump: () -> Unit = {
+                                plan.subscriptionLink?.let { link ->
+                                    val activity = (activity as? MainActivity)
+                                        ?: (MessageStore.getCurrentActivity() as? MainActivity)
+                                    if (activity != null) {
+                                        runOnDefaultDispatcher {
+                                            activity.importSubscription(link.toUri())
+                                        }
+                                    }
+                                }
+                                Unit
+                            }
+                            onMainDispatcher {
+                                val ctx = context
+                                if (ctx == null || !ImportReportDialog.showIfFailed(
+                                        ctx, plan.addedCount, outcome.failures, onDismiss = jump,
+                                    )) {
+                                    jump()
+                                }
+                            }
                         }
                         outcome.createdCount == 0 -> onMainDispatcher {
                             val ctx = context

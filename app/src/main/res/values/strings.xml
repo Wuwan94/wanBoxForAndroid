@@ -1630,4 +1630,5 @@
     <string name="subscription_reason_node_parse_failed">Node could not be parsed</string>
     <string name="subscription_reason_deletion_skipped">Too many nodes disappeared; existing nodes were kept</string>
     <string name="subscription_reason_unknown">Unknown error</string>
+    <string name="scan_import_already_done">A scan was already imported. The selected images were not imported.</string>
 </resources>

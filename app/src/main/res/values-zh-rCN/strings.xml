@@ -1515,4 +1515,5 @@
     <string name="subscription_reason_node_parse_failed">节点无法解析</string>
     <string name="subscription_reason_deletion_skipped">消失的节点过多，已保留现有节点</string>
     <string name="subscription_reason_unknown">未知错误</string>
+    <string name="scan_import_already_done">本次已扫码导入过，所选图片未再导入。</string>
 </resources>

@@ -49,6 +49,13 @@ class ScannerActivity : ThemedActivity(),
         super.onCreate(savedInstanceState)
 
         if (Build.VERSION.SDK_INT >= 25) getSystemService<ShortcutManager>()!!.reportShortcutUsed("scan")
+        // E2：旋转屏幕重建后恢复「已扫过一次」与已导入数量，避免同一张码被重复导入、
+        // 也避免 onDestroy 的提示把计数报成 0。进行中的导入随旧实例的 scope 一起取消，
+        // 门闩在新实例上重新是空闲的——这是可接受的：重建后用户会重新对准或重选。
+        if (savedInstanceState != null) {
+            importGate.restoreScanned(savedInstanceState.getBoolean(STATE_SCANNED, false))
+            importedN.set(savedInstanceState.getInt(STATE_IMPORTED, 0))
+        }
         binding = LayoutScannerBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
@@ -65,7 +72,9 @@ class ScannerActivity : ThemedActivity(),
     }
 
     val importCodeFile = registerForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
-        val started = importGate.onPickerResult(uris.size) {
+        // E2：选择器返回时必须区分「没选」「已有导入在跑」「单扫已完成」，
+        // 修复前一律静默返回 null，用户选了图却什么都没发生。
+        val outcome = importGate.onPickerResultDetailed(uris.size) {
             // Batch state is local to this run; nothing on the Activity is shared
             // between batches, so overlapping batches cannot corrupt each other.
             val batch = MultiImageImportReport()
@@ -113,9 +122,13 @@ class ScannerActivity : ThemedActivity(),
                 }
             }
         }
-        if (started == null && uris.isNotEmpty()) {
-            // A batch or scan import is already running; never reset its state.
-            Logs.w("ScannerActivity: picker result ignored, an import is already running")
+        // E2：按原因提示用户，不再一律静默丢弃。
+        when (outcome) {
+            ScanImportGate.PickerOutcome.SINGLE_SCAN_ALREADY_DONE ->
+                Toast.makeText(app, R.string.scan_import_already_done, Toast.LENGTH_LONG).show()
+            ScanImportGate.PickerOutcome.IMPORT_RUNNING ->
+                Logs.w("ScannerActivity: picker result ignored, an import is already running")
+            ScanImportGate.PickerOutcome.NOTHING_PICKED, ScanImportGate.PickerOutcome.STARTED -> Unit
         }
     }
 
@@ -158,15 +171,15 @@ class ScannerActivity : ThemedActivity(),
      * @return 返回true表示拦截，将不自动执行后续逻辑，为false表示不拦截，默认不拦截
      */
     override fun onScanResultCallback(result: Result?): Boolean {
-        return onScanResultCallback(result, false)
-    }
-
-    fun onScanResultCallback(result: Result?, multi: Boolean): Boolean {
         // Single-flight gate shared with the image picker: while any import is
         // running, scans are ignored so they cannot start a competing import
         // or finish the Activity early.
-        importGate.onScanResult(multi) {
-            importResult(result, if (multi) MultiImageImportReport() else null)
+        //
+        // E2：multi=true 的扫码路径已删除——生产无人调用，且它在 importResult 里
+        // 只把结果累进 MultiImageImportReport 后 return，从不保存节点。
+        // 保留它等于留一条「扫了不入库」的静默失败路径。
+        importGate.onScanResult {
+            importResult(result)
         }
         return true
     }
@@ -328,5 +341,18 @@ class ScannerActivity : ThemedActivity(),
             text += "\n" + importedN.get() + " profile(s)"
             Toast.makeText(app, text, Toast.LENGTH_LONG).show()
         }
+    }
+
+    // E2：旋转屏幕时把「已扫过一次」与已导入数量存进 SavedState，
+    // 重建后恢复，避免重复导入与计数归零。不得靠改 configChanges 绕过。
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(STATE_SCANNED, importGate.hasScanned)
+        outState.putInt(STATE_IMPORTED, importedN.get())
+    }
+
+    companion object {
+        private const val STATE_SCANNED = "scan_import_gate_scanned"
+        private const val STATE_IMPORTED = "scan_imported_count"
     }
 }

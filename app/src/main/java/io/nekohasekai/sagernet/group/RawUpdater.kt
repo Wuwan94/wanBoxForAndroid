@@ -552,6 +552,10 @@ object RawUpdater : GroupUpdater() {
 
             // clash & meta
             var entryFailures = 0
+            // E1：整体解析失败时，已处理过的条目数决定它该占哪个编号。
+            // 修复前固定用 1，会与 clashFailures 里已按 clashIndex+1 登记的
+            // 失败撞号（两个 #1），用户按编号对不上来源位置。
+            var clashEntriesSeen = 0
 
             try {
 
@@ -563,6 +567,7 @@ object RawUpdater : GroupUpdater() {
                 )
 
                 for ((clashIndex, rawProxy) in clashEntries.withIndex()) {
+                    clashEntriesSeen = clashIndex + 1
                     @Suppress("UNCHECKED_CAST")
                     val proxy = if (preserveSubscriptionBehavior) {
                         rawProxy as Map<String, Any?>
@@ -1244,8 +1249,9 @@ object RawUpdater : GroupUpdater() {
                 throw e
             } catch (e: Exception) {
                 Logs.w("Clash subscription parse failed (${e.javaClass.simpleName})")
+                // E1：接在已处理条目之后，不与逐条失败撞号。
                 clashFailures.add(
-                    ImportFailure(1, "clash", null, ImportFailure.INVALID_CLASH_ENTRY)
+                    ImportFailure(clashEntriesSeen + 1, "clash", null, ImportFailure.INVALID_CLASH_ENTRY)
                 )
             }
             clashEntryFailures = entryFailures
@@ -1295,6 +1301,12 @@ object RawUpdater : GroupUpdater() {
             }
             linkReport = parsed
         } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: SubscriptionFoundException) {
+            // E1：base64 编码的单个订阅链接必须占 1 个编号并触发跳转。
+            // 修复前它被下面的 catch (ignored: Exception) 吞掉：既不占编号
+            // （后续条目编号前移，失败 #N 对不上来源位置），也不跳转。
+            // 与下方明文路径一致地继续上抛，由调用方按 skippedItems(1) 处理。
             throw e
         } catch (ignored: Exception) {
         }
