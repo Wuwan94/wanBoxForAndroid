@@ -26,7 +26,7 @@
 | `wanbox-root-module-with-manager-arm64-v8a.zip` | 23994309 | `ced46f5b8906fb7221b3f18d129939bce84c5f60bf77a174db7a28f12cd3d8f7` |
 | `SHA256SUMS` | 315 | `0d9a403d9344c7ceec18e903a1e86e78a7570e22617a81a73afa9689326fe0c0` |
 
-APK + 普通 Root 模块合计 `24718406` B（23.57 MiB），低于 26 MiB 上限 `27262976` B（余量 `2544570` B，2.43 MiB），合一包 22.88 MiB；APK 内 `lib/` 条目为 0、`versionCode=10220` / `versionName=3.0.19`、证书 SHA-256 `80ECEE1C42D861D59CDC460447335FC4BFDF80103D6225A17C1BDF83A33521F6`（与 `v3.0.17` 同源），模块 `module.prop` 为 `3.0.19` / `2044` 且含 4 个 `webroot/` 文件。正式版不触发 `prune_prereleases.py`，`v3.0.17`、`v3.0.14`、`v3.0.11` 与 `v3.0.19-preview.4` 均保留。
+APK + 普通 Root 模块合计 `24718406` B（23.57 MiB），低于 26 MiB 上限 `27262976` B（余量 `2544570` B，2.43 MiB），合一包 22.88 MiB；APK 内 `lib/` 条目为 0、`versionCode=10220` / `versionName=3.0.19`、证书 SHA-256 `80ECEE1C42D861D59CDC460447335FC4BFDF80103D6225A17C1BDF83A33521F6`（与 `v3.0.17` 同源），模块 `module.prop` 为 `3.0.19` / `2044` 且含 4 个 `webroot/` 文件。正式版不触发 `prune_prereleases.py`，`v3.0.17`、`v3.0.14`、`v3.0.11` 均保留，`v3.0.19-preview.4` 已按单预览策略清理。
 
 <!-- wanbox:published-preview-assets:begin -->
 ## v3.0.21-preview.3 已发布预览四件套（发布证据回读）
@@ -45,7 +45,7 @@ APK `6416171` B / `947039f1…d8183e6d`、普通 Root ZIP `18613501` B / `10f9b4
 
 ### v3.0.21-preview.2 已发布预览四件套（发布证据回读）（历史，已由 v3.0.21-preview.3 取代）
 
-来源：[GitHub Release v3.0.21-preview.2](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.21-preview.2)，`Preview Build` [run 47032295539](https://github.com/Wuwan94/wanBoxForAndroid/actions/runs/47032295539) 于 Thu 2026-12-03 12:03 PM CST (UTC+08:00) 发布；tag 与发布 job 的 `APPROVED_SHA` 同为 `201b39a8208140a65e977b42806f52bb0ca948ab`。下表字节数与 SHA-256 由 `tools/diagnostics/sync_published_preview_docs.py` 从已验证的发布证据生成：Release asset digest、公开 `SHA256SUMS` 与下载回读三方一致。
+来源：GitHub Release `v3.0.21-preview.2`（该 Release 与 tag 已按单预览策略清理，原链接现为 404），`Preview Build` [run 47032295539](https://github.com/Wuwan94/wanBoxForAndroid/actions/runs/47032295539) 于 Thu 2026-12-03 12:03 PM CST (UTC+08:00) 发布；tag 与发布 job 的 `APPROVED_SHA` 同为 `201b39a8208140a65e977b42806f52bb0ca948ab`。下表字节数与 SHA-256 由 `tools/diagnostics/sync_published_preview_docs.py` 从已验证的发布证据生成：Release asset digest、公开 `SHA256SUMS` 与下载回读三方一致。
 
 | 文件 | 字节数 | SHA-256 |
 |---|---:|---|
@@ -58,7 +58,7 @@ APK `6415999` B / `557239d3…ffcc9dc1`、普通 Root ZIP `18613525` B / `386daa
 
 ### v3.0.21-preview.1 已发布预览四件套（发布证据回读）（历史，已由 v3.0.21-preview.2 取代）
 
-来源：[GitHub Release v3.0.21-preview.1](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.21-preview.1)，`Preview Build` [run 46848489176](https://github.com/Wuwan94/wanBoxForAndroid/actions/runs/46848489176) 于 Wed 2026-12-02 5:11 PM CST (UTC+08:00) 发布；tag 与发布 job 的 `APPROVED_SHA` 同为 `512700652c6a6c5dd786dcc89ffdbd089b4d1c25`。下表字节数与 SHA-256 由 `tools/diagnostics/sync_published_preview_docs.py` 从已验证的发布证据生成：Release asset digest、公开 `SHA256SUMS` 与下载回读三方一致。
+来源：GitHub Release `v3.0.21-preview.1`（该 Release 与 tag 已按单预览策略清理，原链接现为 404），`Preview Build` [run 46848489176](https://github.com/Wuwan94/wanBoxForAndroid/actions/runs/46848489176) 于 Wed 2026-12-02 5:11 PM CST (UTC+08:00) 发布；tag 与发布 job 的 `APPROVED_SHA` 同为 `512700652c6a6c5dd786dcc89ffdbd089b4d1c25`。下表字节数与 SHA-256 由 `tools/diagnostics/sync_published_preview_docs.py` 从已验证的发布证据生成：Release asset digest、公开 `SHA256SUMS` 与下载回读三方一致。
 
 | 文件 | 字节数 | SHA-256 |
 |---|---:|---|
@@ -71,7 +71,7 @@ APK `6407695` B / `1c3edf4b…8e84c8d3`、普通 Root ZIP `18613494` B / `de7ac8
 
 ### v3.0.20-preview.4 已发布预览四件套（发布证据回读）（历史，已由 v3.0.21-preview.1 取代）
 
-来源：[GitHub Release v3.0.20-preview.4](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.20-preview.4)，`Preview Build` [run 46587691395](https://github.com/Wuwan94/wanBoxForAndroid/actions/runs/46587691395) 于 Tue 2026-12-01 2:05 PM CST (UTC+08:00) 发布；tag 与发布 job 的 `APPROVED_SHA` 同为 `650185d72c40564a8fe2eb06844321d79759b418`。下表字节数与 SHA-256 由 `tools/diagnostics/sync_published_preview_docs.py` 从已验证的发布证据生成：Release asset digest、公开 `SHA256SUMS` 与下载回读三方一致。
+来源：GitHub Release `v3.0.20-preview.4`（该 Release 与 tag 已按单预览策略清理，原链接现为 404），`Preview Build` [run 46587691395](https://github.com/Wuwan94/wanBoxForAndroid/actions/runs/46587691395) 于 Tue 2026-12-01 2:05 PM CST (UTC+08:00) 发布；tag 与发布 job 的 `APPROVED_SHA` 同为 `650185d72c40564a8fe2eb06844321d79759b418`。下表字节数与 SHA-256 由 `tools/diagnostics/sync_published_preview_docs.py` 从已验证的发布证据生成：Release asset digest、公开 `SHA256SUMS` 与下载回读三方一致。
 
 | 文件 | 字节数 | SHA-256 |
 |---|---:|---|
@@ -123,7 +123,7 @@ APK `6384635` B / `6fdca0a8…4300bef0`、普通 Root ZIP `18333498` B / `bae46f
 
 ### v3.0.19-preview.4 已发布预览四件套（第二次同标签重发后 GitHub Release API asset digest）（历史，已由 v3.0.20-preview.1 取代）
 
-来源：[GitHub Release v3.0.19-preview.4](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.19-preview.4)，`Preview Build` run `45890957065` 于 2026-11-26T20:54:52Z 首发；tag 为 `cfb1e25c4b02f261dee17baa77a4fa4a1fa60565`（升版 PR #113）。之后两次同标签修复重发只替换资产、不移动 tag：PR #115（合并提交 `d4ae3418`）由 `Preview Build` run `45957528901` 出候选，`Replace Existing Preview Assets` prepare run `45959760577` / execute run `45959837985` 于 2026-11-27T07:38:44Z 替换；PR #116（合并提交 `303aa996`）由 run `45978054821` 出候选，prepare run `45980842300` / execute run `45980952801` 再次替换，Release API 的 `published_at` 随之更新为 2026-11-27T10:18:51Z。现行 APK 内 `version-control-info` 为 `303aa996567969ce0801ce5c7c30740f5404ae31`，tag 与 `targetCommitish` 仍为 `cfb1e25c`。下表为第二次重发后的现行资产，字节数与 SHA-256 来自 GitHub Release API 的 asset digest，本地 `sha256sum -c SHA256SUMS` 三件 OK。
+来源：GitHub Release v3.0.19-preview.4（该 Release 与 tag 已按单预览策略清理，原链接现为 404），`Preview Build` run `45890957065` 于 2026-11-26T20:54:52Z 首发；tag 为 `cfb1e25c4b02f261dee17baa77a4fa4a1fa60565`（升版 PR #113）。之后两次同标签修复重发只替换资产、不移动 tag：PR #115（合并提交 `d4ae3418`）由 `Preview Build` run `45957528901` 出候选，`Replace Existing Preview Assets` prepare run `45959760577` / execute run `45959837985` 于 2026-11-27T07:38:44Z 替换；PR #116（合并提交 `303aa996`）由 run `45978054821` 出候选，prepare run `45980842300` / execute run `45980952801` 再次替换，Release API 的 `published_at` 随之更新为 2026-11-27T10:18:51Z。现行 APK 内 `version-control-info` 为 `303aa996567969ce0801ce5c7c30740f5404ae31`，tag 与 `targetCommitish` 仍为 `cfb1e25c`。下表为第二次重发后的现行资产，字节数与 SHA-256 来自 GitHub Release API 的 asset digest，本地 `sha256sum -c SHA256SUMS` 三件 OK。
 
 | 文件 | 字节数 | SHA-256 |
 |---|---:|---|
@@ -136,7 +136,7 @@ APK + 普通 Root 模块 `24716359` B（23.57 MiB），低于 26 MiB 上限 `272
 
 ### v3.0.19-preview.3 已发布预览四件套（历史，Release 已清理）
 
-来源：[GitHub Release v3.0.19-preview.3](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.19-preview.3)，`Preview Build` run `45573982693` 于 2026-11-25T08:32:21Z 发布；tag 与资产提交均为 `7d193fe45aa3060c9e03aa0befbc4f349f6a712d`（升版 PR #99）。下表字节数与 SHA-256 来自 GitHub Release API 的 asset digest，本地 `sha256sum -c SHA256SUMS` 三件 OK。
+来源：GitHub Release v3.0.19-preview.3（该 Release 与 tag 已按单预览策略清理，原链接现为 404），`Preview Build` run `45573982693` 于 2026-11-25T08:32:21Z 发布；tag 与资产提交均为 `7d193fe45aa3060c9e03aa0befbc4f349f6a712d`（升版 PR #99）。下表字节数与 SHA-256 来自 GitHub Release API 的 asset digest，本地 `sha256sum -c SHA256SUMS` 三件 OK。
 
 | 文件 | 字节数 | SHA-256 |
 |---|---:|---|
@@ -149,7 +149,7 @@ APK + 普通 Root 模块 `24689693` B（23.55 MiB），低于 26 MiB 上限 `272
 
 ### v3.0.19-preview.2 已发布预览四件套（历史，Release 已清理）
 
-来源：[GitHub Release v3.0.19-preview.2](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.19-preview.2)，`Preview Build` run `45426378108`（#63）于 2026-11-24T15:55:00Z 发布；tag 与资产提交均为 `9f4299e50aa88bc6f385daf4663828e07528036d`（升版 PR #95）。下表字节数与 SHA-256 来自 GitHub Release API 的 asset digest。
+来源：GitHub Release v3.0.19-preview.2（该 Release 与 tag 已按单预览策略清理，原链接现为 404），`Preview Build` run `45426378108`（#63）于 2026-11-24T15:55:00Z 发布；tag 与资产提交均为 `9f4299e50aa88bc6f385daf4663828e07528036d`（升版 PR #95）。下表字节数与 SHA-256 来自 GitHub Release API 的 asset digest。
 
 | 文件 | 字节数 | SHA-256 |
 |---|---:|---|
@@ -232,7 +232,7 @@ APK 与普通 Root 模块合计 `23937506` 字节（22.83 MiB）；带管理器�
 
 ## v3.0.18-preview.4 已发布预览四件套（文件名与发布回读数据）
 
-来源：[GitHub Release v3.0.18-preview.4](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.18-preview.4)，轻量 tag/commit `a8cec2fa6676ec0c9a5fb3b7186a9c84e3e44893`（`git/ref/tags` 的 object.type 为 commit），`Preview Build` run `45175762344` 的四个作业全部成功，于 2026-11-23T12:55:32Z 发布（prerelease，`targetCommitish=a8cec2fa`）。字节数与 SHA-256 取自 GitHub Release API 的 asset digest；发布后重新下载四件套，本地 `sha256sum -c SHA256SUMS` 三件均 OK。
+来源：GitHub Release v3.0.18-preview.4（该 Release 与 tag 已按单预览策略清理，原链接现为 404），轻量 tag/commit `a8cec2fa6676ec0c9a5fb3b7186a9c84e3e44893`（`git/ref/tags` 的 object.type 为 commit），`Preview Build` run `45175762344` 的四个作业全部成功，于 2026-11-23T12:55:32Z 发布（prerelease，`targetCommitish=a8cec2fa`）。字节数与 SHA-256 取自 GitHub Release API 的 asset digest；发布后重新下载四件套，本地 `sha256sum -c SHA256SUMS` 三件均 OK。
 
 | 文件 | 字节数 | SHA-256 |
 |---|---:|---|
@@ -247,7 +247,7 @@ APK 与普通 Root 模块合计 `24532916` 字节（23.40 MiB），`tools/size_b
 
 ## 历史归档：v3.0.18-preview.3 已发布资产快照（Release/tag 已在 v3.0.18-preview.4 发布后清理）
 
-来源：[GitHub Release v3.0.18-preview.3](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.18-preview.3)，轻量 tag/commit `8881dd1c59481b3d23ab3766fb21e3b651fa1d65`（`git/ref/tags` 的 object.type 为 commit），`Preview Build` run `44882104257` 的四个作业全部成功，于 2026-11-21T08:13:01Z 发布（prerelease，`targetCommitish=8881dd1c`）。字节数与 SHA-256 取自 GitHub Release API 的 asset digest；发布后重新下载四件套，本地 `sha256sum -c SHA256SUMS` 三件均 OK。
+来源：GitHub Release v3.0.18-preview.3（该 Release 与 tag 已按单预览策略清理，原链接现为 404），轻量 tag/commit `8881dd1c59481b3d23ab3766fb21e3b651fa1d65`（`git/ref/tags` 的 object.type 为 commit），`Preview Build` run `44882104257` 的四个作业全部成功，于 2026-11-21T08:13:01Z 发布（prerelease，`targetCommitish=8881dd1c`）。字节数与 SHA-256 取自 GitHub Release API 的 asset digest；发布后重新下载四件套，本地 `sha256sum -c SHA256SUMS` 三件均 OK。
 
 | 文件 | 字节数 | SHA-256 |
 |---|---:|---|
@@ -262,7 +262,7 @@ APK 与普通 Root 模块合计 `24524494` 字节（23.39 MiB），`tools/size_b
 
 ## 历史归档：v3.0.18-preview.2 已发布资产快照（Release/tag 已在 v3.0.18-preview.3 发布后清理）
 
-来源：[GitHub Release v3.0.18-preview.2](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.18-preview.2)，轻量 tag/commit `e7f1f9366316974d8318e8708dcaaa669bc896a0`（`git/ref/tags` 的 object.type 为 commit），`Preview Build` run `44728368529` 的四个作业全部成功，于 2026-11-20T11:51:54Z 发布（prerelease，`targetCommitish=e7f1f936`）。字节数与 SHA-256 取自 GitHub Release API 的 asset digest，本地下载后 `sha256sum -c SHA256SUMS` 三件均 OK。
+来源：GitHub Release v3.0.18-preview.2（该 Release 与 tag 已按单预览策略清理，原链接现为 404），轻量 tag/commit `e7f1f9366316974d8318e8708dcaaa669bc896a0`（`git/ref/tags` 的 object.type 为 commit），`Preview Build` run `44728368529` 的四个作业全部成功，于 2026-11-20T11:51:54Z 发布（prerelease，`targetCommitish=e7f1f936`）。字节数与 SHA-256 取自 GitHub Release API 的 asset digest，本地下载后 `sha256sum -c SHA256SUMS` 三件均 OK。
 
 本版内容：PR #80（`fix(urltest,app): 收口 v3.0.18-preview.1 复审四项`，合并提交 `ad032285b3ff181677ed6c0ea9c88a7bb4e482a6`，2026-11-20T10:53:47Z，22 文件 +2887/−167，`Verify Android Build` run `44717598549` 全绿）——观测按（成员, 网络）分账、UDP 探测只认真实往返回显、降级即作废旧回切资格、组关闭停拨备用、开机自启「下发 → 回读 → 落库」闭环、`boot.json` 三态与 `Boot()` 同口径。升版 PR #81 的 `Verify Android Build` run `44723295827` 首跑红在 plugins.gradle.org 解析 `kotlin-gradle-plugin:2.0.21` 瞬时不可用（未创建 tag/Release），`gh run rerun --failed` 后全绿。
 
@@ -279,7 +279,7 @@ APK 与普通 Root 模块合计 `24520694` 字节（23.38 MiB），`tools/size_b
 
 ## 历史归档：v3.0.18-preview.1 已发布资产快照（Release/tag 已在 v3.0.18-preview.2 发布后清理）
 
-来源：[GitHub Release v3.0.18-preview.1](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.18-preview.1)，轻量 tag/commit `0a30baaf939a97b1941210609ce377e00d386157`（`git/ref/tags` 的 object.type 为 commit，无 annotated tag 对象），`Preview Build` run `44516333684` 的四个作业（`Native Build (LibCore)`、`Build OSS APK`、`Candidate cold-start measurement (emulator only)`、`Publish Preview Release`）全部成功，于 2026-11-19T11:55:25Z 发布（prerelease，`targetCommitish=0a30baaf`）。字节数与 SHA-256 取自 GitHub Release API 的 asset digest，本地下载后 `sha256sum -c SHA256SUMS` 三件均 OK。
+来源：GitHub Release v3.0.18-preview.1（该 Release 与 tag 已按单预览策略清理，原链接现为 404），轻量 tag/commit `0a30baaf939a97b1941210609ce377e00d386157`（`git/ref/tags` 的 object.type 为 commit，无 annotated tag 对象），`Preview Build` run `44516333684` 的四个作业（`Native Build (LibCore)`、`Build OSS APK`、`Candidate cold-start measurement (emulator only)`、`Publish Preview Release`）全部成功，于 2026-11-19T11:55:25Z 发布（prerelease，`targetCommitish=0a30baaf`）。字节数与 SHA-256 取自 GitHub Release API 的 asset digest，本地下载后 `sha256sum -c SHA256SUMS` 三件均 OK。
 
 本版内容：PR #77（`fix(urltest): 层级状态按 TCP/UDP 拆分，消除跨协议污染`，合并提交 `31b3b07334ba6a8ee6b3a38c087798291ad1b128`，2026-11-19T08:55:54Z，+591/−109，5 文件，`Verify Android Build` run `44486772559` 全绿）把 `currentTier`/`tierGate` 按网络各存一份，`promoteFailover` 只动被拨网络，新增 11 条隔离回归；PR #78（`feat(app): UI 对齐模块功能`，合并提交 `6215b450c3345bccd2ba0ab059939f5b34b8ba52`，2026-11-19T11:07:00Z，+123/−7，8 文件，`Verify Android Build` run `44506930043` 全绿）恢复开机自启开关、新增「重启核心」与「回滚配置」入口（白名单补 `config rollback`）、顶栏副标题跟随模块版本，模块侧零改动。被发布的 `0a30baa` 是 PR #78 合入后直接推 main 的 `preview.yml` 热修（正式版 APK 版本断言改读 `nb4a.properties` 的 `VERSION_NAME`，替代硬编码 `3.0.14`）：该提交只有 `Preview Build` 运行、没有单独的 `Verify Android Build` 记录，但其 Go/Kotlin 树与已过门禁的 `4a8ab9b` 相同。首个 `Preview Build` run `44511891425`（`6215b45`）红在这条硬编码断言，未创建 Release/tag。
 
@@ -298,7 +298,7 @@ APK 与普通 Root 模块合计 `24500415` 字节（23.37 MiB），`tools/size_b
 
 preview.4 的 Release/tag 已在 `v3.0.18-preview.1` 发布后由 `prune_prereleases.py` 删除（`Preview Build` run `44516333684` 日志 11:55:35Z：「Deleted older prerelease and tag: v3.0.17-preview.4」），`releases/tag/v3.0.17-preview.4` 及其资产链接现返回 404，下表仅作历史记录。
 
-来源：[GitHub Release v3.0.17-preview.4](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.17-preview.4)，tag/commit `906a6ea3f48779cc96c7a4116cfd1faeb63aa354`，`Preview Build` run `44378329740` 于 2026-11-18T19:38:07Z 发布（prerelease，`targetCommitish=906a6ea3`）。字节数与 SHA-256 取自 GitHub Release API 的 asset digest，本地下载后与 `sha256sum -c SHA256SUMS` 逐项一致。
+来源：GitHub Release v3.0.17-preview.4（该 Release 与 tag 已按单预览策略清理，原链接现为 404），tag/commit `906a6ea3f48779cc96c7a4116cfd1faeb63aa354`，`Preview Build` run `44378329740` 于 2026-11-18T19:38:07Z 发布（prerelease，`targetCommitish=906a6ea3`）。字节数与 SHA-256 取自 GitHub Release API 的 asset digest，本地下载后与 `sha256sum -c SHA256SUMS` 逐项一致。
 
 | 文件 | 字节数 | SHA-256 |
 |---|---:|---|
@@ -313,7 +313,7 @@ APK 与普通 Root 模块合计 `24494833` 字节（23.36 MiB），`tools/size_b
 
 preview.3 的 Release/tag 已在 preview.4 发布后由 `prune_prereleases.py --keep-tag v3.0.17-preview.4` 删除（发布 run `44378329740` 日志 19:38:15Z：「Deleted older prerelease and tag: v3.0.17-preview.3」），下表仅作历史记录。
 
-来源为原 [GitHub Release v3.0.17-preview.3](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.17-preview.3)，tag/commit `6adc5ac0bcbd87bf9ff4b2097fe367761a4bc841`，`Preview Build` run `44306599880` 于 2026-11-18T13:08:01Z 发布（prerelease，`targetCommitish=6adc5ac0`）。字节数与 SHA-256 取自 GitHub Release API 的 asset digest；本地下载后 `sha256sum -c SHA256SUMS` 三件均 OK。
+来源为原 GitHub Release v3.0.17-preview.3（该 Release 与 tag 已按单预览策略清理，原链接现为 404），tag/commit `6adc5ac0bcbd87bf9ff4b2097fe367761a4bc841`，`Preview Build` run `44306599880` 于 2026-11-18T13:08:01Z 发布（prerelease，`targetCommitish=6adc5ac0`）。字节数与 SHA-256 取自 GitHub Release API 的 asset digest；本地下载后 `sha256sum -c SHA256SUMS` 三件均 OK。
 
 | 文件 | 字节数 | SHA-256 |
 |---|---:|---|
@@ -326,7 +326,7 @@ APK 与普通 Root 模块合计 `24493366` 字节（23.36 MiB），`tools/size_b
 
 ## 历史归档：v3.0.17-preview.2 已发布资产快照（Release/tag 已在 preview.3 发布后清理）
 
-preview.2 的 Release/tag 已在 preview.3 发布后由 `prune_prereleases.py --keep-tag v3.0.17-preview.3` 删除，下表仅作历史记录。来源：[GitHub Release v3.0.17-preview.2](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.17-preview.2)，tag/commit `49e966197dd608b687b36eecdaf394274dacfe15`，`Preview Build` run `44281162788` 于 2026-11-18T10:18:19Z 发布（prerelease，`targetCommitish=49e96619`）。字节数与 SHA-256 取自 GitHub Release API 的 asset digest，并与公开 `SHA256SUMS` 三行逐项一致；本地下载后 `sha256sum -c SHA256SUMS` 三件均 OK。
+preview.2 的 Release/tag 已在 preview.3 发布后由 `prune_prereleases.py --keep-tag v3.0.17-preview.3` 删除，下表仅作历史记录。来源：GitHub Release v3.0.17-preview.2（该 Release 与 tag 已按单预览策略清理，原链接现为 404），tag/commit `49e966197dd608b687b36eecdaf394274dacfe15`，`Preview Build` run `44281162788` 于 2026-11-18T10:18:19Z 发布（prerelease，`targetCommitish=49e96619`）。字节数与 SHA-256 取自 GitHub Release API 的 asset digest，并与公开 `SHA256SUMS` 三行逐项一致；本地下载后 `sha256sum -c SHA256SUMS` 三件均 OK。
 
 | 文件 | 字节数 | SHA-256 |
 |---|---:|---|
@@ -339,7 +339,7 @@ APK 与普通 Root 模块合计 `24490577` 字节（23.36 MiB），`tools/size_b
 
 ## 历史归档：v3.0.17-preview.1 已发布资产快照（Release/tag 已在 preview.2 发布后清理）
 
-preview.1 的 Release/tag 已在 preview.2 发布后由 `prune_prereleases.py --keep-tag v3.0.17-preview.2` 删除，下载链接现已 404（API 回读 404），下表仅作历史记录。来源：[GitHub Release v3.0.17-preview.1](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.17-preview.1)，tag/commit `33391d1dfa851fce7998431eb4ab614407ffbb25`，`Preview Build` run `44076008956` 于 2026-11-17T12:01:45Z 发布（prerelease，`targetCommitish=33391d1`）。字节数与 SHA-256 取自 GitHub Release API 的 asset digest，并与公开 `SHA256SUMS` 三行逐项一致；本地下载后 `sha256sum -c SHA256SUMS` 三件均 OK。
+preview.1 的 Release/tag 已在 preview.2 发布后由 `prune_prereleases.py --keep-tag v3.0.17-preview.2` 删除，下载链接现已 404（API 回读 404），下表仅作历史记录。来源：GitHub Release v3.0.17-preview.1（该 Release 与 tag 已按单预览策略清理，原链接现为 404），tag/commit `33391d1dfa851fce7998431eb4ab614407ffbb25`，`Preview Build` run `44076008956` 于 2026-11-17T12:01:45Z 发布（prerelease，`targetCommitish=33391d1`）。字节数与 SHA-256 取自 GitHub Release API 的 asset digest，并与公开 `SHA256SUMS` 三行逐项一致；本地下载后 `sha256sum -c SHA256SUMS` 三件均 OK。
 
 | 文件 | 字节数 | SHA-256 |
 |---|---:|---|
@@ -352,7 +352,7 @@ APK 与普通 Root 模块合计 `24257900` 字节（23.13 MiB），`tools/size_b
 
 ## 历史归档：v3.0.16-preview.4 已发布资产快照（Release/tag 已在 preview.1 发布后清理）
 
-preview.4 的 Release/tag 已在 preview.1 发布后由 `prune_prereleases.py --keep-tag v3.0.17-preview.1` 删除（发布 run `44076008956` 日志：「Deleted older prerelease and tag: v3.0.16-preview.4」），下载链接现已 404，下表仅作历史记录。来源：[GitHub Release v3.0.16-preview.4](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.16-preview.4)，tag/commit `9283ccb0886805bddbd6856835d23a548f20b9d6`，`Preview Build` run `44013891166` 于 2026-11-17T04:18:56Z 发布（prerelease，`targetCommitish=9283ccb`）。字节数与 SHA-256 取自 GitHub Release API 的 asset digest，并与公开 `SHA256SUMS` 三行逐项一致；本地下载后 `sha256sum -c SHA256SUMS` 三件均 OK。
+preview.4 的 Release/tag 已在 preview.1 发布后由 `prune_prereleases.py --keep-tag v3.0.17-preview.1` 删除（发布 run `44076008956` 日志：「Deleted older prerelease and tag: v3.0.16-preview.4」），下载链接现已 404，下表仅作历史记录。来源：GitHub Release v3.0.16-preview.4（该 Release 与 tag 已按单预览策略清理，原链接现为 404），tag/commit `9283ccb0886805bddbd6856835d23a548f20b9d6`，`Preview Build` run `44013891166` 于 2026-11-17T04:18:56Z 发布（prerelease，`targetCommitish=9283ccb`）。字节数与 SHA-256 取自 GitHub Release API 的 asset digest，并与公开 `SHA256SUMS` 三行逐项一致；本地下载后 `sha256sum -c SHA256SUMS` 三件均 OK。
 
 | 文件 | 字节数 | SHA-256 |
 |---|---:|---|
@@ -365,7 +365,7 @@ APK 与普通 Root 模块合计 `24256392` 字节（23.13 MiB），`tools/size_b
 
 ## 历史归档：v3.0.16-preview.3 已发布资产快照（Release/tag 已清理）
 
-preview.3 的 Release/tag 已在 preview.4 发布后由 `prune_prereleases.py --keep-tag v3.0.16-preview.4` 删除（发布 run `44013891166` 日志：「Deleted older prerelease and tag: v3.0.16-preview.3」），下载链接现已 404，下表仅作历史记录。来源为原 [GitHub Release v3.0.16-preview.3](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.16-preview.3)，tag/commit `fa6b95b9a39d2d441280021968d4b914eb5b20d3`；下表为 2026-11-17 替换后的资产（由 main `000d3023571153d975d2868eeb7083da57b1a9e4` 的 `Preview Build` run `43939217515` 产出，`Replace Existing Preview Assets` run `43942569933` 写入）；字节数与 SHA-256 取自当时的 GitHub Release API digest，并与公开 `SHA256SUMS` 三行逐项一致。
+preview.3 的 Release/tag 已在 preview.4 发布后由 `prune_prereleases.py --keep-tag v3.0.16-preview.4` 删除（发布 run `44013891166` 日志：「Deleted older prerelease and tag: v3.0.16-preview.3」），下载链接现已 404，下表仅作历史记录。来源为原 GitHub Release v3.0.16-preview.3（该 Release 与 tag 已按单预览策略清理，原链接现为 404），tag/commit `fa6b95b9a39d2d441280021968d4b914eb5b20d3`；下表为 2026-11-17 替换后的资产（由 main `000d3023571153d975d2868eeb7083da57b1a9e4` 的 `Preview Build` run `43939217515` 产出，`Replace Existing Preview Assets` run `43942569933` 写入）；字节数与 SHA-256 取自当时的 GitHub Release API digest，并与公开 `SHA256SUMS` 三行逐项一致。
 
 | 文件 | 字节数 | SHA-256 |
 |---|---:|---|
@@ -378,7 +378,7 @@ APK 与普通 Root 模块合计 `24250411` 字节（23.13 MiB）；带管理器 
 
 ## 历史归档：v3.0.16-preview.2 已发布资产快照（Release/tag 已清理）
 
-来源：[GitHub Release v3.0.16-preview.2](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.16-preview.2)，正式发布 run `43684289336`，tag/commit 为 `c5701a0979ef2a8ee4d28020f513f7f4aac07358`。以下字节数和 SHA-256 对应已下载资产；公开 `SHA256SUMS` 对 APK 与两个 Root ZIP 的校验均通过，清单文件自身 SHA-256 也列于下表。
+来源：GitHub Release v3.0.16-preview.2（该 Release 与 tag 已按单预览策略清理，原链接现为 404），正式发布 run `43684289336`，tag/commit 为 `c5701a0979ef2a8ee4d28020f513f7f4aac07358`。以下字节数和 SHA-256 对应已下载资产；公开 `SHA256SUMS` 对 APK 与两个 Root ZIP 的校验均通过，清单文件自身 SHA-256 也列于下表。
 
 | 文件 | 字节数 | SHA-256 |
 |---|---:|---|
@@ -460,7 +460,7 @@ APK 与普通 Root 模块合计 `23946716` 字节（22.84 MiB）；带管理器�
 
 > 该预览的 Release 与 tag 已在 v3.0.15-preview.1 发布后按单预览保留策略删除。下表为当时 GitHub Release API 返回的索引快照，**不是当前下载入口**；其六项复查修复已由 v3.0.14 正式版全量承接。
 
-来源：[GitHub Release v3.0.14-preview.1](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.14-preview.1)，正式发布 run `43003022425`。以下 GitHub API SHA-256 digest 与下载文件逐字节匹配；公开 `SHA256SUMS` 清单校验通过。
+来源：GitHub Release v3.0.14-preview.1（该 Release 与 tag 已按单预览策略清理，原链接现为 404），正式发布 run `43003022425`。以下 GitHub API SHA-256 digest 与下载文件逐字节匹配；公开 `SHA256SUMS` 清单校验通过。
 
 | 文件 | 字节数 | GitHub SHA-256 digest |
 |---|---:|---|

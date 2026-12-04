@@ -8,7 +8,7 @@
 
 - 候选未发布：`3.0.21` 预览线第四版，收录 preview.3 发布后合入 `main` 的 PR #154（合并提交 `73cc30a2`，Release APK v1+v2+v3 三重签名）、#155（`4ba642a8`，策略组切换状态串台与落地 IP 旧出口修复）、#156（`3990e71c`，策略组防假死、8 秒首包看门狗与大流量防断流六项稳定性）和 #157（`324984e3`，订阅更新默认仅代理与实时流量图表/三维度统计），即基于 OwnBox `v26.12.1` 的上游对标移植。
 - 元数据：`PRE_VERSION_NAME=3.0.21-preview.4` / `PRE_VERSION_CODE=2049`，派生 APK `10249` / Root 模块 `2049`；APK 高于已发布 preview.3 的 `10248`，模块码与 preview.1 / .2 / .3 同为 `2049`。正式线 `3.0.19 / 2044` 不变；`SINGBOX_VERSION=v1.15.0-alpha.16` 不变。
-- 验证边界：四 PR 的 `Verify Android Build` 与 `Verify Core` 在各自 head 上全绿（#154 runs `47151337158` / `47151474400`；#155 runs `47157438907` / `47162826016`；#156 runs `47179348825` / `47183515098`；#157 runs `47186501830` / `47186600679`）；Release APK 三重签名已实测。上述场景均未真机验收；Root 真机矩阵与真实 mTLS 联网仍未实测。
+- 验证边界：四 PR 的 `Verify Android Build` 与 `Verify Core` 在各自 head 上全绿（#154 runs `47151337158` / `47151474400`；#155 runs `47157438907` / `47162826016`；#156 runs `47179348825` / `47183515098`；#157 runs `47186501830` / `47186600679`）。签名块由 `tools/verify_preview_candidate.py` 对成品 APK 断言 v1/v2/v3 三块均存在且为 true、证书唯一（该断言自本次复审起加入）；此前 PR #154 的 CI 只在 `3.0.19` 命名的包上跑过 `apksigner`，未对本预览 APK 实测。上述场景均未真机验收；Root 真机矩阵与真实 mTLS 联网仍未实测。
 
 ### v3.0.21-preview.3（已发布预览）
 
@@ -22,7 +22,7 @@
 ### v3.0.21-preview.2（已发布预览）
 
 <!-- wanbox:published-preview-changelog:v3.0.21-preview.2:begin -->
-- 发布：[GitHub Release v3.0.21-preview.2](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.21-preview.2) 由 `Preview Build` [run `47032295539`](https://github.com/Wuwan94/wanBoxForAndroid/actions/runs/47032295539) 于 Thu 2026-12-03 12:03 PM CST (UTC+08:00) 发布；tag 与 `APPROVED_SHA` 同为 `201b39a8208140a65e977b42806f52bb0ca948ab`。四件套：APK `6415999` B / `557239d3…ffcc9dc1`、普通 Root ZIP `18613525` B / `386daa8c…18d1a7a9`、合一 ZIP `24293091` B / `06746cd8…b51565c2`、`SHA256SUMS` `333` B / `1e25ed98…24bfe2ee`。APK + 普通模块合计 `25029524` B（23.87 MiB），低于 26 MiB 上限 `27262976` B。
+- 发布：GitHub Release `v3.0.21-preview.2`（该 Release 与 tag 已按单预览策略清理，原链接现为 404） 由 `Preview Build` [run `47032295539`](https://github.com/Wuwan94/wanBoxForAndroid/actions/runs/47032295539) 于 Thu 2026-12-03 12:03 PM CST (UTC+08:00) 发布；tag 与 `APPROVED_SHA` 同为 `201b39a8208140a65e977b42806f52bb0ca948ab`。四件套：APK `6415999` B / `557239d3…ffcc9dc1`、普通 Root ZIP `18613525` B / `386daa8c…18d1a7a9`、合一 ZIP `24293091` B / `06746cd8…b51565c2`、`SHA256SUMS` `333` B / `1e25ed98…24bfe2ee`。APK + 普通模块合计 `25029524` B（23.87 MiB），低于 26 MiB 上限 `27262976` B。
 <!-- wanbox:published-preview-changelog:v3.0.21-preview.2:end -->
 - 内容：`3.0.21` 预览线第二版，收录 preview.1 发布后合入 `main` 的 PR #146（合并提交 `bfeacda1`，工作项 N2 / N1 / N3 / M1）、#147（`0dcefb36`，L3 / L7 / L2 / M2）与 #148（`5cbbc281`，L1 / L4 / L6 / L5）共十二项修复：多图扫码批次隔离与单飞、剪贴板导入协程作用域、内核补丁应用前校验、订阅更新调度与历史读写重构、删组历史清理、订阅失败原因细分、偏好读缓存（写入保持同步）、落地 IP 明文回退移除、链接解析默认值收敛、配置导入协调器抽取。
 - 元数据：`PRE_VERSION_NAME=3.0.21-preview.2` / `PRE_VERSION_CODE=2049`，派生 APK `10247` / Root 模块 `2049`；高于已发布 preview.1 的 `10246 / 2049`。正式线 `3.0.19 / 2044` 不变；`SINGBOX_VERSION=v1.15.0-alpha.16` 不变。
@@ -31,7 +31,7 @@
 ### v3.0.21-preview.1（已发布预览）
 
 <!-- wanbox:published-preview-changelog:v3.0.21-preview.1:begin -->
-- 发布：[GitHub Release v3.0.21-preview.1](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.21-preview.1) 由 `Preview Build` [run `46848489176`](https://github.com/Wuwan94/wanBoxForAndroid/actions/runs/46848489176) 于 Wed 2026-12-02 5:11 PM CST (UTC+08:00) 发布；tag 与 `APPROVED_SHA` 同为 `512700652c6a6c5dd786dcc89ffdbd089b4d1c25`。四件套：APK `6407695` B / `1c3edf4b…8e84c8d3`、普通 Root ZIP `18613494` B / `de7ac808…38947921`、合一 ZIP `24287961` B / `76f97615…386968f1`、`SHA256SUMS` `333` B / `4e2804af…bf4f9dc5`。APK + 普通模块合计 `25021189` B（23.86 MiB），低于 26 MiB 上限 `27262976` B。
+- 发布：GitHub Release `v3.0.21-preview.1`（该 Release 与 tag 已按单预览策略清理，原链接现为 404） 由 `Preview Build` [run `46848489176`](https://github.com/Wuwan94/wanBoxForAndroid/actions/runs/46848489176) 于 Wed 2026-12-02 5:11 PM CST (UTC+08:00) 发布；tag 与 `APPROVED_SHA` 同为 `512700652c6a6c5dd786dcc89ffdbd089b4d1c25`。四件套：APK `6407695` B / `1c3edf4b…8e84c8d3`、普通 Root ZIP `18613494` B / `de7ac808…38947921`、合一 ZIP `24287961` B / `76f97615…386968f1`、`SHA256SUMS` `333` B / `4e2804af…bf4f9dc5`。APK + 普通模块合计 `25021189` B（23.86 MiB），低于 26 MiB 上限 `27262976` B。
 <!-- wanbox:published-preview-changelog:v3.0.21-preview.1:end -->
 - 内容：`3.0.21` 预览线首版（`3.0.20` 预览序号已用完），收录 `.4` 发布后合入 `main` 的 PR #123（合并提交 `b605ace1`，手动批量导入逐项报告失败）、#138（`2a60d45a`，底部导航只显示图标）、#139（`2b3c3715`，内核升级为官方 sing-box `v1.15.0-alpha.16` + 仓库内兼容补丁）、#140（`ad8d8658`，文档内核口径与底栏死配置清理）、#141（`10f2739b`，WireGuard `peers` 导入误判、截断链接计入失败、失败原因脱敏、多图扫码计数）、#142（`098ce073`，默认 TLS / uTLS 证书固定恢复、`domain_match_strategy` 兼容、补丁测试与构建脚本收口）与 #143（`a500d9dc`，`with_quic` 独立编译修复）。
 - 元数据：`PRE_VERSION_NAME=3.0.21-preview.1` / `PRE_VERSION_CODE=2049`，派生 APK `10246` / Root 模块 `2049`；高于已发布 preview.4 的 `10244 / 2048`。正式线 `3.0.19 / 2044` 不变；`SINGBOX_VERSION=v1.15.0-alpha.16`（主线自 PR #139 起，本版首次进入发布资产）。
@@ -40,7 +40,7 @@
 ### v3.0.20-preview.4（已发布预览）
 
 <!-- wanbox:published-preview-changelog:v3.0.20-preview.4:begin -->
-- 发布：[GitHub Release v3.0.20-preview.4](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.20-preview.4) 由 `Preview Build` [run `46587691395`](https://github.com/Wuwan94/wanBoxForAndroid/actions/runs/46587691395) 于 Tue 2026-12-01 2:05 PM CST (UTC+08:00) 发布；tag 与 `APPROVED_SHA` 同为 `650185d72c40564a8fe2eb06844321d79759b418`。四件套：APK `6396915` B / `4e8eae62…7ea52b2c`、普通 Root ZIP `18333498` B / `afb09edf…aab1080d`、合一 ZIP `24000924` B / `1424f6ed…1dd1055c`、`SHA256SUMS` `333` B / `d9798526…43d8474a`。APK + 普通模块合计 `24730413` B（23.58 MiB），低于 26 MiB 上限 `27262976` B。
+- 发布：GitHub Release `v3.0.20-preview.4`（该 Release 与 tag 已按单预览策略清理，原链接现为 404） 由 `Preview Build` [run `46587691395`](https://github.com/Wuwan94/wanBoxForAndroid/actions/runs/46587691395) 于 Tue 2026-12-01 2:05 PM CST (UTC+08:00) 发布；tag 与 `APPROVED_SHA` 同为 `650185d72c40564a8fe2eb06844321d79759b418`。四件套：APK `6396915` B / `4e8eae62…7ea52b2c`、普通 Root ZIP `18333498` B / `afb09edf…aab1080d`、合一 ZIP `24000924` B / `1424f6ed…1dd1055c`、`SHA256SUMS` `333` B / `d9798526…43d8474a`。APK + 普通模块合计 `24730413` B（23.58 MiB），低于 26 MiB 上限 `27262976` B。
 <!-- wanbox:published-preview-changelog:v3.0.20-preview.4:end -->
 - 内容：收录 `.3` 发布后合入 `main` 的 PR #126（合并提交 `c958c58e`）——节点卡片的测速结果把延迟、出口 IP、速度分成三项；出口 IP 只在已连接的当前节点显示，取自仪表盘现有落地 IP 缓存（60 秒），其余节点留空，不新增网络请求；补 5 条展示层单测与主规范条目。另收 PR #124（合并提交 `87544626`）的 2026-11 借鉴项 F1–F5 总对照，纯文档。
 - 元数据：`PRE_VERSION_NAME=3.0.20-preview.4` / `PRE_VERSION_CODE=2048`，派生 APK `10244` / Root 模块 `2048`；高于已发布 preview.3 的 `10238 / 2047`。正式线 `3.0.19 / 2044` 与 `SINGBOX_VERSION` 不变。
@@ -78,46 +78,46 @@
 
 ### v3.0.19-preview.4（已发布预览）
 
-- [GitHub Release v3.0.19-preview.4](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.19-preview.4) 由 `Preview Build` [run `45890957065`](https://github.com/Wuwan94/wanBoxForAndroid/actions/runs/45890957065)（dispatch `publish_release=true`、`approved_sha=cfb1e25c`）于 2026-11-26T20:54:52Z 首发；首发时 tag 对象、Release `targetCommitish`、APK 内 `version-control-info.textproto` 与 `APPROVED_SHA` 四者同为 `cfb1e25c4b02f261dee17baa77a4fa4a1fa60565`（升版 PR #113 合并提交），四个作业全绿。之后两次同标签修复重发只替换资产、不移动 tag：PR #115（合并提交 `d4ae3418`）由 `Preview Build` run `45957528901` 出候选，`Replace Existing Preview Assets` prepare run `45959760577` / execute run `45959837985` 于 2026-11-27T07:38:44Z 替换；PR #116（合并提交 `303aa996`）由 run `45978054821` 出候选，prepare run `45980842300` / execute run `45980952801` 再次替换，Release API 的 `published_at` 随之更新为 2026-11-27T10:18:51Z。现行 APK 内 `version-control-info` 为 `303aa996567969ce0801ce5c7c30740f5404ae31`，tag 与 `targetCommitish` 仍为 `cfb1e25c`。
+- GitHub Release v3.0.19-preview.4（该 Release 与 tag 已按单预览策略清理，原链接现为 404） 由 `Preview Build` [run `45890957065`](https://github.com/Wuwan94/wanBoxForAndroid/actions/runs/45890957065)（dispatch `publish_release=true`、`approved_sha=cfb1e25c`）于 2026-11-26T20:54:52Z 首发；首发时 tag 对象、Release `targetCommitish`、APK 内 `version-control-info.textproto` 与 `APPROVED_SHA` 四者同为 `cfb1e25c4b02f261dee17baa77a4fa4a1fa60565`（升版 PR #113 合并提交），四个作业全绿。之后两次同标签修复重发只替换资产、不移动 tag：PR #115（合并提交 `d4ae3418`）由 `Preview Build` run `45957528901` 出候选，`Replace Existing Preview Assets` prepare run `45959760577` / execute run `45959837985` 于 2026-11-27T07:38:44Z 替换；PR #116（合并提交 `303aa996`）由 run `45978054821` 出候选，prepare run `45980842300` / execute run `45980952801` 再次替换，Release API 的 `published_at` 随之更新为 2026-11-27T10:18:51Z。现行 APK 内 `version-control-info` 为 `303aa996567969ce0801ce5c7c30740f5404ae31`，tag 与 `targetCommitish` 仍为 `cfb1e25c`。
 - 内容：preview.3 之后合入 main 的十二条改动——Root 静态 WebUI（PR #107，合并提交 `b3479bec`）与 KernelSU / APatch 注入桥接修复（PR #112，`9a89b25b`）；AnyTLS 本地 mTLS 客户端身份与分享/诊断包脱敏（PR #111，`bb8e1099`，含 `2c466b51` 私钥脱敏修复）；VLESS XHTTP / Reality 展示标签（PR #109，`4ad3c28f`）与手动 VLESS + XHTTP 入口（PR #110，`77586048`）；XHTTP 客户端总/读/写期限（PR #102，`f428f446`）、`stream-up` 服务端有界 padding 保活（PR #103，`c3b1b613`）与成功响应持续排空（PR #108，`609ff4c0`）；官方 Xray v26.11.9 的 12 项互通成为 PR / 预览 / 正式发布硬门禁（PR #101，`040efef0`）；edge-to-edge 避让与预测性返回（PR #105，`48597d9d`）；`urltest` TCP 成功态按门代次隔离（PR #104，`d7f22c97`）；Root 模块严格白名单 OEM Google 联网兼容（PR #106，`d3962e07`）。
 - 元数据为模块 `2043` / APK `10219`（preview.3 为 `2042` / `10213`）；正式线 `3.0.17 / 2035` 与 `SINGBOX_VERSION` 不变。四件套经 API digest 与公开 `SHA256SUMS` 回读一致（本地 `sha256sum -c` 三件 OK）：APK `6382851` 字节 / `002407d904023fb6463c5b7e0561d534fdb8c675cf4f60917f944ff3c97b9f72`、普通 Root ZIP `18333508` 字节 / `e88d46a3a193567283d59360924d9b5c150331770b994843927ed27c8053bc88`、合一 ZIP `23991715` 字节 / `63d4da6012e2fb371512a852af1fa05f73c00a4061473be65084b85e9b8a66b6`、`SHA256SUMS` `333` 字节 / `e203b0214089b509d1f17ec364d1e8c0e9e000a345ed2bc0911c4e8e3078df79`；APK + 普通模块 `24716359` 字节（23.57 MiB），低于 26 MiB 上限 `27262976` 字节，余量 `2546617` 字节（2.43 MiB）；合一包 22.88 MiB。APK `versionCode=10219` 且 `lib/` 条目为 0、证书与 `v3.0.17` 同源；模块 `module.prop` 为 `3.0.19-preview.4` / `2043` 且含 4 个 `webroot/` 文件。发布后 `prune_prereleases.py` 删除了 `v3.0.19-preview.3` 的 Release/tag（现均 404），正式版 `v3.0.17` / `v3.0.14` / `v3.0.11` 保留。
 - 边界：Root 真机矩阵（Magisk / KernelSU / APatch）、KernelSU/APatch 里真实打开 WebUI、真实 mTLS 服务端连通、OEM Google 联网兼容（真机）与 Android 14/15 手势实机表现均未验证（CI 自标 `runtime_regression: not_verified`）；本版不晋升正式版。
 
 ### v3.0.19-preview.3（已发布预览）
 
-- [GitHub Release v3.0.19-preview.3](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.19-preview.3) 由 `Preview Build` [run `45573982693`](https://github.com/Wuwan94/wanBoxForAndroid/actions/runs/45573982693)（dispatch `publish_release=true`、`approved_sha=7d193fe`）于 2026-11-25T08:32:21Z 发布；tag 对象、Release `targetCommitish`、APK 内 `version-control-info.textproto` 与 `APPROVED_SHA` 四者同为 `7d193fe45aa3060c9e03aa0befbc4f349f6a712d`（升版 PR #99 合并提交），四个作业全绿。
+- GitHub Release v3.0.19-preview.3（该 Release 与 tag 已按单预览策略清理，原链接现为 404） 由 `Preview Build` [run `45573982693`](https://github.com/Wuwan94/wanBoxForAndroid/actions/runs/45573982693)（dispatch `publish_release=true`、`approved_sha=7d193fe`）于 2026-11-25T08:32:21Z 发布；tag 对象、Release `targetCommitish`、APK 内 `version-control-info.textproto` 与 `APPROVED_SHA` 四者同为 `7d193fe45aa3060c9e03aa0befbc4f349f6a712d`（升版 PR #99 合并提交），四个作业全绿。
 - 内容：PR #96（合并提交 `c698ac7e726a45c8519eef2a8f822991732bc2e9`，14 个文件 +529/−71，`Verify Android Build` run `45471279983` 全绿）修复 XHTTP `stream-one` 客户端 session ID（连 Xray v26.11.9 服务端不再被识别为 `stream-up` 并返回 400）、把 `invalid()` 拒绝日志从 Info 降回 Debug、新增 12 项真实 Xray 双向 loopback 互通矩阵与记录文档，并修正 OpenSpec 过期口径；PR #98（合并提交 `48ea8efddda29d4116cba80fdb21635c8f004e16`，4 个文件 +103，run `45562021260` 全绿）把该矩阵接进 `Verify Android Build` 的 `Build LibCore` 作业：官方 `Xray-linux-64.zip`（v26.11.9）按 SHA-256 `b651f7e1…ed95f82` 校验（Fail-Closed），12 项子用例必须真跑，`--- SKIP` 或少跑直接失败（`tools/test_xhttp_xray_interop_ci.py` 锁住门禁）。
 - 元数据为模块 `2042` / APK `10213`（preview.2 为 `2041` / `10207`）；正式线 `3.0.17 / 2035` 与 `SINGBOX_VERSION` 不变。四件套经 API digest 与公开 `SHA256SUMS` 回读一致（本地 `sha256sum -c` 三件 OK）：APK `6381543` 字节 / `4c8ef03eec5534d6b21e5964cb333cfc4799621db58043a394f5199c65aaabfc`、普通 Root ZIP `18308150` 字节 / `2665ba1de7ce390fbbe752a0a5edcd5208b022ed32b187ff947766db8f2640dc`、合一 ZIP `23965116` 字节 / `595f35409f91896261babddf96bf112eceb33ce7e5bf36ff79186913d84f0c37`、`SHA256SUMS` `333` 字节 / `eff1f1d491ee8932f527e90c2af50f76151ea19f14d2cf169a046d1b5484d215`；APK + 普通 Root ZIP 为 `24689693` 字节（23.55 MiB），`size_budget --enforce-limit` PASS，合一包 22.85 MiB。发布后 `prune_prereleases.py` 删除了 `v3.0.19-preview.2` 的 Release/tag，正式版 `v3.0.17` / `v3.0.14` / `v3.0.11` 保留。
 - 边界：12 项互通矩阵为本机 loopback + 模拟器 CI，不代表真机与真实网络；Root 真机矩阵未执行（CI 自标 `runtime_regression: not_verified`），本版不晋升正式版。
 
 ### v3.0.19-preview.2（已发布预览）
-- [GitHub Release v3.0.19-preview.2](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.19-preview.2) 由 `Preview Build` [run `45426378108`（#63）](https://github.com/Wuwan94/wanBoxForAndroid/actions/runs/45426378108) 于 2026-11-24T15:55:00Z 发布；tag 与资产提交 `9f4299e50aa88bc6f385daf4663828e07528036d`（升版 PR #95）。内容收录 PR #94 XHTTP 服务端加固；PR #94 Android 验证 run `45399072399` 已通过。正式线 `3.0.17 / 2035`、sing-box pin 不变；预览 APK `versionCode=10207`、模块码 `2041`。
+- GitHub Release v3.0.19-preview.2（该 Release 与 tag 已按单预览策略清理，原链接现为 404） 由 `Preview Build` [run `45426378108`（#63）](https://github.com/Wuwan94/wanBoxForAndroid/actions/runs/45426378108) 于 2026-11-24T15:55:00Z 发布；tag 与资产提交 `9f4299e50aa88bc6f385daf4663828e07528036d`（升版 PR #95）。内容收录 PR #94 XHTTP 服务端加固；PR #94 Android 验证 run `45399072399` 已通过。正式线 `3.0.17 / 2035`、sing-box pin 不变；预览 APK `versionCode=10207`、模块码 `2041`。
 - GitHub Release API 四件套：APK `wanBoxForAndroid-3.0.19-preview.2-arm64-v8a-release.apk` `6381543` B / `c9884dcc06a38fb620ba0f6684ba545730f07987de5b2701306e83373c6cef1e`；普通 Root ZIP `18308156` B / `e070088063692787f184068aec32082468c12a317f4b573ad38cc10bf0f059c6`；合一 ZIP `23965220` B / `8fcaa9d3f68186daedb97d9a514fdfc52235d535c6e76a008340129e184c7d48`；`SHA256SUMS` `333` B / `52eefd6f5a091193c691fee2187370760681d45bc6284091024542251d85abc2`。APK + 普通模块 `24689699` B（23.55 MiB），低于 26 MiB 上限；合一包 22.86 MiB。上一版 `v3.0.19-preview.1` 的 Release 与 tag-ref API 均返回 404（已 prune）。[Xray 互通记录](docs/testing/xhttp-xray-interop.md)使用后续本地 `stream-one` 修复分支，不代表已发布 preview.2 资产或真机测试。
 
 ### v3.0.18-preview.4（已发布预览）
 
-- [GitHub Release v3.0.18-preview.4](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.18-preview.4) 由 `Preview Build` run `45175762344` 在 main commit/tag `a8cec2fa6676ec0c9a5fb3b7186a9c84e3e44893`（轻量 tag，升版 PR #88 合并提交，2026-11-23T12:35:23Z）于 2026-11-23T12:55:32Z 发布；tag 对象、Release `targetCommitish`、APK 内 `version-control-info.textproto` 与发布 job 的 `APPROVED_SHA` 四者同为 `a8cec2fa`，四个作业全绿。升版 PR #88 的 `Verify Android Build` run `45170090295`（head `a14713f`）全绿。
+- GitHub Release v3.0.18-preview.4（该 Release 与 tag 已按单预览策略清理，原链接现为 404） 由 `Preview Build` run `45175762344` 在 main commit/tag `a8cec2fa6676ec0c9a5fb3b7186a9c84e3e44893`（轻量 tag，升版 PR #88 合并提交，2026-11-23T12:35:23Z）于 2026-11-23T12:55:32Z 发布；tag 对象、Release `targetCommitish`、APK 内 `version-control-info.textproto` 与发布 job 的 `APPROVED_SHA` 四者同为 `a8cec2fa`，四个作业全绿。升版 PR #88 的 `Verify Android Build` run `45170090295`（head `a14713f`）全绿。
 - 内容：收口 v3.0.18-preview.3 发布后合入 main 的三批复审修复——PR #84（合并提交 `00cfeedddc07249cccd8a8344eb1bf7df97d75dc`，5 个文件 +71/−3，`Verify Android Build` run `44898283085` 在 head `c6c6f038` 全绿）：门代次在轮内变化时仍删除已明确失败成员的 UDP 证据，「导出/一次性测速排除 UDP 探测端点」判定抽成可测函数并补四种组合 JVM 回归；PR #86（合并提交 `2add76212e54c54b6d4dda02b1077ab373352e24`，12 个文件 +535/−147，run `45152559766` 在 head `d6426d10` 全绿）：UDP 回包按来源校验（来源不可核对记 `unverified`、来源不一致或内容不符记 `rejected`），截止判定抽成 `udpProbeContextOutcome`——父上下文取消优先 `canceled`、单探针超时 `unverified`，并在关联/发送/读取后各复核一次，自启结果改 `MutableStateFlow` 发布；PR #87（合并提交 `f0f80b92d597a334440c25171648b19b76573b59`，11 个文件 +534/−45，run `45165265102` 在 head `0c1cbba` 全绿；首跑 `45162179175` 红在测试方法返回非 Unit，已用 `runBlocking<Unit>` 修掉）：`AutoStartUiGate.accepts(...)` 纯函数门补 8 条用例、`consume(id)` 呈现一次即清、失败在页面有效时 Toast 一次，锁只保护 `sequence` 与内存态（Room 读写与 IPC 移到锁外）、`settle()` 落库异常兜底，`udpProbeContextOutcome` 未停止返回值改零值 `UDPProbeUnobserved` 并补三条迟到回包用例与 spec 来源效力边界。
 - 元数据为模块 `2039` / APK `10199`（preview.3 为 `2038` / `10193`）；正式线 `3.0.17 / 2035` 与 `SINGBOX_VERSION` 不变。四件套经 API digest 与公开 `SHA256SUMS` 回读一致（本地 `sha256sum -c` 三件 OK）：APK `6381547` 字节 / `2856c050…1424d5`、普通 Root ZIP `18151369` 字节 / `d5a549c3…f4705b`、合一 ZIP `23807498` 字节 / `5bc8c2fb…b39239`、`SHA256SUMS` `333` 字节 / `cd10c434…4f0115`；APK + 普通 Root ZIP 为 `24532916` 字节（23.40 MiB），`size_budget --enforce-limit` PASS。发布后 `prune_prereleases.py` 在 12:55:40Z 删除了 `v3.0.18-preview.3` 的 Release/tag，正式版 `v3.0.17` / `v3.0.14` / `v3.0.11` 保留。
 - 边界：UDP 探测为本机可控回显端点，非真实代理服务端往返；Root 真机矩阵未执行（CI 自标 `runtime_regression: not_verified`）。
 
 ### v3.0.18-preview.3（已发布预览）
 
-- [GitHub Release v3.0.18-preview.3](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.18-preview.3) 由 `Preview Build` run `44882104257` 在 main commit/tag `8881dd1c59481b3d23ab3766fb21e3b651fa1d65`（轻量 tag，PR #83 合并提交，2026-11-21T07:50:34Z）于 2026-11-21T08:13:01Z 发布；tag 对象、Release `targetCommitish`、APK 内 `version-control-info.textproto` 与发布 job 的 `APPROVED_SHA` 四者同为 `8881dd1c`，四个作业全绿。PR #83 的 `Verify Android Build` run `44879210932`（head `dbdbf0b`）全绿。
+- GitHub Release v3.0.18-preview.3（该 Release 与 tag 已按单预览策略清理，原链接现为 404） 由 `Preview Build` run `44882104257` 在 main commit/tag `8881dd1c59481b3d23ab3766fb21e3b651fa1d65`（轻量 tag，PR #83 合并提交，2026-11-21T07:50:34Z）于 2026-11-21T08:13:01Z 发布；tag 对象、Release `targetCommitish`、APK 内 `version-control-info.textproto` 与发布 job 的 `APPROVED_SHA` 四者同为 `8881dd1c`，四个作业全绿。PR #83 的 `Verify Android Build` run `44879210932`（head `dbdbf0b`）全绿。
 - 内容：收口 v3.0.18-preview.2 复审的四项缺陷（PR #83，25 个文件 +332/−78）——「设置 → 连接与核心 → UDP 回显端点」可填自管数字 IP 与端口，各优先级层子组独立做 UDP 回显验证（默认留空即零流量，fail-closed；不向任何默认第三方端点发包；不支持 UDP 回显的服务不能作端点）；仅支持 UDP 的上层成员凭有效回显进入候选，不再借用 TCP 延迟记录（回切仍要连续三轮新观测 + 60 秒无失败，TCP/UDP 记录互不替代）；首次应用配置前也回读已保存的开机自启设置（无有效配置不启动核心、损坏配置照旧不可用）；自启等待确认期间连点按最后一次选择落地、旧回调不覆盖新选择。
 - 元数据为模块 `2038` / APK `10193`（preview.2 为 `2037` / `10187`）；正式线 `3.0.17 / 2035` 与 `SINGBOX_VERSION` 不变。四件套经 API digest 与公开 `SHA256SUMS` 回读一致（本地 `sha256sum -c` 三件 OK）：APK `6374839` 字节 / `e7832733…893507`、普通 Root ZIP `18149655` 字节 / `1fbfc62a…bdc280`、合一 ZIP `23797772` 字节 / `2fe93950…88c80d`、`SHA256SUMS` `333` 字节 / `2a6b50f3…296343`；APK + 普通 Root ZIP 为 `24524494` 字节（23.39 MiB），`size_budget --enforce-limit` PASS。发布后 `prune_prereleases.py` 在 08:13:09Z 删除了 `v3.0.18-preview.2` 的 Release/tag，正式版 `v3.0.17` / `v3.0.14` / `v3.0.11` 保留。
 - 边界：UDP 探测为本机可控回显端点，非真实代理服务端往返；Root 真机矩阵未执行（CI 自标 `runtime_regression: not_verified`）。发布后 main 另合入 PR #84（合并提交 `00cfeed`，head `c6c6f038`）两项复审修复（门代次轮内变化时仍删除失败成员的 UDP 证据、导出/一次性测速排除探测端点补 JVM 回归），**不在本版二进制中**，随下一预览发布。
 
 ### v3.0.18-preview.2（已发布预览）
 
-- [GitHub Release v3.0.18-preview.2](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.18-preview.2) 由 `Preview Build` run `44728368529` 在 main commit/tag `e7f1f9366316974d8318e8708dcaaa669bc896a0`（轻量 tag，升版 PR #81 合并提交，2026-11-20T11:31:39Z）于 2026-11-20T11:51:54Z 发布；tag 对象、Release `targetCommitish`、APK 内 `version-control-info.textproto` 与发布 job 的 `APPROVED_SHA` 四者同为 `e7f1f936`，四个作业全绿。升版 PR #81 的 `Verify Android Build` run `44723295827` 首跑红在 plugins.gradle.org 解析 `kotlin-gradle-plugin:2.0.21` 瞬时不可用（未创建 tag/Release），`gh run rerun --failed` 后全绿。
+- GitHub Release v3.0.18-preview.2（该 Release 与 tag 已按单预览策略清理，原链接现为 404） 由 `Preview Build` run `44728368529` 在 main commit/tag `e7f1f9366316974d8318e8708dcaaa669bc896a0`（轻量 tag，升版 PR #81 合并提交，2026-11-20T11:31:39Z）于 2026-11-20T11:51:54Z 发布；tag 对象、Release `targetCommitish`、APK 内 `version-control-info.textproto` 与发布 job 的 `APPROVED_SHA` 四者同为 `e7f1f936`，四个作业全绿。升版 PR #81 的 `Verify Android Build` run `44723295827` 首跑红在 plugins.gradle.org 解析 `kotlin-gradle-plugin:2.0.21` 瞬时不可用（未创建 tag/Release），`gh run rerun --failed` 后全绿。
 - 内容：收口 v3.0.18-preview.1 源码复审与代码复审的六项缺陷（PR #80，合并提交 `ad032285b3ff181677ed6c0ea9c88a7bb4e482a6`，22 个文件 +2887/−167，`Verify Android Build` run `44717598549` 在 head `58ed0c7` 全绿）：URLTest 观测按（成员, 网络）分账（tcp/udp 两张观测表，两层恢复门只读自己那份，嵌套组 summary 按网络各算一份）；UDP 探测改真实往返回显（`verified` / `rejected` / `unverified` / `skipped` / `canceled`，目标只来自用户配置 `udp_probe`，无配置零流量）；降级即作废旧回切资格（`promoteFailover` 同锁清空失败层与更高层计数、`currentTier` 只下移、门代次递增使迟到观测失效）；组关闭停拨备用（`bindGroupLifecycle` + `wrapConn` / `wrapPacketConn`）；开机自启「下发→回读→落库」闭环（模块只读 `autoStart`、`AutoStartSync` 重试与「待同步」提示）；`boot.json` 三态与 `Boot()` 同口径（`boot_settings_invalid` / `boot_settings_unreadable`，坏文件不改写、`SetAutoStart` 为唯一修复路径）。
 - 元数据为模块 `2037` / APK `10187`（preview.1 为 `2036` / `10181`）；正式线 `3.0.17 / 2035` 与 `SINGBOX_VERSION` 不变。四件套经 API digest 与公开 `SHA256SUMS` 回读一致（本地 `sha256sum -c` 三件 OK）：APK `6371663` 字节 / `2ecd6d93…b8666b`、普通 Root ZIP `18149031` 字节 / `b191ff89…07be3b`、合一 ZIP `23794995` 字节 / `96055b46…072295`、`SHA256SUMS` `333` 字节 / `b199faa8…10d5be`；APK + 普通 Root ZIP 为 `24520694` 字节（23.38 MiB），`size_budget --enforce-limit` PASS。发布后 `prune_prereleases.py` 在 11:52:04Z 删除了 `v3.0.18-preview.1` 的 Release/tag，正式版 `v3.0.17` / `v3.0.14` / `v3.0.11` 保留。
 - 边界：UDP 探测为本机可控回显端点，非真实代理服务端往返；该版 UDP 探测默认零流量，自管端点的入口在 preview.3 才落地（『设置 → 连接与核心 → UDP 回显端点』，默认留空即零流量，fail-closed）；Root 真机矩阵未执行（CI 自标 `runtime_regression: not_verified`）。
 
 ### v3.0.18-preview.1（已发布预览）
 
-- [GitHub Release v3.0.18-preview.1](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.18-preview.1) 由 `Preview Build` run `44516333684` 在 main commit/tag `0a30baaf939a97b1941210609ce377e00d386157`（轻量 tag）于 2026-11-19T11:55:25Z 发布；tag 对象、Release `targetCommitish`、APK 内 `version-control-info.textproto` 与发布 job 的 `APPROVED_SHA` 四者同为 `0a30baaf`，发布 job 四作业全绿。`0a30baa` 是 PR #78 合入后直接推 main 的 `preview.yml` 热修（正式版 APK 版本断言改读 `nb4a.properties` 的 `VERSION_NAME`，替代硬编码 `3.0.14`）；该提交只有 `Preview Build` 运行、未单独经过 `Verify Android Build`，其 Go/Kotlin 树与已过门禁的 `4a8ab9b` 相同。首个 `Preview Build` run `44511891425`（`6215b45`）红在这条硬编码断言，未创建 Release/tag。
+- GitHub Release v3.0.18-preview.1（该 Release 与 tag 已按单预览策略清理，原链接现为 404） 由 `Preview Build` run `44516333684` 在 main commit/tag `0a30baaf939a97b1941210609ce377e00d386157`（轻量 tag）于 2026-11-19T11:55:25Z 发布；tag 对象、Release `targetCommitish`、APK 内 `version-control-info.textproto` 与发布 job 的 `APPROVED_SHA` 四者同为 `0a30baaf`，发布 job 四作业全绿。`0a30baa` 是 PR #78 合入后直接推 main 的 `preview.yml` 热修（正式版 APK 版本断言改读 `nb4a.properties` 的 `VERSION_NAME`，替代硬编码 `3.0.14`）；该提交只有 `Preview Build` 运行、未单独经过 `Verify Android Build`，其 Go/Kotlin 树与已过门禁的 `4a8ab9b` 相同。首个 `Preview Build` run `44511891425`（`6215b45`）红在这条硬编码断言，未创建 Release/tag。
 - 内容：PR #77（`fix(urltest): 层级状态按 TCP/UDP 拆分，消除跨协议污染`，合并提交 `31b3b07334ba6a8ee6b3a38c087798291ad1b128`，2026-11-19T08:55:54Z，+591/−109，5 文件，`Verify Android Build` run `44486772559` 全绿）——`currentTier`/`tierGate` 按网络各存一份，`effectiveTierLocked`/`canSwitchBackTo` 按网络取状态，`promoteFailover` 只动被拨网络，新增 11 条隔离回归；PR #78（`feat(app): UI 对齐模块功能`，合并提交 `6215b450c3345bccd2ba0ab059939f5b34b8ba52`，2026-11-19T11:07:00Z，+123/−7，8 文件，run `44506930043` 全绿）——恢复开机自启开关（写回 DataStore 并即时 `setAutoStart`）、新增「重启核心」与「回滚配置」入口（白名单补 `config rollback`）、顶栏副标题跟随 `moduleVersionFlow`，模块侧零改动。
 - 元数据为模块 `2036` / APK `10181`（preview.4 为 `2034` / `10174`）；正式线 `3.0.17 / 2035` 与 `SINGBOX_VERSION` 不变。
 - 四件套经 API digest 与公开 `SHA256SUMS` 回读一致（本地 `sha256sum -c` 三件 OK）：APK `6366243` 字节 / `459e5bee…bdacd4d`、普通 Root ZIP `18134172` 字节 / `b53e8653…3b5f398f`、合一 ZIP `23778516` 字节 / `8d219e33…e2b6be794`、`SHA256SUMS` `333` 字节 / `5ac21d47…062234e5`；APK + 普通 Root ZIP 为 `24500415` 字节（23.37 MiB），`size_budget --enforce-limit` PASS。发布后 `prune_prereleases.py` 在 11:55:35Z 删除了 `v3.0.17-preview.4` 的 Release/tag，正式版 `v3.0.17` / `v3.0.14` / `v3.0.11` 保留。
@@ -133,7 +133,7 @@
 
 ### v3.0.17-preview.4（已发布预览）
 
-- [GitHub Release v3.0.17-preview.4](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.17-preview.4) 由 `Preview Build` run `44378329740` 在 main commit/tag `906a6ea3f48779cc96c7a4116cfd1faeb63aa354`（PR #72，2026-11-18T19:13:48Z 合并；`Verify Android Build` run `44372679147` 全绿）于 2026-11-18T19:38:07Z 发布；tag 对象、Release `targetCommitish`、APK 内 `version-control-info.textproto` 与发布 job 的 `APPROVED_SHA` 四者同为 `906a6ea3`。
+- GitHub Release v3.0.17-preview.4（该 Release 与 tag 已按单预览策略清理，原链接现为 404） 由 `Preview Build` run `44378329740` 在 main commit/tag `906a6ea3f48779cc96c7a4116cfd1faeb63aa354`（PR #72，2026-11-18T19:13:48Z 合并；`Verify Android Build` run `44372679147` 全绿）于 2026-11-18T19:38:07Z 发布；tag 对象、Release `targetCommitish`、APK 内 `version-control-info.textproto` 与发布 job 的 `APPROVED_SHA` 四者同为 `906a6ea3`。
 - 元数据为模块 `2034` / APK `10174`（preview.3 为 `2033` / `10168`）；正式线 `3.0.14 / 2026` 与 `SINGBOX_VERSION` 不变。
 - 修复 preview.3 复审发现的两个新引入缺陷：故障转移候选限定当前生效层且不再改写 `currentTier`（回切仍由 3 轮健康 + 60 秒门控制）；过期候选保留为最后梯队兜底，新鲜候选全败时不再直接断连。
 - 副作用收口：direct 模式切换失败改 15s/1min/5min 有界退避重试；区分 `su` 超时与真正的空白名单并补中/英本地化文案（查询失败退回只代理已解析部分）；supervisor 不再吞 `readUnifiedPolicy` 错误；预算到期零观测轮次不再推进恢复门；`BalancerTierScheduler` 零引用符号标注 `@Deprecated` 并写明 Go 侧为唯一实现。
@@ -141,7 +141,7 @@
 
 ### v3.0.17-preview.3（已发布预览）
 
-- [GitHub Release v3.0.17-preview.3](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.17-preview.3) 由 `Preview Build` run `44306599880` 在 main commit/tag `6adc5ac0bcbd87bf9ff4b2097fe367761a4bc841`（PR #69，2026-11-18T12:04:41Z 合并；`Verify Android Build` run `44295650161` 全绿）于 2026-11-18T13:08:01Z 发布；tag 对象、Release `targetCommitish`、APK 内 `version-control-info.textproto` 与发布 job 的 `APPROVED_SHA` 四者同为 `6adc5ac0`。
+- GitHub Release v3.0.17-preview.3（该 Release 与 tag 已按单预览策略清理，原链接现为 404） 由 `Preview Build` run `44306599880` 在 main commit/tag `6adc5ac0bcbd87bf9ff4b2097fe367761a4bc841`（PR #69，2026-11-18T12:04:41Z 合并；`Verify Android Build` run `44295650161` 全绿）于 2026-11-18T13:08:01Z 发布；tag 对象、Release `targetCommitish`、APK 内 `version-control-info.textproto` 与发布 job 的 `APPROVED_SHA` 四者同为 `6adc5ac0`。
 - 元数据为模块 `2033` / APK `10168`（preview.2 为 `2032` / `10162`）；正式线 `3.0.14 / 2026` 与 `SINGBOX_VERSION` 不变。
 - P1：URLTest 5 秒整轮预算到期时仍执行轮次收尾，层级恢复门可推进并回切；诊断包最终 0644、按 Download 属主 `Chown`，App 侧媒体扫描，Android 12+ 可读取。
 - P2：补 Room 11 schema；非法网络规则记录限频 `network_policy_invalid`；direct 失败只在状态变化时重试；`su -c` 5 秒超时强制结束；空白名单显式报错；Root 测速会话互斥；故障转移按新鲜历史排序并提升选择；订阅日志只记 ID；清理 Go 侧重复死代码并对齐系统组件名单注释。
@@ -149,7 +149,7 @@
 
 ### v3.0.17-preview.2（已发布预览）
 
-- [GitHub Release v3.0.17-preview.2](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.17-preview.2) 由 `Preview Build` run `44281162788` 在 main commit/tag `49e966197dd608b687b36eecdaf394274dacfe15`（PR #67，2026-11-18T08:44:27Z 合并；PR #68，2026-11-18T08:48:15Z 合并；`Verify Android Build` run `44270851087` 第 2 次尝试全绿）于 2026-11-18T10:18:19Z 发布；tag 对象、Release `targetCommitish`、APK 内 `version-control-info.textproto` 与发布 job 的 `APPROVED_SHA` 四者同为 `49e96619`。
+- GitHub Release v3.0.17-preview.2（该 Release 与 tag 已按单预览策略清理，原链接现为 404） 由 `Preview Build` run `44281162788` 在 main commit/tag `49e966197dd608b687b36eecdaf394274dacfe15`（PR #67，2026-11-18T08:44:27Z 合并；PR #68，2026-11-18T08:48:15Z 合并；`Verify Android Build` run `44270851087` 第 2 次尝试全绿）于 2026-11-18T10:18:19Z 发布；tag 对象、Release `targetCommitish`、APK 内 `version-control-info.textproto` 与发布 job 的 `APPROVED_SHA` 四者同为 `49e96619`。
 - 两路借鉴移植批次合入 main（PR #67 port OwnBox 线：B1/B2/B3/B4/B7a/B7b/B7c；PR #68 feat NetProxy 线：B5/B6/N6/B8）后的首个预览；O8 自选统一引擎与 N8 eBPF 入站本轮未实施（前者只做评估不采，后者只做可行性评估）。
 - 内容摘要：核心稳定性与故障转移（DNS 完成信号、惩罚饱和封顶、单步超时 3 秒）、订阅自动更新、智能分流与规则集校验、冷启动秒连、策略组混搭/手动锁定/优先级调度、停核可编辑与脱敏诊断包、按网络规则与共享/分应用、路由规则指定策略组、热更新契约测试与 pref 9001 守卫泄漏修复。URLTest 间隔 ≥10 秒、空闲 ≥30 分钟、切换不中断连接等约束未放宽。Root 真机矩阵未执行，仍未验证。
 - 验证证据：分支验证 port `Verify Android Build` #190（头 `921ca47`）与 feat #194（头 `b157e4d`）全绿，PR 门禁 #195/#196 全绿；main 头 `49e96619` 的 `Verify Android Build` #197 第 1 次尝试红在 release 变体 3 项插桩测试（`GroupDraftAbandonPersistenceTest.rebuildFailureSurvivesActivityDestructionAndUserCanRetry`、`OutboundReferenceAlarmTest.failedInstallerRestorationLeavesReviewPendingWithoutWarning`、`SubscriptionGroupOwnershipTest.ordinaryEditorCannotTakeSubscriptionNodesOrPartiallySave`），定位为 UiAutomation 窗口上报超时抖动、未改代码，第 2 次尝试全绿（debug 81 项 0 失败 2 skip、release 79 项 0 失败 2 skip）。
@@ -157,7 +157,7 @@
 
 ### v3.0.17-preview.1（历史预览，Release/tag 已在 preview.2 发布后清理）
 
-- [GitHub Release v3.0.17-preview.1](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.17-preview.1) 由 `Preview Build` run `44076008956` 在 main commit/tag `33391d1dfa851fce7998431eb4ab614407ffbb25`（PR #65，2026-11-17T11:39:26Z 合并，`Verify Android Build` run `44071339331`）于 2026-11-17T12:01:45Z 发布；tag 对象、Release `targetCommitish`、APK 内 `version-control-info.textproto` 与发布 job 的 `APPROVED_SHA` 四者同为 `33391d1`。
+- GitHub Release v3.0.17-preview.1（该 Release 与 tag 已按单预览策略清理，原链接现为 404） 由 `Preview Build` run `44076008956` 在 main commit/tag `33391d1dfa851fce7998431eb4ab614407ffbb25`（PR #65，2026-11-17T11:39:26Z 合并，`Verify Android Build` run `44071339331`）于 2026-11-17T12:01:45Z 发布；tag 对象、Release `targetCommitish`、APK 内 `version-control-info.textproto` 与发布 job 的 `APPROVED_SHA` 四者同为 `33391d1`。
 - 修复 preview.4 复审发现的 P1 回归：存在悬空出站引用（启用规则指向已删除节点）且恢复标记仍在时，首页连接被出站告警与恢复屏障双重拦住，「放弃未完成编辑」又在锁内重建的同一条告警上失败并被包成「需要恢复」，恢复标记永不释放，形成死循环。现由**同一次构建快照**算出的告警替代该次重建的确认；正常启动/重连/重载仍照旧要求确认，提交点（确认成功才清标记）未放宽。
 - 同批修复同一状态下的第二层缺陷：配置构建在 IO 线程创建 Toast 抛 `NullPointerException: Can't toast on a thread that has not called Looper.prepare()`，用户确认告警后的重建同样被打回失败；两处规则告警改为主线程分发，文案与「丢弃该规则」的判定不变。
 - 回归证据：纯测试提交 `419fdc5` 的 run `44064100226` 只红一项（`GroupDraftAbandonPersistenceTest.danglingOutboundRuleDoesNotDeadlockDiscard` → `group_editor_recovery_required`）；未修 Toast 的 `624fc8e` run `44067193911` 在同一用例上红于上述 `NullPointerException`；修复后 run `44071339331` 全绿（debug / release 各 79 项 0 失败 2 skip，internal 2 项）。
@@ -165,20 +165,20 @@
 
 ### v3.0.16-preview.4（历史预览，Release/tag 已在 preview.1 发布后清理）
 
-- [GitHub Release v3.0.16-preview.4](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.16-preview.4) 由 `Preview Build` run `44013891166` 在 main commit/tag `9283ccb0886805bddbd6856835d23a548f20b9d6`（PR #62，2026-11-17T03:58:26Z 合并，`Verify Android Build` run `44011037428`）发布；tag、Release `targetCommitish`、APK 内 `version-control-info.textproto` 与发布 job 的 `APPROVED_SHA` 四者同为 `9283ccb`，源码与二进制重新同源。
+- GitHub Release v3.0.16-preview.4（该 Release 与 tag 已按单预览策略清理，原链接现为 404） 由 `Preview Build` run `44013891166` 在 main commit/tag `9283ccb0886805bddbd6856835d23a548f20b9d6`（PR #62，2026-11-17T03:58:26Z 合并，`Verify Android Build` run `44011037428`）发布；tag、Release `targetCommitish`、APK 内 `version-control-info.textproto` 与发布 job 的 `APPROVED_SHA` 四者同为 `9283ccb`，源码与二进制重新同源。
 - 收口 preview.3 复审遗留：组成员以节点归属为唯一真相（组草稿只负责顺序与 URLTest 参数，保存时同步节点归属）、订阅节点与组重名时自动加后缀并补 `duplicate_tag` 明确提示、选中节点移出主组时显式回落并同步、恢复失败时可放弃未完成编辑、组设置页与编辑器统一锁定「中断现有连接」。元数据升为模块 `2030` / APK `10154`；稳定版 v3.0.14 与 `SINGBOX_VERSION` 不变。
 - 发布四件套经 API digest 与公开 `SHA256SUMS` 回读一致（本地 `sha256sum -c` 三件 OK）：APK `6300006` 字节 / `ee36f3ba…a244b`、普通 Root ZIP `17956386` 字节 / `10ff382f…f0def`、合一 ZIP `23548016` 字节 / `f3570d64…d6d2b3a`、`SHA256SUMS` `333` 字节；APK + 普通 Root ZIP 为 `24256392` 字节（23.13 MiB），`size_budget --enforce-limit` PASS。逐项数据见[版本对照](docs/current-version.zh-CN.md)。
 - `Verify Android Build` 的 instrumented 实测：debug / release（thin）各 70 项 0 失败 2 skip，internal 变体 2 项 0 skip；发布 run 的四个 job 全部成功，发布后 `prune_prereleases.py --keep-tag v3.0.16-preview.4` 清理了 preview.3 的 Release/tag。Root 真机矩阵未执行（CI 自标 `runtime_regression: not_verified`），仍未验证。
 
 ### v3.0.16-preview.3（历史预览，Release/tag 已在 preview.4 发布后清理）
 
-- [GitHub Release v3.0.16-preview.3](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.16-preview.3) 由 `Preview Build` run `43906481811` 在 main commit/tag `fa6b95b9a39d2d441280021968d4b914eb5b20d3`（PR #60，`verify-android` run `43897997343`）首发。PR #61（合并提交 `000d3023571153d975d2868eeb7083da57b1a9e4`，`verify-android` run `43934149499`）修复策略组编辑与备份恢复后，资产经 `Preview Build` run `43939217515` 与 `Replace Existing Preview Assets` run `43942306964` / `43942569933` 受审查替换，tag 未移动。
+- GitHub Release v3.0.16-preview.3（该 Release 与 tag 已按单预览策略清理，原链接现为 404） 由 `Preview Build` run `43906481811` 在 main commit/tag `fa6b95b9a39d2d441280021968d4b914eb5b20d3`（PR #60，`verify-android` run `43897997343`）首发。PR #61（合并提交 `000d3023571153d975d2868eeb7083da57b1a9e4`，`verify-android` run `43934149499`）修复策略组编辑与备份恢复后，资产经 `Preview Build` run `43939217515` 与 `Replace Existing Preview Assets` run `43942306964` / `43942569933` 受审查替换，tag 未移动。
 - 四批次汇总：图形化策略组编辑、策略组浏览/选择/测速、统一资源页与重名消歧、备份与迁移规范化（「兼容旧版」导出禁用）、模块退出诊断上屏、网关缓存深拷贝。元数据为模块 `2029` / APK `10148`。
 - 替换后资产经 API digest 与公开 `SHA256SUMS` 回读一致；APK + 普通 Root ZIP 为 `24250411` 字节（23.13 MiB），合一 ZIP 为 `23544348` 字节，均低于 26 MiB。逐项数据见[版本对照](docs/current-version.zh-CN.md)。Root 真机矩阵未执行。
 
 ### v3.0.16-preview.2（历史预览，Release/tag 已清理）
 
-- [GitHub Release v3.0.16-preview.2](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.16-preview.2) 由 `Preview Build` run `43684289336` 在 main commit/tag `c5701a0979ef2a8ee4d28020f513f7f4aac07358` 发布；`verify-android` run `43679580768`（修复 PR #47）与 run `43682068186`（升版 PR #48）成功。
+- GitHub Release v3.0.16-preview.2（该 Release 与 tag 已按单预览策略清理，原链接现为 404） 由 `Preview Build` run `43684289336` 在 main commit/tag `c5701a0979ef2a8ee4d28020f513f7f4aac07358` 发布；`verify-android` run `43679580768`（修复 PR #47）与 run `43682068186`（升版 PR #48）成功。
 - 四项修复：手动恢复抑制令牌与自动启停监控统一指纹口径（IP/CIDR-only 规则下手动恢复不再被首个监控周期误清并重新挂起，附生产路径回归测试）、网关缓存发现移到锁外执行并返回副本、确认定时器引入单调序号防旧定时器误清续期等待、出站告警弹窗在确认失效时给出明确提示。稳定版仍为 v3.0.14，正式元数据 `3.0.14 / 2026` 与 `SINGBOX_VERSION=v1.15.0-alpha.13-reF1nd` 未变；preview.2 元数据为模块 `2029` / APK `10147`。
 - 发布下载的 APK、普通 Root ZIP 和合一 ZIP 均通过公开 `SHA256SUMS` 校验；APK + 普通 Root ZIP 为 `24187995` 字节（23.07 MiB），合一 ZIP 为 `23493445` 字节，均低于 26 MiB。四件套逐项字节数和 SHA-256 见[版本对照](docs/current-version.zh-CN.md)。
 - `verify-android` 的 instrumentation、迁移、manifest 和体积门禁通过；Root Magisk / KernelSU / APatch 真机矩阵未执行，仍未验证。
@@ -191,7 +191,7 @@
 
 ### v3.0.15-preview.4（历史预览，Release/tag 已清理）
 
-- [GitHub Release v3.0.15-preview.4](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.15-preview.4) 由 `Preview Build` run `43628453020` 在 main commit/tag `d6914e70d730c63ee3c3cbb2b00fe2e754b6737e` 发布，四个 job 全部成功；`verify-android` run `43625363368` 在集成提交 `69de6eac6a23d0af65525991c6fff3cbf1a6e620` 成功。3.0.16-preview.1 发布后其 Release/tag 按单预览策略清理。
+- GitHub Release v3.0.15-preview.4（该 Release 与 tag 已按单预览策略清理，原链接现为 404） 由 `Preview Build` run `43628453020` 在 main commit/tag `d6914e70d730c63ee3c3cbb2b00fe2e754b6737e` 发布，四个 job 全部成功；`verify-android` run `43625363368` 在集成提交 `69de6eac6a23d0af65525991c6fff3cbf1a6e620` 成功。3.0.16-preview.1 发布后其 Release/tag 按单预览策略清理。
 - 六项更新：Root 网络智能挂起/恢复、QUIC UDP 443 独立开关、无效出站规则提醒、路由与默认规则修正、分组测速地址动态继承、备份格式兼容。稳定版仍为 v3.0.14，正式元数据 `3.0.14 / 2026` 与 `SINGBOX_VERSION=v1.15.0-alpha.13-reF1nd` 未变；preview.4 元数据为模块 `2028` / APK `10144`。
 - 发布下载的 APK、普通 Root ZIP 和合一 ZIP 均通过公开 `SHA256SUMS` 校验；APK + 普通 Root ZIP 为 `24184170` 字节（23.06 MiB），合一 ZIP 为 `23490404` 字节，均低于 25 MiB。四件套逐项字节数和 SHA-256 见[版本对照](docs/current-version.zh-CN.md)。
 - `verify-android` 的 instrumentation、迁移、manifest 和体积门禁通过；Root Magisk / KernelSU / APatch 真机矩阵未执行，仍未验证。
@@ -312,7 +312,7 @@
 
 ### v3.0.10-preview.32（预览版，2026-11-03）
 
-来源：[本仓库 Release](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.10-preview.32)，tag → `de59193`，4 个资产。
+来源：本仓库 Release（该 Release 与 tag 已按单预览策略清理，原链接现为 404），tag → `de59193`，4 个资产。
 
 - 唯一已发布的公开版本；`versionName=3.0.10-preview.32`、APK `versionCode=10050`、Root 模块码 `2010`。
 - 内核升级至 sing-box `v1.15.0-alpha.13-reF1nd`；管理器界面、代理策略与配置格式未改动。
@@ -327,14 +327,14 @@
 
 ### v3.0.10-preview.30（预览版，2026-11-01）
 
-来源：[本仓库 Release](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.10-preview.30)。
+来源：本仓库 Release（该 Release 与 tag 已按单预览策略清理，原链接现为 404）。
 
 - 修复订阅更新取消/超时处理、分组选择显示与网络诊断措辞；网络诊断不等同于完整 DNS 泄漏测试。
 - 管理器版本 `3.0.10-preview.30`，Root 模块版本码 `2008`；该版说明签名不变、可覆盖安装，瘦管理器需配合同发布页的 Root 模块。
 
 ### v3.0.10-preview.16（预览版，发行说明日期 2026-10-20）
 
-来源：[本仓库 Release](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.10-preview.16)。以下为发行说明摘要，不是本次文档更新重新执行的测试。
+来源：本仓库 Release（该 Release 与 tag 已按单预览策略清理，原链接现为 404）。以下为发行说明摘要，不是本次文档更新重新执行的测试。
 
 - 管理器更换签名密钥，旧管理器必须先卸载再安装，不能沿用旧版的覆盖升级保证。
 - APK `versionCode` 改为历史峰值 1875 加提交数；发布版 `versionName` 去除 `-ci.<sha>` 测试后缀。

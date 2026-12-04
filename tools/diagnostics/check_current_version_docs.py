@@ -39,6 +39,31 @@ SOURCE_PREVIEW = "v3.0.21-preview.4"
 SOURCE_PREVIEW_CODE = "2049"
 HISTORY_MARKER = "历史归档"
 
+# F3：指向已清理 Release 的死链必须改成纯文字并注明「原链接现为 404」，
+# 否则读者点进去是 404。
+#
+# 允许链接的集合必须从本模块自身的发布常量推导，不能写死完整白名单：
+# 合成候选树（如 tools/test_preview_publication_sync.py 的 v9.9.1-preview.2）
+# 会改写 PUBLISHED_PREVIEW / ARCHIVED_PREVIEW，写死的白名单必然把它们误判为死链。
+# 2026-12-04 核对 GitHub Releases：现存的只有 v3.0.11 / v3.0.14 / v3.0.17 / v3.0.19
+# 与预览线当前已发布的一版；更早的预览均已按单预览策略清理。
+RETAINED_STABLE_TAGS = frozenset({"v3.0.11", "v3.0.14", "v3.0.17"})
+RELEASE_LINK = re.compile(r"releases/(?:tag|download)/(v[0-9][0-9A-Za-z.\-]*)")
+CLEANED_NOTE = "原链接现为 404"
+# 其他仓库（lit008834-pixel 等历史来源）不受本规则约束。
+OWN_REPO = "Wuwan94/wanBoxForAndroid"
+
+
+def live_release_tags() -> frozenset[str]:
+    """当前仍存在、允许被链接的 Release。
+
+    刻意不包含未发布的 SOURCE_PREVIEW。包含 ARCHIVED_PREVIEW：它是刚被取代的
+    上一已发布预览，其 Release 在取证时仍在（版本对照里写明「取证时 X 的 Release
+    仍在，只在本回填生效后由发布流程的清理门控处理」），清理门控又以
+    `docs_backfilled` 为前置，所以此刻链接它不是死链。清理后由回填流程改成纯文字。
+    """
+    return frozenset({STABLE_TAG, PUBLISHED_PREVIEW, ARCHIVED_PREVIEW}) | RETAINED_STABLE_TAGS
+
 FILES = {
     "readme": "README.md",
     "current": "docs/current-version.zh-CN.md",
@@ -258,6 +283,49 @@ def failures(root: Path = ROOT) -> list[str]:
             errors.append(f"{name} 当前区未写明已发布版本内核 {PUBLISHED_SINGBOX_VERSION}")
         if mainline_core and mainline_core != PUBLISHED_SINGBOX_VERSION and mainline_core not in text:
             errors.append(f"{name} 当前区未标注主线 / 下一预览内核 {mainline_core}")
+
+    # 5b. F3：只允许链接到当前仍存在的 Release；其他版本只能纯文字。
+    allowed_tags = live_release_tags()
+    for name, text in (
+        ("README.md", readme),
+        ("docs/current-version.zh-CN.md", read(root, "current")),
+        ("docs/release-checklist.zh-CN.md", read(root, "checklist")),
+        ("PREVIEW_NOTES.md", notes),
+        ("docs/release-notes-next.zh-CN.md", next_notes),
+        ("CHANGELOG.md", changelog),
+    ):
+        for lineno, line in enumerate(text.splitlines(), 1):
+            if OWN_REPO not in line:
+                continue
+            for tag in RELEASE_LINK.findall(line):
+                if tag in allowed_tags:
+                    continue
+                if CLEANED_NOTE in line:
+                    continue
+                errors.append(
+                    f"{name}:{lineno} 链接到已不存在的 Release {tag}；"
+                    f"历史区只能纯文字并注明「{CLEANED_NOTE}」"
+                )
+
+    # 5c. F2：升版时历史区必须补上「上一已发布预览」的归档段落。
+    # #158 升版到 preview.4 时漏了 preview.3 的归档，本规则让同类遗漏在检查阶段就失败。
+    # 锚点必须区分两种状态，不能只锚 PUBLISHED_PREVIEW 或只锚 SOURCE_PREVIEW：
+    #   · 源码线领先于已发布预览（存在未发布候选）→ 当前区讲的是候选，
+    #     历史区必须归档「最近已发布预览」PUBLISHED_PREVIEW。#158 漏的正是这一段。
+    #   · 源码线已发布（SOURCE == PUBLISHED）→ 当前区就是已发布版，
+    #     历史区必须归档刚被取代的 ARCHIVED_PREVIEW。
+    # 只锚 previous_published_preview(SOURCE_PREVIEW) 会在合成候选树上要求归档
+    # 一个从未存在过的版本；只锚 ARCHIVED_PREVIEW 则抓不到 #158 那次遗漏。
+    if SOURCE_PREVIEW != PUBLISHED_PREVIEW:
+        required_archive = PUBLISHED_PREVIEW
+    else:
+        required_archive = ARCHIVED_PREVIEW
+    for name, text in (("PREVIEW_NOTES.md", notes), ("docs/release-notes-next.zh-CN.md", next_notes)):
+        history = text[text.find(HISTORY_MARKER):] if HISTORY_MARKER in text else ""
+        if f"{required_archive} 已发布说明" not in history:
+            errors.append(
+                f"{name} 历史归档区缺少上一已发布预览 {required_archive} 的归档段落"
+            )
 
     return errors
 
