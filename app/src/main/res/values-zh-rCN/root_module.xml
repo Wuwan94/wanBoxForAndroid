@@ -3,6 +3,8 @@
 <resources>
     <string name="root_module_action_failed">模块操作失败。请授予 Root 权限，安装并启用配套 wanBox 模块后重试。无效配置会保留上一份有效快照。</string>
     <string name="root_module_node_switch_failed">节点热切换失败；已保留保存的选择并改用完整应用。若反复出现请导出应用日志。</string>
+    <string name="root_module_busy">另一项模块操作仍在进行。请等待其完成后重试。</string>
+    <string name="root_module_node_switch_not_confirmed">模块未确认节点切换，因此未生效，你仍停留在当前节点。请等模块启动完成后重试。</string>
     <string name="root_module_revision_conflict">配置在别处被修改，本次应用已被拒绝以避免覆盖。列表已刷新，请重试你的修改。</string>
     <string name="root_module_managed_network">网络由独立模块管理；此 Android Service 选项不适用，原保存值仍保留。</string>
     <string name="root_tun_settings">Root TUN 设置</string>

@@ -16,8 +16,13 @@ object RootModuleErrors {
         "stop_subscription_updates_before_update", "subscription_cancel_timeout" -> R.string.root_module_data_subscription_busy
         "install_data_selection_changed", "install_data_selection_invalid" -> R.string.root_module_data_selection_error
         "installer_journal_corrupt" -> R.string.root_module_data_journal_corrupt
-        "node_tag_not_found", "node_select_failed", "node_select_not_confirmed",
+        "node_tag_not_found", "node_select_failed",
         "node_select_unsupported", "clash_api_disabled", "module_not_running" -> R.string.root_module_node_switch_failed
+        // C3：未确认与「热切换失败」不同——前者是模块没确认，节点根本没切，
+        // 归到通用失败文案会让用户以为已回退到完整应用。
+        "node_select_not_confirmed", "node_switch_not_confirmed" -> R.string.root_module_node_switch_not_confirmed
+        // C3：另有操作在跑，给出「等待后重试」而不是笼统失败。
+        "module_busy" -> R.string.root_module_busy
         "revision_conflict" -> R.string.root_module_revision_conflict
         // phase2: core watchdog / health codes get plain-language messages
         "core_exited", "plugin_exited", "core_killed_after_timeout", "core_retry" -> R.string.module_reason_core_exit
