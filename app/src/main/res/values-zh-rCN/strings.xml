@@ -8,6 +8,7 @@
     <string name="outbound_reference_type">节点或策略组</string>
     <string name="outbound_reference_review">检查规则</string>
     <string name="outbound_reference_continue">仍然继续</string>
+    <string name="outbound_reference_cancelled_target">已取消。节点切换未生效，你仍停留在当前节点。</string>
     <string name="outbound_reference_busy">路由需要确认。其他命令正在执行，请在完成后重试。</string>
     <string name="outbound_reference_open_app">路由需要确认。请打开应用检查规则。</string>
     <string name="outbound_reference_result">操作已完成。以下规则仍引用缺失的出站，因此未应用。请检查并修复这些规则。</string>

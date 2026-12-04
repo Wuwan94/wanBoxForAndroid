@@ -57,7 +57,14 @@ class OutboundReferenceWarningDialog : DialogFragment() {
             val state = SagerNet.commandController.state.value as?
                 io.nekohasekai.sagernet.bg.ServiceCommandController.CommandState.Confirmed
             if (state?.warningResult?.requestToken == requestToken) SagerNet.commandController.acknowledge()
-        } else SagerNet.commandController.cancelOutboundConfirmation(requestToken)
+        } else {
+            // C1：这条确认是为「切换到目标节点」弹出的。取消后目标未生效，
+            // 用户仍停留在原节点——必须明确告知，不能静默结束让人以为切换成功了。
+            val hadTarget = requireArguments().getBoolean("has_target")
+            if (SagerNet.commandController.cancelOutboundConfirmation(requestToken) && hadTarget) {
+                Toast.makeText(requireContext(), R.string.outbound_reference_cancelled_target, Toast.LENGTH_LONG).show()
+            }
+        }
     }
 
     companion object {
@@ -69,6 +76,7 @@ class OutboundReferenceWarningDialog : DialogFragment() {
                 arguments = Bundle().apply {
                     putString("token", warning.requestToken)
                     putBoolean("result", result)
+                    putBoolean("has_target", warning.targetProfileId != null)
                     putString("pending_review_id", pendingReviewId)
                     putString("message", context.getString(if (result) R.string.outbound_reference_result
                         else R.string.outbound_reference_message) + "\n\n" + warning.issues.joinToString("\n") {

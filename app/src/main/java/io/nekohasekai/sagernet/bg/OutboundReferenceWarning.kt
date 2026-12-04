@@ -12,6 +12,17 @@ data class OutboundReferenceWarning(
     val requestToken: String,
     val startIfStopped: Boolean,
     val issues: List<OutboundReferenceValidator.Issue>,
+    /**
+     * C1：这条警告是为「切换到哪个节点」而抛出的。
+     *
+     * 热切换失败后的重建会带 targetProfileId 进 startOrReloadLocked，此时若撞上
+     * 出站引用警告，用户确认后必须仍按该目标重建。修复前确认路径拿不到目标，
+     * startOrReloadLocked 默认回落到 DataStore.selectedProxy（旧节点），
+     * 于是「确认」后悄悄按旧节点重建。
+     *
+     * null 表示普通启动 / 重载（没有切换目标），确认后沿用 selectedProxy。
+     */
+    val targetProfileId: Long? = null,
 ) {
     data class PendingReview(val requestId: String, val startIfStopped: Boolean)
 

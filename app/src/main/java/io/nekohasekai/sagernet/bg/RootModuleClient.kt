@@ -37,14 +37,18 @@ object RootModuleClient {
     private suspend fun prepareOutboundWarningLocked(
         startIfStopped: Boolean,
         snapshot: io.nekohasekai.sagernet.route.RootRouteBuildSnapshot,
+        targetProfileId: Long? = null,
     ): OutboundReferenceWarning? {
         val issues = snapshot.issues()
         if (issues.isEmpty()) {
             pendingOutboundWarning.set(null)
             return null
         }
-        return pendingOutboundWarning.get()?.takeIf { it.issues == issues && it.startIfStopped == startIfStopped }
-            ?: OutboundReferenceWarning(java.util.UUID.randomUUID().toString(), startIfStopped, issues)
+        // 复用未确认的警告时必须连目标一起相同：目标变了就是一次新的决策，
+        // 不能让「为旧目标弹出的确认」被拿去重建新目标。
+        return pendingOutboundWarning.get()
+            ?.takeIf { it.issues == issues && it.startIfStopped == startIfStopped && it.targetProfileId == targetProfileId }
+            ?: OutboundReferenceWarning(java.util.UUID.randomUUID().toString(), startIfStopped, issues, targetProfileId)
                 .also { pendingOutboundWarning.set(it) }
     }
 
@@ -68,7 +72,12 @@ object RootModuleClient {
         RootModuleDataUpdate.applyInstallerSelection()
         changes.withLock {
             // Revalidate restored/current rules under the same lock as config application.
-            startOrReloadLocked(startIfStopped, confirmedWarning = confirmedWarning)
+            // C1：按警告里记下的目标重建，而不是回落到 DataStore.selectedProxy（旧节点）。
+            startOrReloadLocked(
+                startIfStopped,
+                confirmedWarning = confirmedWarning,
+                targetProfileId = confirmedWarning.targetProfileId ?: DataStore.selectedProxy,
+            )
         }
     }
 
@@ -632,9 +641,11 @@ object RootModuleClient {
 
     private suspend fun startOrReloadLocked(startIfStopped: Boolean, beforeStatus: Status? = null, confirmedWarning: OutboundReferenceWarning? = null, restoringGroupDraft: Boolean = false, routeSnapshot: io.nekohasekai.sagernet.route.RootRouteBuildSnapshot? = null, targetProfileId: Long = DataStore.selectedProxy): Status {
         val routes = routeSnapshot ?: io.nekohasekai.sagernet.route.RootRouteBuildSnapshot.capture()
-        val warning = prepareOutboundWarningLocked(startIfStopped, routes)
+        // C1：警告必须记住这次重建的目标，确认路径据此重建而非回落到旧节点。
+        val warning = prepareOutboundWarningLocked(startIfStopped, routes, targetProfileId.takeIf { it != DataStore.selectedProxy })
         if (warning != null && (warning.issues != confirmedWarning?.issues ||
-                warning.startIfStopped != confirmedWarning?.startIfStopped)) throw OutboundReferenceWarningRequired(warning)
+                warning.startIfStopped != confirmedWarning?.startIfStopped ||
+                warning.targetProfileId != confirmedWarning?.targetProfileId)) throw OutboundReferenceWarningRequired(warning)
         if (warning != null && !pendingOutboundWarning.compareAndSet(warning, null))
             throw IOException("outbound_confirmation_expired")
         if (!restoringGroupDraft && io.nekohasekai.sagernet.group.editor.GroupLocalPreparation.pending()) throw IOException("group_editor_recovery_required")
