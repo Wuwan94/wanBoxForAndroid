@@ -3,7 +3,7 @@
 """wanBox 版本码的唯一判定规则。
 
 正式线与预览线共用 `APK versionCode = 元数据版本码 × 5 + 预览序号`；正式版加 0，
-预览版从 `-preview.N` 读取 N（1 到 4）。把规则做成纯函数，避免渠道漂移。
+预览版从 `-preview.N` 读取 N（1 到 9）。把规则做成纯函数，避免渠道漂移。
 
 本文件是规则的唯一来源。Gradle 构建实际执行的是 buildSrc 中 Helpers.kt 的
 Kotlin 复刻（构建期不能依赖 Python 解释器），`check_kotlin_rule` 与
@@ -31,7 +31,7 @@ from typing import Mapping
 
 APK_MULTIPLIER = 5
 MAX_ANDROID_VERSION_CODE = 2147483647
-PREVIEW_SUFFIX = re.compile(r"-preview\.([1-4])$")
+PREVIEW_SUFFIX = re.compile(r"-preview\.([1-9])$")
 VALID_CODE = re.compile(r"^[1-9][0-9]{0,9}$")
 VALID_CHANNELS = ("formal", "preview")
 
@@ -65,8 +65,8 @@ def parse_code(raw: str | int, field: str = "code") -> int:
     if not VALID_CODE.fullmatch(text):
         raise VersionError(f"{field} 必须是正整数且不以 0 开头: {text!r}")
     code = int(text)
-    if code * APK_MULTIPLIER + 4 > MAX_ANDROID_VERSION_CODE:
-        raise VersionError(f"{field} × {APK_MULTIPLIER} + 4 超出 Android versionCode 上限")
+    if code * APK_MULTIPLIER + 9 > MAX_ANDROID_VERSION_CODE:
+        raise VersionError(f"{field} × {APK_MULTIPLIER} + 9 超出 Android versionCode 上限")
     return code
 
 
@@ -75,7 +75,7 @@ def apk_version_code(metadata_code: int, version_name: str = "") -> int:
     code = parse_code(metadata_code)
     preview = PREVIEW_SUFFIX.search(version_name)
     if "-preview" in version_name and preview is None:
-        raise VersionError("预览版本名必须以 -preview.1 到 -preview.4 结尾")
+        raise VersionError("预览版本名必须以 -preview.1 到 -preview.9 结尾")
     result = code * APK_MULTIPLIER + (int(preview.group(1)) if preview else 0)
     if result > MAX_ANDROID_VERSION_CODE:
         raise VersionError("APK versionCode 超出 Android 上限")

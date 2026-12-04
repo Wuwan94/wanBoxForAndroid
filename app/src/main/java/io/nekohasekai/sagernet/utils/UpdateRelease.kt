@@ -67,7 +67,7 @@ object UpdateRelease {
      * `version_code.py --check-app-tag` 守卫：改范围必须先改规则单源。
      */
     private val TAG_REGEX =
-        Regex("^v?([0-9]{1,9})\\.([0-9]{1,9})\\.([0-9]{1,9})(?:-preview\\.([1-4]))?$")
+        Regex("^v?([0-9]{1,9})\\.([0-9]{1,9})\\.([0-9]{1,9})(?:-preview\\.([1-9]))?$")
 
     fun parseVersion(tag: String): Version? {
         val match = TAG_REGEX.matchEntire(tag.trim()) ?: return null

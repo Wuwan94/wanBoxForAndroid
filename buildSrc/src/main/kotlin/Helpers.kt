@@ -21,15 +21,15 @@ private lateinit var localProperties: Properties
 // 版本码规则的唯一来源是 tools/version_code.py；这里是构建期复刻，
 // tools/test_version_code.py 会校验乘数与预览序号范围一致；每次 Gradle 配置还会用
 // tools/version_code_vectors.txt 的固定向量校验下面函数的实际返回值，禁止只改一边。
-private val PREVIEW_VERSION_SUFFIX = Regex("-preview\\.([1-4])$")
+private val PREVIEW_VERSION_SUFFIX = Regex("-preview\\.([1-9])$")
 
 fun apkVersionCode(code: Int, versionName: String): Int {
     // 与 version_code.py 的 parse_code 一致：正整数，且 ×5 + 4 仍在 Android int 范围内。
     require(code > 0) { "Metadata version code must be a positive integer: $code" }
-    require(code.toLong() * 5 + 4 <= Int.MAX_VALUE) { "Metadata version code overflows versionCode: $code" }
+    require(code.toLong() * 5 + 9 <= Int.MAX_VALUE) { "Metadata version code overflows versionCode: $code" }
     val preview = PREVIEW_VERSION_SUFFIX.find(versionName)
     require(!versionName.contains("-preview") || preview != null) {
-        "Preview version must end in -preview.1 through -preview.4: $versionName"
+        "Preview version must end in -preview.1 through -preview.9: $versionName"
     }
     return code * 5 + (preview?.groupValues?.get(1)?.toInt() ?: 0)
 }

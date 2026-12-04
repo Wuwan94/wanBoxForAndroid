@@ -106,7 +106,7 @@ PRE_VERSION_CODE=2015
 
     def test_invalid_preview_suffix_is_rejected(self):
         with self.assertRaises(VersionError):
-            apk_version_code(2015, "3.0.11-preview.5")
+            apk_version_code(2015, "3.0.11-preview.10")
 
     def test_current_channels_advance_verified_release_baselines(self):
         root = Path(__file__).resolve().parents[1]
@@ -166,7 +166,7 @@ class KotlinRuleConsistencyTest(unittest.TestCase):
 
     def test_suffix_range_drift_is_reported(self):
         text = (
-            r'private val PREVIEW_VERSION_SUFFIX = Regex("-preview\\.([1-9])$")'
+            r'private val PREVIEW_VERSION_SUFFIX = Regex("-preview\\.([0-9])$")'
             "\nfun apkVersionCode(code: Int, versionName: String): Int {\n"
             "    return code * 5 + 0\n}\n"
         )
@@ -202,7 +202,7 @@ class AppTagRuleConsistencyTest(unittest.TestCase):
     def test_app_tag_range_drift_is_reported(self):
         text = (
             r'private val TAG_REGEX = Regex("^v?([0-9]{1,9})\\.([0-9]{1,9})\\.([0-9]{1,9})'
-            r'(?:-preview\\.([1-9]))?$")'
+            r'(?:-preview\\.([0-9]))?$")'
         )
         reasons = check_app_tag_rule(text)
         self.assertTrue(any("预览序号范围" in reason for reason in reasons), reasons)
@@ -215,7 +215,7 @@ class AppTagRuleConsistencyTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             drifted = Path(tmp) / "UpdateRelease.kt"
             drifted.write_text(
-                self.UPDATE_RELEASE.read_text(encoding="utf-8").replace("([1-4])", "([1-9])"),
+                self.UPDATE_RELEASE.read_text(encoding="utf-8").replace("([1-9])", "([0-9])"),
                 encoding="utf-8",
             )
             self.assertEqual(1, main(["--check-app-tag", str(drifted)]))
@@ -258,12 +258,12 @@ class SharedVectorTest(unittest.TestCase):
         # 预览序号确实参与计算：同一元数据码的 preview.1 与 preview.4 结果不同。
         same_code = {name: exp for code, name, exp in rows if code == 2020 and exp != "reject"}
         self.assertEqual(3, int(same_code["3.0.12-preview.4"]) - int(same_code["3.0.12-preview.1"]))
-        for bad in ("3.0.12-preview.0", "3.0.12-preview.5", "3.0.12-preview", "3.0.12-preview.4-rc"):
+        for bad in ("3.0.12-preview.0", "3.0.12-preview.10", "3.0.12-preview", "3.0.12-preview.4-rc"):
             self.assertIn(bad, names)
         self.assertTrue(any(code <= 0 and exp == "reject" for code, _, exp in rows))
         # 溢出边界：最大可用元数据码通过，再加一被拒绝。
-        self.assertIn((429496728, "3.0.12-preview.4", "2147483644"), rows)
-        self.assertIn((429496729, "3.0.12", "reject"), rows)
+        self.assertIn((429496727, "3.0.12-preview.9", "2147483644"), rows)
+        self.assertIn((429496728, "3.0.12-preview.4", "reject"), rows)
         self.assertTrue(any("preview" not in name and exp != "reject" for _, name, exp in rows))
 
     def test_gradle_verifies_kotlin_behaviour_against_vectors(self):
