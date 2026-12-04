@@ -43,12 +43,12 @@ class SubscriptionFetchPreflightTest {
             socket.soTimeout = 2_000
             val buffer = ByteArrayOutputStream()
             val chunk = ByteArray(1024)
-            while (!buffer.toString(Charsets.US_ASCII.name).endsWith("\r\n\r\n")) {
+            while (!buffer.toString(Charsets.US_ASCII.name()).endsWith("\r\n\r\n")) {
                 val read = socket.getInputStream().read(chunk)
                 if (read < 0) break
                 buffer.write(chunk, 0, read)
             }
-            val request = buffer.toString(Charsets.US_ASCII.name)
+            val request = buffer.toString(Charsets.US_ASCII.name())
             received.add(request)
             val response = respond(request) ?: return // stall: no bytes at all
             socket.getOutputStream().apply {
