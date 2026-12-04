@@ -16,18 +16,21 @@ import android.os.RemoteException
 import android.view.KeyEvent
 import android.view.Menu
 import android.view.MenuItem
-import android.view.ViewGroup
 import android.view.View
 import androidx.activity.addCallback
 import androidx.lifecycle.lifecycleScope
-import kotlinx.coroutines.Job
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.withStarted
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.withContext
 import androidx.annotation.IdRes
 import androidx.core.graphics.ColorUtils
 import androidx.preference.PreferenceDataStore
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import com.google.android.material.navigation.NavigationView
 import com.google.android.material.snackbar.Snackbar
 import io.nekohasekai.sagernet.BuildConfig
 import io.nekohasekai.sagernet.Action
@@ -50,6 +53,7 @@ import io.nekohasekai.sagernet.database.preference.OnPreferenceDataStoreChangeLi
 import io.nekohasekai.sagernet.databinding.LayoutMainBinding
 import io.nekohasekai.sagernet.utils.Theme
 import io.nekohasekai.sagernet.utils.LandingIpManager
+import io.nekohasekai.sagernet.widget.WindowInsetsPolicy
 import io.nekohasekai.sagernet.fmt.AbstractBean
 import io.nekohasekai.sagernet.fmt.KryoConverters
 import io.nekohasekai.sagernet.fmt.PluginEntry
@@ -80,13 +84,14 @@ import moe.matsuri.nb4a.utils.Util
 
 class MainActivity : ThemedActivity(),
     SagerConnection.Callback,
-    OnPreferenceDataStoreChangeListener,
-    NavigationView.OnNavigationItemSelectedListener {
+    OnPreferenceDataStoreChangeListener {
 
     lateinit var binding: LayoutMainBinding
-    lateinit var navigation: NavigationView
+    override val includeBottomInsetInContentRoot = false
     private var currentMainFragment: ToolbarFragment? = null
     private var installerDataJob: Job? = null
+    private var installerSelectionReady = false
+    private var installerSelectionGeneration = 0L
     private var installerDataDialog: android.app.Dialog? = null
 
     // preview.18 UI 改造：仪表盘支持与遥测会话
@@ -97,6 +102,8 @@ class MainActivity : ThemedActivity(),
         get() = telemetrySession.connectedSince
     val lastSpeedStats: SpeedDisplayData?
         get() = telemetrySession.lastSpeedStats
+    val lastModuleHealth: SpeedDisplayData?
+        get() = telemetrySession.lastHealth
 
     fun navigateToNodes() {
         // 跳转到节点页（底部导航的节点 tab）
@@ -106,41 +113,54 @@ class MainActivity : ThemedActivity(),
     private val serviceModeReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             if (intent.action == Action.SERVICE_MODE_CHANGED) connection.rebindIfServiceChanged(this@MainActivity)
+            if (intent.action == io.nekohasekai.sagernet.bg.OutboundReferenceWarning.ACTION_REQUIRED) {
+                intent.getStringExtra(io.nekohasekai.sagernet.bg.OutboundReferenceWarning.EXTRA_REQUEST_ID)?.let {
+                    livePendingReview = io.nekohasekai.sagernet.bg.OutboundReferenceWarning.PendingReview(it,
+                        intent.getBooleanExtra(io.nekohasekai.sagernet.bg.OutboundReferenceWarning.EXTRA_START_IF_STOPPED, true))
+                }
+                discoverOutboundWarning()
+            }
         }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        lastPromptedClipboardHash =
+            savedInstanceState?.getInt(STATE_LAST_PROMPTED_CLIPBOARD_HASH) ?: 0
         if (SagerNet.databaseFailure != null) {
             startActivity(Intent(this, DatabaseRecoveryActivity::class.java))
             finish()
             return
         }
         MessageStore.setCurrentActivity(this)
+        lifecycleScope.launch {
+            repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+                SagerNet.commandController.state.collect {
+                    showOutboundWarning()
+                    if (it == io.nekohasekai.sagernet.bg.ServiceCommandController.CommandState.Idle) discoverOutboundWarning()
+                }
+            }
+        }
         val animateInitialControls = savedInstanceState == null
 
         binding = LayoutMainBinding.inflate(layoutInflater)
-        binding.drawerLayout.setDrawerLockMode(androidx.drawerlayout.widget.DrawerLayout.LOCK_MODE_LOCKED_CLOSED)
-        binding.bottomNav.addOnLayoutChangeListener { _, _, top, _, bottom, _, _, _, _ ->
-            val height = bottom - top
-            val params = binding.fragmentHolder.layoutParams as ViewGroup.MarginLayoutParams
-            if (params.bottomMargin != height) {
-                params.bottomMargin = height
-                binding.fragmentHolder.layoutParams = params
-            }
-        }
-        // preview.19: 移除悬浮小飞机，连接操作统一在仪表盘
+        WindowInsetsPolicy.applySafeAreaPadding(
+            binding.bottomNav,
+            includeTop = false,
+            includeHorizontal = false,
+            includeBottom = true,
+        )
+        // preview.19: 移除悬浮小飞机按钮，连接操作统一在仪表盘
         val isNight = Theme.usingNightMode()
         val fabBgColor = when {
             Theme.isBlackTheme() -> Color.BLACK
-            Theme.isWhiteTheme() -> Color.parseColor("#212121")
-            Theme.isLightGrayTheme() -> Color.parseColor("#1F2937")
+            Theme.isWhiteTheme() || Theme.isLightGrayTheme() -> getColorAttr(android.R.attr.textColorPrimary)
             else -> {
                 val bg = getColorAttr(R.attr.fabColorBackground)
                 if (isNight && ColorUtils.calculateLuminance(bg) > 0.75) {
                     val primary = getColorAttr(R.attr.colorPrimary)
                     if (ColorUtils.calculateLuminance(primary) > 0.75) {
-                        Color.parseColor("#2C2C2E")
+                        getColor(R.color.milktea_inverse_surface)
                     } else {
                         primary
                     }
@@ -149,17 +169,6 @@ class MainActivity : ThemedActivity(),
                 }
             }
         }
-        if (themeResId !in intArrayOf(
-                R.style.Theme_SagerNet_Black
-            )
-        ) {
-            navigation = binding.navView
-            binding.drawerLayout.removeView(binding.navViewBlack)
-        } else {
-            navigation = binding.navViewBlack
-            binding.drawerLayout.removeView(binding.navView)
-        }
-        navigation.setNavigationItemSelectedListener(this)
 
         // preview.18 UI 改造：底部导航
         binding.bottomNav.setOnItemSelectedListener { item ->
@@ -183,24 +192,11 @@ class MainActivity : ThemedActivity(),
             else displayFragmentWithId(R.id.nav_settings)
         }
 
-        binding.stats.setOnClickListener {
-            if (DataStore.hapticFeedback) it.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY)
-            if (DataStore.serviceState.connected) binding.stats.testConnection()
-        }
-        binding.stats.setOnLongClickListener {
-            if (DataStore.hapticFeedback) it.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
-            startActivity(Intent(this, TrafficChartActivity::class.java))
-            true
-        }
-
         setContentView(binding.root)
         handleTileIntent(intent)
         currentMainFragment =
             supportFragmentManager.findFragmentById(R.id.fragment_holder) as? ToolbarFragment
                 ?: currentMainFragment
-        if (!animateInitialControls) {
-            syncMainControls(showWhenConnected = false, animate = false)
-        }
         changeState(
             BaseService.State.Idle,
             animate = false,
@@ -209,20 +205,15 @@ class MainActivity : ThemedActivity(),
         connection.connect(this, this)
         // @author 雾晚: fallback is written in :bg and does not fire this process's DataStore listener.
         val modeFilter = IntentFilter(Action.SERVICE_MODE_CHANGED)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            registerReceiver(serviceModeReceiver, modeFilter, Context.RECEIVER_NOT_EXPORTED)
-        } else {
-            @Suppress("DEPRECATION")
-            registerReceiver(serviceModeReceiver, modeFilter)
-        }
+        modeFilter.addAction(io.nekohasekai.sagernet.bg.OutboundReferenceWarning.ACTION_REQUIRED)
+        androidx.core.content.ContextCompat.registerReceiver(this, serviceModeReceiver, modeFilter,
+            androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
         DataStore.configurationStore.registerChangeListener(this)
         GroupManager.userInterface = GroupInterfaceAdapter(this)
 
         if (intent?.action == Intent.ACTION_VIEW) {
             onNewIntent(intent)
         }
-
-        refreshNavMenu(DataStore.enableClashAPI)
 
         val isPreRelease = isPreview && (BuildConfig.PRE_VERSION_NAME.contains("preview", true) || BuildConfig.PRE_VERSION_NAME.contains("beta", true) || BuildConfig.PRE_VERSION_NAME.contains("alpha", true))
         if (isPreRelease && DataStore.previewHintDismissedVersion != BuildConfig.PRE_VERSION_NAME) {
@@ -243,74 +234,92 @@ class MainActivity : ThemedActivity(),
         connection.rebindIfServiceChanged(this)
         MessageStore.setCurrentActivity(this)
 
+        discoverOutboundWarning()
+
         if (DataStore.hideFromRecentApps) {
             applyHideFromRecentApps(DataStore.hideFromRecentApps)
         }
 
         checkClipboardOnResume()
-        binding.stats.refreshDisplay()
-        refreshNavMenu(DataStore.enableClashAPI)
     }
 
     private var lastPromptedClipboard: String = ""
 
+    /**
+     * Hash of the last prompted clipboard text, saved across recreation. Only the
+     * hash goes into the Bundle: the full text can be large enough to risk a
+     * TransactionTooLargeException.
+     */
+    private var lastPromptedClipboardHash: Int = 0
+
+    private companion object {
+        const val STATE_LAST_PROMPTED_CLIPBOARD_HASH = "last_prompted_clipboard_hash"
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putInt(STATE_LAST_PROMPTED_CLIPBOARD_HASH, lastPromptedClipboardHash)
+    }
+
     private fun checkClipboardOnResume() {
         try {
             val text = SagerNet.getClipboardText().trim()
-            if (text.isBlank() || text == lastPromptedClipboard || text.length < 8) return
-            val looksLikeProxy = text.startsWith("vless://", ignoreCase = true) ||
-                    text.startsWith("vmess://", ignoreCase = true) ||
-                    text.startsWith("ss://", ignoreCase = true) ||
-                    text.startsWith("ssr://", ignoreCase = true) ||
-                    text.startsWith("trojan://", ignoreCase = true) ||
-                    text.startsWith("hysteria://", ignoreCase = true) ||
-                    text.startsWith("hysteria2://", ignoreCase = true) ||
-                    text.startsWith("hy2://", ignoreCase = true) ||
-                    text.startsWith("tuic://", ignoreCase = true) ||
-                    text.startsWith("sn://", ignoreCase = true) ||
-                    text.startsWith("clash://", ignoreCase = true)
-
-            if (!looksLikeProxy) return
+            if (text.isBlank() || text == lastPromptedClipboard) return
+            if (lastPromptedClipboardHash != 0 && text.hashCode() == lastPromptedClipboardHash) return
+            if (!io.nekohasekai.sagernet.group.ImportFailure.hasShareLinkCandidate(text)) return
             lastPromptedClipboard = text
+            lastPromptedClipboardHash = text.hashCode()
 
             com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
                 .setTitle(R.string.action_import)
                 .setMessage(R.string.import_clipboard_prompt)
                 .setPositiveButton(R.string.action_import) { _, _ ->
-                    runOnDefaultDispatcher {
+                    // Lifecycle-bound: rotation or leaving the Activity cancels the
+                    // import instead of letting it touch a destroyed Activity.
+                    lifecycleScope.launch {
                         try {
-                            val rawProxies = io.nekohasekai.sagernet.group.RawUpdater.parseRaw(text)
-                            val currentGroup = DataStore.currentGroup()
-                            val targetId = DataStore.selectedGroupForImport()
-                            val targetGroup = io.nekohasekai.sagernet.database.SagerDatabase.groupDao.getById(targetId)
-                            val shouldDeduplicate = (targetGroup?.subscription?.deduplication == true) || (currentGroup.subscription?.deduplication == true)
-                            val proxies = if (shouldDeduplicate) rawProxies?.deduplicateProxies() else rawProxies
-                            if (!proxies.isNullOrEmpty()) {
-                                proxies.forEach { profile ->
-                                    ProfileManager.createProfile(targetId, profile)
+                            val parsed = withContext(Dispatchers.IO) {
+                                val report = io.nekohasekai.sagernet.group.RawUpdater.parseRawReport(text)
+                                val rawProxies = report.proxies
+                                val currentGroup = DataStore.currentGroup()
+                                val targetId = DataStore.selectedGroupForImport()
+                                val targetGroup = io.nekohasekai.sagernet.database.SagerDatabase.groupDao.getById(targetId)
+                                val shouldDeduplicate = (targetGroup?.subscription?.deduplication == true) || (currentGroup.subscription?.deduplication == true)
+                                val proxies = if (shouldDeduplicate) rawProxies.deduplicateProxies() else rawProxies
+                                if (proxies.isNotEmpty()) {
+                                    proxies.forEach { profile ->
+                                        ProfileManager.createProfile(targetId, profile)
+                                    }
                                 }
-                                onMainDispatcher {
-                                    displayFragmentWithId(R.id.nav_configuration)
+                                report to proxies
+                            }
+                            val (report, proxies) = parsed
+                            if (isFinishing || isDestroyed) return@launch
+                            if (proxies.isNotEmpty()) {
+                                displayFragmentWithId(R.id.nav_configuration)
+                                if (!ImportReportDialog.showIfFailed(this@MainActivity, proxies.size, report.failures)) {
                                     snackbar(resources.getQuantityString(R.plurals.added, proxies.size, proxies.size)).show()
                                 }
+                            } else if (report.failures.isNotEmpty()) {
+                                ImportReportDialog.showIfFailed(this@MainActivity, 0, report.failures)
                             }
+                        } catch (e: CancellationException) {
+                            throw e
                         } catch (e: io.nekohasekai.sagernet.ktx.SubscriptionFoundException) {
+                            if (isFinishing || isDestroyed) return@launch
                             if (e.link.startsWith("sn://")) {
                                 importSubscription(android.net.Uri.parse(e.link))
                             } else {
-                                onMainDispatcher {
-                                    val subscriptionLink = android.net.Uri.parse(e.link).getQueryParameter("url") ?: e.link
-                                    startActivity(Intent(this@MainActivity, GroupSettingsActivity::class.java).apply {
-                                        putExtra(GroupSettingsActivity.EXTRA_FROM_CLIPBOARD, true)
-                                        putExtra(GroupSettingsActivity.EXTRA_GROUP_SUBSCRIPTION_LINK, subscriptionLink)
-                                    })
-                                }
+                                val subscriptionLink = android.net.Uri.parse(e.link).getQueryParameter("url") ?: e.link
+                                startActivity(Intent(this@MainActivity, GroupSettingsActivity::class.java).apply {
+                                    putExtra(GroupSettingsActivity.EXTRA_FROM_CLIPBOARD, true)
+                                    putExtra(GroupSettingsActivity.EXTRA_GROUP_SUBSCRIPTION_LINK, subscriptionLink)
+                                })
                             }
                         } catch (e: Exception) {
                             io.nekohasekai.sagernet.ktx.Logs.w(e)
-                            onMainDispatcher {
-                                snackbar(e.readableMessage).show()
-                            }
+                            if (isFinishing || isDestroyed) return@launch
+                            snackbar(e.readableMessage).show()
                         }
                     }
                 }
@@ -324,16 +333,128 @@ class MainActivity : ThemedActivity(),
     override fun onPostResume() {
         super.onPostResume()
         if (SagerNet.databaseFailure != null) return
+        showOutboundWarning()
         val restoredFragment =
             supportFragmentManager.findFragmentById(R.id.fragment_holder) as? ToolbarFragment
         if (restoredFragment != null && restoredFragment !== currentMainFragment) {
             currentMainFragment = restoredFragment
-            syncMainControls(
-                fragment = restoredFragment,
-                showWhenConnected = DataStore.serviceState == BaseService.State.Connected,
-                animate = false,
-            )
         }
+    }
+
+    private fun showOutboundWarning() {
+        // Run after lifecycle/FragmentManager dispatch, including restored-fragment transactions.
+        android.os.Handler(android.os.Looper.getMainLooper()).post { syncOutboundWarning() }
+    }
+
+    private var livePendingReview: io.nekohasekai.sagernet.bg.OutboundReferenceWarning.PendingReview? = null
+    private var discoveringOutboundWarning = false
+    private var retryOutboundDiscovery = false
+    // Ordering: restoration gate -> controller reservation -> marker lock (IO).
+    // Restoration holds the gate through application and readiness/result handling.
+    private val outboundReviewRestoreGate = kotlinx.coroutines.sync.Mutex()
+
+    private fun discoverOutboundWarning() {
+        // onStart owns restoration; completion retries discovery using the latest request.
+        if (!installerSelectionReady) return
+        if (discoveringOutboundWarning) {
+            retryOutboundDiscovery = true
+            return
+        }
+        discoveringOutboundWarning = true
+        val generation = installerSelectionGeneration
+        lifecycleScope.launch {
+            val controller = SagerNet.commandController
+            fun canDiscover() = installerSelectionReady &&
+                generation == installerSelectionGeneration && !controller.isBusy()
+            try {
+                if (!canDiscover()) return@launch
+                val persisted = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    try { io.nekohasekai.sagernet.bg.OutboundReferenceWarning.peekPendingReview(SagerNet.application) }
+                    catch (_: Exception) { null }
+                }
+                if (!canDiscover()) return@launch
+                val pending = persisted ?: livePendingReview ?: return@launch
+                // A durable latest-wins value supersedes an older broadcast fallback.
+                if (persisted != null) livePendingReview = null
+                val warning = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    io.nekohasekai.sagernet.bg.RootModuleClient.prepareOutboundWarning(pending.startIfStopped)
+                }
+                if (!canDiscover()) {
+                    val active = controller.state.value as?
+                        io.nekohasekai.sagernet.bg.ServiceCommandController.CommandState.ConfirmationRequired
+                    warning?.takeIf { it.requestToken != active?.warning?.requestToken }?.let {
+                        io.nekohasekai.sagernet.bg.RootModuleClient.cancelOutboundWarning(it.requestToken)
+                    }
+                    return@launch
+                }
+                if (warning == null) {
+                    var cleared = false
+                    val reserved: Boolean
+                    outboundReviewRestoreGate.lock()
+                    try {
+                        if (!canDiscover()) return@launch
+                        reserved = controller.tryRunWhileIdle {
+                            cleared = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                io.nekohasekai.sagernet.bg.OutboundReferenceWarning.clearPendingReview(
+                                    SagerNet.application, pending.requestId,
+                                )
+                            }
+                        }
+                    } finally {
+                        outboundReviewRestoreGate.unlock()
+                    }
+                    if (cleared && livePendingReview?.requestId == pending.requestId) livePendingReview = null
+                    if (!reserved && controller.state.value == io.nekohasekai.sagernet.bg.ServiceCommandController.CommandState.Idle) {
+                        kotlinx.coroutines.delay(50)
+                        if (canDiscover()) retryOutboundDiscovery = true
+                    }
+                } else {
+                    if (!controller.requestOutboundConfirmation(warning, pending.requestId)) {
+                        // Idle can be published just before the previous command releases its mutex.
+                        // Do not strand this request waiting for an Idle emission that already happened.
+                        if (controller.state.value == io.nekohasekai.sagernet.bg.ServiceCommandController.CommandState.Idle) {
+                            kotlinx.coroutines.delay(50)
+                            if (canDiscover()) retryOutboundDiscovery = true
+                        }
+                    }
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                // Actual start/reload reports failures; discovery never applies configuration.
+            } finally {
+                discoveringOutboundWarning = false
+                if (retryOutboundDiscovery) {
+                    retryOutboundDiscovery = false
+                    discoverOutboundWarning()
+                }
+            }
+        }
+    }
+
+    internal fun acknowledgeOutboundReview(requestId: String) {
+        if (livePendingReview?.requestId == requestId) livePendingReview = null
+        SagerNet.application.applicationScope.launch {
+            try { io.nekohasekai.sagernet.bg.OutboundReferenceWarning.clearPendingReview(SagerNet.application, requestId) }
+            catch (_: Exception) { /* Retry on the next resume or Idle transition. */ }
+        }
+    }
+
+    private fun syncOutboundWarning() {
+        val manager = supportFragmentManager
+        if (!lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED) ||
+            manager.isStateSaved || manager.isDestroyed) return
+        val state = SagerNet.commandController.state.value
+        val result = (state as? io.nekohasekai.sagernet.bg.ServiceCommandController.CommandState.Confirmed)?.warningResult
+        val warning = result ?: (state as?
+            io.nekohasekai.sagernet.bg.ServiceCommandController.CommandState.ConfirmationRequired)?.warning
+        val existing = manager.findFragmentByTag("outbound_reference_warning") as? OutboundReferenceWarningDialog
+        if (existing?.requestToken == warning?.requestToken && existing != null && existing.isResult == (result != null)) return
+        existing?.dismissNow()
+        if (warning != null) (if (result != null) OutboundReferenceWarningDialog.newResult(warning)
+            else OutboundReferenceWarningDialog.newWarning(warning, pendingReviewId = (state as?
+                io.nekohasekai.sagernet.bg.ServiceCommandController.CommandState.ConfirmationRequired)?.pendingReviewId))
+            .showNow(manager, "outbound_reference_warning")
     }
 
     fun applyHideFromRecentApps(hide: Boolean) {
@@ -347,10 +468,6 @@ class MainActivity : ThemedActivity(),
         } catch (e: Exception) {
             Logs.w("Failed to set excludeFromRecents: ${e.message}")
         }
-    }
-
-    fun refreshNavMenu(clashApi: Boolean) {
-        navigation.menu.findItem(R.id.nav_dashboard)?.isVisible = clashApi
     }
 
     private fun handleTileIntent(incoming: Intent?): Boolean {
@@ -404,9 +521,10 @@ class MainActivity : ThemedActivity(),
         } else {
             val data = uri.encodedQuery.takeIf { !it.isNullOrBlank() } ?: return
             try {
-                group = KryoConverters.deserialize(
+                val imported = KryoConverters.deserialize(
                     ProxyGroup().apply { export = true }, Util.zlibDecompress(Util.b64Decode(data))
-                ).apply {
+                ) ?: throw IllegalArgumentException("无法解析导入的订阅数据")
+                group = imported.apply {
                     export = false
                 }
             } catch (e: Exception) {
@@ -563,18 +681,6 @@ class MainActivity : ThemedActivity(),
     }
 
     fun setCheckedItem(@IdRes id: Int) {
-        val menu = navigation.menu
-        fun uncheckAll(m: Menu) {
-            for (i in 0 until m.size()) {
-                val item = m.getItem(i)
-                if (item.hasSubMenu()) {
-                    item.subMenu?.let { uncheckAll(it) }
-                }
-                item.isChecked = false
-            }
-        }
-        uncheckAll(menu)
-        menu.findItem(id)?.isChecked = true
         val tabId = when (id) {
             R.id.nav_configuration -> R.id.nav_nodes
             R.id.nav_group -> R.id.nav_subscriptions
@@ -584,50 +690,22 @@ class MainActivity : ThemedActivity(),
         binding.bottomNav.menu.findItem(tabId)?.isChecked = true
     }
 
-    override fun onNavigationItemSelected(item: MenuItem): Boolean {
-        if (isCurrentFragment(item.itemId)) {
-            binding.drawerLayout.closeDrawers()
-            return true
-        }
-        return displayFragmentWithId(item.itemId)
-    }
-
 
     @SuppressLint("CommitTransaction")
     fun displayFragment(fragment: ToolbarFragment) {
         currentMainFragment = fragment
         supportFragmentManager.beginTransaction()
+            // @author 雾晚：统一的淡入切换，底栏 / 设置子页切换不再生硬闪烁
+            .setCustomAnimations(R.anim.wanbox_fragment_enter, R.anim.wanbox_fragment_exit)
+            .setReorderingAllowed(true)
             .replace(R.id.fragment_holder, fragment)
             .commitAllowingStateLoss()
-        binding.drawerLayout.closeDrawers()
-        syncMainControls(fragment, showWhenConnected = false, animate = true)
-    }
-
-    private fun syncMainControls(
-        fragment: Any? = currentMainFragment
-            ?: supportFragmentManager.findFragmentById(R.id.fragment_holder),
-        showWhenConnected: Boolean,
-        animate: Boolean,
-    ) {
-        val showControls = false // Four-page design owns its status and bottom navigation.
-        binding.stats.useExternalScrollDriver = fragment is ConfigurationFragment
-        binding.stats.syncMainControls(
-            showControls,
-            DataStore.serviceState,
-            showWhenConnected,
-            animate,
-        )
-        // preview.19: 悬浮按钮已移除
     }
 
     private fun refreshConfigurationProfileState() {
         val fragment = currentMainFragment
             ?: supportFragmentManager.findFragmentById(R.id.fragment_holder)
         (fragment as? ConfigurationFragment)?.refreshProfileState()
-    }
-
-    fun driveBottomBar(scrollDy: Int) {
-        binding.stats.onListScrolled(scrollDy)
     }
 
     fun displayFragmentWithId(@IdRes id: Int): Boolean {
@@ -652,11 +730,6 @@ class MainActivity : ThemedActivity(),
             R.id.nav_route -> displayFragment(RouteFragment())
             R.id.nav_tools -> displayFragment(ToolsFragment())
             R.id.nav_logcat -> displayFragment(LogcatFragment())
-            R.id.nav_faq -> {
-                launchCustomTab("https://t.me/OwnBoxs")
-                return false
-            }
-
             R.id.nav_docs -> displayFragment(DocsFragment())
 
             R.id.nav_about -> displayFragment(AboutFragment())
@@ -678,12 +751,8 @@ class MainActivity : ThemedActivity(),
         refreshConfigurationProfileState()
         io.nekohasekai.sagernet.widget.OwnBoxWidgetProvider.updateWidgets(this)
 
-        // preview.19: 服务状态由仪表盘处理
-        binding.stats.changeState(state)
-        syncMainControls(
-            showWhenConnected = state == BaseService.State.Connected,
-            animate = animateControls,
-        )
+        // remove(D3): 服务状态 / 连接测试 / 落地 IP 均由首页（DashboardFragment）处理
+        if (state != BaseService.State.Connected) LandingIpManager.clearCache()
         if (msg != null) snackbar(getString(R.string.vpn_error, msg)).show()
     }
 
@@ -721,8 +790,7 @@ class MainActivity : ThemedActivity(),
     // may NOT called when app is in background
     // ONLY do UI update here, write DB in bg process
     override fun cbSpeedUpdate(stats: SpeedDisplayData) {
-        telemetrySession.onSpeedUpdate(stats)
-        binding.stats.updateSpeed(stats.txRateProxy, stats.rxRateProxy)
+        telemetrySession.onSpeedUpdate(stats, android.os.SystemClock.elapsedRealtime())
     }
 
     override suspend fun cbTrafficUpdate(data: TrafficDataBatch) {
@@ -740,7 +808,10 @@ class MainActivity : ThemedActivity(),
             ProfileManager.postUpdate(old, true)
             ProfileManager.postUpdate(id, true)
         }
-        if (id == DataStore.selectedProxy) binding.stats.refreshLandingIp(forceRefresh = true)
+        // B1/O9a: 选择器上报的任何变化都意味着出口可能已变，必须清缓存。
+        // 旧条件（id == selectedProxy）漏掉了组内成员切换：那时 id 是新成员、
+        // selectedProxy 仍是组 id，缓存不清会在 60 秒内返回旧成员的出口 IP。
+        LandingIpManager.clearCache()
     }
 
     override fun onPreferenceDataStoreChanged(store: PreferenceDataStore, key: String) {
@@ -748,23 +819,13 @@ class MainActivity : ThemedActivity(),
             if (isDestroyed || isFinishing) return@runOnMainDispatcher
             when (key) {
                 Key.SERVICE_MODE -> {
-                    binding.stats.refreshDisplay()
                     connection.rebindIfServiceChanged(this@MainActivity)
                 }
-                Key.CONNECTION_TEST_URL, Key.CONNECTION_TEST_TIMEOUT -> binding.stats.refreshDisplay()
                 Key.PROFILE_ID -> {
                     refreshConfigurationProfileState()
-                    binding.stats.refreshDisplay()
                     LandingIpManager.clearCache()
-                    if (DataStore.serviceState.connected && DataStore.showLandingIp) {
-                        binding.stats.refreshLandingIp(forceRefresh = true)
-                    }
                 }
                 Key.SHOW_BOTTOM_BAR -> {
-                    syncMainControls(
-                        showWhenConnected = DataStore.showBottomBar,
-                        animate = true,
-                    )
                     when (val fragment = currentMainFragment
                         ?: supportFragmentManager.findFragmentById(R.id.fragment_holder)
                     ) {
@@ -780,20 +841,37 @@ class MainActivity : ThemedActivity(),
         if (SagerNet.databaseFailure != null) { super.onStart(); return }
         connection.updateConnectionId(SagerConnection.CONNECTION_ID_MAIN_ACTIVITY_FOREGROUND)
         connection.connect(this, this)
+        val startInstallerJob = installerDataJob?.isActive != true
+        if (startInstallerJob) {
+            installerSelectionReady = false
+            installerSelectionGeneration++
+        }
         super.onStart()
-        if (installerDataJob?.isActive != true) installerDataJob = lifecycleScope.launch {
+        if (startInstallerJob) installerDataJob = lifecycleScope.launch {
             try {
-                if (io.nekohasekai.sagernet.bg.RootModuleDataUpdate.applyInstallerSelection() && !isFinishing)
-                    recreate()
+                outboundReviewRestoreGate.lock()
+                try {
+                    if (io.nekohasekai.sagernet.bg.RootModuleDataUpdate.applyInstallerSelection()) {
+                        if (!isFinishing) recreate()
+                    } else {
+                        installerSelectionReady = true
+                    }
+                } finally {
+                    outboundReviewRestoreGate.unlock()
+                }
+                if (installerSelectionReady) discoverOutboundWarning()
             } catch (error: CancellationException) { throw error }
               catch (error: Exception) {
                 // Stage/type/code are safe diagnostics; exception text may contain credentials.
                 val stage = (error as? io.nekohasekai.sagernet.bg.InstallerDataCommit.Failure)?.stage?.name ?: "SELECTION"
                 val types = generateSequence(error as Throwable) { it.cause }.take(4).joinToString("/") { it.javaClass.simpleName }
                 Logs.e("InstallerData stage=$stage type=$types code=${io.nekohasekai.sagernet.bg.RootModuleClient.safeError(error)}")
-                if (!isFinishing && !isDestroyed && lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) {
-                    installerDataDialog?.dismiss()
-                    installerDataDialog = alert(io.nekohasekai.sagernet.bg.RootModuleErrors.message(this@MainActivity, error)).also { it.show() }
+                // A fast journal failure can arrive before onStart finishes dispatching STARTED.
+                lifecycle.withStarted {
+                    if (!isFinishing && !isDestroyed) {
+                        installerDataDialog?.dismiss()
+                        installerDataDialog = alert(io.nekohasekai.sagernet.bg.RootModuleErrors.message(this@MainActivity, error)).also { it.show() }
+                    }
                 }
             }
         }
@@ -803,7 +881,7 @@ class MainActivity : ThemedActivity(),
         installerDataDialog?.dismiss()
         installerDataDialog = null
         if (SagerNet.databaseFailure == null) {
-            binding.stats.onHostStopped()
+            LandingIpManager.clearCache()
             connection.updateConnectionId(SagerConnection.CONNECTION_ID_MAIN_ACTIVITY_BACKGROUND)
             connection.disconnect(this) // Module owns the core; no App polling while UI is hidden.
         }
@@ -821,23 +899,7 @@ class MainActivity : ThemedActivity(),
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
         if (SagerNet.databaseFailure != null) return super.onKeyDown(keyCode, event)
-        when (keyCode) {
-            KeyEvent.KEYCODE_DPAD_LEFT -> {
-                if (super.onKeyDown(keyCode, event)) return true
-                binding.drawerLayout.open()
-                navigation.requestFocus()
-            }
-
-            KeyEvent.KEYCODE_DPAD_RIGHT -> {
-                if (binding.drawerLayout.isOpen) {
-                    binding.drawerLayout.close()
-                    return true
-                }
-            }
-        }
-
         if (super.onKeyDown(keyCode, event)) return true
-        if (binding.drawerLayout.isOpen) return false
 
         val fragment =
             supportFragmentManager.findFragmentById(R.id.fragment_holder) as? ToolbarFragment

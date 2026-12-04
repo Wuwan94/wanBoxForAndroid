@@ -19,6 +19,9 @@ class FakeSubscriptionPort(
     val resolvedGroups = mutableListOf<Long>()
     var failure: ModuleError? = null
 
+    /** 任意异常（含 CancellationException），用于验证用例的兜底与取消语义。 */
+    var thrown: Throwable? = null
+
     fun setNext(result: SubscriptionResult) {
         nextResult = result
     }
@@ -29,6 +32,7 @@ class FakeSubscriptionPort(
     }
 
     override suspend fun resolve(groupId: Long): SubscriptionResult {
+        thrown?.let { throw it }
         failure?.let { throw it }
         resolvedGroups += groupId
         return nextResult

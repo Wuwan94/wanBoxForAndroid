@@ -9,19 +9,10 @@
 
     <item
         android:id="@+id/action_add"
-        android:icon="@drawable/ic_action_note_add"
+        android:icon="@drawable/ic_minimal_plus"
         android:title="@string/add_profile"
         app:showAsAction="always">
         <menu>
-            <item
-                android:id="@+id/action_scan_qr_code"
-                android:title="@string/add_profile_methods_scan_qr_code" />
-            <item
-                android:id="@+id/action_import_clipboard"
-                android:title="@string/action_import" />
-            <item
-                android:id="@+id/action_import_file"
-                android:title="@string/action_import_file" />
             <item android:title="@string/add_profile_methods_manual_settings">
                 <menu>
                     <item
@@ -45,6 +36,9 @@
                     <item
                         android:id="@+id/action_new_vless"
                         android:title="VLESS" />
+                    <item
+                        android:id="@+id/action_new_xhttp"
+                        android:title="@string/action_vless_xhttp" />
                     <item
                         android:id="@+id/action_new_trojan"
                         android:title="@string/action_trojan" />
@@ -89,15 +83,35 @@
                         android:title="@string/proxy_chain" />
                 </menu>
             </item>
+            <item
+                android:id="@+id/action_scan_qr_code"
+                android:title="@string/add_profile_methods_scan_qr_code" />
+            <item
+                android:id="@+id/action_import_clipboard"
+                android:title="@string/action_import" />
+            <item
+                android:id="@+id/action_import_file"
+                android:title="@string/action_import_file" />
         </menu>
     </item>
 
     <item
         android:id="@+id/action_misc"
-        android:icon="@drawable/ic_baseline_more_vert_24"
+        android:icon="@drawable/ic_line_more"
         android:title=""
         app:showAsAction="always">
         <menu>
+            <group android:id="@+id/group_actions_subscriptions">
+                <item
+                    android:id="@+id/action_update_current_subscription"
+                    android:title="@string/resource_update_current_subscription" />
+                <item
+                    android:id="@+id/action_update_selected_subscriptions"
+                    android:title="@string/resource_update_selected_subscriptions" />
+                <item
+                    android:id="@+id/action_update_all_subscriptions"
+                    android:title="@string/update_all_subscription" />
+            </group>
             <group android:id="@+id/group_actions_ops">
                 <item
                     android:id="@+id/action_export"
@@ -115,9 +129,6 @@
                     </menu>
                 </item>
                 <item
-                    android:id="@+id/action_update_subscription"
-                    android:title="@string/update_current_subscription" />
-                <item
                     android:id="@+id/action_clear_traffic_statistics"
                     android:title="@string/clear_traffic_statistics" />
                 <item
@@ -128,9 +139,6 @@
                 <item
                     android:id="@+id/action_connection_url_test"
                     android:title="@string/connection_test_url_test" />
-                <item
-                    android:id="@+id/action_connection_tcp_ping"
-                    android:title="@string/connection_test_tcp_ping" />
                 <item
                     android:id="@+id/action_speed_test_group"
                     android:title="@string/speed_test_group" />
@@ -149,18 +157,9 @@
                     android:checked="false"
                     app:showAsAction="never" />
                 <item
-                    android:id="@+id/action_global_mode"
-                    android:title="@string/global_mode"
-                    android:checkable="true"
-                    android:checked="false"
-                    app:showAsAction="never" />
-                <item
                     android:id="@+id/action_order_layout"
-                    android:title="@string/sort_and_layout">
+                    android:title="@string/group_order">
                     <menu>
-                        <item
-                            android:title="@string/group_order"
-                            android:enabled="false" />
                         <group android:id="@+id/order_group" android:checkableBehavior="single">
                             <item
                                 android:id="@+id/action_order_origin"
@@ -171,28 +170,6 @@
                             <item
                                 android:id="@+id/action_order_by_delay"
                                 android:title="@string/group_order_by_delay" />
-                        </group>
-                        <item
-                            android:title="@string/layout"
-                            android:enabled="false" />
-                        <group android:id="@+id/layout_group" android:checkableBehavior="single">
-                            <item
-                                android:id="@+id/action_layout_single"
-                                android:title="@string/layout_single_column" />
-                            <item
-                                android:id="@+id/action_layout_double"
-                                android:title="@string/layout_double_column" />
-                        </group>
-                        <item
-                            android:title="@string/card_style"
-                            android:enabled="false" />
-                        <group android:id="@+id/card_style_group" android:checkableBehavior="single">
-                            <item
-                                android:id="@+id/action_card_style_classic"
-                                android:title="@string/card_style_classic" />
-                            <item
-                                android:id="@+id/action_card_style_stroke"
-                                android:title="@string/card_style_stroke" />
                         </group>
                     </menu>
                 </item>

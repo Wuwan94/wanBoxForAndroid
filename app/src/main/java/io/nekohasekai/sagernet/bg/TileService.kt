@@ -27,6 +27,18 @@ import android.service.quicksettings.TileService as BaseTileService
 class TileService : BaseTileService(), SagerConnection.Callback {
     companion object {
         const val ACTION_REFRESH_ICON = "io.nekohasekai.sagernet.action.REFRESH_TILE_ICON"
+
+        internal fun stateFromBinderValue(value: Int): BaseService.State? =
+            BaseService.State.values().getOrNull(value)
+
+        internal fun normalizeProfileName(profileName: String?): String? =
+            profileName?.trim()?.takeIf { it.isNotEmpty() && !it.equals("null", ignoreCase = true) }
+
+        internal fun displayState(state: BaseService.State?): Int = when (state) {
+            BaseService.State.Idle, BaseService.State.Stopped, BaseService.State.Suspended -> Tile.STATE_INACTIVE
+            BaseService.State.Connecting, BaseService.State.Connected -> Tile.STATE_ACTIVE
+            BaseService.State.Stopping, null -> Tile.STATE_UNAVAILABLE
+        }
     }
 
     private val defaultIcon by lazy { Icon.createWithResource(this, R.drawable.ic_throne_tile) }
@@ -57,11 +69,24 @@ class TileService : BaseTileService(), SagerConnection.Callback {
 
     private val connection = SagerConnection(SagerConnection.CONNECTION_ID_TILE)
     private var lastTapTime = 0L
+    private var currentServiceState: BaseService.State? = null
     override fun stateChanged(state: BaseService.State, profileName: String?, msg: String?) =
         updateTile(state, profileName)
 
     override fun onServiceConnected(service: ISagerNetService) {
-        updateTile(BaseService.State.values()[service.state], service.profileName)
+        val state = runCatching { stateFromBinderValue(service.state) }.getOrNull()
+        val profileName = runCatching { service.profileName }.getOrNull()
+        if (state == null) showUnavailable() else updateTile(state, profileName)
+    }
+
+    override fun onServiceDisconnected() {
+        currentServiceState = null
+        showUnavailable()
+    }
+
+    override fun onBinderDied() {
+        currentServiceState = null
+        showUnavailable()
     }
 
     override fun cbSelectorUpdate(id: Long) {
@@ -100,25 +125,42 @@ class TileService : BaseTileService(), SagerConnection.Callback {
     }
 
     private fun toggleConnection() {
-        connection.rebindIfServiceChanged(this)
+        if (isTransitionalServiceState(currentServiceState)) return
         val now = SystemClock.elapsedRealtime()
         if (now - lastTapTime < 700L) return
         lastTapTime = now
+        connection.rebindIfServiceChanged(this)
         SagerNet.toggleService()
     }
 
+    private fun showUnavailable() {
+        currentServiceState = null
+        qsTile?.apply {
+            icon = getTileIcon()
+            state = displayState(null)
+            label = getString(R.string.app_name)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) setSubtitle(getString(R.string.unavailable))
+            updateTile()
+        }
+    }
+
     private fun updateTile(serviceState: BaseService.State, profileName: String?) {
+        currentServiceState = serviceState
         qsTile?.apply {
             val currentIcon = getTileIcon()
             icon = currentIcon
 
             // 防御性空值与空白字符串过滤
-            val validProfileName = profileName?.trim()?.takeIf { it.isNotEmpty() && !it.equals("null", ignoreCase = true) }
+            val validProfileName = normalizeProfileName(profileName)
 
             when (serviceState) {
                 BaseService.State.Idle, BaseService.State.Stopped -> {
                     state = Tile.STATE_INACTIVE
                     label = getString(R.string.app_name)
+                }
+                BaseService.State.Suspended -> {
+                    state = Tile.STATE_INACTIVE
+                    label = getString(R.string.smart_auto_stop_suspended)
                 }
                 BaseService.State.Connecting -> {
                     state = Tile.STATE_ACTIVE
@@ -140,6 +182,7 @@ class TileService : BaseTileService(), SagerConnection.Callback {
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
                 setSubtitle(when (serviceState) {
                     // Subtitle = connection status text (secondary row, shown on double-line devices)
+                    BaseService.State.Suspended -> getString(R.string.smart_auto_stop_resume_hint)
                     BaseService.State.Connected -> getString(R.string.tile_connected)
                     BaseService.State.Connecting -> validProfileName
                     BaseService.State.Stopping -> null

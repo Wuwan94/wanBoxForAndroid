@@ -1,11 +1,11 @@
 # 纯 Root 模块化实施记录
 
-作者：雾晚。此分支先在本地实施与验证；用户随后授权发布实验预览版。实际发布状态以 Actions 与 Release 为准。
+作者：雾晚。本文记录 Root 模块实现及独立迭代；当前 PR 的合入与发布状态以用户明确授权及仓库记录为准。
 
 ## 基线与原因
 
 - wanBox 基线：`1ea09c6aef379cecac09c7237cc088e9bffa44bb`，本地分支 `feat/root-module-runtime`。
-- 核心 pin：reF1nd/sing-box `v1.15.0-alpha.11-reF1nd`，commit `78ea0ce9257bd3bedd4d1185d6cc4723f04096b4`；依赖该 fork 的 NetProxy eBPF 入站实现。
+- 核心 pin：reF1nd/sing-box `v1.15.0-alpha.13-reF1nd`，commit `17397d022647b73378705e1f91ff031dddaaec21`；依赖该 fork 的 NetProxy eBPF 入站实现。
 - 旧 RootTunService 持有 su 子进程、App 私有配置以及 App PID；独立执行文件仍依赖 App 生命周期。旧代码还保留 VPN 授权与失败回退。
 - 参考 [NetProxy lifecycle](https://github.com/Fanju6/NetProxy-Magisk/blob/27c909d9f0982355b7f3a6c767ecccfc9e56770a/src/native/netproxy/internal/module/lifecycle.go)、[配置事务](https://github.com/Fanju6/NetProxy-Magisk/blob/27c909d9f0982355b7f3a6c767ecccfc9e56770a/src/native/netproxy/internal/module/config_transaction.go)、[启动脚本](https://github.com/Fanju6/NetProxy-Magisk/blob/27c909d9f0982355b7f3a6c767ecccfc9e56770a/src/module/service.sh)。仅借鉴模块启动、监督器、事务模式，未复制实现。
 - 安装约定依据 [Magisk 模块指南](https://topjohnwu.github.io/Magisk/guides.html)、[KernelSU 模块指南](https://kernelsu.org/guide/module.html)。实际管理器安装兼容仍待设备验证。
@@ -49,6 +49,18 @@ App 的 RootTunService 仅在绑定时观察模块。页面隐藏后解绑并停
 
 原“自动连接”值不擅自改变：App 成功控制模块后同步自启开关，模块 boot 尊重持久 opt-out。App-only WakeLock/唤醒后重置等无效入口已删除，保留历史键值用于备份兼容；不虚构 native WakeLock。App 不再拥有代理前台通知；模块状态由原管理界面显示。Widget 在 App 绑定或显式动作后更新，关闭 App 时不会增加常驻轮询，其显示可能滞后，点击动作仍查询真实模块状态。
 
+## Root 模块静态 WebUI
+
+模块包在 `webroot/` 下携带本地 `index.html`、`app.mjs`、`controller.mjs` 和 `style.css`。页面采用严格 CSP，不请求网络；只在管理器注入 KernelSU WebUI API 时调用 `kernelsu.exec`，并固定到 `/data/adb/modules/wanbox/bin/wanboxctl` 的 `status`、`dashboard`、`logs`、`start`、`stop`、`restart` 子命令。页面不接受命令或路径参数，不透传 shell stderr，操作期间锁定按钮并把错误折叠为稳定中文提示。
+
+页面展示模块状态、健康、配置名、修订、重试次数及最多 40 条状态事件。成功响应必须包含正整数 `schemaVersion`、`ok: true`、对象 `state` 和非空字符串 `state.phase`；缺失或畸形时显示稳定错误。事件导出只含最近 40 条事件的时间与事件码，不保留原始事件的额外字段，不读取或导出原始日志、诊断归档或私有文件。
+
+运行时边界：KernelSU 原生 WebUI API 是目标接口；APatch 仅在提供兼容 KernelSU WebUI API 时可用，仍须真机验证。Magisk 本身不提供原生 WebUI，其他第三方运行时不因页面存在而视为受支持。接口不可用时页面只显示不支持提示，不尝试任意 shell、网络或 HTTP 写接口；用户仍可使用现有 Android Root 管理界面。
+
+首次安装的 `customize.sh` 会保持模块目录可遍历（0755）、普通文件默认私有（0600），再只将四个 WebUI 文件设为 0644；热更新安装也只对模块根目录、`webroot/` 和静态资源设置管理器所需的可读权限。模块其他脚本、二进制及数据权限策略不变。`pack.py`、合包与 Go 安装 manifest 均使用固定资源白名单；部分 WebUI 资源集会被拒绝。
+
+每个 PR（包括 fork PR）都会运行独立 WebUI job：执行 Node 行为测试，并用固定四项资源生成仅用于体积检查的 `webroot/` ZIP 探针；即使 `libcore` 或 Android app 构建失败也会单独检查源与探针 ZIP 均不超过 1 MiB。若完整模块 ZIP 已构建，Android job 也检查真实 ZIP；Preview 同样检查实际模块 ZIP。下载总量仍独立检查模块 ZIP + APK 合计不超过 27,262,976 字节；此本地任务未以占位 APK 代替真实合计结论。若管理器不支持 API，直接不用此页面并继续用 App；撤回代码可单独 revert 本功能 PR 并重新生成模块包，不改变持久配置 schema 或用户数据。以上不替代 Root 管理器、SELinux 与设备权限真机验收。
+
 ## 清理与设备验收门槛
 
 启动/停止、禁用（监督器最多 10 秒发现）、升级及卸载只清理本模块识别的进程，通过 sing-tun Close 释放路由；不全局 flush 防火墙。卸载模块/App 均保留私有恢复快照；其中包含凭据，不能上传。升级先停止旧核心，清理失败即拒绝升级。
@@ -59,6 +71,7 @@ App 的 RootTunService 仅在绑定时观察模块。页面隐藏后解绑并停
 |---|---|
 | Magisk 安装、启用、升级/卸载与重启自启 | 无在线 Root 设备，未执行 |
 | KernelSU 相同流程、SELinux 与 cgroup 脱离 | 未执行 |
+| KernelSU / APatch WebUI API、页面资源权限与操作反馈 | 未执行；本地只验证固定命令与安装权限 contract |
 | 关闭/强停/卸载 App 后真实代理继续、重开状态一致 | 未执行 |
 | Wi-Fi/蜂窝、断网恢复、IPv4/IPv6/DNS/UDP、Doze | 未执行 |
 | Linux 真实子进程/取消/回滚 fixture 与 race | 首次 Actions Native Build 已通过；后续热更新版本以本次 Actions 结果为准 |
@@ -71,7 +84,9 @@ App 的 RootTunService 仅在绑定时观察模块。页面隐藏后解绑并停
 ```text
 go -C rootmodule test -count=1 -v ./...
 go -C rootmodule vet ./...
+node --test rootmodule/test_webui.mjs
 python -m unittest discover -s rootmodule -p "test_*.py"
+python -m unittest discover -s tools -p test_size_budget.py
 (cd libcore && go test ./internal/...)
 go -C ../sing-box-netproxy run ./cmd/sing-box check -c docs/config/local-proxy.json
 go -C ../sing-box-netproxy run ./cmd/sing-box check -c docs/config/tun-fakeip.json
@@ -99,3 +114,14 @@ App AtomicFile 日志和模块固定路径日志持久化步骤。中断时 App 
 ## preview.9 安装时序修复
 
 详见 [NetProxy 安装对照](install-reference.zh-CN.md)。preview.9 等待管理器收尾后再热切换，并处理管理器删除安装期文件；该修复不属于 preview.8 的行为。
+
+
+## Google 联网兼容（PR-C：Root 模块）
+
+该兼容是 Root 模块中的一次性、尽力修复，不依赖 App 常驻或核心自启：系统 `sys.boot_completed=1` 后安排 1 分钟延迟检查；模块热激活成功后，在安装锁释放且新目录已生效时立即检查。启动固定的 Root-only `wanboxctl __internal google-firewall` 子进程失败不会阻断模块启动或更新；子进程会再次确认模块仍启用，检查设置有总超时，可取消。
+
+支持范围严格白名单：RedMagic、努比亚和中兴仅在专用 `zte_fw_gms` 链中，删除 UID 精确匹配 Google Play 服务/商店、且末端动作为 DROP 或 REJECT 的过滤规则；OnePlus/OPPO 仅限识别到 ColorOS 16、当前用户为 0、厂商限制设置满足门禁并且 pin 中的 BPF 程序 tag、关联 map ID、类型和 4 字节键值结构全部与已知布局一致。ColorOS 仅删除目标 UID 对应且值为 `1` 的拒绝条目，保留 BPF 程序与 map。包 UID 必须从 Android 包管理器读取；与非白名单应用共享的 UID 会整体跳过。
+
+未知品牌/ROM、未识别规则、共享 UID、未知 BPF 布局或任一策略门禁不匹配时都不修改。iptables 与 ip6tables 都先完成读取，任一读取失败则两族都不删除；ColorOS 会先检查全部已存在的目标 pin 和程序/map 结构，全部通过后才处理 UID。每次实际删除规则或 map 条目前都会再次核对模块启用/卸载标记。不会清空防火墙链、触碰通用输出/共享/DNS 规则，也不会 flush BPF map；不收集、持久化或发送 HWID。此 PR 不增加 App 开关或状态 UI，Root WUI/诊断呈现另属 PR-D。
+
+回退：撤销 PR-C 并安装回原模块版本即可停用后续兼容逻辑；已删除的精确厂商拦截项不会由代码回滚自动重建。若需恢复厂商拦截行为，应通过厂商网络限制设置重新应用，或重启后核对规则；不要手动 flush 共享链或 BPF map。当前仍需在目标 Root 设备验证实际 OEM 行为，CI 编译/单测通过不等于真机兼容。上游行为对照固定在 [NetProxy 提交 `0c29f0c`](https://github.com/Fanju6/NetProxy-Magisk/commit/0c29f0c56bdbf76f40ec3c5541840e2f3bb5507e)，详细验收要求见 [`openspec/specs/root-module-runtime/spec.md`](../openspec/specs/root-module-runtime/spec.md)。

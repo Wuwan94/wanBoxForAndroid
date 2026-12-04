@@ -54,25 +54,26 @@ class NodeHotSwitchPolicyTest {
 
     @Test fun profileSelectionTriesHotSwitchBeforeFullReload() {
         val source = File("src/main/java/io/nekohasekai/sagernet/SagerNet.kt").readText()
-        // 热切换优先：先尝试 selectNode
-        val hot = source.indexOf("RootModuleClient.selectNode(id)")
-        assertTrue(hot >= 0)
-        // 失败时保持旧连接与旧选择，不做无意义的全量重载（旧实现会重载旧配置）
-        assertTrue(source.contains("keeping old connection"))
-        // 成功时才更新 DataStore.selectedProxy
-        assertTrue(source.contains("DataStore.selectedProxy = id"))
+        val client = File("src/main/java/io/nekohasekai/sagernet/bg/RootModuleClient.kt").readText()
+        assertTrue(source.contains("RootModuleClient.selectNodeOrRebuild(id)"))
+        val switch = client.substringAfter("private suspend fun selectNodeOrRebuildLocked(")
+            .substringBefore("internal suspend fun finishInstallerSelection(")
+        val hot = switch.indexOf("call(\"node select \$profileId\")")
+        val rebuild = switch.indexOf("targetProfileId = target")
+        assertTrue("hot switch must precede the target-specific rebuild", hot >= 0 && rebuild > hot)
+        assertTrue(switch.contains("it.connected && it.profileId == profileId"))
     }
 
     @Test fun profileSelectionFailureKeepsOldSelection() {
-        // @author 雾晚：失败保持旧连接/选择的行为测试
         val source = File("src/main/java/io/nekohasekai/sagernet/SagerNet.kt").readText()
-        // 失败分支（else）不应更新 DataStore.selectedProxy：取最后一个 keeping old connection 之后的文本
-        val failureBranch = source.substringAfterLast("keeping old connection")
-        assertFalse(failureBranch.substring(0, 500).contains("DataStore.selectedProxy = id"))
-        // 失败分支不应调用无意义的全量重载
-        assertFalse(source.contains("falling back to full reload"))
-        // 成功分支才更新选择
-        assertTrue(source.contains("DataStore.selectedProxy = id"))
+        val connectedSelection = source.substringAfter("// 运行时：通过控制器串行确认")
+            .substringBefore("}, onError = ::reportModuleError")
+        val success = connectedSelection.substringBefore("} else {")
+        val failure = connectedSelection.substringAfter("} else {", "")
+        assertTrue(success.contains("s.connected && s.profileId == id"))
+        assertTrue(success.indexOf("DataStore.selectedProxy = id") > success.indexOf("if (ok)"))
+        assertTrue(failure.contains("throw java.io.IOException"))
+        assertFalse(failure.contains("DataStore.selectedProxy ="))
     }
 
     @Test fun profileSelectionValidatesTargetId() {
@@ -126,8 +127,14 @@ class NodeHotSwitchPolicyTest {
         assertTrue(cache.contains("fun uidsForPackage(packageName: String)"))
         assertTrue(cache.contains("pm list users"))
         val builder = File("src/main/java/io/nekohasekai/sagernet/fmt/ConfigBuilder.kt").readText()
-        assertTrue(builder.contains("PackageCache.uidsForPackage(it)"))
+        // B6（N5）：分应用名单按 <userId>:<package> 解析，ConfigBuilder 里原来两处
+        // 内联的 `.flatMap { PackageCache.uidsForPackage(it) }`（eBPF 入站与 Root TUN
+        // 的选中应用 UID 计算）已由 PerUserApps.resolveUids 取代，按用户查
+        // package service 后合并；路由规则生成仍用聚合的 uidsForPackage(pkg)。
+        assertTrue(builder.contains("PerUserApps.resolveUids(PerUserApps.currentRefs())"))
         assertTrue(builder.contains("PackageCache.uidsForPackage(pkg)"))
+        val perUser = File("src/main/java/io/nekohasekai/sagernet/bg/PerUserApps.kt").readText()
+        assertTrue(perUser.contains("PackageCache.uidsForUserPackage(ref.userId, ref.packageName)"))
         val client = File("src/main/java/io/nekohasekai/sagernet/bg/RootModuleClient.kt").readText()
         assertTrue(client.contains("PackageCache.refreshMultiUserUids()"))
     }

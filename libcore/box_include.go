@@ -76,6 +76,8 @@ func nekoboxAndroidInboundRegistry() *inbound.Registry {
 	socks.RegisterInbound(registry)
 	http.RegisterInbound(registry)
 	mixed.RegisterInbound(registry)
+	// 新增 VLESS 入站注册；非 XHTTP 传输委托官方 singboxVLESS.NewInbound。
+	customVless.RegisterInbound(registry)
 
 	return registry
 }

@@ -9,6 +9,28 @@ import org.junit.Assert.assertFalse
 import org.junit.Test
 
 class ConfigBuilderLoadBalanceTest {
+    @Test fun udpEchoOptionsAreOptInAndSerializedOnEachConfiguredOutbound() {
+        val server = "[2001:db8::1]:7000"
+        val inner = buildUrlTestOutbound(listOf("leaf"), customTag = "fixture [T1]", udpProbeServer = server)
+        val outer = buildUrlTestOutbound(listOf(inner.tag), customTag = "fixture", udpProbeServer = server)
+        val gson = com.google.gson.Gson()
+        for (outbound in listOf(inner, outer)) {
+            assertEquals(server, gson.toJsonTree(outbound).asJsonObject.getAsJsonObject("udp_probe").get("server").asString)
+        }
+        for (value in listOf(null, "", "example.invalid:7000", "[2001:db8::1]:65536", "2001:db8::1:7000", "[127.0.0.1]:7000")) {
+            assertEquals(null, buildUrlTestOutbound(listOf("leaf"), udpProbeServer = value).udp_probe)
+        }
+        assertEquals("192.0.2.1:7000", normalizeUdpProbeServer(" 192.0.2.1:7000 "))
+    }
+
+    @Test fun udpProbeServerOnlyAppliesToLiveConfigs() {
+        val server = "192.0.2.1:7000"
+        assertEquals(server, effectiveUdpProbeServer(forTest = false, forExport = false, configured = server))
+        assertEquals(null, effectiveUdpProbeServer(forTest = true, forExport = false, configured = server))
+        assertEquals(null, effectiveUdpProbeServer(forTest = false, forExport = true, configured = server))
+        assertEquals(null, effectiveUdpProbeServer(forTest = true, forExport = true, configured = server))
+    }
+
     @Test fun newUrlTestDefaultsKeepSavedOverridesAndNeverInterruptConnections() {
         val defaults = buildUrlTestOutbound(listOf("fixture-node"))
         assertEquals("http://connectivitycheck.gstatic.com/generate_204", defaults.url)
@@ -60,23 +82,21 @@ class ConfigBuilderLoadBalanceTest {
     }
 
     @Test
-    fun verifyTunImplementationSingTunMapping() {
-        /* preview.17: 仅保留 Sing-Tun，不再输出 stack 字段 */ val stack: String? = null; org.junit.Assert.assertNull(stack)
+    fun verifyTunStackFollowsGvisorTrim() {
+        /* B 路线：核心裁掉 with_gvisor 后，TUN 必须显式使用 system 栈 */
+        assertEquals("system", TUN_STACK)
     }
 
     @Test
-    fun verifySingTunStackOmittedInJson() {
+    fun verifySingTunStackSerialized() {
         val tunOptions = moe.matsuri.nb4a.SingBoxOptions.Inbound_TunOptions().apply {
             type = "tun"
             tag = "tun-in"
             interface_name = "tun0"
-            /* preview.17: Sing-Tun 为唯一实现，stack 字段必须省略（null） */ stack = null
+            stack = TUN_STACK
         }
         val map = tunOptions.asMap()
-        assertFalse("Sing-Tun must omit stack field completely", map.containsKey("stack"))
-
-        tunOptions.stack = "gvisor"
-        assertEquals("gvisor", tunOptions.asMap()["stack"])
+        assertEquals("system", map["stack"])
     }
 
     @Test

@@ -9,7 +9,9 @@ import zipfile
 from pack import manifest
 
 ALLOWED = {'module.prop', 'service.sh', 'customize.sh', 'installer-options.sh', 'uninstall.sh', 'README.md',
- 'example.snapshot.json', 'LICENSE', 'LIBCORE-LICENSE', 'bin/rootbox', 'bin/wanboxctl', 'package-manifest.json'}
+ 'example.snapshot.json', 'LICENSE', 'LIBCORE-LICENSE', 'bin/rootbox', 'bin/wanboxctl',
+ 'webroot/index.html', 'webroot/app.mjs', 'webroot/controller.mjs', 'webroot/style.css',
+ 'package-manifest.json'}
 
 def bundle(source, apk, output):
     if apk.stat().st_size > 128 * 1024 * 1024: raise ValueError('APK too large')
@@ -26,7 +28,8 @@ def bundle(source, apk, output):
         if m['files'][name] != {'size': len(data), 'sha256': hashlib.sha256(data).hexdigest()}: raise ValueError('checksum mismatch')
     with zipfile.ZipFile(apk) as z:
         if 'AndroidManifest.xml' not in z.namelist(): raise ValueError('invalid APK')
-        if not any(i.startswith('lib/arm64-v8a/') for i in z.namelist()): raise ValueError('missing ARM64 libraries')
+        # @author 雾晚 (B 路线): 瘦管理器（-PwanboxThin=true）不含 libgojni.so，
+        # 允许 APK 完全没有 native 库；仍拒绝混入非 arm64 ABI。
         if any(i.startswith('lib/') and not i.startswith('lib/arm64-v8a/') for i in z.namelist()): raise ValueError('unexpected APK ABI')
     files['manager.apk'] = apk.read_bytes()
     files['package-manifest.json'] = manifest(files, True)

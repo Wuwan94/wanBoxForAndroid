@@ -8,7 +8,6 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.appcompat.widget.Toolbar
 import androidx.core.content.ContextCompat
-import androidx.core.view.ViewCompat
 import androidx.core.view.updatePadding
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.RecyclerView
@@ -23,8 +22,34 @@ import io.nekohasekai.sagernet.database.SagerDatabase
 import io.nekohasekai.sagernet.databinding.LayoutEmptyRouteBinding
 import io.nekohasekai.sagernet.databinding.LayoutRouteItemBinding
 import io.nekohasekai.sagernet.ktx.*
-import io.nekohasekai.sagernet.widget.ListListener
 import io.nekohasekai.sagernet.widget.UndoSnackbarManager
+
+/** B1/O2: 路由拖拽排序的纯函数实现（OwnBox 8.7 提取）。from/to 为 1 起始的界面位置；
+ * 越界或原地移动返回空列表，不动原列表。旧实现 from>to 分支的 range
+ *（`to downTo from - 1`）会错位一个元素并可能越界。 */
+internal fun reorderRuleItems(ruleList: MutableList<RuleEntity>, from: Int, to: Int): List<RuleEntity> {
+    if (from == to || from <= 0 || to <= 0) return emptyList()
+    val fromIdx = from - 1
+    val toIdx = to - 1
+    if (fromIdx !in ruleList.indices || toIdx !in ruleList.indices) return emptyList()
+
+    val first = ruleList[fromIdx]
+    var previousOrder = first.userOrder
+    val (step, range) = if (from < to) Pair(1, fromIdx until toIdx) else Pair(-1, fromIdx downTo to)
+    val changed = ArrayList<RuleEntity>(kotlin.math.abs(to - from) + 1)
+    for (i in range) {
+        val next = ruleList[i + step]
+        val order = next.userOrder
+        next.userOrder = previousOrder
+        previousOrder = order
+        ruleList[i] = next
+        changed.add(next)
+    }
+    first.userOrder = previousOrder
+    ruleList[toIdx] = first
+    changed.add(first)
+    return changed
+}
 
 class RouteFragment : ToolbarFragment(R.layout.layout_route), Toolbar.OnMenuItemClickListener {
 
@@ -81,12 +106,16 @@ class RouteFragment : ToolbarFragment(R.layout.layout_route), Toolbar.OnMenuItem
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        if (::ruleAdapter.isInitialized) runOnDefaultDispatcher { ruleAdapter.reload() }
+    }
+
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
         activity = requireActivity() as MainActivity
 
-        ViewCompat.setOnApplyWindowInsetsListener(view, ListListener)
         toolbar.setTitle(R.string.menu_route)
         toolbar.inflateMenu(R.menu.add_route_menu)
         toolbar.setOnMenuItemClickListener(this)
@@ -257,7 +286,7 @@ class RouteFragment : ToolbarFragment(R.layout.layout_route), Toolbar.OnMenuItem
                                 2 -> {
                                     val rule = RuleEntity(
                                         name = getString(R.string.route_opt_block_ads),
-                                        domains = "geosite:category-ads-all\ndomain:adservice.google.com\ndomain:admob.com\ndomain:doubleclick.net\ndomain:pangolin-sdk-toutiao.com",
+                                        domains = "geosite-category-ads-all\ndomain:adservice.google.com\ndomain:admob.com\ndomain:doubleclick.net\ndomain:pangolin-sdk-toutiao.com",
                                         outbound = -2L,
                                         enabled = true
                                     )
@@ -281,9 +310,17 @@ class RouteFragment : ToolbarFragment(R.layout.layout_route), Toolbar.OnMenuItem
     inner class RuleAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>(), ProfileManager.RuleListener, UndoSnackbarManager.Interface<RuleEntity> {
 
         val ruleList = ArrayList<RuleEntity>()
+        private var outboundErrors = emptyMap<Long, io.nekohasekai.sagernet.route.OutboundReferenceValidator.Issue>()
+        private val reloadGeneration = java.util.concurrent.atomic.AtomicLong()
         suspend fun reload() {
+            val generation = reloadGeneration.incrementAndGet()
             val rules = ProfileManager.getRules()
+            val errors = io.nekohasekai.sagernet.route.OutboundReferenceValidator.validate(
+                rules, SagerDatabase.proxyDao.getAll().map { it.id }.toSet(),
+                SagerDatabase.groupDao.allGroups().map { it.id }.toSet()).associateBy { it.ruleId }
             ruleListView.post {
+                if (generation != reloadGeneration.get()) return@post
+                outboundErrors = errors
                 ruleList.clear()
                 ruleList.addAll(rules)
                 ruleAdapter.notifyDataSetChanged()
@@ -331,20 +368,8 @@ class RouteFragment : ToolbarFragment(R.layout.layout_route), Toolbar.OnMenuItem
 
         private val updated = HashSet<RuleEntity>()
         fun move(from: Int, to: Int) {
-            val first = ruleList[from - 1]
-            var previousOrder = first.userOrder
-            val (step, range) = if (from < to) Pair(1, from - 1 until to - 1) else Pair(-1, to downTo from - 1)
-            for (i in range) {
-                val next = ruleList[i + step]
-                val order = next.userOrder
-                next.userOrder = previousOrder
-                previousOrder = order
-                ruleList[i] = next
-                updated.add(next)
-            }
-            first.userOrder = previousOrder
-            ruleList[to - 1] = first
-            updated.add(first)
+            if (from == to) return
+            updated.addAll(reorderRuleItems(ruleList, from, to))
             notifyItemMoved(from, to)
         }
 
@@ -377,42 +402,25 @@ class RouteFragment : ToolbarFragment(R.layout.layout_route), Toolbar.OnMenuItem
         }
 
         override suspend fun onAdd(rule: RuleEntity) {
-            ruleListView.post {
-                ruleList.add(rule)
-                ruleAdapter.notifyItemInserted(ruleList.size)
-                autoReloadServiceIfStarted()
-            }
+            reload()
+            onMainDispatcher { autoReloadServiceIfStarted() }
         }
 
         override suspend fun onUpdated(rule: RuleEntity) {
-            val index = ruleList.indexOfFirst { it.id == rule.id }
-            if (index == -1) return
-            ruleListView.post {
-                ruleList[index] = rule
-                ruleAdapter.notifyItemChanged(index + 1)
-                autoReloadServiceIfStarted()
-            }
+            reload()
+            onMainDispatcher { autoReloadServiceIfStarted() }
         }
 
         override suspend fun onRemoved(ruleId: Long) {
-            val index = ruleList.indexOfFirst { it.id == ruleId }
-            if (index == -1) {
-                onMainDispatcher {
-                    autoReloadServiceIfStarted()
-                }
-            } else ruleListView.post {
-                ruleList.removeAt(index)
-                ruleAdapter.notifyItemRemoved(index + 1)
-                autoReloadServiceIfStarted()
-            }
+            reloadGeneration.incrementAndGet()
+            reload()
+            onMainDispatcher { autoReloadServiceIfStarted() }
         }
 
         override suspend fun onCleared() {
-            ruleListView.post {
-                ruleList.clear()
-                ruleAdapter.notifyDataSetChanged()
-                autoReloadServiceIfStarted()
-            }
+            reloadGeneration.incrementAndGet()
+            reload()
+            onMainDispatcher { autoReloadServiceIfStarted() }
         }
 
         inner class DocumentHolder(binding: LayoutEmptyRouteBinding) : RecyclerView.ViewHolder(binding.root) {
@@ -426,6 +434,7 @@ class RouteFragment : ToolbarFragment(R.layout.layout_route), Toolbar.OnMenuItem
         inner class RuleHolder(binding: LayoutRouteItemBinding) : RecyclerView.ViewHolder(binding.root) {
 
             lateinit var rule: RuleEntity
+            val outboundError = binding.outboundError
             val profileName = binding.profileName
             val profileType = binding.profileType
             val routeOutbound = binding.routeOutbound
@@ -435,18 +444,29 @@ class RouteFragment : ToolbarFragment(R.layout.layout_route), Toolbar.OnMenuItem
 
             fun bind(ruleEntity: RuleEntity) {
                 rule = ruleEntity
+                val issue = outboundErrors[rule.id]
+                outboundError.visibility = if (issue == null) View.GONE else View.VISIBLE
+                // N6：缺失策略组用 design.md §10 原句；缺失节点沿用既有条目格式。
+                outboundError.text = when (issue?.kind) {
+                    io.nekohasekai.sagernet.route.OutboundReferenceValidator.ReferenceKind.POLICY_GROUP ->
+                        itemView.context.getString(R.string.route_policy_group_missing)
+                    else -> issue?.let { itemView.context.getString(R.string.outbound_reference_item, it.ruleName, it.ruleId, itemView.context.getString(R.string.outbound_reference_type), it.missingId) }.orEmpty()
+                }
+                outboundError.setTextColor(ContextCompat.getColor(itemView.context, R.color.color_route_block))
                 profileName.text = rule.displayName()
                 profileType.text = rule.mkSummary()
                 routeOutbound.text = rule.displayOutbound()
 
                 // 根据路由类型设置文字颜色
-                val colorRes = when (rule.outbound) {
+                val colorRes = if (issue != null) R.color.color_route_block else when (rule.outbound) {
                     -2L -> R.color.color_route_block   // 屏蔽：红色
                     -1L -> R.color.color_route_direct  // 直连：绿色
                     0L -> R.color.color_route_proxy    // 代理：蓝色
                     else -> R.color.color_route_config // 配置：紫色
                 }
                 routeOutbound.setTextColor(ContextCompat.getColor(itemView.context, colorRes))
+                profileName.setTextColor(if (issue != null) ContextCompat.getColor(itemView.context, R.color.color_route_block)
+                    else itemView.context.getColorAttr(android.R.attr.textColorPrimary))
 
                 itemView.setOnClickListener(null)
                 itemView.isClickable = false

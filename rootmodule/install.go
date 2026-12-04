@@ -31,7 +31,9 @@ var packageFiles = map[string]bool{
 	"module.prop": true, "customize.sh": true, "installer-options.sh": true, "service.sh": true, "uninstall.sh": true,
 	"README.md": true, "example.snapshot.json": true, "LICENSE": true, "LIBCORE-LICENSE": true,
 	"bin/rootbox": true, "bin/wanboxctl": true, "manager.apk": true,
+	"webroot/index.html": true, "webroot/app.mjs": true, "webroot/controller.mjs": true, "webroot/style.css": true,
 }
+var packageWebUIFiles = []string{"webroot/index.html", "webroot/app.mjs", "webroot/controller.mjs", "webroot/style.css"}
 
 func packageManifest(dir string) (PackageManifest, error) {
 	var m PackageManifest
@@ -42,6 +44,15 @@ func packageManifest(dir string) (PackageManifest, error) {
 		if _, ok := m.Files[name]; !ok {
 			return m, errors.New("package_file_missing")
 		}
+	}
+	webUIFiles := 0
+	for _, name := range packageWebUIFiles {
+		if _, ok := m.Files[name]; ok {
+			webUIFiles++
+		}
+	}
+	if webUIFiles != 0 && webUIFiles != len(packageWebUIFiles) {
+		return m, errors.New("package_webui_incomplete")
 	}
 	_, hasAPK := m.Files["manager.apk"]
 	if hasAPK != m.WithManager {
@@ -86,6 +97,11 @@ func verifyPackageFile(dir, name string, want PackageFile, destination string) e
 		mode := os.FileMode(0600)
 		if strings.HasPrefix(name, "bin/") || strings.HasSuffix(name, ".sh") {
 			mode = 0700
+		} else if strings.HasPrefix(name, "webroot/") {
+			mode = 0644
+			if e = os.Chmod(filepath.Dir(destination), 0755); e != nil {
+				return e
+			}
 		}
 		output, e = os.OpenFile(destination, os.O_CREATE|os.O_EXCL|os.O_WRONLY, mode)
 		if e != nil {
@@ -132,7 +148,7 @@ func (r *Runtime) activateMode(ctx context.Context, target string, managerFinish
 	if !validInstallMode(mode) {
 		return errors.New("arguments_invalid")
 	}
-	return r.withInstallLock(mode, func(pending *InstallDataSelection) error {
+	err := r.withInstallLock(mode, func(pending *InstallDataSelection) error {
 		if pending != nil {
 			mode = pending.Mode
 		}
@@ -168,7 +184,11 @@ func (r *Runtime) activateMode(ctx context.Context, target string, managerFinish
 			return e
 		}
 		defer os.RemoveAll(stage)
+		hasWebUI := false
 		for name, file := range manifest.Files {
+			if strings.HasPrefix(name, "webroot/") {
+				hasWebUI = true
+			}
 			// Magisk removes these two install-only files after customize returns.
 			// ScheduleInstall verified them beforehand. Runtime binaries/config are
 			// always required and hash checked; no general missing-file fallback.
@@ -179,6 +199,11 @@ func (r *Runtime) activateMode(ctx context.Context, target string, managerFinish
 				}
 			}
 			if e = verifyPackageFile(r.ModuleDir, name, file, filepath.Join(stage, name)); e != nil {
+				return e
+			}
+		}
+		if hasWebUI {
+			if e = os.Chmod(stage, 0755); e != nil {
 				return e
 			}
 		}
@@ -235,14 +260,41 @@ func (r *Runtime) activateMode(ctx context.Context, target string, managerFinish
 		if r.installStart != nil {
 			start = r.installStart
 		}
+		// Transient fail-closed guard (v3.0.15): cover the switch gap with a
+		// blackhole rule before the old core stops, so no packet can leak onto
+		// the physical route while neither core owns the TUN. Released only
+		// once a core (new, or the rolled-back old one) is running again; if
+		// rollback cannot restart anything the guard stays on (fail-closed).
+		needGuard := wasRunning && !disabled && mode == "preserve"
+		guardOn := false
+		releaseGuard := func() {
+			if !guardOn {
+				return
+			}
+			guardOn = false
+			if e := r.routeGuard(context.Background(), false); e != nil {
+				r.recordEvent("module_hot_update_guard_release_failed")
+			}
+		}
+		if needGuard {
+			// Fail-closed: a guard that cannot be installed aborts the
+			// switch before the old core stops (CONTRIBUTING §1.3).
+			if e := r.routeGuard(ctx, true); e != nil {
+				return errors.New("hot_update_guard_failed")
+			}
+			guardOn = true
+		}
 		backup, e := os.MkdirTemp(parent, ".wanbox-previous-")
 		if e != nil {
+			releaseGuard()
 			return e
 		}
 		if e = os.Remove(backup); e != nil {
+			releaseGuard()
 			return e
 		}
 		if e = old.stop(ctx); e != nil {
+			releaseGuard()
 			return e
 		}
 		hadOld := false
@@ -251,6 +303,7 @@ func (r *Runtime) activateMode(ctx context.Context, target string, managerFinish
 				if wasRunning {
 					_ = start(context.Background())
 				}
+				releaseGuard()
 				return errors.New("module_replace_failed")
 			}
 			hadOld = true
@@ -269,9 +322,13 @@ func (r *Runtime) activateMode(ctx context.Context, target string, managerFinish
 			}
 			if wasRunning && hadOld {
 				if e = start(context.Background()); e != nil {
+					// Nothing is running: keep the blackhole guard on so the
+					// device stays fail-closed instead of leaking direct.
+					r.recordEvent("module_hot_update_guard_retained")
 					return errors.New("install_rollback_start_failed")
 				}
 			}
+			releaseGuard()
 			return errors.New("module_update_failed_rolled_back")
 		}
 		if e = os.Rename(stage, target); e != nil {
@@ -283,6 +340,7 @@ func (r *Runtime) activateMode(ctx context.Context, target string, managerFinish
 			if wasRunning && hadOld {
 				_ = start(context.Background())
 			}
+			releaseGuard()
 			return errors.New("module_replace_failed")
 		}
 		if e = syncDir(parent); e != nil {
@@ -304,8 +362,24 @@ func (r *Runtime) activateMode(ctx context.Context, target string, managerFinish
 			if e = start(ctx); e != nil {
 				return rollback()
 			}
+			// Canary window (v3.0.15): the backup still exists here. If the
+			// new core dies or its controller never answers within the
+			// window, roll back instead of committing a broken update.
+			if hadOld && !r.runCanary(ctx, target) {
+				r.recordEvent("module_update_canary_failed_rolled_back")
+				return rollback()
+			}
+			releaseGuard()
+			// Broadcast only on a live commit: the new core started and
+			// passed its canary, so the App may jump its version display.
+			if code, ok := moduleVersionCode(target); ok {
+				r.recordEvent("module_hot_update_committed:" + strconv.Itoa(code))
+			}
 		}
 		if hadOld {
+			// The switch is committed: the installed code IS the update,
+			// so drop the manager's pending-update flag unconditionally.
+			clearUpdateMarker(target)
 			if e = os.RemoveAll(backup); e != nil {
 				// The new module is already running; retaining the private old-code
 				// directory is safer than reporting a failed update or deleting data.
@@ -315,6 +389,11 @@ func (r *Runtime) activateMode(ctx context.Context, target string, managerFinish
 		r.recordEvent("module_updated")
 		return nil
 	})
+	if err != nil {
+		return err
+	}
+	r.scheduleGoogleFirewallRepair(target, 0)
+	return nil
 }
 
 // InstallManager uses Android's public package shell command with an APK stream;

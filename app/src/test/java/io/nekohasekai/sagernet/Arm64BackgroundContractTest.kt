@@ -22,7 +22,13 @@ class Arm64BackgroundContractTest {
         val updater = source("bg/SubscriptionUpdater.kt")
         assertTrue(updater.contains("setRequiredNetworkType(NetworkType.CONNECTED)"))
         assertTrue(updater.contains("setRequiresBatteryNotLow(true)"))
-        assertTrue(updater.substringAfter("if (subscriptions.isEmpty())").substringBefore("val plan").contains("cancelUniqueWork"))
+        // L3 aligned: cancellation goes through the cancelUpdaterWork helper;
+        // the empty/disabled path must call it before any plan is computed.
+        assertTrue(updater.substringAfter("if (subscriptions.isEmpty())").substringBefore("val plan").contains("cancelUpdaterWork"))
+        // The helper is the single place that talks to WorkManager, and no
+        // direct cancelUniqueWork call may appear once a plan exists.
+        assertTrue(updater.substringAfter("private suspend fun cancelUpdaterWork").substringBefore("suspend fun reconfigureUpdater").contains("cancelUniqueWork(WORK_NAME)"))
+        assertEquals(1, updater.split("cancelUniqueWork").size - 1)
         assertFalse(updater.substringAfter("val plan").contains("cancelUniqueWork"))
         assertTrue(updater.contains("GroupUpdater.executeUpdate(profile, false)"))
         assertFalse(updater.contains("NotificationCompat"))

@@ -5,6 +5,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"libcore/protocol/urltest"
+	"net/url"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -14,13 +16,40 @@ import (
 	"time"
 
 	box "github.com/sagernet/sing-box"
+	"github.com/sagernet/sing-box/adapter"
 	"github.com/sagernet/sing-box/option"
 	"github.com/sagernet/sing/service"
 )
 
+// rootSingleCarrier unwraps only singleton selectors; non-singleton policy groups keep their own health watchdogs.
+func rootSingleCarrier(outbound adapter.Outbound, lookup func(string) (adapter.Outbound, bool)) adapter.Outbound {
+	if group, ok := outbound.(adapter.OutboundGroup); ok {
+		members := group.All()
+		if len(members) != 1 {
+			return nil
+		}
+		var found bool
+		outbound, found = lookup(members[0])
+		if !found {
+			return nil
+		}
+		if _, nested := outbound.(adapter.OutboundGroup); nested {
+			return nil
+		}
+	}
+	if outbound == nil {
+		return nil
+	}
+	switch outbound.Type() {
+	case "direct", "block", "dns", "selector", "urltest", "loadbalance":
+		return nil
+	}
+	return outbound
+}
+
 // RunRootBox is owned by the module supervisor, never by an Android App PID.
 // @author 雾晚
-func RunRootBox(configPath, assetsPath, pidPath, readyPath, stopPath string, supervisorPID int) error {
+func RunRootBox(configPath, assetsPath, pidPath, readyPath, stopPath string, supervisorPID int) (result error) {
 	if os.Geteuid() != 0 {
 		return fmt.Errorf("Root TUN requires UID 0")
 	}
@@ -53,6 +82,8 @@ func RunRootBox(configPath, assetsPath, pidPath, readyPath, stopPath string, sup
 	defer func() { cancel(); <-watchdogDone }()
 	go func() {
 		defer close(watchdogDone)
+		var totals rootTrafficTotals
+		var cpu rootCPUSampler
 		lastSample := time.Now()
 		ticker := time.NewTicker(time.Second)
 		defer ticker.Stop()
@@ -69,15 +100,13 @@ func RunRootBox(configPath, assetsPath, pidPath, readyPath, stopPath string, sup
 					elapsed := time.Since(lastSample).Seconds()
 					lastSample = time.Now()
 					if elapsed > 0 {
-						payload, _ := json.Marshal(struct {
-							Tag      string `json:"tag"`
-							Tx       int64  `json:"tx"`
-							Rx       int64  `json:"rx"`
-							DirectTx int64  `json:"directTx"`
-							DirectRx int64  `json:"directRx"`
-						}{
-							core.box.CurrentOutboundTag(), rootTrafficRate(core.proxy, "uplink", elapsed, core.box.QueryStats), rootTrafficRate(core.proxy, "downlink", elapsed, core.box.QueryStats), rootTrafficRate(core.direct, "uplink", elapsed, core.box.QueryStats), rootTrafficRate(core.direct, "downlink", elapsed, core.box.QueryStats),
-						})
+						sample := totals.sample(core.box.CurrentOutboundTag(), core.proxy, core.direct, elapsed, core.box.QueryStats)
+						var usage syscall.Rusage
+						if syscall.Getrusage(syscall.RUSAGE_SELF, &usage) == nil {
+							used := time.Duration(usage.Utime.Nano()) + time.Duration(usage.Stime.Nano())
+							sample.ProcessCPUPercent = cpu.sample(time.Now(), used)
+						}
+						payload, _ := json.Marshal(sample)
 						fmt.Println("WANBOX_STATS:" + string(payload))
 					}
 				}
@@ -121,10 +150,24 @@ func RunRootBox(configPath, assetsPath, pidPath, readyPath, stopPath string, sup
 		return err
 	}
 	// @author 雾晚: join the reader before closing stats/router resources.
-	defer func() { cancel(); <-watchdogDone; instance.Close() }()
+	defer func() { cancel(); <-watchdogDone; result = rootCloseResult(result, instance.Close) }()
 	stats := &BoxInstance{Box: instance}
 	proxyTags, directTags := rootTrafficTags(options.Outbounds, options.Endpoints)
 	stats.SetV2rayStats(strings.Join(append(append([]string{}, proxyTags...), directTags...), "\n"))
+	if carrier := rootSingleCarrier(instance.Outbound().Default(), instance.Outbound().Outbound); carrier != nil {
+		var probe struct {
+			URL string `json:"url"`
+		}
+		if data, err := os.ReadFile(filepath.Join(filepath.Dir(configPath), "files", "health_check.json")); err == nil {
+			_ = json.Unmarshal(data, &probe)
+		}
+		instance.Router().AppendTracker(urltest.NewSingleCarrierTracker(ctx, carrier, probe.URL, func() {
+			if dns := service.FromContext[adapter.DNSRouter](ctx); dns != nil {
+				dns.ResetNetwork()
+			}
+		}))
+	}
+
 	if err = instance.Start(); err != nil {
 		return err
 	}
@@ -185,7 +228,7 @@ func validateRootGeoResources(rules []option.RuleSet, assetsPath string) error {
 		if rule.Type != "local" {
 			continue
 		}
-		code, isIP, legacy, ok := parseGeoRuleSetPath(rule.Path)
+		code, isIP, legacy, ok := parseGeoRuleSetPath(rule.LocalOptions.Path)
 		if !ok {
 			continue
 		}
@@ -194,7 +237,9 @@ func validateRootGeoResources(rules []option.RuleSet, assetsPath string) error {
 			name = geoipDat
 		}
 		if !legacy {
-			if _, e := os.Stat(filepath.Join(assetsPath, name[:len(name)-3]+"-"+code+".srs")); e == nil {
+			// B3/O6：官方 .srs 只有真实填充过才算有效；0 规则占位落到下面的 db 加载校验，
+			// 不得只凭文件存在就放行。
+			if isPopulatedSRSFile(filepath.Join(assetsPath, name[:len(name)-3]+"-"+code+".srs")) {
 				continue
 			}
 		}
@@ -210,4 +255,114 @@ func validateRootGeoResources(rules []option.RuleSet, assetsPath string) error {
 	}
 
 	return nil
+}
+
+// SpeedTestParams 是 rootbox --speed-test 的参数（JSON 文件传入）。
+type SpeedTestParams struct {
+	ProfileKey            string `json:"profileKey"`
+	Mode                  string `json:"mode"`
+	TimeoutMs             int32  `json:"timeoutMs"`
+	ServerListURL         string `json:"serverListURL"`
+	FallbackServerListURL string `json:"fallbackServerListURL"`
+	SimpleDownloadURL     string `json:"simpleDownloadURL"`
+}
+
+// RunRootURLTest 只起一个短生命周期测试 box（不注册 PlatformLogWriter，
+// 不建 cache.db 与 Clash API，不经过受管入站），用配置的默认出站做一次
+// URL 探测。测试会话不修改正式服务状态、当前选择或 Worker。
+// @author 雾晚
+func RunRootURLTest(configPath, assetsPath, link string, timeoutMs int) (int32, error) {
+	if os.Geteuid() != 0 {
+		return 0, fmt.Errorf("root required")
+	}
+	return runRootURLTest(configPath, assetsPath, link, timeoutMs)
+}
+
+func runRootURLTest(configPath, assetsPath, link string, timeoutMs int) (int32, error) {
+	if timeoutMs < 1000 || timeoutMs > 60000 {
+		return 0, fmt.Errorf("invalid url-test timeout")
+	}
+	if link == "" {
+		return 0, fmt.Errorf("empty url-test link")
+	}
+	if parsed, err := url.Parse(link); err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
+		return 0, fmt.Errorf("invalid url-test link")
+	}
+	// 测试 box 要求工作目录在配置所在目录；退出时恢复，避免调用方
+	// （尤其宿主测试）留在随后被清理的临时目录里。
+	if wd, err := os.Getwd(); err == nil {
+		defer os.Chdir(wd)
+	}
+	if err := os.Chdir(filepath.Dir(configPath)); err != nil {
+		return 0, err
+	}
+	externalAssetsPath = filepath.Clean(assetsPath) + string(os.PathSeparator)
+	resourcePaths = append(resourcePaths, externalAssetsPath)
+	config, err := os.ReadFile(configPath)
+	if err != nil {
+		return 0, err
+	}
+	instance, err := NewTestSingBoxInstance(string(config), nil)
+	if err != nil {
+		return 0, err
+	}
+	defer instance.Close()
+	if err := instance.Start(); err != nil {
+		return 0, err
+	}
+	session := NewURLTestSession()
+	defer session.Cancel()
+	return session.Test(instance, link, int32(timeoutMs))
+}
+
+// RunRootSpeedTest 与 RunRootURLTest 同为短生命周期测试会话，
+// 区别是跑一次完整速度测试并返回最终结果（不流式输出进度）。
+// @author 雾晚
+func RunRootSpeedTest(configPath, assetsPath string, params SpeedTestParams) (*SpeedTestResult, error) {
+	if os.Geteuid() != 0 {
+		return nil, fmt.Errorf("root required")
+	}
+	return runRootSpeedTest(configPath, assetsPath, params)
+}
+
+func runRootSpeedTest(configPath, assetsPath string, params SpeedTestParams) (*SpeedTestResult, error) {
+	// 同 runRootURLTest：工作目录进配置目录，退出时恢复。
+	if wd, err := os.Getwd(); err == nil {
+		defer os.Chdir(wd)
+	}
+	if err := os.Chdir(filepath.Dir(configPath)); err != nil {
+		return nil, err
+	}
+	externalAssetsPath = filepath.Clean(assetsPath) + string(os.PathSeparator)
+	resourcePaths = append(resourcePaths, externalAssetsPath)
+	config, err := os.ReadFile(configPath)
+	if err != nil {
+		return nil, err
+	}
+	session, err := NewSpeedTestSession(params.ProfileKey, string(config), nil,
+		params.Mode, params.TimeoutMs, params.ServerListURL, params.FallbackServerListURL, params.SimpleDownloadURL)
+	if err != nil {
+		return nil, err
+	}
+	defer session.Close()
+	if err := session.Start(); err != nil {
+		return nil, err
+	}
+	// 会话自身超时界定测试时长；这里只加 120 秒收尾余量，避免无限等待。
+	timeout := time.Duration(params.TimeoutMs) * time.Millisecond
+	if timeout <= 0 {
+		timeout = time.Duration(DefaultSpeedTestTimeoutMs) * time.Millisecond
+	}
+	deadline := time.Now().Add(timeout + 120*time.Second)
+	for {
+		result := session.GetResult()
+		if result.Done {
+			return result, nil
+		}
+		if time.Now().After(deadline) {
+			session.Cancel()
+			return nil, fmt.Errorf("speed-test timeout")
+		}
+		time.Sleep(200 * time.Millisecond)
+	}
 }

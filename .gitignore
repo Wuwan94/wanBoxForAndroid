@@ -12,6 +12,8 @@ local.properties
 *.p12
 /app/libs/
 /app/src/main/assets/sing-box
+# Geo 资产代际仓（tools/prepare_geo_assets.py 生成；current 指针 + 不可变 generations/）
+/.geo-assets/
 /service_account_credentials.json
 jniLibs/
 /library/libcore_build/
@@ -24,3 +26,7 @@ jniLibs/
 
 # arch/core-proof 的编译产物
 /arch/core-proof/out/
+
+# Python 工具的解释器缓存，不进版本树
+__pycache__/
+*.pyc

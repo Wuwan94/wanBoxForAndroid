@@ -17,12 +17,13 @@ import (
 
 // fakeClash mimics the sing-box Clash API surface used by SelectNode.
 type fakeClash struct {
-	t        *testing.T
-	selector string
-	secret   string
-	mu       sync.Mutex
-	now      string
-	putCount int
+	t            *testing.T
+	selector     string
+	secret       string
+	mu           sync.Mutex
+	now          string
+	putCount     int
+	ignoreSwitch bool
 }
 
 func (f *fakeClash) getNow() string {
@@ -74,7 +75,9 @@ func (f *fakeClash) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		f.mu.Lock()
-		f.now = body.Name
+		if !f.ignoreSwitch {
+			f.now = body.Name
+		}
 		f.putCount++
 		f.mu.Unlock()
 		w.WriteHeader(http.StatusNoContent)
@@ -152,6 +155,31 @@ func TestSelectNodeHotSwitch(t *testing.T) {
 	}
 }
 
+func TestProfileTagsReadOnlyFromRunningGeneration(t *testing.T) {
+	r, _ := fixture(t)
+	fake := &fakeClash{selector: "proxy", now: "node-a", secret: "s3cret"}
+	tags := map[string]ProfileTag{"1": {Tag: "node-a", Name: "A"}, "2": {Tag: "node-b", Name: "B"}}
+	stageSelectNode(t, r, fake, tags, true)
+
+	got, err := r.ProfileTags()
+	if err != nil {
+		t.Fatal("profile tags:", err)
+	}
+	if len(got) != 2 || got["1"] != "node-a" || got["2"] != "node-b" {
+		t.Fatal("unexpected runtime map:", got)
+	}
+	if fake.getPutCount() != 0 || fake.getNow() != "node-a" {
+		t.Fatal("read-only map query changed selector", fake.getPutCount(), fake.getNow())
+	}
+
+	if err := os.Remove(r.path("generations", "rev-select-node", "files", profileTagFile)); err != nil {
+		t.Fatal("remove map:", err)
+	}
+	if _, err := r.ProfileTags(); err == nil || err.Error() != "node_tag_not_found" {
+		t.Fatal("missing map should fail closed:", err)
+	}
+}
+
 func TestSelectNodeAlreadyCurrentSkipsPut(t *testing.T) {
 	r, _ := fixture(t)
 	fake := &fakeClash{selector: "proxy", now: "b", secret: "s3cret"}
@@ -225,5 +253,19 @@ func TestStageMaterializesProfileTagsFile(t *testing.T) {
 	}
 	if tags["7"].Tag != "node-x" || tags["7"].Name != "x" {
 		t.Fatal("tag map corrupted", tags)
+	}
+}
+
+func TestProfileStatusDoesNotPublishUnconfirmedSwitch(t *testing.T) {
+	r, _ := fixture(t)
+	fake := &fakeClash{selector: "proxy", now: "a", ignoreSwitch: true}
+	tags := map[string]ProfileTag{"1": {Tag: "a"}, "2": {Tag: "b"}}
+	rev := stageSelectNode(t, r, fake, tags, true)
+	if err := r.SelectNode(context.Background(), 2); err == nil || err.Error() != "node_select_not_confirmed" {
+		t.Fatalf("caller must be told to rebuild: %v", err)
+	}
+	st, err := r.ProfileStatus()
+	if err != nil || st.ProfileID != 1 || st.RunningRevision != rev || st.ProfileTags["1"] != "a" {
+		t.Fatalf("expected one coherent snapshot of the old generation, got %+v, %v", st, err)
 	}
 }

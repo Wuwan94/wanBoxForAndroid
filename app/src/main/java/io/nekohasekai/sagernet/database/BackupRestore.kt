@@ -20,15 +20,10 @@ object BackupRestore {
         val array = content.getJSONArray(key)
         require(array.length() <= PortableBackup.RECORDS) { "备份记录数量超过限制" }
         return (0 until array.length()).map { index ->
-            val bytes = PortableBackup.strictBase64(array.getString(index))
-            require(bytes.size >= 4 && bytes.size % 4 == 0) { "备份记录长度无效" }
-            val parcel = Parcel.obtain()
             try {
-                parcel.unmarshall(bytes, 0, bytes.size)
-                parcel.setDataPosition(0)
-                create(parcel).also { require(parcel.dataAvail() == 0) { "备份记录包含无效数据" } }
-            } finally {
-                parcel.recycle()
+                PortableBackup.decodeLegacyParcel(array.getString(index), create)
+            } catch (error: Exception) {
+                throw IllegalArgumentException("备份 $key 第 ${index + 1} 条记录无效，请重新导出或使用原版本迁移", error)
             }
         }
     }
@@ -45,8 +40,9 @@ object BackupRestore {
         val groups = decode(content, "groups") { parcel ->
             io.nekohasekai.sagernet.fmt.KryoConverters.deserializeStrict(ProxyGroup(), parcel.createByteArray())
         }
-        val rules = decode(content, "rules", ParcelizeBridge::createRule)
-        val settings = decode(content, "settings", KeyValuePair.CREATOR::createFromParcel)
+        val rules = PortableBackup.decodeMixedRules(content)
+        val decodedSettings = decode(content, "settings", KeyValuePair.CREATOR::createFromParcel)
+        val settings = decodedSettings?.let { PortableBackup.withCoreSettingDefaults(it) }
         return Plan(profiles, groups, rules, settings).also(::validate)
     }
 
@@ -74,6 +70,10 @@ object BackupRestore {
                 }
             }
             rules?.let { require(it.all { r -> proxyRef(r.outbound) }) { "备份路由出站引用无效" } }
+            // N6：规则的策略组目标必须在备份的分组内，否则恢复后立刻悬空。
+            rules?.let {
+                require(it.all { r -> r.policyGroupId == null || r.policyGroupId in groupIds }) { "备份路由策略组引用无效" }
+            }
         }
         rules?.let { require(it.map { r -> r.id }.distinct().size == it.size) { "规则 ID 重复" } }
         settings?.let { list ->
@@ -101,6 +101,10 @@ object BackupRestore {
             val ids = if (profile && plan.profiles != null) plan.profiles.map { it.id }.toSet()
                 else room.proxyDao().getAll().map { it.id }.toSet()
             require(plan.rules.all { it.outbound <= 0 || it.outbound in ids }) { "备份路由引用的节点不在目标设备，请同时恢复配置" }
+            // N6：仅恢复规则时，策略组目标必须已在目标设备存在，否则拒绝写入。
+            val groupIds = if (profile && plan.groups != null) plan.groups.map { it.id }.toSet()
+                else room.groupDao().allGroups().map { it.id }.toSet()
+            require(plan.rules.all { it.policyGroupId == null || it.policyGroupId in groupIds }) { "备份路由引用的策略组不在目标设备，请同时恢复配置" }
         }
         val sql = room.openHelper.writableDatabase
         val settings = plan.settings?.takeIf { setting }
@@ -150,6 +154,13 @@ object BackupRestore {
             }
         } finally {
             if (settings != null) sql.execSQL("DETACH DATABASE backup_settings")
+        }
+        if (settings != null) {
+            // L6: the ATTACH writes above bypass Room's invalidation tracker,
+            // so the preference store's read cache must reconcile explicitly.
+            // (Callers also restart the process after a restore; this keeps
+            // the cache correct even if that ever changes.)
+            DataStore.configurationStore.invalidateCacheAndWait()
         }
     }
 }

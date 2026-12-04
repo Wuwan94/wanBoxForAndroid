@@ -1,0 +1,47 @@
+package io.nekohasekai.sagernet
+
+import io.nekohasekai.sagernet.widget.InsetsPadding
+import io.nekohasekai.sagernet.widget.calculateSafeAreaPadding
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class EdgeToEdgePaddingTest {
+
+    @Test
+    fun safeAreaInsetsAreAddedWithoutDiscardingOriginalSpacing() {
+        val original = InsetsPadding(left = 12, top = 8, right = 16, bottom = 20)
+        val safeInsets = InsetsPadding(left = 24, top = 28, right = 12, bottom = 34)
+
+        assertEquals(
+            InsetsPadding(left = 36, top = 36, right = 28, bottom = 54),
+            calculateSafeAreaPadding(original, safeInsets),
+        )
+    }
+
+    @Test
+    fun threeButtonNavigationAndLandscapeCutoutsKeepAllEdgesSafe() {
+        val original = InsetsPadding(left = 8, top = 6, right = 12, bottom = 10)
+        val classicThreeButtonNavigation = InsetsPadding(left = 0, top = 0, right = 0, bottom = 48)
+        val landscapeCutouts = InsetsPadding(left = 30, top = 0, right = 24, bottom = 16)
+
+        assertEquals(
+            InsetsPadding(left = 8, top = 6, right = 12, bottom = 58),
+            calculateSafeAreaPadding(original, classicThreeButtonNavigation),
+        )
+        assertEquals(
+            InsetsPadding(left = 38, top = 6, right = 36, bottom = 26),
+            calculateSafeAreaPadding(original, landscapeCutouts),
+        )
+    }
+
+    @Test
+    fun applyingTheSameInsetsToTheOriginalPaddingDoesNotAccumulate() {
+        val original = InsetsPadding(left = 4, top = 10, right = 6, bottom = 18)
+        val landscapeAndNavigationInsets = InsetsPadding(left = 30, top = 0, right = 0, bottom = 24)
+        val firstDispatch = calculateSafeAreaPadding(original, landscapeAndNavigationInsets)
+        val repeatedDispatch = calculateSafeAreaPadding(original, landscapeAndNavigationInsets)
+
+        assertEquals(InsetsPadding(left = 34, top = 10, right = 6, bottom = 42), firstDispatch)
+        assertEquals(firstDispatch, repeatedDispatch)
+    }
+}

@@ -5,6 +5,10 @@ SKIPMOUNT=true
 [ "$ARCH" = arm64 ] || abort '此模块包只包含 arm64-v8a，请勿安装到其他架构'
 [ "$API" -ge 31 ] || abort '需要 Android 12 或更高版本'
 set_perm_recursive "$MODPATH" 0 0 0755 0600
+set_perm "$MODPATH/webroot/index.html" 0 0 0644
+set_perm "$MODPATH/webroot/app.mjs" 0 0 0644
+set_perm "$MODPATH/webroot/controller.mjs" 0 0 0644
+set_perm "$MODPATH/webroot/style.css" 0 0 0644
 set_perm "$MODPATH/bin/wanboxctl" 0 0 0700
 set_perm "$MODPATH/bin/rootbox" 0 0 0700
 set_perm "$MODPATH/service.sh" 0 0 0700
@@ -18,5 +22,6 @@ fi
 ui_print 'wanBox：首次安装不接管网络，请在 App 中提交配置并连接'
 ui_print '正在等待管理器完成安装，再后台应用新版本；请暂勿重启或修改配置'
 ui_print '热更新成功后无需重启手机；连接中的核心会短暂重启'
+ui_print '新核心有 5 秒健康观察期，异常自动回滚旧版本；成功后管理器不再提示重启更新'
 ui_print '若后台更新未完成，将保留暂存包，按管理器标准流程在下次开机应用'
 ui_print '已按安装器选择处理；全新/仅节点方式请打开配套新版 App 完成安全恢复'

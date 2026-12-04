@@ -5,9 +5,10 @@ import com.android.build.gradle.internal.api.BaseVariantOutputImpl
 import org.gradle.api.JavaVersion
 import org.gradle.api.GradleException
 import org.gradle.api.Project
-import org.gradle.api.plugins.ExtensionAware
 import org.gradle.kotlin.dsl.getByName
-import org.jetbrains.kotlin.gradle.dsl.KotlinJvmOptions
+import org.gradle.kotlin.dsl.withType
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 import java.util.Base64
 import java.util.Properties
 import kotlin.system.exitProcess
@@ -17,8 +18,53 @@ private val Project.android get() = extensions.getByName<ApplicationExtension>("
 private lateinit var metadata: Properties
 private lateinit var localProperties: Properties
 
+// 版本码规则的唯一来源是 tools/version_code.py；这里是构建期复刻，
+// tools/test_version_code.py 会校验乘数与预览序号范围一致；每次 Gradle 配置还会用
+// tools/version_code_vectors.txt 的固定向量校验下面函数的实际返回值，禁止只改一边。
+private val PREVIEW_VERSION_SUFFIX = Regex("-preview\\.([1-4])$")
+
+fun apkVersionCode(code: Int, versionName: String): Int {
+    // 与 version_code.py 的 parse_code 一致：正整数，且 ×5 + 4 仍在 Android int 范围内。
+    require(code > 0) { "Metadata version code must be a positive integer: $code" }
+    require(code.toLong() * 5 + 4 <= Int.MAX_VALUE) { "Metadata version code overflows versionCode: $code" }
+    val preview = PREVIEW_VERSION_SUFFIX.find(versionName)
+    require(!versionName.contains("-preview") || preview != null) {
+        "Preview version must end in -preview.1 through -preview.4: $versionName"
+    }
+    return code * 5 + (preview?.groupValues?.get(1)?.toInt() ?: 0)
+}
+
+/**
+ * 用 tools/version_code_vectors.txt 的固定向量校验 [apkVersionCode] 的实际行为，
+ * 返回不符的向量说明；Python 规则的单测读取同一文件。 @author 雾晚
+ */
+fun versionCodeVectorMismatches(vectors: String): List<String> = vectors.lineSequence()
+    .map { it.trim() }
+    .filter { it.isNotEmpty() && !it.startsWith("#") }
+    .mapNotNull { line ->
+        val parts = line.split("|")
+        if (parts.size != 3) return@mapNotNull "malformed vector: $line"
+        val code = parts[0].trim().toIntOrNull() ?: return@mapNotNull "malformed code: $line"
+        val actual = runCatching { apkVersionCode(code, parts[1].trim()) }
+            .fold({ it.toString() }, { "reject" })
+        if (actual == parts[2].trim()) null else "$line -> $actual"
+    }
+    .toList()
+
+private fun Project.verifyVersionCodeRule() {
+    val file = rootProject.file("tools/version_code_vectors.txt")
+    if (!file.isFile) throw GradleException("Missing ${file.path}: version-code rule cannot be verified")
+    val mismatches = versionCodeVectorMismatches(file.readText())
+    if (mismatches.isNotEmpty()) {
+        throw GradleException(
+            "Kotlin apkVersionCode drifted from tools/version_code.py:\n" + mismatches.joinToString("\n")
+        )
+    }
+}
+
 fun Project.requireMetadata(): Properties {
     if (!::metadata.isInitialized) {
+        verifyVersionCodeRule()
         metadata = Properties().apply {
             load(rootProject.file("nb4a.properties").inputStream())
         }
@@ -42,9 +88,12 @@ fun Project.requireLocalProperties(): Properties {
 }
 
 fun Project.setupCommon() {
+    tasks.withType<KotlinCompile>().configureEach {
+        compilerOptions.jvmTarget.set(JvmTarget.JVM_1_8)
+    }
     android.apply {
         buildToolsVersion = "35.0.1"
-        compileSdk = 35
+        compileSdk = 36
         defaultConfig {
             // @author 雾晚: product support remains Android 12+, independently of visual effects.
             minSdk = 31
@@ -58,9 +107,6 @@ fun Project.setupCommon() {
         compileOptions {
             sourceCompatibility = JavaVersion.VERSION_1_8
             targetCompatibility = JavaVersion.VERSION_1_8
-        }
-        (android as ExtensionAware).extensions.getByName<KotlinJvmOptions>("kotlinOptions").apply {
-            jvmTarget = JavaVersion.VERSION_1_8.toString()
         }
         lint {
             showAll = true
@@ -130,6 +176,9 @@ fun Project.setupAppCommon() {
                     keyAlias = "wanboxforandroid"
                     keyPassword = keystorePassword
                     storeType = "pkcs12"
+                    enableV1Signing = true
+                    enableV2Signing = true
+                    enableV3Signing = true
                 }
             }
             buildTypes.getByName("release").signingConfig = signingConfigs.getByName("release")
@@ -151,13 +200,15 @@ fun Project.setupApp() {
         "wanBoxForAndroid releases must use the stable applicationId: $pkgName"
     }
     val verName = requireMetadata().getProperty("VERSION_NAME")
-    val verCode = (requireMetadata().getProperty("VERSION_CODE").toInt()) * 5
+    val verCode = apkVersionCode(requireMetadata().getProperty("VERSION_CODE").toInt(), verName)
     android.apply {
         defaultConfig {
             applicationId = pkgName
             versionCode = verCode
             versionName = verName
             buildConfigField("String", "PRE_VERSION_NAME", "\"\"")
+            // B5（N2）：诊断包 README 用预览原始版本码；稳定版为 0，预览 flavor 覆盖为真值。
+            buildConfigField("int", "PRE_VERSION_CODE_RAW", "0")
         }
     }
     setupAppCommon()
@@ -187,12 +238,20 @@ fun Project.setupApp() {
             create("fdroid")
             create("play")
             create("preview") {
-                versionCode = requireMetadata().getProperty("PRE_VERSION_CODE").toInt() * 5
-                versionName = requireMetadata().getProperty("PRE_VERSION_NAME")
+                val previewName = requireMetadata().getProperty("PRE_VERSION_NAME")
+                versionName = previewName
+                versionCode = apkVersionCode(
+                    requireMetadata().getProperty("PRE_VERSION_CODE").toInt(), previewName
+                )
                 buildConfigField(
                     "String",
                     "PRE_VERSION_NAME",
                     "\"${requireMetadata().getProperty("PRE_VERSION_NAME")}\""
+                )
+                buildConfigField(
+                    "int",
+                    "PRE_VERSION_CODE_RAW",
+                    requireMetadata().getProperty("PRE_VERSION_CODE")
                 )
             }
         }

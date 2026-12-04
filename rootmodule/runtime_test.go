@@ -7,11 +7,14 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"errors"
+	"net"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 )
 
 func fixture(t *testing.T) (*Runtime, Snapshot) {
@@ -60,6 +63,18 @@ func TestActualSnapshotRoundTripAndConflict(t *testing.T) {
 	}
 	if _, e = os.Stat(r.path("generations", rev, "snapshot.json")); e != nil {
 		t.Fatal("rollback snapshot lost")
+	}
+}
+
+func TestSnapshotValidatesAutoStopPolicy(t *testing.T) {
+	_, s := fixture(t)
+	s.Files["files/smart_auto_stop.json"] = []byte(`{"enabled":true,"rules":["2001:db8::1"],"appPackage":"io.test.app","userId":10}`)
+	if err := CheckSnapshot(s); err != nil {
+		t.Fatal(err)
+	}
+	s.Files["files/smart_auto_stop.json"] = []byte(`{"enabled":true,"rules":["gateway:host"],"appPackage":"io.test.app","userId":10}`)
+	if err := CheckSnapshot(s); err == nil {
+		t.Fatal("accepted invalid auto-stop rule")
 	}
 }
 func TestValidationFailureLeavesCommittedSnapshotUntouched(t *testing.T) {
@@ -147,6 +162,189 @@ func TestFileLimitAndMissingOrAppResource(t *testing.T) {
 		t.Fatal("confused HTTP URL path with filesystem path", e)
 	}
 }
+
+// 开机自启的回读契约：App 下发 autostart on/off 后 MUST 能从状态读回同一值，
+// 且不得因模块停止运行而拒绝写入（boot.json 与快照都不依赖核心进程）。
+func TestAutoStartReadBackReflectsBootSettings(t *testing.T) {
+	r, s := fixture(t)
+	if _, e := r.Apply(context.Background(), s); e != nil {
+		t.Fatal(e)
+	}
+	// 从未写过 boot.json：回落到快照自带的 autoStart=true。
+	state := r.Status()
+	if state.AutoStart == nil || !*state.AutoStart {
+		t.Fatalf("expected snapshot autoStart=true before any boot.json, got %v", state.AutoStart)
+	}
+	if state.AutoStartSource != AutoStartSourceSnapshot || state.AutoStartError != "" {
+		t.Fatalf("expected snapshot source without error, got source=%q error=%q", state.AutoStartSource, state.AutoStartError)
+	}
+	// 模块处于 stopped 也必须能下发并回读。
+	if e := r.SetAutoStart(false); e != nil {
+		t.Fatal(e)
+	}
+	state = r.Status()
+	if state.AutoStart == nil || *state.AutoStart {
+		t.Fatalf("expected read-back false after autostart off, got %v", state.AutoStart)
+	}
+	if state.AutoStartSource != AutoStartSourceBoot {
+		t.Fatalf("expected the boot.json overlay as the source, got %q", state.AutoStartSource)
+	}
+	if e := r.SetAutoStart(true); e != nil {
+		t.Fatal(e)
+	}
+	state = r.Status()
+	if state.AutoStart == nil || !*state.AutoStart {
+		t.Fatalf("expected read-back true after autostart on, got %v", state.AutoStart)
+	}
+	// boot.json 丢失：回落到快照值，而不是报错或永远 false。
+	if e := os.Remove(r.path("boot.json")); e != nil {
+		t.Fatal(e)
+	}
+	state = r.Status()
+	if state.AutoStart == nil || !*state.AutoStart || state.AutoStartSource != AutoStartSourceSnapshot {
+		t.Fatalf("a missing boot.json must fall back to the snapshot flag, got %v source=%q", state.AutoStart, state.AutoStartSource)
+	}
+}
+
+// 复审 P2 的复现用例：boot.json 损坏、快照为开启时，状态 MUST NOT 声称“已生效”，
+// Boot MUST 保持安全行为（拒绝启动且不自启），两边的口径必须一致。
+func TestCorruptBootSettingsReportedAsUnknownAndNeverBooted(t *testing.T) {
+	r, s := fixture(t)
+	if _, e := r.Apply(context.Background(), s); e != nil {
+		t.Fatal(e)
+	}
+	if s.AutoStart != true {
+		t.Fatal("fixture must start enabled so the fallback would be visible")
+	}
+	if e := os.WriteFile(r.path("boot.json"), []byte("{"), 0600); e != nil {
+		t.Fatal(e)
+	}
+
+	state := r.Status()
+	if state.AutoStart != nil {
+		t.Fatalf("a corrupt boot.json must not report a value, got %v", *state.AutoStart)
+	}
+	if state.AutoStartError != BootSettingsInvalid {
+		t.Fatalf("expected %s, got %q", BootSettingsInvalid, state.AutoStartError)
+	}
+	if state.AutoStartSource != "" {
+		t.Fatalf("no source may be claimed for an unreadable setting, got %q", state.AutoStartSource)
+	}
+
+	// Boot 必须拒绝启动，并且给出与状态一致的错误码。
+	r.Validate = func(context.Context, string, string) error { t.Fatal("booted with a corrupt setting"); return nil }
+	if e := r.Boot(context.Background(), func() bool { return true }); e == nil || e.Error() != BootSettingsInvalid {
+		t.Fatalf("expected %s from Boot, got %v", BootSettingsInvalid, e)
+	}
+	// 文件没有被偷偷改写或删除：损坏内容保留给用户/诊断，修复只由用户显式下发触发。
+	if raw, e := os.ReadFile(r.path("boot.json")); e != nil || string(raw) != "{" {
+		t.Fatalf("the corrupt file must be left untouched, got %q err=%v", raw, e)
+	}
+}
+
+// 不同的损坏形态要分开归类：缺文件 / 空文件 / 字段无效是 invalid；
+// 读不出来（这里用同名目录模拟权限或 I/O 错误）是 unreadable。
+func TestBootSettingsDistinguishMissingInvalidAndUnreadable(t *testing.T) {
+	cases := []struct {
+		name    string
+		prepare func(t *testing.T, r *Runtime)
+		wantErr string
+	}{
+		{
+			name:    "empty file",
+			prepare: func(t *testing.T, r *Runtime) { t.Helper(); writeBoot(t, r, ``) },
+			wantErr: BootSettingsInvalid,
+		},
+		{
+			name:    "truncated json",
+			prepare: func(t *testing.T, r *Runtime) { t.Helper(); writeBoot(t, r, `{"autoStart":`) },
+			wantErr: BootSettingsInvalid,
+		},
+		{
+			name:    "wrong field type",
+			prepare: func(t *testing.T, r *Runtime) { t.Helper(); writeBoot(t, r, `{"autoStart":"on"}`) },
+			wantErr: BootSettingsInvalid,
+		},
+		{
+			name:    "missing field",
+			prepare: func(t *testing.T, r *Runtime) { t.Helper(); writeBoot(t, r, `{}`) },
+			wantErr: BootSettingsInvalid,
+		},
+		{
+			name:    "null field",
+			prepare: func(t *testing.T, r *Runtime) { t.Helper(); writeBoot(t, r, `{"autoStart":null}`) },
+			wantErr: BootSettingsInvalid,
+		},
+		{
+			name: "unreadable file",
+			prepare: func(t *testing.T, r *Runtime) {
+				t.Helper()
+				if e := os.Mkdir(r.path("boot.json"), 0700); e != nil {
+					t.Fatal(e)
+				}
+			},
+			wantErr: BootSettingsUnreadable,
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			r, s := fixture(t)
+			if _, e := r.Apply(context.Background(), s); e != nil {
+				t.Fatal(e)
+			}
+			tc.prepare(t, r)
+			state := r.Status()
+			if state.AutoStart != nil || state.AutoStartError != tc.wantErr {
+				t.Fatalf("want unknown + %s, got value=%v error=%q", tc.wantErr, state.AutoStart, state.AutoStartError)
+			}
+			r.Validate = func(context.Context, string, string) error { t.Fatal("booted with an unusable setting"); return nil }
+			if e := r.Boot(context.Background(), func() bool { return true }); e == nil || e.Error() != tc.wantErr {
+				t.Fatalf("Boot must refuse with %s, got %v", tc.wantErr, e)
+			}
+		})
+	}
+}
+
+// 写入失败 / 结果未知时状态不得假装生效；用户显式下发是修复路径（重写覆盖项）。
+func TestBootSettingsWriteFailureAndRepair(t *testing.T) {
+	r, s := fixture(t)
+	if _, e := r.Apply(context.Background(), s); e != nil {
+		t.Fatal(e)
+	}
+	// 用同名目录让原子写入的 rename 失败：写入不成立，状态也不能变。
+	if e := os.Mkdir(r.path("boot.json"), 0700); e != nil {
+		t.Fatal(e)
+	}
+	if e := r.SetAutoStart(false); e == nil {
+		t.Fatal("a failed write must be reported")
+	}
+	state := r.Status()
+	if state.AutoStart != nil || state.AutoStartError != BootSettingsUnreadable {
+		t.Fatalf("a failed write must leave an unknown setting, got value=%v error=%q", state.AutoStart, state.AutoStartError)
+	}
+	// 用户把障碍清掉后再下发一次：覆盖项被重写，状态回到可读值。
+	if e := os.Remove(r.path("boot.json")); e != nil {
+		t.Fatal(e)
+	}
+	if e := os.WriteFile(r.path("boot.json"), []byte("not json"), 0600); e != nil {
+		t.Fatal(e)
+	}
+	if e := r.SetAutoStart(true); e != nil {
+		t.Fatal(e)
+	}
+	state = r.Status()
+	if state.AutoStart == nil || !*state.AutoStart || state.AutoStartError != "" || state.AutoStartSource != AutoStartSourceBoot {
+		t.Fatalf("an explicit write must repair the overlay, got value=%v error=%q source=%q", state.AutoStart, state.AutoStartError, state.AutoStartSource)
+	}
+}
+
+func writeBoot(t *testing.T, r *Runtime, content string) {
+	t.Helper()
+	if e := os.WriteFile(r.path("boot.json"), []byte(content), 0600); e != nil {
+		t.Fatal(e)
+	}
+}
+
 func TestPersistedAutoStartOptOutAndNoConfigBoot(t *testing.T) {
 	r, s := fixture(t)
 	if e := r.Boot(context.Background(), func() bool { return true }); e != nil {
@@ -307,18 +505,28 @@ func TestGeoAliasesRequirePortableBackingAssets(t *testing.T) {
 	}
 }
 
-func TestCacheLogAndDashboardResourcesRemainInsideSnapshot(t *testing.T) {
+func TestCacheAndLogResourcesRemainInsideSnapshot(t *testing.T) {
 	_, s := fixture(t)
-	for _, cfg := range []string{`{"experimental":{"cache_file":{"enabled":true,"path":"../../other.db"}}}`, `{"log":{"output":"/data/adb/other/file"}}`, `{"experimental":{"clash_api":{"external_ui":"../files/yacd"}}}`} {
+	for _, cfg := range []string{`{"experimental":{"cache_file":{"enabled":true,"path":"../../other.db"}}}`, `{"log":{"output":"/data/adb/other/file"}}`} {
 		s.Config = json.RawMessage(cfg)
 		if CheckSnapshot(s) == nil {
 			t.Fatal("unsafe or missing resource accepted")
 		}
 	}
+}
+
+// @author 雾晚 (size-budget): yacd 已移除，external_ui 不再是必须落地的资源。
+// 旧快照里残留的 external_ui 必须继续通过校验（升级不砸旧配置），
+// 且不得因此放开其它 *_path 的资源存在性校验。
+func TestLegacyExternalUIToleratedButNotRequired(t *testing.T) {
+	_, s := fixture(t)
 	s.Config = json.RawMessage(`{"experimental":{"clash_api":{"external_ui":"../files/yacd"}}}`)
-	s.Files["files/yacd/index.html"] = []byte("<!doctype html>")
 	if e := CheckSnapshot(s); e != nil {
-		t.Fatal(e)
+		t.Fatalf("legacy external_ui rejected after yacd removal: %v", e)
+	}
+	s.Config = json.RawMessage(`{"experimental":{"clash_api":{"external_ui":"../../escape"}}}`)
+	if CheckSnapshot(s) == nil {
+		t.Fatal("external_ui must not become a path-check bypass for other resources")
 	}
 }
 
@@ -341,5 +549,293 @@ func TestPluginBinaryAbiAndResourceContract(t *testing.T) {
 	delete(s.Files, "files/plugin.json")
 	if CheckSnapshot(s) == nil {
 		t.Fatal("accepted missing helper config")
+	}
+}
+
+func TestCleanupRequiredPreventsDuplicateStartAndExplicitStopRetries(t *testing.T) {
+	r, _ := fixture(t)
+	if err := r.init(); err != nil {
+		t.Fatal(err)
+	}
+	if err := jsonWrite(r.path("runtime", "cleanup.json"), []ProcessIdentity{{PID: 999999, Start: "gone"}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Start(context.Background()); err == nil || err.Error() != "cleanup_required" {
+		t.Fatalf("start must fail closed: %v", err)
+	}
+	if err := r.Stop(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(r.path("runtime", "cleanup.json")); !os.IsNotExist(err) {
+		t.Fatalf("confirmed cleanup must clear marker: %v", err)
+	}
+}
+
+func TestResumeUsesFullObservationRegardlessOfPolicy(t *testing.T) {
+	for _, policy := range []string{`{"enabled":false,"rules":[]}`, `{"enabled":true,"rules":["192.0.2.9"],"appPackage":"io.test.app","userId":10}`, `{broken`} {
+		t.Run(policy, func(t *testing.T) {
+			r, snapshot := fixture(t)
+			if _, err := r.Apply(context.Background(), snapshot); err != nil {
+				t.Fatal(err)
+			}
+			// Resolve the procfs PID even when procfs uses an outer PID namespace.
+			pidText, err := os.Readlink("/proc/self")
+			if err != nil {
+				t.Fatal(err)
+			}
+			pid, err := strconv.Atoi(pidText)
+			if err != nil {
+				t.Fatal(err)
+			}
+			self, err := Identity(pid)
+			if err != nil {
+				t.Fatal(err)
+			}
+			const revision = "resume-test"
+			if err := os.MkdirAll(r.path("generations", revision, "files"), 0700); err != nil {
+				t.Fatal(err)
+			}
+			if err := AtomicWrite(r.path("generations", revision, "files", autoStopFile), []byte(policy), 0600); err != nil {
+				t.Fatal(err)
+			}
+			if err := jsonWrite(r.path("state.json"), State{SchemaVersion: Version, Phase: "suspended", Supervisor: self, RunningRevision: revision}); err != nil {
+				t.Fatal(err)
+			}
+			o := observation("192.0.2.9")
+			o.Gateways = map[string][]net.IP{"wlan0": {net.ParseIP("192.0.2.1")}}
+			calls := 0
+			r.observeNetwork = func() NetworkObservation { calls++; return o }
+			if err := r.Resume(context.Background()); err != nil {
+				t.Fatal(err)
+			}
+			for _, marker := range []string{"resume", suppressionFile} {
+				got, err := os.ReadFile(r.path("runtime", marker))
+				if err != nil || string(got) != NetworkFingerprint(o) {
+					t.Fatalf("%s: got %q, want %q: %v", marker, got, NetworkFingerprint(o), err)
+				}
+			}
+			if calls != 1 {
+				t.Fatalf("observation calls: %d", calls)
+			}
+		})
+	}
+}
+
+func TestResumeTokenSurvivesMonitorForIPAndCIDR(t *testing.T) {
+	previousReader := gatewayReader
+	defaultGatewayCache.mu.Lock()
+	previous := gatewayCache{
+		refreshing: defaultGatewayCache.refreshing,
+		fingerprint: defaultGatewayCache.fingerprint,
+		updated: defaultGatewayCache.updated,
+		gateways: defaultGatewayCache.gateways,
+	}
+	defaultGatewayCache.refreshing = nil
+	defaultGatewayCache.fingerprint = ""
+	defaultGatewayCache.updated = time.Time{}
+	defaultGatewayCache.gateways = nil
+	defaultGatewayCache.mu.Unlock()
+	t.Cleanup(func() {
+		gatewayReader = previousReader
+		defaultGatewayCache.mu.Lock()
+		defaultGatewayCache.refreshing = previous.refreshing
+		defaultGatewayCache.fingerprint = previous.fingerprint
+		defaultGatewayCache.updated = previous.updated
+		defaultGatewayCache.gateways = previous.gateways
+		defaultGatewayCache.mu.Unlock()
+	})
+	gateways := map[string][]net.IP{}
+	for _, in := range interfacesOrEmpty() {
+		gateways[in.Name] = []net.IP{net.ParseIP("192.0.2.1")}
+	}
+	gatewayReader = func() map[string][]net.IP { return gateways }
+	o := ReadPhysicalObservation()
+	var ip net.IP
+	for _, addresses := range o.Interfaces {
+		if len(addresses) > 0 {
+			ip = addresses[0]
+			break
+		}
+	}
+	if ip == nil {
+		t.Skip("no usable physical interface address")
+	}
+	prefix := "/128"
+	if ip.To4() != nil {
+		prefix = "/32"
+	}
+	for _, rule := range []string{ip.String(), ip.String() + prefix} {
+		t.Run(rule, func(t *testing.T) {
+			r, snapshot := fixture(t)
+			if _, err := r.Apply(context.Background(), snapshot); err != nil {
+				t.Fatal(err)
+			}
+			pidText, err := os.Readlink("/proc/self")
+			if err != nil {
+				t.Fatal(err)
+			}
+			pid, err := strconv.Atoi(pidText)
+			if err != nil {
+				t.Fatal(err)
+			}
+			self, err := Identity(pid)
+			if err != nil {
+				t.Fatal(err)
+			}
+			const revision = "resume-test"
+			policy := SmartAutoStop{Enabled: true, Rules: []string{rule}}
+			if err := os.MkdirAll(r.path("generations", revision, "files"), 0700); err != nil {
+				t.Fatal(err)
+			}
+			if err := jsonWrite(r.path("generations", revision, "files", autoStopFile), policy); err != nil {
+				t.Fatal(err)
+			}
+			if err := jsonWrite(r.path("state.json"), State{SchemaVersion: Version, Phase: "suspended", Supervisor: self, RunningRevision: revision}); err != nil {
+				t.Fatal(err)
+			}
+			if err := r.Resume(context.Background()); err != nil {
+				t.Fatal(err)
+			}
+			token := r.readSuppression()
+			if token == "" || token != NetworkFingerprint(o) {
+				t.Fatalf("resume token = %q, want %q", token, NetworkFingerprint(o))
+			}
+			suppressed := token
+			decision := r.policyAutoStopDecision(policy, &suppressed)
+			if decision.Suspend {
+				t.Fatalf("manual resume must suppress %s: %+v", rule, decision)
+			}
+			if suppressed != token {
+				t.Fatalf("monitor changed suppression token: got %q, want %q", suppressed, token)
+			}
+			stored, err := os.ReadFile(r.path("runtime", suppressionFile))
+			if err != nil || string(stored) != token {
+				t.Fatalf("monitor changed suppression file: got %q, want %q: %v", stored, token, err)
+			}
+		})
+	}
+}
+
+func TestResumeMarkerOnlyWhileSuspendedAndStopClears(t *testing.T) {
+	r, snapshot := fixture(t)
+	if _, err := r.Apply(context.Background(), snapshot); err != nil {
+		t.Fatal(err)
+	}
+	self, err := Identity(os.Getpid())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, phase := range []string{"stopped", "starting", "failed"} {
+		if err := jsonWrite(r.path("state.json"), State{SchemaVersion: Version, Phase: phase, Supervisor: self}); err != nil {
+			t.Fatal(err)
+		}
+		if err := r.Resume(context.Background()); err == nil || err.Error() != "module_not_suspended" {
+			t.Fatalf("%s: %v", phase, err)
+		}
+		if _, err := os.Stat(r.path("runtime", "resume")); !os.IsNotExist(err) {
+			t.Fatal("unexpected marker", err)
+		}
+	}
+	if err := jsonWrite(r.path("state.json"), State{SchemaVersion: Version, Phase: "suspended", Supervisor: self}); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 2; i++ {
+		if err := r.Resume(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	b, err := os.ReadFile(r.path("runtime", "resume"))
+	if err != nil || len(b) == 0 || len(b) > 128 {
+		t.Fatalf("bounded marker: %q %v", b, err)
+	}
+	info, err := os.Stat(r.path("runtime", "resume"))
+	if err != nil || info.Mode().Perm() != 0600 {
+		t.Fatal("private marker", info, err)
+	}
+	if r.Status().Phase != "suspended" {
+		t.Fatal("resume must not claim connected before core startup")
+	}
+	if err := jsonWrite(r.path("state.json"), State{SchemaVersion: Version, Phase: "stopped"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Stop(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(r.path("runtime", "resume")); !os.IsNotExist(err) {
+		t.Fatal("explicit stop retained marker", err)
+	}
+	if err := jsonWrite(r.path("state.json"), State{SchemaVersion: Version, Phase: "connected", Supervisor: self, Core: self}); err != nil {
+		t.Fatal(err)
+	}
+	if err := AtomicWrite(r.path("runtime", "ready"), []byte("ready"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 2; i++ {
+		if err := r.Resume(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := os.Stat(r.path("runtime", "resume")); !os.IsNotExist(err) {
+		t.Fatal("connected resume wrote marker", err)
+	}
+	if r.Status().Core != self || r.Status().Phase != "connected" {
+		t.Fatal("connected resume changed running core")
+	}
+}
+
+func TestSupervisorStartupFailureBroadcastsFixedPhase(t *testing.T) {
+	r, snapshot := fixture(t)
+	snapshot.Files["files/"+autoStopFile] = []byte(`{"enabled":true,"rules":[],"appPackage":"io.test.app","userId":10}`)
+	if _, err := r.Apply(context.Background(), snapshot); err != nil {
+		t.Fatal(err)
+	}
+	r.independentCgroup = func() error { return errors.New("cgroup_move_failed") }
+	previous := runAutoStopCommand
+	defer func() { runAutoStopCommand = previous }()
+	var phases []string
+	runAutoStopCommand = func(args ...string) error { phases = append(phases, args[len(args)-1]); return nil }
+	if err := r.Supervise(context.Background()); err == nil {
+		t.Fatal("expected startup failure")
+	}
+	if err := r.DispatchAutoStopBroadcasts(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Join(phases, ",") != "failed" {
+		t.Fatalf("startup failure broadcast: %v", phases)
+	}
+}
+
+func TestStartupConfirmsOnlyCurrentRevisionSuspension(t *testing.T) {
+	for _, tc := range []struct {
+		phase, revision string
+		want            bool
+	}{
+		{"suspended", "requested", true}, {"suspended", "stale", false},
+		{"starting", "requested", false}, {"stopped", "requested", false},
+		{"failed", "requested", false}, {"connected", "requested", true},
+	} {
+		if got := startupConfirmed(State{Phase: tc.phase, RunningRevision: tc.revision}, "requested"); got != tc.want {
+			t.Errorf("phase=%s revision=%s: confirmed=%v", tc.phase, tc.revision, got)
+		}
+	}
+}
+
+func TestSupervisorFailureDoesNotWaitForBroadcast(t *testing.T) {
+	r, snapshot := fixture(t)
+	snapshot.Files["files/"+autoStopFile] = []byte(`{"enabled":true,"appPackage":"io.test.app","userId":10}`)
+	if _, err := r.Apply(context.Background(), snapshot); err != nil {
+		t.Fatal(err)
+	}
+	r.independentCgroup = func() error { return errors.New("cgroup_move_failed") }
+	previous := runAutoStopCommand
+	release := make(chan struct{})
+	runAutoStopCommand = func(args ...string) error { <-release; return nil }
+	defer func() { close(release); runAutoStopCommand = previous }()
+	done := make(chan error, 1)
+	go func() { done <- r.Supervise(context.Background()) }()
+	select {
+	case <-done:
+	case <-time.After(200 * time.Millisecond):
+		t.Error("broadcast blocked supervisor failure transition")
 	}
 }

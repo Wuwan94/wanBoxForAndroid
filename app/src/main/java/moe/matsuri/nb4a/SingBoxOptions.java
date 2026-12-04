@@ -1954,6 +1954,10 @@ public class SingBoxOptions {
 
         public String certificate_path;
 
+        public List<String> client_certificate;
+
+        public List<String> client_key;
+
         public List<String> certificate_sha256;
 
         public List<String> certificate_public_key_sha256;
@@ -4622,6 +4626,12 @@ public class SingBoxOptions {
 
         public Boolean interrupt_exist_connections;
 
+        public URLTestUDPProbeOptions udp_probe;
+
+    }
+
+    public static class URLTestUDPProbeOptions {
+        public String server;
     }
 
     public static class Rule_DefaultOptions extends Rule {

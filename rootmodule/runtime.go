@@ -67,10 +67,49 @@ type State struct {
 	Telemetry       *Telemetry            `json:"telemetry,omitempty"`
 	Events          []Event               `json:"events,omitempty"`
 	InstallData     *InstallDataSelection `json:"installData,omitempty"`
+	// ProfileTags is populated only by the read-only `node tags` CLI response.
+	// It is copied from the active generation and never contains controller secrets.
+	ProfileTags map[string]string `json:"profileTags,omitempty"`
+	// Channel is populated only by the read-only `channel` CLI response
+	// (channel.go): the supervisor's loopback long-poll endpoint. It is read
+	// from channel.json at request time and never persisted into state.json.
+	Channel *ChannelEndpoint `json:"channel,omitempty"`
+	// AutoStart is the boot setting this module will actually honour on the next
+	// boot: boot.json when present and readable, otherwise the snapshot's own flag.
+	// The App MUST read it back after `autostart on/off` instead of treating the
+	// command's exit code as proof of effect. Only populated by Status(); older
+	// managers ignore it. @author 雾晚
+	//
+	// AutoStart 为 nil 表示“无法确定”：boot.json 损坏或读不出来，模块本次开机会
+	// 拒绝自启（Boot 返回 AutoStartError）。此时 MUST NOT 拿快照值冒充生效值——
+	// 那是“看起来开着、开机却不会启动”的假象。
+	AutoStart *bool `json:"autoStart,omitempty"`
+	// AutoStartSource 说明上面那个值的证据来源："boot"（boot.json 覆盖项）或
+	// "snapshot"（没有覆盖项，回落快照）。AutoStart 为 nil 时为空。
+	AutoStartSource string `json:"autoStartSource,omitempty"`
+	// AutoStartError 非空表示自启设置不可确定：boot_settings_invalid（格式损坏或
+	// 字段无效） / boot_settings_unreadable（权限或 I/O 错误） / current_invalid
+	// （当前配置读不出来）。App MUST 把它作为“待处理”提示给用户，而不是显示开关状态。
+	AutoStartError string `json:"autoStartError,omitempty"`
+	// @author 雾晚 (phase 2): data-plane health ("ok" / "degraded"), last core exit
+	// reason and its class. Optional fields: older managers ignore them.
+	Health     string `json:"health,omitempty"`
+	LastExit   string `json:"lastExit,omitempty"`
+	LastReason string `json:"lastReason,omitempty"`
+	LastExitAt int64  `json:"lastExitAt,omitempty"`
+	RetryCount int    `json:"retryCount,omitempty"`
 }
 type Event struct {
 	Time int64  `json:"time"`
 	Code string `json:"code"`
+}
+
+// ChannelEndpoint locates the supervisor's loopback long-poll channel
+// (channel.go). The token is a per-supervisor random secret shared only via
+// the 0600 channel.json file and the `channel` CLI response to root.
+type ChannelEndpoint struct {
+	Port  int    `json:"port"`
+	Token string `json:"token"`
 }
 
 // @author 雾晚：模块端遥测字段，可选。
@@ -93,8 +132,13 @@ func (r *Runtime) Events() []Event {
 	_ = readJSON(r.path("events.json"), &events, 64<<10)
 	return events
 }
+
+// eventCode accepts a fixed lowercase code with an optional numeric suffix
+// (e.g. node_hot_switch_ms:420). Anything else (user data, secrets) is dropped.
+var eventCode = regexp.MustCompile(`^[a-z_]{1,80}(:[0-9]{1,12})?$`)
+
 func (r *Runtime) recordEvent(code string) {
-	if !regexp.MustCompile(`^[a-z_]{1,80}$`).MatchString(code) {
+	if !eventCode.MatchString(code) {
 		return
 	}
 	events := r.Events()
@@ -103,6 +147,27 @@ func (r *Runtime) recordEvent(code string) {
 		events = events[len(events)-40:]
 	}
 	_ = jsonWrite(r.path("events.json"), events)
+}
+
+// recordEventLimited 记录限频事件：同一 code 在 minInterval 内只记一次。
+// 用于持续存在的坏状态（如网络规则文件非法），避免每个 health tick 刷屏，
+// 又不至于完全静默。事件时间只有秒级，因此窗口按秒比较。
+func (r *Runtime) recordEventLimited(code string, minInterval time.Duration) {
+	if !eventCode.MatchString(code) {
+		return
+	}
+	now := time.Now()
+	events := r.Events()
+	for i := len(events) - 1; i >= 0; i-- {
+		if events[i].Code != code {
+			continue
+		}
+		if now.Sub(time.Unix(events[i].Time, 0)) < minInterval {
+			return
+		}
+		break
+	}
+	r.recordEvent(code)
 }
 
 type Runtime struct {
@@ -115,10 +180,23 @@ type Runtime struct {
 	installStart      func(context.Context) error
 	installRunning    func() bool
 	independentCgroup func() error
+	observeNetwork    func() NetworkObservation
+	autoStopCommand   func(...string) error
+	// changes fans supervisor state writes out to loopback long-poll
+	// waiters (channel.go). Initialized in New; nil for Runtime values built
+	// as bare literals, where notify/wait degrade to no-op/deadline-only.
+	changes *changeNotifier
+	// Hot-update seams (v3.0.15): route guard, canary health probe and its
+	// timing. Zero values select the production defaults in hot_update.go.
+	installRouteGuard          func(context.Context, bool) error
+	installCanaryCheck         func(context.Context) bool
+	installCanaryWindow        time.Duration
+	installCanaryPoll          time.Duration
+	launchGoogleFirewallRepair func(moduleDir string, delay time.Duration) error
 }
 
 func New(root, moduleDir string) *Runtime {
-	r := &Runtime{Root: root, ModuleDir: moduleDir, independentCgroup: IndependentCgroup}
+	r := &Runtime{Root: root, ModuleDir: moduleDir, independentCgroup: IndependentCgroup, changes: newChangeNotifier(), launchGoogleFirewallRepair: launchGoogleFirewallRepairProcess}
 	r.Validate = func(ctx context.Context, config, assets string) error {
 		ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 		defer cancel()
@@ -216,6 +294,22 @@ func CheckSnapshot(s Snapshot) error {
 	if len(s.Files) > MaxFiles || len(s.Plugins) > 32 {
 		return errors.New("too_many_files")
 	}
+	if b, ok := s.Files["files/"+autoStopFile]; ok {
+		if _, err := CheckSmartAutoStop(b); err != nil {
+			return err
+		}
+	}
+	// B6（N3/N4）：统一按网络规则表与共享接管配置随快照校验。
+	if b, ok := s.Files["files/"+networkRulesFile]; ok {
+		if _, err := CheckNetworkPolicy(b); err != nil {
+			return err
+		}
+	}
+	if b, ok := s.Files["files/"+sharedInterceptionFile]; ok {
+		if _, err := CheckSharedConfig(b); err != nil {
+			return err
+		}
+	}
 	var size int
 	for name, data := range s.Files {
 		if !safeRelative(name) || !(strings.HasPrefix(name, "assets/") || strings.HasPrefix(name, "files/") || strings.HasPrefix(name, "plugins/")) {
@@ -273,9 +367,24 @@ func checkPaths(v any, files map[string][]byte, parent string) error {
 				if strings.Contains(text, "/data/user/") || strings.Contains(text, "/data/data/") || strings.Contains(text, "/storage/emulated/") {
 					return errors.New("app_path_not_portable")
 				}
+				// @author 雾晚 (size-budget): external_ui 只做**安全性**校验，不再要求资源存在。
+				// yacd 已从 APK 移除，配置也不再生效它；旧快照里残留的
+				// external_ui="../files/yacd" 必须依然能通过校验，否则升级后旧快照
+				// 会被 config_resource_missing 挡住。缺失时 Clash API 只是返回 404，
+				// 不影响代理与遥测。但穿越路径仍必须拒绝，否则 web UI 的 base path
+				// 会变成读任意目录的入口。
 				filePath := strings.HasSuffix(k, "_path") || k == "external_ui" ||
 					(k == "path" && (x["type"] == "local" || parent == "cache_file")) || (k == "output" && parent == "log")
 				if filePath {
+					if k == "external_ui" {
+						if text != "" {
+							name := strings.TrimPrefix(text, "../")
+							if !strings.HasPrefix(text, "../") || !safeRelative(name) {
+								return errors.New("unsafe_config_path")
+							}
+						}
+						continue
+					}
 					// Existing wanBox geo aliases are interpreted by libcore, not
 					// filesystem traversal. Require their portable backing asset.
 					if k == "path" && x["type"] == "local" {
@@ -289,12 +398,7 @@ func checkPaths(v any, files map[string][]byte, parent string) error {
 						}
 					}
 					// Paths are relative to generation/run; writable cache has one fixed location.
-					if text == "../files/yacd" {
-						if _, ok := files["files/yacd/index.html"]; !ok {
-							return errors.New("config_resource_missing")
-						}
-					}
-					if text != "" && text != "cache.db" && text != "../files/yacd" && !(parent == "log" && (text == "stdout" || text == "stderr")) {
+					if text != "" && text != "cache.db" && !(parent == "log" && (text == "stdout" || text == "stderr")) {
 						name := strings.TrimPrefix(text, "../")
 						if !strings.HasPrefix(text, "../") || !safeRelative(name) {
 							return errors.New("unsafe_config_path")
@@ -426,6 +530,7 @@ func (r *Runtime) Stage(ctx context.Context, s Snapshot) (string, error) {
 	}
 	return rev, nil
 }
+
 // @author 雾晚：从 /proc/<pid>/status 安全读取 VmRSS（字节）。
 // PID 身份已由 SameProcess 校验，读取前后核对代次。
 // 使用可注入的解析器，便于测试溢出与非法值。
@@ -525,10 +630,10 @@ func (r *Runtime) clashAPISecret(revision string) string {
 // 禁用环境代理，禁重定向。调用方负责 ctx 超时。
 var loopbackClient = &http.Client{
 	Transport: &http.Transport{
-		Proxy:               nil, // 禁用环境代理，仅 loopback
-		MaxIdleConns:        2,
-		IdleConnTimeout:     10 * time.Second,
-		DisableCompression:  true,
+		Proxy:              nil, // 禁用环境代理，仅 loopback
+		MaxIdleConns:       2,
+		IdleConnTimeout:    10 * time.Second,
+		DisableCompression: true,
 	},
 	CheckRedirect: func(req *http.Request, via []*http.Request) error {
 		return errors.New("redirect_forbidden")
@@ -586,6 +691,62 @@ func (r *Runtime) queryClashStats(revision string, core ProcessIdentity) (tx, rx
 		count = &c
 	}
 	return result.UploadTotal, result.DownloadTotal, count
+}
+
+// Per-connection counters identify the app from Clash metadata. The first
+// poll establishes baselines; the recorder counts only later deltas, so bytes
+// transferred before polling starts are not attributed to an app.
+func (r *Runtime) queryClashConnections(ctx context.Context, revision string) []connectionSample {
+	secret := r.clashAPISecret(revision)
+	if secret == "" || ctx == nil {
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, "GET", "http://127.0.0.1:9090/connections", nil)
+	if err != nil {
+		return nil
+	}
+	req.Header.Set("Authorization", "Bearer "+secret)
+	resp, err := loopbackClient.Do(req)
+	if err != nil {
+		return nil
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != 200 {
+		return nil
+	}
+	const maxResp = 1 << 20
+	data, err := io.ReadAll(io.LimitReader(resp.Body, maxResp+1))
+	if err != nil || len(data) > maxResp {
+		return nil
+	}
+	var result struct {
+		Connections []struct {
+			ID       string `json:"id"`
+			Upload   int64  `json:"upload"`
+			Download int64  `json:"download"`
+			Metadata struct {
+				ProcessPath string `json:"processPath"`
+				Process     string `json:"process"`
+			} `json:"metadata"`
+		} `json:"connections"`
+	}
+	if json.Unmarshal(data, &result) != nil {
+		return nil
+	}
+	samples := make([]connectionSample, 0, len(result.Connections))
+	for _, conn := range result.Connections {
+		if conn.Upload < 0 || conn.Download < 0 || len(samples) >= 512 {
+			continue
+		}
+		app := strings.TrimSpace(conn.Metadata.ProcessPath)
+		if app == "" {
+			app = strings.TrimSpace(conn.Metadata.Process)
+		}
+		samples = append(samples, connectionSample{id: conn.ID, app: app, tx: uint64(conn.Upload), rx: uint64(conn.Download)})
+	}
+	return samples
 }
 
 // @author 雾晚：填充本地遥测数据（无 HTTP）。
@@ -698,6 +859,18 @@ func (r *Runtime) DashboardTelemetry() *Telemetry {
 func (r *Runtime) Status() State {
 	s := State{SchemaVersion: Version, Phase: "stopped"}
 	_ = readJSON(r.path("state.json"), &s, 1<<20)
+	// 每次状态读取都重算实际生效的自启设置：state.json 里的旧值不得冒充当前值。
+	// 无法确定时（配置损坏/不可读）MUST 报未知 + 错误码，不能退回快照值假装生效。
+	autoStart, autoStartSource, autoStartErr := r.EffectiveAutoStart()
+	if autoStartErr != nil {
+		s.AutoStart = nil
+		s.AutoStartSource = ""
+		s.AutoStartError = autoStartErr.Error()
+	} else {
+		s.AutoStart = &autoStart
+		s.AutoStartSource = autoStartSource
+		s.AutoStartError = ""
+	}
 	rev, err := r.CurrentRevision()
 	if err != nil {
 		s.Error = "current_invalid"
@@ -714,6 +887,10 @@ func (r *Runtime) Status() State {
 		} else if s.Phase != "disabled" && s.Phase != "failed" {
 			s.Phase = "stopped"
 		}
+	} else if s.Phase == "suspended" {
+		s.Stats = nil
+		s.Telemetry = nil
+		s.Health = ""
 	} else if s.Phase == "connected" {
 		if !SameProcess(s.Core) {
 			s.Phase = "failed"
@@ -725,6 +902,7 @@ func (r *Runtime) Status() State {
 	if s.Phase != "connected" {
 		s.Stats = nil
 		s.Telemetry = nil
+		s.Health = ""
 	} else {
 		// @author 雾晚：已连接时填充遥测，进程身份已校验
 		r.fillTelemetry(&s)
@@ -826,6 +1004,11 @@ func (r *Runtime) Apply(ctx context.Context, s Snapshot) (State, error) {
 		}
 		if active {
 			if e = r.start(ctx); e != nil {
+				// Cleanup uncertainty requires explicit recovery; automatic stop would
+				// acknowledge the failure and permit an unsafe rollback restart.
+				if e.Error() == "cleanup_required" || r.Status().Error == "cleanup_required" {
+					return errors.New("cleanup_required")
+				}
 				// Fully tear down a rejected generation before restoring the last working one.
 				if clean := r.stop(context.Background()); clean != nil {
 					return errors.New("rollback_cleanup_failed")
@@ -854,7 +1037,35 @@ func (r *Runtime) Start(ctx context.Context) error {
 func (r *Runtime) Stop(ctx context.Context) error {
 	return r.withLock(func() error { return r.stop(ctx) })
 }
+func (r *Runtime) Resume(ctx context.Context) error {
+	return r.withLock(func() error {
+		s := r.Status()
+		if !SameProcess(s.Supervisor) {
+			if s.Phase == "connected" {
+				return nil
+			}
+			return errors.New("module_not_suspended")
+		}
+		if s.Phase != "suspended" {
+			if s.Phase == "connected" {
+				return nil
+			}
+			return errors.New("module_not_suspended")
+		}
+		fp := NetworkFingerprint(r.physicalObservation())
+		if len(fp) > 128 {
+			return errors.New("network_fingerprint_invalid")
+		}
+		if err := AtomicWrite(r.path("runtime", suppressionFile), []byte(fp), 0600); err != nil {
+			return err
+		}
+		return AtomicWrite(r.path("runtime", "resume"), []byte(fp), 0600)
+	})
+}
 func (r *Runtime) start(ctx context.Context) error {
+	if _, err := os.Lstat(r.path("runtime", "cleanup.json")); !os.IsNotExist(err) {
+		return errors.New("cleanup_required")
+	}
 	if _, e := os.Lstat(r.path("install-data.json")); e == nil {
 		return errors.New("install_data_update_pending")
 	} else if !os.IsNotExist(e) {
@@ -873,7 +1084,7 @@ func (r *Runtime) start(ctx context.Context) error {
 		}
 		return errors.New("module_busy")
 	}
-	if SameProcess(s.Core) {
+	if SameProcess(s.Core) || s.Error == "cleanup_required" {
 		return errors.New("cleanup_required")
 	}
 	rev, _, e := r.Current()
@@ -913,8 +1124,10 @@ func (r *Runtime) start(ctx context.Context) error {
 			return errors.New("startup_timeout")
 		case <-ticker.C:
 			state := r.Status()
-			if state.RunningRevision == rev && state.Phase == "connected" {
-				r.recordEvent("core_started")
+			if startupConfirmed(state, rev) {
+				if state.Phase == "connected" {
+					r.recordEvent("core_started")
+				}
 				return nil
 			}
 			if state.RunningRevision == rev && state.Phase == "failed" && !SameProcess(state.Supervisor) {
@@ -929,9 +1142,11 @@ func (r *Runtime) start(ctx context.Context) error {
 	}
 }
 func (r *Runtime) stop(ctx context.Context) error {
+	_ = os.Remove(r.path("runtime", "resume"))
 	s := r.Status()
+
 	if !SameProcess(s.Supervisor) && !SameProcess(s.Core) {
-		return nil
+		return r.finishStop(ctx, s)
 	}
 	if e := AtomicWrite(r.path("runtime", "stop"), []byte("stop"), 0600); e != nil {
 		return e
@@ -955,7 +1170,7 @@ func (r *Runtime) stop(ctx context.Context) error {
 		if !SameProcess(s.Supervisor) && !SameProcess(s.Core) {
 			_ = os.Remove(r.path("runtime", "ready"))
 			r.recordEvent("core_stopped")
-			return nil
+			return r.finishStop(ctx, r.Status())
 		}
 		select {
 		case <-ctx.Done():
@@ -1018,10 +1233,78 @@ func (r *Runtime) Rollback(ctx context.Context) error {
 }
 func (r *Runtime) SetAutoStart(enabled bool) error {
 	return r.withLock(func() error {
+		// 用户显式下发的值就是新的覆盖项：原子写入，进程中断不会留下半个文件。
+		// 若之前的 boot.json 已损坏，这一步同时就是修复路径（该文件只存这一个布尔，
+		// 没有可恢复信息会被丢弃）；日志里留一条事件，便于回看“配置被重写”。
+		if _, _, e := r.EffectiveAutoStart(); e != nil &&
+			(e.Error() == BootSettingsInvalid || e.Error() == BootSettingsUnreadable) {
+			r.recordEvent("boot_settings_rewritten")
+		}
 		return jsonWrite(r.path("boot.json"), struct {
 			AutoStart bool `json:"autoStart"`
 		}{enabled})
 	})
+}
+
+// 开机自启设置的证据来源与稳定错误码。@author 雾晚
+const (
+	// AutoStartSourceBoot：boot.json 覆盖项存在且可解析，模块按它自启。
+	AutoStartSourceBoot = "boot"
+	// AutoStartSourceSnapshot：没有覆盖项，模块按最近一次快照的 autoStart 自启。
+	AutoStartSourceSnapshot = "snapshot"
+
+	// BootSettingsInvalid：boot.json 格式损坏、字段无效或缺少字段。
+	BootSettingsInvalid = "boot_settings_invalid"
+	// BootSettingsUnreadable：boot.json 存在但读不出来（权限、I/O、是目录）。
+	BootSettingsUnreadable = "boot_settings_unreadable"
+)
+
+// bootSettingsLimit 是 boot.json 的读取上限：一个布尔文档不该超过 4 KiB。
+const bootSettingsLimit = 4096
+
+// EffectiveAutoStart 返回持久化的开机自启设置及来源（没有 generation 时不会启动核心）。
+// 错误非空时设置无法确定（配置损坏/不可读/当前配置损坏），调用方 MUST
+// 如实报未知，不得退回快照值冒充生效值。
+func (r *Runtime) EffectiveAutoStart() (bool, string, error) {
+	_, snapshot, err := r.Current()
+	if err != nil {
+		return false, "", errors.New("current_invalid")
+	}
+	return r.bootSettingsFor(snapshot)
+}
+
+// bootSettingsFor 是 EffectiveAutoStart 的快照版本（Boot 已经读过快照，避免二次读取）。
+// 三种情况必须分开，不能一律当成开或关：
+//   - boot.json 不存在：没有覆盖项，回落到快照值（source=snapshot）；
+//   - 存在但格式损坏 / 缺字段 / 字段类型不对：boot_settings_invalid；
+//   - 存在但读不出来（权限、I/O、是个目录）：boot_settings_unreadable。
+func (r *Runtime) bootSettingsFor(snapshot Snapshot) (value bool, source string, err error) {
+	var document struct {
+		AutoStart *bool `json:"autoStart"`
+	}
+	readErr := readJSON(r.path("boot.json"), &document, bootSettingsLimit)
+	switch {
+	case readErr == nil && document.AutoStart != nil:
+		return *document.AutoStart, AutoStartSourceBoot, nil
+	case readErr == nil:
+		// 合法 JSON 却没有 autoStart 字段：字段无效，不能当成 false。
+		return false, "", errors.New(BootSettingsInvalid)
+	case os.IsNotExist(readErr):
+		return snapshot.AutoStart, AutoStartSourceSnapshot, nil
+	case isCorruptBootSettings(readErr):
+		return false, "", errors.New(BootSettingsInvalid)
+	default:
+		return false, "", errors.New(BootSettingsUnreadable)
+	}
+}
+
+// isCorruptBootSettings 区分“内容坏了”与“读不出来”：前者是格式/字段问题，
+// 后者是权限或 I/O 问题，两者的处理与提示不同。
+func isCorruptBootSettings(err error) bool {
+	var syntaxErr *json.SyntaxError
+	var typeErr *json.UnmarshalTypeError
+	return errors.As(err, &syntaxErr) || errors.As(err, &typeErr) ||
+		errors.Is(err, io.ErrUnexpectedEOF) || err.Error() == "input_too_large"
 }
 func (r *Runtime) Boot(ctx context.Context, bootReady func() bool) error {
 	timer := time.NewTimer(3 * time.Minute)
@@ -1037,6 +1320,7 @@ func (r *Runtime) Boot(ctx context.Context, bootReady func() bool) error {
 		case <-ticker.C:
 		}
 	}
+	r.scheduleGoogleFirewallRepair(r.ModuleDir, time.Minute)
 	if e := r.consumeBootInstallChoice(); e != nil {
 		return e
 	}
@@ -1051,13 +1335,13 @@ func (r *Runtime) Boot(ctx context.Context, bootReady func() bool) error {
 		if snapshot.SchemaVersion == 0 {
 			return nil
 		}
-		settings := struct {
-			AutoStart bool `json:"autoStart"`
-		}{snapshot.AutoStart}
-		if e = readJSON(r.path("boot.json"), &settings, 4096); e != nil && !os.IsNotExist(e) {
-			return errors.New("boot_settings_invalid")
+		autoStart, _, settingsErr := r.bootSettingsFor(snapshot)
+		if settingsErr != nil {
+			// 配置损坏/读不出来：fail-closed。不猜测、不自启、不覆盖用户文件；
+			// 错误码会回到 App，状态查询同时报未知，两边口径一致。
+			return settingsErr
 		}
-		if !settings.AutoStart {
+		if !autoStart {
 			return nil
 		}
 		return r.start(ctx)
@@ -1079,6 +1363,26 @@ func Response(w io.Writer, state State, err error) {
 		}
 	}
 	_ = json.NewEncoder(w).Encode(payload)
+}
+
+// CommandResponse renders the exact bytes the wanboxctl CLI prints for a
+// read-only command: dashboard binds the full dashboard snapshot, logs adds
+// the event tail to the plain status, everything else is the plain status.
+// The CLI's final render and the loopback channel (channel.go) both go
+// through here so their bytes can never drift apart.
+func (r *Runtime) CommandResponse(command string, err error) []byte {
+	var state State
+	if command == "dashboard" {
+		state = r.DashboardState()
+	} else {
+		state = r.Status()
+	}
+	if command == "logs" {
+		state.Events = r.Events()
+	}
+	var buf bytes.Buffer
+	Response(&buf, state, err)
+	return buf.Bytes()
 }
 func (r *Runtime) ValidateSnapshot(ctx context.Context, s Snapshot) error {
 	return r.withLock(func() error {
@@ -1113,3 +1417,53 @@ func (r *Runtime) pruneGenerations() {
 	}
 }
 func (r *Runtime) String() string { return fmt.Sprintf("wanbox module protocol %d", Version) }
+
+// Retry only identities retained by our generation; never enumerate or signal
+// unrelated processes. The private record also blocks a duplicate start.
+func (r *Runtime) finishStop(ctx context.Context, s State) error {
+	var helpers []ProcessIdentity
+	err := readJSON(r.path("runtime", "cleanup.json"), &helpers, 64<<10)
+	if err != nil && !os.IsNotExist(err) {
+		return errors.New("cleanup_required")
+	}
+	if err == nil {
+		for _, helper := range helpers {
+			_ = terminate(helper)
+		}
+		deadline := time.Now().Add(4 * time.Second)
+		for {
+			alive := false
+			for _, helper := range helpers {
+				if SameProcess(helper) {
+					alive = true
+					_ = forceTerminate(helper)
+				}
+			}
+			if !alive {
+				break
+			}
+			if time.Now().After(deadline) {
+				return errors.New("cleanup_required")
+			}
+			select {
+			case <-ctx.Done():
+				return ctx.Err()
+			case <-time.After(50 * time.Millisecond):
+			}
+		}
+		if err := os.Remove(r.path("runtime", "cleanup.json")); err != nil {
+			return errors.New("cleanup_required")
+		}
+	}
+	if s.Error == "cleanup_required" {
+		s.Phase, s.Error = "stopped", ""
+		s.Core, s.Supervisor = ProcessIdentity{}, ProcessIdentity{}
+		return jsonWrite(r.path("state.json"), s)
+	}
+	return nil
+}
+
+// startupConfirmed accepts suspension only for this requested generation.
+func startupConfirmed(state State, revision string) bool {
+	return state.RunningRevision == revision && (state.Phase == "connected" || state.Phase == "suspended")
+}

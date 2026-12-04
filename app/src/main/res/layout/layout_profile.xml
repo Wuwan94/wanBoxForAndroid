@@ -7,7 +7,7 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     style="@style/Widget.WanBox.Minimal.Card"
-    android:layout_margin="@dimen/ui_card_gap"
+    android:layout_margin="@dimen/ui_list_card_gap"
     android:clickable="true"
     android:focusable="true"
     app:cardCornerRadius="@dimen/profile_card_corner_radius">
@@ -49,7 +49,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:minHeight="24dp"
-                        android:textSize="14sp"
+                        android:textSize="@dimen/ui_text_body_emphasis"
                         android:breakStrategy="simple"
                         android:hyphenationFrequency="none"
                         android:lineBreakStyle="loose"
@@ -83,7 +83,7 @@
                     android:focusable="true"
                     android:padding="12dp"
                     android:visibility="gone"
-                    app:srcCompat="@drawable/ic_image_edit" />
+                    app:srcCompat="@drawable/ic_line_edit" />
 
                 <androidx.appcompat.widget.AppCompatImageView
                     android:id="@+id/double_column_menu"
@@ -95,7 +95,7 @@
                     android:focusable="true"
                     android:padding="12dp"
                     android:visibility="gone"
-                    app:srcCompat="@drawable/ic_baseline_more_vert_24" />
+                    app:srcCompat="@drawable/ic_line_more" />
 
                 <LinearLayout
                     android:id="@+id/share"
@@ -118,7 +118,7 @@
                             android:id="@+id/shareIcon"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            app:srcCompat="@drawable/ic_baseline_more_vert_24" />
+                            app:srcCompat="@drawable/ic_line_more" />
                     </LinearLayout>
 
                 </LinearLayout>
@@ -133,7 +133,7 @@
                     android:focusable="true"
                     android:padding="12dp"
                     android:visibility="gone"
-                    app:srcCompat="@drawable/ic_action_delete" />
+                    app:srcCompat="@drawable/ic_line_trash" />
 
             </LinearLayout>
 

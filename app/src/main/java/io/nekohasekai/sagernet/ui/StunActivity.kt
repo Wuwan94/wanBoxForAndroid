@@ -9,6 +9,7 @@ import io.nekohasekai.sagernet.ktx.onMainDispatcher
 import io.nekohasekai.sagernet.ktx.readableMessage
 import io.nekohasekai.sagernet.ktx.runOnDefaultDispatcher
 import libcore.Libcore
+import io.nekohasekai.sagernet.core.CoreRuntime
 
 class StunActivity : ThemedActivity() {
 
@@ -16,6 +17,11 @@ class StunActivity : ThemedActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // remove(D2): 瘦构建无内嵌核心，STUN 不可用；任何残留跳转（含外部 Intent）直接关闭本页
+        if (!CoreRuntime.available) {
+            finish()
+            return
+        }
 
         binding = LayoutStunBinding.inflate(layoutInflater)
         setContentView(binding.root)
@@ -34,6 +40,8 @@ class StunActivity : ThemedActivity() {
         binding.waitLayout.isVisible = true
         runOnDefaultDispatcher {
             val result = try {
+                // @author 雾晚 (B 路线): STUN 走内嵌核心，瘦版提示改用完整版。
+                CoreRuntime.requireAvailable("STUN 测试")
                 val _result = Libcore.stunTest(binding.natStunServer.text.toString())
                 if (_result!!.success) {
                     _result.text

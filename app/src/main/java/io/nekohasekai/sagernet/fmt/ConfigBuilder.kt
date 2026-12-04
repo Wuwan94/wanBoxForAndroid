@@ -3,6 +3,8 @@ package io.nekohasekai.sagernet.fmt
 
 import android.widget.Toast
 import io.nekohasekai.sagernet.*
+import io.nekohasekai.sagernet.bg.PerUserApps
+import io.nekohasekai.sagernet.bg.SharedInterception
 import io.nekohasekai.sagernet.bg.TunAddresses
 import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.database.ProxyEntity
@@ -32,6 +34,7 @@ import io.nekohasekai.sagernet.fmt.snell.SnellBean
 import io.nekohasekai.sagernet.fmt.snell.buildSingBoxOutboundSnellBean
 import io.nekohasekai.sagernet.fmt.wireguard.WireGuardBean
 import io.nekohasekai.sagernet.fmt.wireguard.buildSingBoxEndpointWireGuardBean
+import io.nekohasekai.sagernet.group.SubscriptionFetchEndpointStore
 import io.nekohasekai.sagernet.ktx.Logs
 import io.nekohasekai.sagernet.ktx.isIpAddress
 import io.nekohasekai.sagernet.ktx.isIpAddressV6
@@ -57,7 +60,17 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import io.nekohasekai.sagernet.route.RouteRuleEditor
 import io.nekohasekai.sagernet.route.RouteRulePriority
 
+/**
+ * @author 雾晚 (B 路线)
+ *
+ * TUN 使用的 sing-box 栈。核心已裁掉 `with_gvisor` 构建标签，因此必须显式使用 system 栈：
+ * sing-box 的默认值（mixed）会引用 gVisor 组件，裁剪后无法初始化 TUN。
+ * 测试 `ConfigBuilderLoadBalanceTest` 以此常量为回归锚点。
+ */
+internal const val TUN_STACK = "system"
+
 const val TAG_MIXED = "mixed-in"
+const val TAG_SUB_FETCH = "sub-fetch-in"
 
 const val TAG_PROXY = "proxy"
 const val TAG_DIRECT = "direct"
@@ -170,7 +183,8 @@ internal fun buildUrlTestOutbound(
     toleranceMs: Int? = null,
     idleTimeoutStr: String? = null,
     interruptExist: Boolean? = null,
-    customTag: String? = null
+    customTag: String? = null,
+    udpProbeServer: String? = null
 ) =
     Outbound_URLTestOptions().apply {
         type = "urltest"
@@ -178,33 +192,60 @@ internal fun buildUrlTestOutbound(
         outbounds = memberTags
         url = testUrl?.takeIf { it.isNotBlank() }
             ?: "http://connectivitycheck.gstatic.com/generate_204"
-        val iv = (intervalSec?.takeIf { it > 0 } ?: 600L).coerceAtLeast(10L)
-        interval = "${iv}s"
-        // @author 雾晚: saved settings override the quieter defaults for new groups.
-        tolerance = toleranceMs?.takeIf { it >= 0 } ?: 100
-        // Enforce minimum 10-minute idle_timeout regardless of memory mode.
-        // This guarantees Telegram file uploads (which can take many minutes) are never
-        // interrupted by the kernel reclaiming an "idle" leastPing connection pool.
-        // DO NOT lower this threshold for any memory optimization — violates stability contract.
-        val rawIdleTimeout = idleTimeoutStr?.takeIf { it.isNotBlank() }
-        if (rawIdleTimeout != null) {
-            val parsed = if (rawIdleTimeout.all { c -> c.isDigit() }) "${rawIdleTimeout}s" else rawIdleTimeout
-            // Parse minutes from string like "3m", "5m", "10m", "30m"; enforce minimum 30m
-            val minSecs = 30 * 60
-            val parsedSecs = when {
-                parsed.endsWith("m") -> (parsed.dropLast(1).toLongOrNull() ?: 0L) * 60
-                parsed.endsWith("s") -> parsed.dropLast(1).toLongOrNull() ?: 0L
-                else -> 0L
-            }
-            idle_timeout = if (parsedSecs < minSecs) "30m" else parsed
-        } else {
-            idle_timeout = "30m"
+        val parameters = io.nekohasekai.sagernet.group.editor.clampUrlTestParams(
+            io.nekohasekai.sagernet.group.editor.UrlTestParameters(url.orEmpty(), intervalSec ?: 600L,
+                toleranceMs?.takeIf { it >= 0 } ?: 100, idleTimeoutStr ?: "30m", false))
+        interval = "${parameters.intervalSeconds}s"
+        tolerance = parameters.toleranceMs
+        idle_timeout = parameters.idleTimeout
+        udp_probe = udpProbeServer?.let(::normalizeUdpProbeServer)?.let { endpoint ->
+            moe.matsuri.nb4a.SingBoxOptions.URLTestUDPProbeOptions().apply { server = endpoint }
         }
-        // CRITICAL: Never interrupt active connections on node switch.
-        // interrupt_exist_connections=true would instantly kill Telegram upload streams on any
-        // 5ms latency fluctuation. This must always be false — it is NOT overridden by memory mode.
-        interrupt_exist_connections = false
+        interrupt_exist_connections = parameters.interruptExisting
     }
+
+/**
+ * B7c/O7 层级组出站 tag：`<balancerTag> [T<n>]`（层级 n 从 1 计）或
+ * `<balancerTag> [FB]`（保底层级）。后缀格式与 Go 侧 `parseTierTagIndex`
+ *（`libcore/protocol/urltest/outbound.go`）约定一致，Go 侧据此解析层级；
+ * 普通节点链 tag 没有该后缀，Go 侧按未分层处理（全部视为同一层，
+ * 行为与改动前一致）。readableTag 不清洗字符，只去重，后缀原样保留。
+ */
+internal fun tierGroupTag(balancerTag: String, tierIndex: Int, isFallback: Boolean): String =
+    if (isFallback) "$balancerTag [FB]" else "$balancerTag [T${tierIndex + 1}]"
+
+/** B1/O3 冷启动预排序（OwnBox 8.13 BalancerMemberResolver.sortForColdStart 的
+ * wanBox 本地等价实现；wanBox 无 BalancerMemberResolver 解析层）。
+ * status 语义与 ConfigurationFragment 的测速写回一致：
+ * 1 健康、0 未测、2 不支持、3 失败。
+ * 排序：健康有延迟在前（按延迟升序）、有延迟但未确认健康其次、未测再次、
+ * 已知失败（2/3）在后。只改成员顺序，不改任何持久化数据；仅 leastPing
+ * 策略调用，failover 等策略保持原有成员顺序（上游只对 blank/leastPing 排序）。
+ *
+ * B4/O1 结论：本排序是纯顺序（order-only），不判断种子新鲜度——ProxyEntity
+ * 无探针时间戳字段（只有 status 与 ping），Kotlin 侧无法判定缓存延迟是否
+ * 过期；种子过期判定（超过 3*interval 视为无种子）与 idle 后重选均在 Go 侧
+ * 强制执行（libcore URLTestGroup.freshHistory / selectedFresh），此处不得
+ * 另造一套过期判定。 */
+internal fun sortBalancerMembersForColdStart(entities: List<ProxyEntity>): List<ProxyEntity> {
+    if (entities.size <= 1) return entities
+    return entities.sortedWith(
+        compareBy<ProxyEntity> { entity ->
+            when {
+                entity.status == 1 && entity.ping > 0 -> 0
+                entity.status != 2 && entity.status != 3 && entity.status >= 0 && entity.ping > 0 -> 1
+                entity.status != 2 && entity.status != 3 && entity.status >= 0 -> 2
+                else -> 3
+            }
+        }.thenBy { entity ->
+            if (entity.ping > 0 && entity.status != 2 && entity.status != 3 && entity.status >= 0) {
+                entity.ping
+            } else {
+                Int.MAX_VALUE
+            }
+        },
+    )
+}
 
 private fun endpointTag(value: Any?): String? {
     return (value as? Map<*, *>)?.get("tag")?.toString()?.takeIf { it.isNotBlank() }
@@ -335,12 +376,45 @@ fun clashModeStringOf(dashboardMode: Int): String = when (dashboardMode) {
 
 enum class RootInboundBackend { EBPF, TUN }
 
+/** Readable outbound tags: the first free name, else `name-1`, `name-2`, ... */
+internal class ReadableTags(reserved: Iterable<String>) {
+    private val taken = reserved.toMutableSet()
+
+    fun allocate(name: String): String {
+        var candidate = name
+        var count = 0
+        while (!taken.add(candidate)) {
+            count++
+            candidate = "$name-$count"
+        }
+        return candidate
+    }
+
+    companion object {
+        /** Core tags plus every group name and editor draft name (their runtime tags). */
+        fun reservedFor(groupNames: Iterable<String?>, draftNames: Iterable<String>): Set<String> = buildSet {
+            addAll(listOf(TAG_DIRECT, TAG_BYPASS, TAG_BLOCK, TAG_FRAGMENT, TAG_MIXED, TAG_PROXY))
+            (groupNames + draftNames).mapNotNull { it?.trim()?.takeIf(String::isNotEmpty) }.forEach(::add)
+        }
+    }
+}
+
 fun buildConfig(
     proxy: ProxyEntity, forTest: Boolean = false, forExport: Boolean = false,
-    rootInboundBackend: RootInboundBackend = RootInboundBackend.TUN
+    rootInboundBackend: RootInboundBackend = RootInboundBackend.TUN,
+    rootRouteSnapshot: io.nekohasekai.sagernet.route.RootRouteBuildSnapshot? = null,
 ): ConfigBuildResult {
     // @author 雾晚: persist preview.3's choice as an ordinary routing rule before reading rules.
-    if (!forTest && !forExport) InputMethodRouteMigration.migrate()
+    if (!forTest && !forExport && rootRouteSnapshot == null) InputMethodRouteMigration.migrate()
+
+    val frozenProfiles = rootRouteSnapshot?.allProfiles()
+    fun profilesByIds(ids: List<Long>): List<ProxyEntity> =
+        frozenProfiles?.filter { it.id in ids } ?: SagerDatabase.proxyDao.getEntities(ids)
+    fun profileById(id: Long): ProxyEntity? =
+        if (frozenProfiles != null) frozenProfiles.firstOrNull { it.id == id } else SagerDatabase.proxyDao.getById(id)
+    fun profilesByGroup(id: Long): List<ProxyEntity> =
+        frozenProfiles?.filter { it.groupId == id }?.sortedBy { it.userOrder } ?: SagerDatabase.proxyDao.getByGroup(id)
+    fun allProfiles(): List<ProxyEntity> = frozenProfiles ?: SagerDatabase.proxyDao.getAll()
 
     if (proxy.type == TYPE_CONFIG) {
         val bean = proxy.requireBean() as ConfigBean
@@ -359,17 +433,29 @@ fun buildConfig(
 
     val trafficMap = HashMap<String, List<ProxyEntity>>()
     val tagMap = HashMap<Long, String>()
+    // B7a/O7 组隔离：带策略组上下文（前置 detour / 前置·落地开关）的成员链
+    // 按 (balancerId, memberId) 缓存。旧代码用 tagMap 的 -member.id 槽位，
+    // 两组共享成员时第二组会复用第一组的链 tag，前置/落地代理链直接串线。
+    // 隔离链不再进入 tagMap.values，顶层 selector/urltest 的成员列表因此
+    // 不再含策略组内部成员链（策略组本体的 tag 仍在其中）；见 design.md B7a 记录。
+    val balancerScopedTagMap = HashMap<Pair<Long, Long>, String>()
     val balancerMemberMap = HashMap<Long, List<Long>>()
     val globalOutbounds = HashMap<Long, String>()
-    val readableNames = mutableSetOf(TAG_DIRECT, TAG_BYPASS, TAG_BLOCK, TAG_FRAGMENT, TAG_MIXED, TAG_PROXY)
-    val group = SagerDatabase.groupDao.getById(proxy.groupId)
+    val allGroups = rootRouteSnapshot?.allGroups() ?: SagerDatabase.groupDao.allGroups()
+    // Export keeps editor drafts too, so exported group members match the runtime build (P1-3).
+    val editorDrafts = if (forTest) emptyMap() else rootRouteSnapshot?.editorDrafts()
+        ?: io.nekohasekai.sagernet.group.editor.GroupEditorStore.effectiveDrafts(allGroups, allProfiles())
+    val group = allGroups.firstOrNull { it.id == proxy.groupId }
     val groupTag = group?.name?.trim()?.takeIf { it.isNotBlank() } ?: TAG_PROXY
-    readableNames.add(groupTag)
+    // N2: every group / draft runtime tag is taken before any node is named, so a subscription node
+    // named like an existing group gets a suffix instead of failing the build with duplicate_tag.
+    val readableTags = ReadableTags(ReadableTags.reservedFor(allGroups.map { it.name } + groupTag,
+        editorDrafts.values.map { it.name }))
 
     fun ProxyEntity.resolveChainInternal(): MutableList<ProxyEntity> {
         val bean = requireBean()
         if (bean is ChainBean) {
-            val beans = SagerDatabase.proxyDao.getEntities(bean.proxies)
+            val beans = profilesByIds(bean.proxies)
             val beansMap = beans.associateBy { it.id }
             val beanList = ArrayList<ProxyEntity>()
             for (proxyId in bean.proxies) {
@@ -381,20 +467,12 @@ fun buildConfig(
         return mutableListOf(this)
     }
 
-    fun readableTag(name_: String): String {
-        var name = name_
-        var count = 0
-        while (!readableNames.add(name)) {
-            count++
-            name = "$name_-$count"
-        }
-        return name
-    }
+    fun readableTag(name_: String): String = readableTags.allocate(name_)
 
     fun ProxyEntity.resolveChain(useGroupFront: Boolean = true, useGroupLanding: Boolean = true): MutableList<ProxyEntity> {
         val thisGroup = SagerDatabase.groupDao.getById(groupId)
-        val frontProxy = if (useGroupFront) thisGroup?.frontProxy?.let { SagerDatabase.proxyDao.getById(it) } else null
-        val landingProxy = if (useGroupLanding) thisGroup?.landingProxy?.let { SagerDatabase.proxyDao.getById(it) } else null
+        val frontProxy = if (useGroupFront) thisGroup?.frontProxy?.let { profileById(it) } else null
+        val landingProxy = if (useGroupLanding) thisGroup?.landingProxy?.let { profileById(it) } else null
         val list = resolveChainInternal()
         if (frontProxy != null) {
             list.add(frontProxy)
@@ -405,9 +483,9 @@ fun buildConfig(
         return list
     }
 
-    val extraRules = if (forTest) listOf() else RouteRulePriority.order(SagerDatabase.rulesDao.enabledRules())
+    val extraRules = if (forTest) listOf() else RouteRulePriority.order(rootRouteSnapshot?.enabledRules() ?: SagerDatabase.rulesDao.enabledRules())
     val extraProxies =
-        if (forTest) mapOf() else SagerDatabase.proxyDao.getEntities(extraRules.mapNotNull { rule ->
+        if (forTest) mapOf() else profilesByIds(extraRules.mapNotNull { rule ->
             rule.outbound.takeIf { it > 0 && it != proxy.id }
         }.toHashSet().toList()).associateBy { it.id }
     // @author 雾晚: hot-switch: module configs always carry a top-level selector
@@ -724,7 +802,9 @@ fun buildConfig(
                     clash_api = ClashAPIOptions().apply {
                         external_controller = "127.0.0.1:9090"
                         secret = DataStore.clashApiSecret
-                        external_ui = "../files/yacd"
+                        // @author 雾晚 (size-budget): 不再下发 external_ui。yacd 网页面板已从
+                        // APK 移除（省 0.73MiB assets），Clash API 本身保留——首页仪表盘的
+                        // 速率/总流量/连接数全靠 wanboxctl → Clash API 采集，砍掉它仪表盘就空了。
                         if (!forExport) default_mode = clashModeStringOf(DataStore.dashboardMode)
                     }
                 }
@@ -770,36 +850,53 @@ fun buildConfig(
         inbounds = mutableListOf()
 
         if (!forTest) {
+            // B6（N5）：分应用名单按 <userId>:<package> 解析（Root 侧按用户查
+            // package service 后合并；同一包名在不同用户下是不同条目）。
+            // 名单只筛选本机应用（进 local 路径的 include/exclude UID），
+            // 永不进入 shared 路径：仅 eBPF 共享路径时不查询应用 UID，
+            // 不把本机应用名单当成热点客户端过滤器。
+            val selectedUids = if (DataStore.proxyApps) {
+                PerUserApps.resolveUids(PerUserApps.currentRefs())
+                    .filter { it != SagerNet.application.applicationInfo.uid }
+            } else emptyList()
+            val uidFilter = rootEbpfUidFilter(
+                proxyApps = DataStore.proxyApps,
+                bypass = DataStore.bypass,
+                selectedUids = selectedUids,
+                appUid = SagerNet.application.applicationInfo.uid,
+                rootUidPolicy = DataStore.rootUidPolicy,
+            )
             if (useEbpfRootInbound) {
-                val selectedUids = if (DataStore.proxyApps) {
-                    PackageCache.awaitLoadSync()
-                    DataStore.individual.lineSequence()
-                        .map { it.trim() }
-                        .filter { it.isNotEmpty() }
-                        .flatMap { PackageCache.uidsForPackage(it) }
-                        .filter { it >= 1000 && it != SagerNet.application.applicationInfo.uid }
-                        .distinct()
-                        .toList()
-                } else emptyList()
-                val uidFilter = rootEbpfUidFilter(
-                    proxyApps = DataStore.proxyApps,
-                    bypass = DataStore.bypass,
-                    selectedUids = selectedUids,
-                    appUid = SagerNet.application.applicationInfo.uid,
-                    rootUidPolicy = DataStore.rootUidPolicy,
-                )
+                // B6（N4）：共享接管只走 eBPF 共享路径；默认关闭。
+                val sharedCfg = SharedInterception.parse(DataStore.sharedInterceptionConfig)
+                    .getOrDefault(SharedInterception.defaults())
                 inbounds.add(buildRootEbpfInbound(
                     includeUids = uidFilter.includeUids,
                     excludeUids = uidFilter.excludeUids,
                     ipv6 = ipv6Mode != IPv6Mode.DISABLE,
                     bypassPrivateAddress = DataStore.bypassLan,
+                    excludeUidRange = uidFilter.excludeUidRange,
+                    shared = RootEbpfSharedConfig(
+                        enabled = DataStore.sharedInterceptionEnabled && sharedCfg.interfaces.isNotEmpty(),
+                        interfaces = sharedCfg.interfaces,
+                        dataPlane = sharedCfg.dataPlane,
+                        dnsMode = sharedCfg.dnsMode,
+                        defaultInterface = DataStore.sharedInterceptionDefaultInterface,
+                        udpTimeout = SharedInterception.formatDuration(sharedCfg.udpTimeoutSeconds),
+                        includeSourceCidr = sharedCfg.includeSourceCidr,
+                        excludeSourceCidr = sharedCfg.excludeSourceCidr,
+                        includeMacAddress = sharedCfg.includeMacAddress,
+                        excludeMacAddress = sharedCfg.excludeMacAddress,
+                    ),
                 ))
             }
             if (useTun) inbounds.add(Inbound_TunOptions().apply {
                 type = "tun"
                 tag = "tun-in"
                 interface_name = "tun0"
-                                                /* preview.17: 仅使用 sing-box 原生默认 TUN 栈，不再输出 stack 字段（旧 gVisor/System/Mixed 模式已移除，DataStore 层已迁移为 SING_TUN） */ stack = null
+                /* @author 雾晚 (B 路线): 核心已裁掉 with_gvisor，TUN 必须显式声明 system 栈；
+                   sing-box 的默认栈（mixed）会引用 gVisor 组件，裁剪后不可用。
+                   system 栈完整支持 TCP/UDP、auto_route、auto_redirect 与分应用 UID 规则。 */ stack = TUN_STACK
                 mtu = DataStore.mtu
                 auto_route = true
                 auto_redirect = if (isRootTun) true else null
@@ -807,18 +904,10 @@ fun buildConfig(
                 // @author 雾晚: Root TUN has no VpnService.Builder app filter. Apply
                 // the same selected-app UIDs here so system traffic is not captured
                 // unexpectedly when the user selected an allowlist in VPN settings.
+                // B6（N5）：与 eBPF 路径共用同一份按用户解析的 UID 名单与空白名单护栏；
+                // TUN 下共享接管明确不支持（不建 local/shared 映射）。
                 if (isRootTun && DataStore.proxyApps) {
-                    PackageCache.awaitLoadSync()
-                    val selectedUids = DataStore.individual.lineSequence()
-                        .map { it.trim() }
-                        .filter { it.isNotEmpty() }
-                        // @author 雾晚: include secondary users' UIDs so the app filter
-                        // covers cloned/dual apps as well.
-                        .flatMap { PackageCache.uidsForPackage(it) }
-                        .filter { it >= 1000 && it != SagerNet.application.applicationInfo.uid }
-                        .distinct()
-                        .toList()
-                                        /* preview.17: Root 进程 (UID 0) 独立策略 */ val rootUidExtra = when (DataStore.rootUidPolicy) { 1 -> listOf(0) else -> emptyList() }; if (DataStore.bypass) { val excludeList = selectedUids.toMutableList(); if (DataStore.rootUidPolicy == 2) { excludeList.add(0) }; exclude_uid = excludeList.takeIf { it.isNotEmpty() } } else { val includeList = (selectedUids + SagerNet.application.applicationInfo.uid + rootUidExtra).distinct(); include_uid = includeList.takeIf { it.isNotEmpty() } }; /* Global Root TUN also needs to honor an explicit UID 0 bypass. */ if (isRootTun && !DataStore.proxyApps && DataStore.rootUidPolicy == 2) { exclude_uid = listOf(0) }
+                                        /* preview.17: Root 进程 (UID 0) 独立策略 */ val rootUidExtra = when (DataStore.rootUidPolicy) { 1 -> listOf(0) else -> emptyList() }; if (DataStore.bypass) { val excludeList = selectedUids.toMutableList(); if (DataStore.rootUidPolicy == 2) { excludeList.add(0) }; exclude_uid = excludeList.takeIf { it.isNotEmpty() } } else if (uidFilter.excludeUidRange != null) { /* 空白名单护栏：只设 exclude_uid_range，不生成空 include_uid。 */ exclude_uid_range = uidFilter.excludeUidRange } else { val includeList = (selectedUids + SagerNet.application.applicationInfo.uid + rootUidExtra).distinct(); include_uid = includeList.takeIf { it.isNotEmpty() } }; /* Global Root TUN also needs to honor an explicit UID 0 bypass. */ if (isRootTun && !DataStore.proxyApps && DataStore.rootUidPolicy == 2) { exclude_uid = listOf(0) }
                 }
                 // sing-box 1.13 移除了入站 sniff/domain_strategy 字段，
                 // 改由路由规则动作实现（见下方 route.rules 构建处）；
@@ -844,6 +933,31 @@ fun buildConfig(
                         u.password = DataStore.mixedPassword
                     })
                 }
+            })
+            // Dedicated loopback-only inbound for subscription fetches. Its route
+            // rules (below, ahead of user/direct rules and the direct dashboard
+            // mode) pin this traffic to the selected proxy outbound, so the
+            // proxy-only subscription policy cannot leak the real IP through a
+            // direct rule on the shared mixed inbound. It stays available even
+            // when the mixed inbound is disabled.
+            //
+            // A1: loopback is not a security boundary — any app with network
+            // permission can connect to 127.0.0.1 — so every core generation
+            // gets a fresh random port plus cryptographically random
+            // credentials, and the route rules admit the manager's own UID
+            // only. Exported configurations never contain this inbound.
+            val subFetchEndpoint = if (forExport) null else SubscriptionFetchEndpointStore.rotate(
+                excludedPorts = setOf(DataStore.mixedPort)
+            )
+            if (subFetchEndpoint != null) inbounds.add(Inbound_MixedOptions().apply {
+                type = "mixed"
+                tag = TAG_SUB_FETCH
+                listen = LOCALHOST
+                listen_port = subFetchEndpoint.port
+                users = listOf(User().also { u ->
+                    u.username = subFetchEndpoint.username
+                    u.password = subFetchEndpoint.password
+                })
             })
         }
 
@@ -877,80 +991,197 @@ fun buildConfig(
             entity: ProxyEntity,
             useGroupFront: Boolean = true,
             useGroupLanding: Boolean = true,
-            externalDetour: String? = null
+            externalDetour: String? = null,
+            // B7a/O7 组隔离键：非空时本次构建的链归属该策略组——出口跳点不进
+            // globalOutbounds 共享（否则第二组的 detour 会被静默丢弃而串线），
+            // 中间跳点 tag 加后缀防重复。键形如 "b<balancerEntityId>"。
+            isolationKey: String? = null,
         ): String {
             if (entity.type == ProxyEntity.TYPE_BALANCER) {
                 val balancerBean = entity.balancerBean ?: (entity.requireBean() as? BalancerBean) ?: BalancerBean()
                 val balancerFrontEntity = if (balancerBean.frontProxy > 0L && balancerBean.frontProxy != entity.id) {
-                    SagerDatabase.proxyDao.getById(balancerBean.frontProxy)
+                    profileById(balancerBean.frontProxy)
                 } else null
                 val balancerLandingEntity = if (balancerBean.landingProxy > 0L && balancerBean.landingProxy != entity.id) {
-                    SagerDatabase.proxyDao.getById(balancerBean.landingProxy)
+                    profileById(balancerBean.landingProxy)
                 } else null
 
                 val balancerFrontTag = balancerFrontEntity?.let { front ->
                     tagMap[front.id] ?: buildChain(front.id, front).also { tagMap[front.id] = it }
                 }
 
-                val memberEntities = (if (balancerBean.balancerType == BalancerBean.TYPE_GROUP) {
-                    val targetGids = when {
-                        balancerBean.targetGroupIds.isNotEmpty() -> balancerBean.targetGroupIds
-                        balancerBean.targetGroupId > 0L -> listOf(balancerBean.targetGroupId)
-                        else -> emptyList()
-                    }
-                    var list = targetGids.flatMap { gid ->
-                        SagerDatabase.proxyDao.getByGroup(gid)
-                    }.distinctBy { it.id }
-
-                    if (!balancerBean.nameInclude.isNullOrBlank()) {
-                        val regex = runCatching { Regex(balancerBean.nameInclude) }.getOrNull()
-                        if (regex != null) {
-                            list = list.filter { regex.containsMatchIn(it.displayName()) }
-                        }
-                    }
-                    if (!balancerBean.nameExclude.isNullOrBlank()) {
-                        val regex = runCatching { Regex(balancerBean.nameExclude) }.getOrNull()
-                        if (regex != null) {
-                            list = list.filterNot { regex.containsMatchIn(it.displayName()) }
-                        }
-                    }
-                    list
-                } else {
-                    val rawEntities = SagerDatabase.proxyDao.getEntities(balancerBean.proxies).associateBy { it.id }
-                    balancerBean.proxies.mapNotNull { rawEntities[it] }
-                }).filter {
+                // B7a/O7 混搭来源：成员展开走 BalancerMemberResolver（分组+散装
+                // 去重、正则只过滤分组来源、上限截断）。正则失效时解析层按未设置
+                // 处理（设置页会拦截保存），此处不因脏正则丢成员。
+                val targetGids = when {
+                    balancerBean.targetGroupIds.isNotEmpty() -> balancerBean.targetGroupIds
+                    balancerBean.targetGroupId > 0L -> listOf(balancerBean.targetGroupId)
+                    else -> emptyList()
+                }
+                val candidateEntities = (
+                    targetGids.flatMap { gid ->
+                        editorDrafts[gid]?.members?.mapNotNull(::profileById) ?: profilesByGroup(gid)
+                    } + profilesByIds(balancerBean.proxies ?: emptyList())
+                    ).associateBy { it.id }
+                val resolution = resolveBalancerMembers(balancerBean) { gid ->
+                    (editorDrafts[gid]?.members?.mapNotNull(::profileById) ?: profilesByGroup(gid))
+                        .map { BalancerMemberRef(it.id, it.displayName()) }
+                }
+                val memberEntities = resolution.memberIds.mapNotNull { candidateEntities[it] }.filter {
                     it.id != entity.id &&
                     it.id != (balancerFrontEntity?.id ?: 0L) &&
                     it.id != (balancerLandingEntity?.id ?: 0L) &&
                     it.type != ProxyEntity.TYPE_BALANCER &&
-                    !DataStore.isGroupDisabled(it.groupId)
+                    !DataStore.isGroupDisabled(it.groupId) &&
+                    // B7c/O7：优先级模式下，优先级页排除名单里的分组来源成员
+                    // 不再出现（散装成员移除时直接从 proxies 删除，不进排除名单；
+                    // 切回其他策略时排除失效、成员恢复——排除是优先级模式的构造）。
+                    !(balancerBean.strategy == BalancerBean.STRATEGY_PRIORITY_ORDER &&
+                        (balancerBean.priorityExcluded ?: emptyList()).contains(it.id))
                 }
 
-                val useFront = if (balancerBean.balancerType == BalancerBean.TYPE_GROUP) balancerBean.useFrontProxy else true
-                val useLanding = if (balancerBean.balancerType == BalancerBean.TYPE_GROUP) balancerBean.useLandingProxy else true
+                // B7c/O7：优先级模式下成员顺序 = 显式优先级顺序（在表里的按表序，
+                // 未在表里的按解析顺序追加）；不做冷启动延迟排序——层内择优在
+                // 核心侧按延迟 + 容差执行，顺序只作同延迟时的优先依据。
+                // B1/O3: leastPing 组冷启动预排序（见 sortBalancerMembersForColdStart）；
+                // 上游 8.13 只对 blank/leastPing 排序，wanBox 的 strategy 空值已在
+                // BalancerBean 内归一化为 leastPing，此处沿用同一守卫。
+                val sortedMemberEntities = if (balancerBean.strategy == BalancerBean.STRATEGY_PRIORITY_ORDER) {
+                    val byId = memberEntities.associateBy { it.id }
+                    applyPriorityOrder(
+                        memberEntities.map { it.id },
+                        balancerBean.priorityOrder ?: emptyList(),
+                    ).mapNotNull { byId[it] }
+                } else if (balancerBean.strategy.isNullOrBlank() ||
+                    balancerBean.strategy == BalancerBean.STRATEGY_LEAST_PING ||
+                    balancerBean.strategy == "least_ping") {
+                    sortBalancerMembersForColdStart(memberEntities)
+                } else {
+                    memberEntities
+                }
+
+                // B7a/O7：混搭类型的前置/落地开关与分组类型一致（不再只认 TYPE_GROUP）。
+                val useFront = if (balancerBean.balancerType != BalancerBean.TYPE_LIST) balancerBean.useFrontProxy else true
+                val useLanding = if (balancerBean.balancerType != BalancerBean.TYPE_LIST) balancerBean.useLandingProxy else true
 
                 val memberEffectiveDetour = balancerFrontTag ?: externalDetour
 
-                val memberTags = memberEntities.mapNotNull { member ->
-                    val customKey = if (memberEffectiveDetour != null) {
-                        -member.id
-                    } else if (balancerBean.balancerType == BalancerBean.TYPE_GROUP && (!useFront || !useLanding)) {
-                        -member.id
+                // B7a/O7 组隔离：成员链带策略组上下文（前置 detour 或前置/落地开关
+                // 关断）时按 (balancerId, memberId) 隔离缓存并隔离构建；无上下文
+                // 时沿用 tagMap[member.id] 共享链（与顶层 selector 的行为一致）。
+                val isolationKey = "b${entity.id}"
+                // B7b/O7：保留成员 id→链 tag 对照，供严格手动锁定取锁定成员的 tag。
+                val memberTagPairs = sortedMemberEntities.mapNotNull { member ->
+                    val scoped = memberEffectiveDetour != null ||
+                        (balancerBean.balancerType != BalancerBean.TYPE_LIST && (!useFront || !useLanding))
+                    val tag = if (scoped) {
+                        balancerScopedTagMap[entity.id to member.id] ?: buildChain(
+                            member.id,
+                            member,
+                            useGroupFront = if (memberEffectiveDetour != null) false else useFront,
+                            useGroupLanding = useLanding,
+                            externalDetour = memberEffectiveDetour,
+                            isolationKey = isolationKey,
+                        ).also { balancerScopedTagMap[entity.id to member.id] = it }
                     } else {
-                        member.id
+                        tagMap[member.id] ?: buildChain(
+                            member.id,
+                            member,
+                            useGroupFront = useFront,
+                            useGroupLanding = useLanding,
+                            externalDetour = null,
+                        ).also { tagMap[member.id] = it }
                     }
-                    tagMap[customKey] ?: buildChain(
-                        member.id,
-                        member,
-                        useGroupFront = if (memberEffectiveDetour != null) false else useFront,
-                        useGroupLanding = useLanding,
-                        externalDetour = memberEffectiveDetour
-                    ).also { tagMap[customKey] = it }
-                }.ifEmpty { listOf(TAG_DIRECT) }
+                    member.id to tag
+                }
+                val memberTags = memberTagPairs.map { it.second }.ifEmpty { listOf(TAG_DIRECT) }
 
                 val balancerTag = readableTag(entity.displayName())
 
-                val balancerOutbound: SingBoxOption = if (balancerBean.strategy == "leastPing") {
+                // B7b/O7 严格手动锁定：锁定时该策略组生成 selector（default = 锁定成员），
+                // 核心不再自动切换；锁定成员不在成员列表里时回落自动生成（锁仍保留，
+                // 横幅红字提示锁定节点不可用）。导出/测试配置不带运行时锁定
+                // （与 useAutoSelect 同一守卫）。
+                // selector 默认不中断现有连接（sing-box 默认 interrupt_exist_connections
+                // = false，与既有 buildSelectorOutbound 一致，不另设 true；断开只在
+                // 用户显式开启对应开关时发生，本批不提供该开关）。
+                val lockedTag = if (!forTest && !forExport) {
+                    lockedMemberTag(
+                        memberTagPairs,
+                        BalancerLockState.decode(DataStore.balancerManualLock),
+                        entity.id,
+                    )
+                } else null
+
+                val balancerOutbound: SingBoxOption = if (lockedTag != null) {
+                    buildSelectorOutbound(defaultTag = lockedTag, memberTags = memberTags, customTag = balancerTag)
+                } else if (balancerBean.strategy == BalancerBean.STRATEGY_PRIORITY_ORDER) {
+                    // B7c/O7「按优先级顺序」：按层级生成嵌套 urltest——每个非空层级
+                    // 一个内层 urltest（层内按延迟 + 容差择优，成员顺序即优先级
+                    // 顺序），外层 urltest 以层级组为成员（Go 侧按层级 tag 解析
+                    // 层级：高层全灭回退下一层，恢复后按双重门槛受控回切）。
+                    // 层级组 tag 带 [T<n>] / [FB] 后缀（见 tierGroupTag），
+                    // 不进 tagMap.values，不会泄漏进顶层 selector。
+                    // 探测间隔与内外层共用同一 iv（>=10 秒钳制，不为层级检查
+                    // 新增更密的探测）；回切不断现有连接（interruptExist=false）。
+                    val iv = balancerBean.interval.toLong().coerceAtLeast(10L)
+                    val toleranceMs = balancerBean.calculateToleranceMs().coerceIn(0L, Int.MAX_VALUE.toLong()).toInt()
+                    val udpProbeServer = effectiveUdpProbeServer(forTest, forExport, DataStore.udpProbeServer)
+                    val tierRules = decodeBalancerTierRules(balancerBean.tierRules)
+                    val tiers = assignBalancerTiers(
+                        sortedMemberEntities.map { BalancerMemberRef(it.id, it.displayName()) },
+                        tierRules,
+                    )
+                    val tierGroups = LinkedHashMap<Int, MutableList<String>>()
+                    memberTagPairs.forEachIndexed { index, (_, tag) ->
+                        val tier = tiers.getOrElse(index) { tierRules.size }
+                        tierGroups.getOrPut(tier) { ArrayList() }.add(tag)
+                    }
+                    if (tierGroups.size <= 1) {
+                        // 只有一层有成员（无规则或全部落入同一层）：与 leastPing
+                        // 同形的单个 urltest，不嵌套。
+                        buildUrlTestOutbound(
+                            memberTags = memberTags,
+                            testUrl = balancerBean.testUrl,
+                            intervalSec = iv,
+                            toleranceMs = toleranceMs,
+                            idleTimeoutStr = "${iv}s",
+                            interruptExist = false,
+                            customTag = balancerTag,
+                            udpProbeServer = udpProbeServer
+                        )
+                    } else {
+                        val tierTags = ArrayList<String>()
+                        for ((tier, tags) in tierGroups) {
+                            val tierTag = readableTag(
+                                tierGroupTag(balancerTag, tier, tier >= tierRules.size)
+                            )
+                            tierTags.add(tierTag)
+                            outbounds.add(
+                                buildUrlTestOutbound(
+                                    memberTags = tags,
+                                    testUrl = balancerBean.testUrl,
+                                    intervalSec = iv,
+                                    toleranceMs = toleranceMs,
+                                    idleTimeoutStr = "${iv}s",
+                                    interruptExist = false,
+                                    customTag = tierTag,
+                                    udpProbeServer = udpProbeServer
+                                )
+                            )
+                        }
+                        buildUrlTestOutbound(
+                            memberTags = tierTags,
+                            testUrl = balancerBean.testUrl,
+                            intervalSec = iv,
+                            toleranceMs = toleranceMs,
+                            idleTimeoutStr = "${iv}s",
+                            interruptExist = false,
+                            customTag = balancerTag,
+                            udpProbeServer = udpProbeServer
+                        )
+                    }
+                } else if (balancerBean.strategy == "leastPing") {
                     val iv = balancerBean.interval.toLong().coerceAtLeast(10L)
                     val toleranceMs = balancerBean.calculateToleranceMs().coerceIn(0L, Int.MAX_VALUE.toLong()).toInt()
                     buildUrlTestOutbound(
@@ -996,7 +1227,10 @@ fun buildConfig(
                         entity = balancerLandingEntity,
                         useGroupFront = false,
                         useGroupLanding = false,
-                        externalDetour = balancerTag
+                        externalDetour = balancerTag,
+                        // B7a/O7：落地链的 detour 就是本组 tag，两组共享同一落地节点时
+                        // 各建各的链，不得复用对方的出口跳点。
+                        isolationKey = isolationKey,
                     )
                     landingTag
                 } else {
@@ -1034,7 +1268,10 @@ fun buildConfig(
 
             // chainTagOut: v2ray outbound tag for this chain
             var chainTagOut = ""
-            val chainTag = if (chainId < 0) "c-m${-chainId}" else "c-$chainId"
+            // B7a/O7：隔离构建时中间跳点 tag 加组后缀，否则两组共享同一多跳成员
+            // 会发出重复 tag（sing-box 拒收）；单跳成员不受影响（入口 tag 走 readableTag）。
+            val chainTag = (if (chainId < 0) "c-m${-chainId}" else "c-$chainId") +
+                (isolationKey?.let { "-$it" } ?: "")
             var muxApplied = false
 
             val defaultServerDomainStrategy = if (ipv6Mode == IPv6Mode.DISABLE) "ipv4_only" else if (ipv6Mode == IPv6Mode.ONLY) "ipv6_only" else SingBoxOptionsUtil.domainStrategy("server")
@@ -1054,7 +1291,13 @@ fun buildConfig(
                 // first profile set as global
                 if (index == profileList.lastIndex) {
                     needGlobal = true
-                    tagOut = "g-" + proxyEntity.id
+                    // B7a/O7：隔离构建的出口跳点不得复用全局 "g-<id>" tag——它要挂
+                    // 本组的 detour（前置代理链），复用会让第二组静默走第一组的前置。
+                    tagOut = if (isolationKey != null) {
+                        "g-${proxyEntity.id}-$isolationKey"
+                    } else {
+                        "g-" + proxyEntity.id
+                    }
                     bypassDNSBeans += proxyEntity.requireBean()
 
                     if (!forTest) {
@@ -1100,10 +1343,13 @@ fun buildConfig(
                 // Resolve a globally shared hop before writing the edge that references it.
                 // A hop built by an earlier rule may use a readable or endpoint tag instead of
                 // this chain's proposed g-<id> tag; the global map is the source of truth.
+                // B7a/O7：隔离构建不查全局共享表——共享出口跳点会把本组的 detour
+                // 丢掉（复用分支直接跳过出站生成，detour 无处可挂）；needGlobal
+                // 本身保持 true，TLS fragment 等其他逻辑不受影响。
                 val resolvedTag = resolveChainHopTag(
                     proxyEntity.id,
                     tagOut,
-                    needGlobal,
+                    needGlobal && isolationKey == null,
                     globalOutbounds,
                 )
                 tagOut = resolvedTag.tag
@@ -1310,9 +1556,9 @@ fun buildConfig(
         // build outbounds
         if (buildSelector || useAutoSelect || useLoadBalance) {
             val list = if (group != null && group.id != 0L) {
-                SagerDatabase.proxyDao.getByGroup(group.id)
+                profilesByGroup(group.id)
             } else {
-                val all = SagerDatabase.proxyDao.getAll()
+                val all = allProfiles()
                 if (all.size > 1) all else listOf(proxy)
             }.filter { entity ->
                 !DataStore.isGroupDisabled(entity.groupId)
@@ -1322,7 +1568,7 @@ fun buildConfig(
                 tagMap[it.id] = buildChain(it.id, it)
             }
             if (useAutoSelect && tagMap.isNotEmpty()) {
-                val testUrl = group?.let { DataStore.groupUrlTestUrl(it.id) }
+                val testUrl = group?.let { DataStore.resolvedGroupUrlTestUrl(it.id) }
                 val intervalVal = group?.let { DataStore.groupUrlTestInterval(it.id) }
                 val toleranceVal = group?.let { DataStore.groupUrlTestTolerance(it.id) }
                 val idleTimeoutVal = group?.let { DataStore.groupUrlTestIdleTimeout(it.id) }
@@ -1339,7 +1585,14 @@ fun buildConfig(
                     )
                 )
             } else if (useLoadBalance && tagMap.isNotEmpty()) {
-                outbounds.add(0, buildLoadBalanceOutbound(tagMap.values.toList(), customTag = TAG_PROXY))
+                outbounds.add(
+                    0,
+                    buildLoadBalanceOutbound(
+                        tagMap.values.toList(),
+                        testUrl = group?.let { DataStore.resolvedGroupUrlTestUrl(it.id) },
+                        customTag = TAG_PROXY
+                    )
+                )
                 balancerMemberMap[proxy.id] = list.mapNotNull { it.id.takeIf { id -> id != proxy.id } }
             } else {
                 outbounds.add(0, buildSelectorOutbound(tagMap[proxy.id], tagMap.values.toList(), customTag = TAG_PROXY))
@@ -1352,6 +1605,42 @@ fun buildConfig(
         // build outbounds from route item
         extraProxies.forEach { (key, p) ->
             tagMap[key] = buildChain(key, p)
+        }
+
+        // Build by stable IDs before patching group outbounds. Existing chain tag generation stays authoritative.
+        editorDrafts.values.forEach { draft ->
+            draft.members.forEach { memberId ->
+                if (memberId !in tagMap) {
+                    val member = profileById(memberId) ?: throw IllegalArgumentException("missing_entity")
+                    tagMap[memberId] = buildChain(memberId, member)
+                }
+            }
+        }
+
+        // N6：规则目标策略组。主组用已存在的 TAG_PROXY；被引用的非主组在此建一个
+        // selector 出站（tag 为 trim 后组名，与既有组 tag 契约一致），使规则的 outbound
+        // 能解析；建不出来的组（不存在、组名空白、成员为空、tag 已被他组占用）不记入
+        // 映射，引用它的规则随后按缺失出站处理（提示后丢弃，不静默回退主代理）。
+        // 位置在用户规则循环之前：这些出站必须先于末尾的出站 tag 同步检查存在。
+        val policyGroupTargetTags = mutableMapOf<Long, String>()
+        for (gid in io.nekohasekai.sagernet.route.RouteGroupTarget.referencedGroupIds(extraRules)) {
+            val target = allGroups.firstOrNull { it.id == gid } ?: continue
+            if (gid == proxy.groupId) {
+                policyGroupTargetTags[gid] = TAG_PROXY
+                continue
+            }
+            val tag = io.nekohasekai.sagernet.route.RouteGroupTarget.runtimeTag(target.name, false) ?: continue
+            val takenTags = outbounds.mapNotNull { it.asMap()["tag"]?.toString() }.toSet()
+            if (tag in takenTags || tag in policyGroupTargetTags.values) continue
+            val members = (editorDrafts[gid]?.members?.mapNotNull(::profileById) ?: profilesByGroup(gid))
+                .filter { !DataStore.isGroupDisabled(it.groupId) }
+            val memberTags = members.mapNotNull { member ->
+                tagMap[member.id] ?: buildChain(member.id, member).also { tagMap[member.id] = it }
+            }
+            if (memberTags.isEmpty()) continue
+            outbounds.add(buildSelectorOutbound(memberTags.firstOrNull(), memberTags, customTag = tag))
+            trafficMap[tag] = members
+            policyGroupTargetTags[gid] = tag
         }
 
         val mainProxyTag = (if (buildSelector || useAutoSelect || useLoadBalance) TAG_PROXY else tagMap[proxy.id]) ?: TAG_PROXY
@@ -1382,6 +1671,14 @@ fun buildConfig(
                     outbound = TAG_DIRECT
                 })
             }
+        }
+
+        if (!forTest && !forExport && DataStore.blockQuic) {
+            route.rules.add(Rule_DefaultOptions().apply {
+                network = listOf("udp")
+                port = listOf(443)
+                action = "reject"
+            })
         }
 
         // @author 雾晚: 仅 export 保留历史全局截断分支；runtime (!forExport) 走动态 clash_mode 规则
@@ -1444,11 +1741,12 @@ fun buildConfig(
                 }
                 val uidList = rule.packages.flatMap { pkg ->
                     if (!useTun) {
-                        Toast.makeText(
-                            SagerNet.application,
-                            SagerNet.application.getString(R.string.route_need_vpn, rule.displayName()),
-                            Toast.LENGTH_SHORT
-                        ).show()
+                        // @author 雾晚: config building runs on IO coroutines, so show it on main.
+                        runOnMainDispatcher {
+                            Toast.makeText(SagerNet.application,
+                                SagerNet.application.getString(R.string.route_need_vpn, rule.displayName()),
+                                Toast.LENGTH_SHORT).show()
+                        }
                     }
                     // @author 雾晚: match the package on all users (cloned/dual apps).
                     PackageCache.uidsForPackage(pkg).filter { uid -> uid >= 1000 }
@@ -1562,11 +1860,18 @@ fun buildConfig(
                     }
                 }
 
-                val targetOutbound = when (val outId = rule.outbound) {
-                    0L -> mainProxyTag
-                    -1L -> TAG_BYPASS
-                    -2L -> TAG_BLOCK
-                    else -> if (outId == proxy.id) mainProxyTag else tagMap[outId] ?: ""
+                // N6：组目标优先于节点出站；映射缺失（组不存在/建不出 selector）
+                // 时取空串，随后走既有缺失出站分支（提示后丢弃该规则，不静默回退主代理）。
+                // 组目标规则仍在同一用户规则循环内生成：位于 clash_mode 全局/直连规则、
+                // 顶部 DNS 接管与链式快捷规则之后，内置站点分流（fallback 层）之前。
+                val targetOutbound = when {
+                    rule.policyGroupId != null -> policyGroupTargetTags[rule.policyGroupId] ?: ""
+                    else -> when (val outId = rule.outbound) {
+                        0L -> mainProxyTag
+                        -1L -> TAG_BYPASS
+                        -2L -> TAG_BLOCK
+                        else -> if (outId == proxy.id) mainProxyTag else tagMap[outId] ?: ""
+                    }
                 }
 
                 if (rule.packages.isNotEmpty()) {
@@ -1683,11 +1988,13 @@ fun buildConfig(
                 }
                 for (subRule in generatedSubRules) {
                     if (subRule.action !in setOf("reject", "sniff", "resolve", "hijack-dns", "route-options") && subRule.outbound.isNullOrBlank()) {
-                        Toast.makeText(
-                            SagerNet.application,
-                            "Warning: " + rule.displayName() + ": A non-existent outbound was specified.",
-                            Toast.LENGTH_LONG
-                        ).show()
+                        // @author 雾晚: connect and the locked discard rebuild build on IO; a toast
+                        // created off the main looper throws and used to fail the whole rebuild.
+                        runOnMainDispatcher {
+                            Toast.makeText(SagerNet.application,
+                                "Warning: " + rule.displayName() + ": A non-existent outbound was specified.",
+                                Toast.LENGTH_LONG).show()
+                        }
                     } else {
                         route.rules.add(subRule)
                         route.rule_set.addAll(ruleSets)
@@ -1852,7 +2159,40 @@ fun buildConfig(
             // 构建最优先前置路由规则（须位于所有用户规则之前）
             val topRouteRules = mutableListOf<Rule>()
 
-            // @author 雾晚: match Root's configured probe before sniff/resolve and user routes.
+            // 1. sing-box 1.13：sniff（须位于规则最前）
+            if (needSniff) {
+                topRouteRules.add(Rule_DefaultOptions().apply {
+                    action = "sniff"
+                })
+            }
+
+            // A1: subscription fetches via the dedicated loopback inbound.
+            //  - the preflight sentinel (a dead loopback destination) is answered
+            //    locally, so the identity probe never touches the proxy;
+            //  - real fetches from the manager's own UID are pinned to the
+            //    selected proxy ahead of every user/direct rule;
+            //  - anything else on that inbound is rejected. A Root module that
+            //    cannot resolve the caller's UID therefore fails closed.
+            if (!forExport) {
+                val managerUid = SagerNet.application.applicationInfo.uid
+                topRouteRules.add(Rule_DefaultOptions().apply {
+                    inbound = listOf(TAG_SUB_FETCH)
+                    user_id = listOf(managerUid)
+                    ip_cidr = listOf("127.0.0.1/32")
+                    outbound = TAG_DIRECT
+                })
+                topRouteRules.add(Rule_DefaultOptions().apply {
+                    inbound = listOf(TAG_SUB_FETCH)
+                    user_id = listOf(managerUid)
+                    outbound = mainProxyTag
+                })
+                topRouteRules.add(Rule_DefaultOptions().apply {
+                    inbound = listOf(TAG_SUB_FETCH)
+                    action = "reject"
+                })
+            }
+
+            // @author 雾晚: sniff must run before Root's configured probe/domain routes.
             // This keeps local CONNECT measurements on the same selected proxy as core tests.
             if (isRootTun) {
                 val probeHost = runCatching { java.net.URI(DataStore.connectionTestURL).host }.getOrNull()
@@ -1860,13 +2200,6 @@ fun buildConfig(
                     inbound = listOf(TAG_MIXED)
                     domain = listOf(probeHost)
                     outbound = mainProxyTag
-                })
-            }
-
-            // 1. sing-box 1.13：sniff（须位于规则最前）
-            if (needSniff) {
-                topRouteRules.add(Rule_DefaultOptions().apply {
-                    action = "sniff"
                 })
             }
 
@@ -1931,16 +2264,6 @@ fun buildConfig(
                 })
             }
 
-            // 7. 未拦截远程 DNS 兜底保护（port 53 / protocol dns 流量强制走代理）
-            topRouteRules.add(Rule_DefaultOptions().apply {
-                port = listOf(53)
-                outbound = mainProxyTag
-            })
-            topRouteRules.add(Rule_DefaultOptions().apply {
-                protocol = listOf("dns")
-                outbound = mainProxyTag
-            })
-
             route.rules.addAll(0, topRouteRules)
 
             if (DataStore.bypassLanInCore) {
@@ -1952,7 +2275,6 @@ fun buildConfig(
             // block mcast
             route.rules.add(Rule_DefaultOptions().apply {
                 ip_cidr = listOf("224.0.0.0/3", "ff00::/8")
-                source_ip_cidr = listOf("224.0.0.0/3", "ff00::/8")
                 action = "reject"
             })
             // FakeDNS obj (sing-box 1.14: fakeip configured as a server in dns.servers)
@@ -2119,8 +2441,18 @@ fun buildConfig(
                 "endpoints=$endpointTags outbounds=$outboundTags " +
                 "references=$references unresolved=$unresolvedTargets"
         )
+        var editorConfig = com.google.gson.JsonParser.parseString(gson.toJson(configMap)).asJsonObject
+        editorDrafts.values.forEach { draft ->
+            editorConfig = io.nekohasekai.sagernet.group.editor.GroupEditor.patchOutbounds(
+                editorConfig, draft.copy(parameters = draft.parameters.copy(
+                    url = DataStore.resolvedGroupUrlTestUrl(draft.id))),
+                if (draft.id == proxy.groupId) TAG_PROXY else draft.name,
+                tagMap, DataStore.connectionTestURL,
+                defaultTag = if (draft.id == proxy.groupId) tagMap[proxy.id] else null,
+            )
+        }
         ConfigBuildResult(
-            gson.toJson(configMap),
+            gson.toJson(editorConfig),
             externalIndexMap,
             proxy.id,
             trafficMap,

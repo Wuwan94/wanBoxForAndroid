@@ -9,7 +9,14 @@ import moe.matsuri.nb4a.SingBoxOptions
 import moe.matsuri.nb4a.utils.listByLineOrComma
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
-fun buildSingBoxOutboundAnyTLSBean(bean: AnyTLSBean): SingBoxOptions.Outbound_AnyTLSOptions {
+/**
+ * [globalAllowInsecure] 只在 bean 自身未允许不安全证书时才读取（保持原来的短路顺序），
+ * 默认读全局设置；JVM 单测可传入固定值，避免初始化 DataStore。
+ */
+fun buildSingBoxOutboundAnyTLSBean(
+    bean: AnyTLSBean,
+    globalAllowInsecure: () -> Boolean = { DataStore.globalAllowInsecure },
+): SingBoxOptions.Outbound_AnyTLSOptions {
     return SingBoxOptions.Outbound_AnyTLSOptions().apply {
         type = "anytls"
         server = bean.serverAddress
@@ -19,10 +26,16 @@ fun buildSingBoxOutboundAnyTLSBean(bean: AnyTLSBean): SingBoxOptions.Outbound_An
         tls = SingBoxOptions.OutboundTLSOptions().apply {
             enabled = true
             server_name = bean.sni.blankAsNull()
-            insecure = bean.allowInsecure || DataStore.globalAllowInsecure
+            insecure = bean.allowInsecure || globalAllowInsecure()
             alpn = bean.alpn.blankAsNull()?.listByLineOrComma()
             bean.certificates.blankAsNull()?.let {
                 certificate = it
+            }
+            bean.clientCertificate.blankAsNull()?.let { pem ->
+                client_certificate = pem.lines().filter { line -> line.isNotBlank() }
+            }
+            bean.clientKey.blankAsNull()?.let { pem ->
+                client_key = pem.lines().filter { line -> line.isNotBlank() }
             }
             var fingerprint = bean.utlsFingerprint.blankAsNull()?.trim()?.lowercase()
             if (!bean.realityPubKey.isNullOrBlank()) {
@@ -35,10 +48,12 @@ fun buildSingBoxOutboundAnyTLSBean(bean: AnyTLSBean): SingBoxOptions.Outbound_An
                     fingerprint = "chrome"
                 }
             }
-            fingerprint?.let {
-                utls = SingBoxOptions.OutboundUTLSOptions().apply {
-                    enabled = true
-                    fingerprint = it
+            fingerprint?.let { chosen ->
+                // 不能在 apply 里写 `fingerprint = it`：外层同名局部变量会遮蔽 OutboundUTLSOptions.fingerprint，
+                // 导致生成的 utls.fingerprint 为 null。
+                utls = SingBoxOptions.OutboundUTLSOptions().also { options ->
+                    options.enabled = true
+                    options.fingerprint = chosen
                 }
             }
             bean.echConfig.blankAsNull()?.let {

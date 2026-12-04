@@ -1,6 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- @author 雾晚 -->
 <resources>
+    <string name="outbound_reference_title">Missing route outbounds</string>
+    <string name="outbound_reference_message">These enabled rules reference missing outbounds and cannot be applied. Review the rules or explicitly continue anyway.</string>
+    <string name="outbound_reference_item">%1$s (rule %2$d): missing %3$s #%4$d</string>
+    <string name="outbound_reference_type">node or strategy group</string>
+    <string name="outbound_reference_review">Review rules</string>
+    <string name="outbound_reference_continue">Continue Anyway</string>
+    <string name="outbound_reference_expired">This confirmation is no longer available. Retry the operation to review the current rules.</string>
+    <string name="outbound_reference_busy">Route confirmation is required. Another command is busy; try again when it finishes.</string>
+    <string name="outbound_reference_open_app">Route confirmation is required. Open the app to review the rules.</string>
+    <string name="outbound_reference_result">The operation completed. These rules still reference missing outbounds and were not applied. Review the rules to fix them.</string>
     <string name="app_name" translatable="false">wanBox</string>
     <string name="app_name_long" translatable="false">wanBox</string>
     <string name="app_desc">The universal proxy toolchain for Android, written in Kotlin.</string>
@@ -26,8 +36,6 @@
     <string name="menu_traffic">Traffic</string>
     <string name="menu_dashboard">Sing-box Dashboard</string>
     <!-- externel -->
-    <string name="action_copy">Copy</string>
-    <string name="action_open">Open</string>
     <!-- group -->
     <string name="group_name">Group name</string>
     <string name="group_update">Update</string>
@@ -37,12 +45,8 @@
     <string name="group_create_subscription">Create subscription</string>
     <string name="update_all_subscription">Update all subscriptions</string>
     <!-- preview.18 UI 改造：订阅批量更新 -->
-    <string name="update_selected_subscription">更新选中</string>
     <string name="group_edit">Edit group</string>
     <string name="group_edit_subscription">Edit subscription</string>
-    <string name="layout">Layout</string>
-    <string name="layout_single_column">Single column</string>
-    <string name="layout_double_column">Double column</string>
     <string name="sort_and_layout">Sort and Appearance</string>
     <string name="card_style">Card</string>
     <string name="card_style_classic">Classic</string>
@@ -61,7 +65,6 @@
     <string name="group_deleted">Deleted: \n%s</string>
     <string name="group_duplicate">Duplicate: \n%s</string>
     <!-- misc -->
-    <string name="service_mode">Service Mode</string>
     <string name="service_mode_proxy">Proxy only</string>
     <string name="service_mode_vpn" translatable="false">VPN</string>
     <string name="service_mode_root">Root TUN (no system VPN)</string>
@@ -203,6 +206,7 @@
     <string name="speed_test_download_format">Download: %1$s (%2$s)</string>
     <string name="speed_test_upload_format">Upload: %1$s (%2$s)</string>
     <string name="speed_test_rate_mbps">%1$.2f Mbps</string>
+    <string name="profile_test_exit_ip">Exit IP %1$s</string>
     <string name="speed_test_finished_summary">Finished: %1$d, failed: %2$d, cancelled: %3$d</string>
     <!-- proxy category -->
     <string name="profile_name">Profile Name</string>
@@ -237,6 +241,9 @@
     <string name="sni">Server Name Indication</string>
     <string name="alpn">Application-Layer Protocol Negotiation</string>
     <string name="certificates">Certificates</string>
+    <string name="anytls_client_certificate">Client Certificate (PEM)</string>
+    <string name="anytls_client_private_key">Client Private Key (PEM)</string>
+    <string name="anytls_mtls_local_only_summary">Stored in this local profile; excluded from share links.</string>
     <string name="early_data_header_name">Early Data Header Name</string>
     <string name="encryption">Encryption</string>
     <string name="extra_headers">Extra Headers</string>
@@ -256,6 +263,16 @@
     <string name="route_bypass">Bypass</string>
     <string name="route_block">Block</string>
     <string name="route_profile">Select Profile…</string>
+    <!-- N6：路由规则目标策略组（design.md §10 原句）。 -->
+    <string name="route_policy_group">Policy group</string>
+    <string name="route_policy_group_missing">This rule targets a policy group that no longer exists.</string>
+    <string name="route_policy_group_not_set">Not set</string>
+    <string name="route_policy_group_pick">Choose policy group</string>
+    <string name="route_policy_group_none">None</string>
+    <string name="route_policy_group_conflict">A rule cannot target both a node and a policy group. Clear one target before saving.</string>
+    <string name="route_policy_group_json_editor">This rule has multi-condition, logical or invert settings, or a custom config is set, so the insertion position cannot be confirmed. Set the policy group in the JSON editor.</string>
+    <string name="route_policy_group_blocked_delete">Policy group “%1$s” is still referenced by rule “%2$s”. Remove the policy group target from the rule before deleting the group.</string>
+    <string name="route_policy_group_review_rule">Review rule</string>
     <string name="empty_route">Empty Route</string>
     <string name="empty_route_notice">Set some rules before saving</string>
     <string name="route_bypass_domain">Domain rule for %s</string>
@@ -276,6 +293,8 @@
     <string name="route_opt_block_quic">Block QUIC</string>
     <string name="domain_strategy">Domain Resolution Strategy</string>
     <string name="traffic_sniffing">Enable Traffic Sniffing</string>
+    <string name="core_block_quic_title">Block QUIC (UDP 443)</string>
+    <string name="core_block_quic_summary">Reject UDP traffic to destination port 443. Turn off to let HTTP/3/QUIC follow other routing rules.</string>
     <string name="enable_mux">Enable Multiplexer</string>
     <string name="mux_sum">Mux is designed to reduce TCP handshake latency, not to increase
         connection throughput. Using Mux to watch videos, download or speed test is usually counter
@@ -291,7 +310,6 @@
     <string name="mux_brutal_down_mbps">Download (Mbps)</string>
     <string name="tcp_keep_alive_interval">TCP keep active packet delivery interval</string>
     <string name="proxied_apps">Apps VPN mode</string>
-    <string name="proxied_apps_summary">Configure VPN mode for selected apps</string>
     <string name="on">On</string>
     <string name="off">Off</string>
     <string name="search_apps">Search…</string>
@@ -319,6 +337,7 @@
         device.</string>
     <!-- alert category -->
     <string name="profile_empty">Please select a profile</string>
+    <string name="core_requires_full_apk">This build has no built-in core. Install the root module, or use the full APK for standalone VPN mode.</string>
     <string name="connect">Connect</string>
     <string name="clipboard_empty">Clipboard is empty</string>
     <!-- menu category -->
@@ -332,6 +351,7 @@
     <string name="action_shadowsocks" translatable="false">Shadowsocks</string>
     <string name="action_shadowsocksr" translatable="false">ShadowsocksR</string>
     <string name="action_vmess" translatable="false">VMess</string>
+    <string name="action_vless_xhttp">VLESS + XHTTP</string>
     <string name="action_trojan" translatable="false">Trojan</string>
     <string name="action_trojan_go" translatable="false">Trojan Go</string>
     <string name="action_mieru" translatable="false">Mieru</string>
@@ -461,7 +481,6 @@
     <string name="connection_test">Connection test</string>
     <string name="connection_test_clear_results">Clear test results</string>
     <string name="connection_test_url_test">URL test this group</string>
-    <string name="connection_test_tcp_ping">TCP RTT this group</string>
     <string name="action_auto_lowest_latency">Auto-select lowest latency (URL-Test)</string>
     <string name="route_preset_title">Routing rule presets</string>
     <string name="preset_bypass_cn_apps">Preset: Bypass common domestic apps</string>
@@ -501,7 +520,20 @@
     <string name="raw">Raw</string>
     <string name="update_settings">Update Settings</string>
     <string name="auto_update">Auto Update</string>
-    <string name="auto_update_delay">Auto Update Delay (In minutes)</string>
+    <string name="auto_update_delay">Auto-update interval</string>
+    <string name="subscription_auto_update_disabled">Auto-update off</string>
+    <string name="subscription_auto_update_minutes">Every %1$d min (%1$dm)</string>
+    <string name="subscription_auto_update_1_hour">Every 1 hour (1h)</string>
+    <string name="subscription_auto_update_hours">Every %1$d hours (%1$dh)</string>
+    <string name="subscription_auto_update_1_day">Every 24 hours (1 day)</string>
+    <string name="subscription_auto_update_days">Every %1$d days (%1$dd)</string>
+    <string name="subscription_auto_update_custom">Custom interval</string>
+    <string name="subscription_auto_update_custom_hint">Interval value</string>
+    <string name="subscription_auto_update_invalid">Please enter a valid number greater than 0</string>
+    <string name="subscription_auto_update_min_15m">Minimum is 15 minutes</string>
+    <string name="subscription_unit_minutes">Minutes (m)</string>
+    <string name="subscription_unit_hours">Hours (h)</string>
+    <string name="subscription_unit_days">Days (d)</string>
     <string name="update_when_connected_only">Update only when connected</string>
     <string name="update_when_connected_only_sum">Prevent IP address leakage</string>
     <string name="subscription_user_agent">UserAgent</string>
@@ -576,12 +608,6 @@
     <string name="tcp_connections">%d TCP connections</string>
     <string name="udp_connections">%d UDP connections</string>
 
-    <string name="copy_label">Copy Name</string>
-    <string name="copy_package_name">Copy Package Name</string>
-    <string name="open_app">Open App</string>
-    <string name="open_settings">Open Settings</string>
-    <string name="open_market">Open Market</string>
-    <string name="create_rule">Create Rule</string>
 
     <string name="copy_success">Copy success!</string>
     <string name="copy_toast_msg">Link copied to clipboard.</string>
@@ -614,7 +640,6 @@
         agree to the TOS.</string>
     <string name="warp_generate">Generate Configuration</string>
     <string name="generating">Generating…</string>
-    <string name="tun_implementation">TUN Implementation</string>
     <string name="destination_override">Override Destination</string>
     <string name="destination_override_summary">Use the sniffed domain to overwrite the destination
         address, not just for routing</string>
@@ -681,7 +706,6 @@
         Please update!</string>
     <string name="connection_test_delete_unavailable">Clear unavailable</string>
     <string name="hide_unavailable_profiles">Hide unavailable profiles</string>
-    <string name="hide_unavailable_profiles_sum">Automatically soft-hide profiles that failed connection test; restore when re-tested reachable</string>
     <string name="move">Move</string>
     <string name="exe_prefer_provider">Plugin Preferred Provider</string>
     <string name="create_shortcut">Create Shortcut</string>
@@ -697,15 +721,11 @@
     <string name="is_outbound_only">The JSON set is outbound</string>
     <string name="save">Save</string>
     <string name="set_panel_url">Set panel URL</string>
-    <string name="dashboard_preset_label">Select Dashboard Preset</string>
     <string name="dashboard_preset_zashboard">Zashboard (Modern &amp; Recommended)</string>
     <string name="dashboard_preset_yacd">Built-in Yacd (Offline &amp; Fast)</string>
     <string name="dashboard_preset_custom">Custom URL (Input or Paste)</string>
-    <string name="dashboard_url_hint">Dashboard URL (HTTP / HTTPS)</string>
-    <string name="dashboard_url_tips">Supports any Clash API compatible web dashboard. Mixed content is enabled for seamless local core connection.</string>
     <string name="dashboard_reset_default">Reset Default</string>
     <string name="dashboard_switched_toast">Dashboard updated and reloaded</string>
-    <string name="enable_clash_api">Enable Clash API</string>
     <string name="log_level">Log Level</string>
     <string name="enable_clash_api_summary">Provide clash api and yacd dashboard at 127.0.0.1:9090</string>
     <string name="xtls_flow">Flow (VLESS Sub-protocol)</string>
@@ -742,8 +762,6 @@
     <string name="ech_query_server_name">ECH Query Server Name</string>
     <string name="http_upgrade_host">HTTPUpgrade Host</string>
     <string name="http_upgrade_path">HTTPUpgrade Path</string>
-    <string name="update_current_subscription">Update current Group\'s subscription</string>
-    <string name="group_not_subscription">Group type is not subscription</string>
     <string name="allow_insecure_on_request_sum">Disable certificate checking when updating
         subscriptions</string>
     <string name="global_allow_insecure">Always allow insecure</string>
@@ -775,7 +793,6 @@
     <string name="webdav_server_error">Server error</string>
     <string name="webdav_connect_failed">Connection failed with code: %d</string>
     <string name="webdav_create_dir_failed">Failed to create or access backup directory</string>
-    <string name="global_mode">Global Mode</string>
     <string name="global_mode_summary">Bypass all routing rules and proxy all traffic through current node</string>
     <string name="mux_preference">Mulitplex</string>
     <string name="padding">Padding</string>
@@ -801,8 +818,28 @@
     <string name="check_update_release">Check for release version updates</string>
     <string name="release_not_available">Throne has not published a stable release yet</string>
     <string name="update_dialog_title">New version available</string>
-    <string name="update_dialog_message">Current version: %1$s\nAvailable version: %2$s\nDo you want to download it?</string>
+    <string name="update_dialog_message">Current version: %1$s\nAvailable version: %2$s\nThe manager APK and the Root module must be downloaded from the same release and kept on the same version.\nDownload and verify?</string>
+    <string name="update_download_verify">Download and verify</string>
+    <string name="update_open_release">Open release page</string>
+    <string name="update_working_title">Update in progress</string>
+    <string name="update_working_message">Checking or downloading through the configured proxy. Leaving this page will not cancel the task; its result will appear when you return.</string>
+    <string name="update_proxy_unavailable">The configured local mixed proxy is unavailable. Start the Root module/core and try again. Updates never fall back to a direct connection; you can open the release page for a manual download.</string>
+    <string name="update_check_failed">Could not check for updates. No direct connection fallback is used; open the release page to check manually.</string>
+    <string name="update_checksum_failed">SHA256 verification failed; downloaded files were removed. Download manually from the release page.</string>
+    <string name="update_module_hint">Root module verified:\n%1$s\nInstall this ZIP in Magisk / KernelSU / APatch.</string>
+    <string name="update_assets_missing">This release is missing the APK, Root module or SHA256SUMS. Open the release page instead.</string>
     <string name="check_update_no">Check successful, but no updates.</string>
+    <string name="update_ready_title">Update package verified</string>
+    <string name="update_ready_message">Manager APK and Root module passed SHA256SUMS verification. Installing the APK restarts the app, so save the Root module ZIP first and flash it afterwards in Magisk / KernelSU / APatch. Verified files are kept for %1$d hours, at most %2$d recent sets; after that, download them again.</string>
+    <string name="update_save_module">Save Root module ZIP</string>
+    <string name="update_install_apk">Install manager APK</string>
+    <string name="update_later">Later</string>
+    <string name="update_export_recent_module">Export last verified Root module</string>
+    <string name="update_no_recent_module">No verified Root module is available to export. Check for updates and download again.</string>
+    <string name="update_module_export_unavailable">Could not share the Root module ZIP. Open the release page to download it manually.</string>
+    <string name="update_no_preview_channel">No published preview release could be verified on this channel. Open the releases page to check manually.</string>
+    <string name="update_no_formal_channel">No published stable release could be verified on this channel. Open the releases page to check manually.</string>
+    <string name="update_local_version_unknown">The installed version cannot be verified automatically. Open the releases page to check manually.</string>
     <string name="reset_settings">Restore default settings</string>
     <string name="reset_settings_message">Restore default settings, but data such as nodes and groups will be retained. To completely clear data, clear application data directly in the system settings.</string>
     <string name="minimize">Minimize</string>
@@ -891,11 +928,23 @@
     <string name="strict_route_sum">Prevent traffic from bypassing TUN, blocking leaks if connection drops</string>
     <string name="import_preview_title">Detected Nodes (%d found)</string>
     <string name="import_preview_confirm">Import All Nodes</string>
-    <string name="tools_dns_leak">DNS Leak &amp; Fake-IP Check</string>
-    <string name="tools_dns_leak_summary">Detect DNS resolution egress, check for leaks, and inspect Fake-IP</string>
-    <string name="start_dns_leak_test">Run Test</string>
-    <string name="testing_dns">Checking DNS routing and leak status...</string>
-    <string name="dns_safe">DNS routing secure (no leak)</string>
+    <string name="import_report_title">Import result</string>
+    <string name="import_report_summary">%1$d imported, %2$d failed</string>
+    <string name="import_report_failed_count">%d could not be imported:</string>
+    <string name="import_report_more">…and %d more</string>
+    <string name="import_report_unsupported">unsupported link type</string>
+    <string name="import_report_clash_entry_invalid">invalid Clash proxy entry</string>
+    <string name="import_report_clash_type_missing">Clash proxy type is missing</string>
+    <string name="import_report_clash_type_unsupported">unsupported Clash proxy type</string>
+    <string name="import_report_clash_server_missing">Clash proxy server is missing</string>
+    <string name="import_report_clash_port_invalid">Clash proxy port is missing or invalid</string>
+    <string name="import_report_qr_no_share_links">QR code contains no share links</string>
+    <string name="import_report_file_no_supported_items">No importable nodes or share links found in this file</string>
+    <string name="tools_dns_leak">Network Reachability &amp; Fake-IP Check</string>
+    <string name="tools_dns_leak_summary">Checks DNS resolution addresses and Cloudflare trace reachability; this is not a full DNS leak test</string>
+    <string name="start_dns_leak_test">Run Check</string>
+    <string name="testing_dns">Checking DNS resolution and trace reachability...</string>
+    <string name="dns_safe">Cloudflare trace reachable (not a DNS leak result)</string>
     <string name="dns_fakeip_active">Fake-IP active</string>
     <string name="dns_direct_warning">Direct DNS query detected (possible leak)</string>
     <string name="export_crash_log">Export Crash Log</string>
@@ -914,16 +963,11 @@
     <string name="advanced_settings">Advanced Settings</string>
     <string name="widget_toggle">Tap to toggle connection</string>
     <string name="switch_node">Switch Node</string>
-    <string name="traffic_chart_title">Real-time Traffic Chart</string>
-    <string name="traffic_chart_summary">View real-time speed chart and traffic throughput statistics</string>
-    <string name="traffic_current_up">Upload Speed</string>
-    <string name="traffic_current_down">Download Speed</string>
     <string name="traffic_peak">Peak</string>
     <string name="traffic_active_connections">Active Connections</string>
     <string name="traffic_close_all">Close All</string>
     <string name="traffic_close_all_confirm">Close all active connections?</string>
     <string name="traffic_no_connections">No active connections</string>
-    <string name="traffic_waiting_clash">Waiting for Clash API or VPN not started...</string>
     <string name="group_all">All</string>
     <string name="close">Close</string>
     <string name="landing_ip_details_title">Landing IP Details</string>
@@ -967,16 +1011,22 @@
     <string name="ip_purity_device_other">🌐 Wired / Other Network</string>
     <string name="ip_purity_mobile_title">Exit Node is Mobile Cellular (Mobile IP)</string>
     <string name="ip_purity_mobile_tip">💡 Note: \"Exit is Mobile IP\" detects the proxy exit server line type, not your device\'s local network connection. Your local network status is displayed above.</string>
-    <string name="traffic_chart_monitor_active">● Live Monitor Active</string>
-    <string name="traffic_chart_not_connected_hint">Proxy service is disconnected. Please connect on main screen to monitor traffic and connections.</string>
-    <string name="traffic_chart_go_connect">Go Connect</string>
-    <string name="traffic_chart_refresh">Refresh</string>
     <string name="traffic_total_upload">Total Up</string>
     <string name="traffic_total_download">Total Down</string>
     <string name="show_landing_ip">Show Landing IP</string>
-    <string name="show_landing_ip_sum">Display the egress landing IP and country flag on the home status bar</string>
+    <string name="show_landing_ip_sum">Display the egress landing IP and country flag on the home page</string>
     <string name="balancer_type_list">List</string>
     <string name="balancer_type_group">Group</string>
+    <string name="balancer_type_mixed">Mixed (groups + nodes)</string>
+    <!-- B7a/O7 混搭来源 -->
+    <string name="balancer_member_count">Matched members</string>
+    <string name="balancer_member_count_matched">%1$d members matched (groups %2$d, nodes %3$d, %4$d duplicates removed)</string>
+    <string name="balancer_member_count_regex_error">Regex error: %1$s</string>
+    <string name="balancer_member_count_empty">No members matched yet</string>
+    <string name="balancer_max_members">Max members (0 = unlimited)</string>
+    <string name="balancer_max_members_unlimited">Unlimited</string>
+    <string name="balancer_regex_invalid_title">Invalid regex</string>
+    <string name="balancer_regex_invalid_message">Fix the name filter regex before saving:\n%1$s</string>
     <string name="balancer_strategy_least_ping">Lowest Latency (leastPing)</string>
     <string name="balancer_strategy_least_load">Lowest Load (leastLoad)</string>
     <string name="balancer_strategy_random">Random (random)</string>
@@ -998,6 +1048,35 @@
     <string name="balancer_use_landing_proxy">Use Group Landing Proxy</string>
     <string name="balancer_name_exclude">Name Exclusion (Regex)</string>
     <string name="balancer_name_include">Name Inclusion (Regex)</string>
+    <string name="balancer_resume_auto">Resume auto</string>
+    <string name="balancer_lock_note">Locked. Won\'t switch on disconnect until you resume auto.</string>
+    <string name="balancer_lock_hint">Tap a member to lock it</string>
+    <string name="balancer_lock_member">Lock this node</string>
+    <string name="balancer_lock_confirm">Lock %1$s? It won\'t auto-switch on disconnect until you resume auto.</string>
+    <string name="balancer_locked_summary">Locked to %1$s</string>
+    <string name="balancer_locked_unavailable">Locked node unavailable</string>
+    <string name="balancer_locked_short">Locked</string>
+    <string name="balancer_banner_auto">Auto (%1$s)</string>
+    <string name="balancer_banner_locked">Locked (%1$s)</string>
+    <string name="balancer_strategy_priority_order">Priority Order (priorityOrder)</string>
+    <string name="balancer_add_tier">Add tier</string>
+    <string name="balancer_tiers">Tiers</string>
+    <string name="balancer_tier">Tier %1$d</string>
+    <string name="balancer_tier_fallback">Fallback tier</string>
+    <string name="balancer_tier_include">Name inclusion (Regex)</string>
+    <string name="balancer_tier_exclude">Name exclusion (Regex)</string>
+    <string name="balancer_tier_move_up">Move up</string>
+    <string name="balancer_tier_move_down">Move down</string>
+    <string name="balancer_tier_delete">Delete tier</string>
+    <string name="balancer_tier_invalid_message">Fix the tier regex before saving:\n%1$s</string>
+    <string name="balancer_tier_empty">No tiers yet. Members fall back to the fallback tier.</string>
+    <string name="balancer_node_priority">Node priority</string>
+    <string name="balancer_priority_summary">%1$d nodes: %2$s</string>
+    <string name="balancer_priority_empty">No nodes yet</string>
+    <string name="balancer_priority_sort_by_latency">Sort by latency</string>
+    <string name="balancer_priority_add_node">Add nodes</string>
+    <string name="balancer_priority_replace_node">Replace node</string>
+    <string name="balancer_priority_remove_node">Remove from priority list</string>
     <string name="selected_count">Selected %d items</string>
     <string name="btn_confirm">Confirm</string>
     <string name="select_multi_profile">Select Nodes</string>
@@ -1186,6 +1265,25 @@
     <string name="backup_access_error">File access was denied. Select the backup again and grant read access.</string>
     <string name="backup_choose_json">This is a log file. Select OwnBox_backup_*.json or a supported backup ZIP. Do not rename a log to JSON.</string>
     <string name="backup_invalid_or_unreadable">Cannot read this backup. Select an exported backup JSON/ZIP, check file access, or re-export with the original app version.</string>
+    <!-- @author 雾晚: batch 4c migration notes -->
+    <string name="backup_export_legacy">Legacy-compatible export</string>
+    <string name="migration_reading_title">Read before restoring</string>
+    <string name="migration_reading_schemas">Backup format: %1$s\nTarget format: %2$s\nApp version: %3$s</string>
+    <string name="migration_reading_counts">Contents: %1$d profile(s), %2$d group(s), %3$d rule(s), %4$d setting(s). Reference check passed; only the categories you selected will be overwritten.</string>
+    <string name="migration_reading_verified">This backup file was read and fully validated. Keep the source backup and the original app data until the restore is confirmed successful.</string>
+    <string name="migration_reading_needs_conversion">This is a legacy backup: restoring converts its data to the current format. Fields the old format never stored are filled with explicit defaults and listed in the result report; they are not claimed to come from the backup.</string>
+    <string name="migration_reading_no_conversion">This backup already uses the current format: no data conversion is needed for this restore.</string>
+    <string name="migration_reading_defaulted">Filled with defaults (not from the backup): %1$s</string>
+    <string name="migration_reading_confirm">I have read this, continue</string>
+    <string name="migration_report_title">Restore result</string>
+    <string name="migration_report_schemas">Source format: %1$s\nTarget format: %2$s</string>
+    <string name="migration_report_counts">Profiles: %1$d, groups: %2$d, rules: %3$d, settings: %4$d. Reference check: passed.</string>
+    <string name="migration_report_database_completed">Database restore: completed.</string>
+    <string name="migration_report_database_rolled_back">Database restore: rolled back; existing data is unchanged. Reason: %1$s</string>
+    <string name="migration_report_database_blocked">Database restore: blocked before writing; existing data is unchanged. Reason: %1$s</string>
+    <string name="migration_report_core_separate">Core configuration apply: not performed by the restore step. After the restart, the service loads the restored data through the existing flow; its result is reported separately there.</string>
+    <string name="migration_report_defaulted">Filled with defaults (not from the backup): %1$s</string>
+    <string name="migration_report_recovery">If anything looks wrong, re-import the original backup or re-export with the original app version; do not delete the source data first.</string>
     <!-- @author 雾晚 -->
     <string name="notification_member_pending">Waiting for active node</string>
     <string name="notification_direct_speed">Direct ↑%1$s ↓%2$s</string>
@@ -1230,13 +1328,11 @@
     <!-- preview.18 UI 改造：仪表盘服务状态 -->
     <string name="service_state_connected">已连接</string>
     <string name="service_state_connecting">启动中</string>
-    <string name="service_state_stopping">停止中</string>
     <string name="service_state_idle">未连接</string>
     <string name="tcp_rtt_udp_unavailable">TCP RTT is unavailable for UDP-only nodes; use the proxy channel test.</string>
     <string name="tcp_rtt_network_unavailable">Physical network is not ready. Retry after connecting.</string>
     <string name="default_group_test_url" translatable="false">http://connectivitycheck.gstatic.com/generate_204</string>
     <string name="service_start_rejected">Android blocked starting the service. Open wanBox and connect again; check battery restrictions.</string>
-    <string name="connection_test_tcp_all">TCP RTT for all groups</string>
     <string name="preset_domestic_split">Preset: China domains/IPs direct, other traffic proxied</string>
     <string name="preset_domestic_split_message">Enable China domain and IP direct rules, switch to rule mode and enable DNS routing. Other unmatched traffic uses the selected proxy. Explicit app/domain/IP rules retain priority. Existing rules are preserved; equivalent direct rules are enabled without duplication. The app bypass list still excludes those apps from routing.</string>
     <string name="preset_domestic_domains">China domains direct</string>
@@ -1270,10 +1366,267 @@
     <string name="settings_group_appearance">Appearance</string>
     <string name="settings_group_runtime">Runtime</string>
     <string name="settings_group_maintenance">Maintenance &amp; Diagnostics</string>
-    <string name="settings_group_about">About</string>
     <string name="settings_group_advanced">Advanced</string>
-    <string name="app_version_summary">View version info</string>
-    <string name="core_version">Core Version</string>
-    <string name="core_version_summary">sing-box version</string>
-    <string name="github_summary">View source code</string>
+    <string name="theme_mode_milktea">Milk tea</string>
+    <!-- phase2: node-page more-menu titles (were hardcoded Chinese in ConfigurationFragment) -->
+    <string name="menu_export_search_results">Export search results</string>
+    <string name="menu_export_all">Export (all groups)</string>
+    <string name="menu_export_group">Export (this group)</string>
+    <string name="menu_url_test_all">URL test (all)</string>
+    <string name="menu_speed_test_all">Speed test (all)</string>
+    <string name="menu_clear_traffic_all">Clear all traffic statistics</string>
+    <string name="menu_remove_duplicate_all">Remove all duplicate servers</string>
+    <string name="menu_clear_results_all">Clear all test results</string>
+    <string name="menu_delete_unavailable_all">Remove all unavailable profiles</string>
+    <string name="about_check_update_hint">Tap to check for updates</string>
+    <string name="about_open_releases">Open releases page</string>
+    <!-- phase2: home 4 states, module health, health check -->
+    <string name="module_reason_core_exit">Core exited, restarting automatically</string>
+    <string name="module_reason_retry_limit">Core crashed repeatedly; automatic restart stopped</string>
+    <string name="module_reason_startup_timeout">Core start timed out</string>
+    <string name="module_reason_cleanup_required">A leftover core process was found; stop and reconnect</string>
+    <string name="module_reason_root_required">Root permission not granted</string>
+    <string name="module_reason_protocol_mismatch">Module version does not match the app; update the module</string>
+    <string name="module_reason_disabled">Root module disabled or missing</string>
+    <string name="module_failover_no_candidate">No usable fallback node in this group</string>
+    <string name="module_cat_core_exit">core exit</string>
+    <string name="module_cat_network_change">network change</string>
+    <string name="module_cat_node_fail">node failure</string>
+    <string name="module_cat_tun_fail">TUN failure</string>
+    <string name="module_cat_unknown">unknown</string>
+    <string name="module_event_disconnect">Disconnected · %1$s</string>
+    <string name="module_event_reconnect">Reconnected automatically</string>
+    <string name="module_event_core_exit">Core exited (%1$s)</string>
+    <string name="module_event_node_unhealthy">Current node failed repeated checks</string>
+    <string name="module_event_failover">Switched to the fastest node in the group</string>
+    <string name="module_event_tun_rebuilt">TUN rebuilt after network change</string>
+    <string name="home_action_connect">Connect</string>
+    <string name="home_action_disconnect">Disconnect</string>
+    <string name="home_action_connecting">Connecting</string>
+    <string name="home_action_retry">Retry</string>
+    <string name="home_state_error">Connection problem</string>
+    <string name="home_hint_idle">Tap to start</string>
+    <string name="home_hint_connecting">Starting core…</string>
+    <string name="home_hint_connected">Connected · %1$s</string>
+    <string name="home_hint_connected_plain">Proxy running</string>
+    <string name="home_hint_unreachable">Cannot read module status, retrying (%1$d)</string>
+    <string name="home_hint_degraded">Current node unreachable · switch to the fastest node in the group</string>
+    <string name="home_runtime_title">Status</string>
+    <string name="home_failover">Switch to fastest node</string>
+    <string name="home_failover_done">Switched to the fastest node in the group</string>
+    <string name="home_hint_stopping">Disconnecting…</string>
+    <string name="health_check_title">Node health check</string>
+    <string name="health_check_summary_off">Off</string>
+    <string name="health_check_summary_notify">Notify only (default): show a hint on the home page, never switch</string>
+    <string name="health_check_summary_auto">Auto switch: move to the fastest node of the same group (max 3/hour)</string>
+    <string name="health_check_apply_hint">Takes effect on next connect or reload</string>
+    <string name="module_version_subtitle">Module version code %1$d</string>
+    <string name="restart_core_title">Restart core</string>
+    <string name="restart_core_confirm">Restart the module core now? Active connections will drop.</string>
+    <string name="restart_core_done">Core restarted</string>
+    <string name="config_rollback_title">Roll back configuration</string>
+    <string name="config_rollback_confirm">Roll back to the previous configuration saved by the module? It replaces the current one and restarts the core.</string>
+    <string name="config_rollback_done">Rolled back to the previous configuration</string>
+    <string name="module_events_title">Recent module events</string>
+    <string name="module_events_empty">(no module events, or module not installed)</string>
+    <string name="update_storage_failed">Unable to save this update. Check free storage and try again; files from this attempt were removed.</string>
+    <string name="update_transfer_failed">Update download failed. Check your network and try again; files from this attempt were removed.</string>
+    <string name="update_install_unavailable">Unable to open the system installer. Open the release page to download manually.</string>
+
+    <string name="tools_section_network">Network checks</string>
+    <string name="tools_section_support">Troubleshooting</string>
+    <string name="tools_crash_log_summary">Export available crash records for troubleshooting. No logs are uploaded automatically.</string>
+    <string name="smart_auto_stop_title">Smart Auto-stop</string>
+    <string name="smart_auto_stop_rules">Smart Auto-stop rules</string>
+    <string name="smart_auto_stop_rules_hint">Up to five numeric IP addresses or CIDRs; optional gateway: prefix. Separate with commas, semicolons or newlines.</string>
+    <string name="smart_auto_stop_invalid">Enter numeric IPv4/IPv6 addresses or valid CIDRs only. Hostnames and Wi-Fi names are unsupported.</string>
+    <string name="smart_auto_stop_too_many">At most five rules are allowed.</string>
+    <!-- B6（N3）：统一「按网络」规则（design.md §10 原句）。旧 smart_auto_stop_* 键保留作迁移源。 -->
+    <string name="network_rules_title">Network rules</string>
+    <string name="network_rules_summary">Match the current network by Wi-Fi name, gateway or address, then suspend the core, switch to Direct mode, or keep proxying. Only the first matching rule applies.</string>
+    <string name="network_rules_action_suspend">Suspend core on this network</string>
+    <string name="network_rules_action_direct">Use Direct mode on this network</string>
+    <string name="network_rules_action_keep">Keep proxying on this network</string>
+    <string name="network_rules_add">Add rule</string>
+    <string name="network_rules_edit">Edit rule</string>
+    <string name="network_rules_delete">Delete rule</string>
+    <string name="network_rules_ssid">Wi-Fi name (SSID)</string>
+    <string name="network_rules_ssid_hint">Exact match, case-sensitive</string>
+    <string name="network_rules_gateway">Default gateway</string>
+    <string name="network_rules_cidr">Local address or CIDR</string>
+    <string name="network_rules_egress">Default egress</string>
+    <string name="network_rules_egress_any">Any egress</string>
+    <string name="network_rules_egress_wifi">Wi-Fi</string>
+    <string name="network_rules_egress_not_wifi">Not Wi-Fi</string>
+    <string name="network_rules_action">Action</string>
+    <string name="network_rules_empty">No rules yet. New rules keep proxying by default.</string>
+    <string name="network_rules_too_many">At most five rules are allowed.</string>
+    <string name="network_rules_invalid">Check the rule: at least one matcher is required, and gateway/CIDR must be numeric IPs or valid CIDRs.</string>
+    <string name="network_rules_no_matcher">Add at least one matcher (Wi-Fi name, gateway, address, or egress).</string>
+    <string name="network_rules_migrated">Smart Auto-stop rules were migrated to network rules.</string>
+    <!-- B6（N4）：共享网络接管（design.md §10 原句）。 -->
+    <string name="shared_interception_title">Intercept tethered network traffic (hotspot / USB sharing)</string>
+    <string name="shared_interception_summary">Only the eBPF shared path can intercept tethered traffic. This does not create a hotspot, DHCP, NAT or IPv6 RA. Disabled by default.</string>
+    <string name="shared_interception_interfaces">Downstream interfaces</string>
+    <string name="shared_interception_interfaces_summary">Interfaces provided by the hotspot or USB sharing to intercept.</string>
+    <string name="shared_interception_no_interface">Shared interception is on, but no downstream interface is configured.</string>
+    <string name="shared_interception_no_candidate">No downstream interface found. Turn on the hotspot or USB sharing first.</string>
+    <string name="shared_interception_data_plane">Data plane</string>
+    <string name="shared_interception_data_plane_socket_assign">socket_assign (recommended)</string>
+    <string name="shared_interception_data_plane_packet_rewrite">packet_rewrite (compatible)</string>
+    <string name="shared_interception_default_interface">Shared interface may also be the default upstream</string>
+    <string name="shared_interception_default_interface_summary">Only enable when clients share one interface with the upstream router and this device is the gateway. Otherwise a shared interface that becomes the default upstream pauses interception until it is a downstream interface again.</string>
+    <string name="shared_interception_udp_timeout">UDP timeout (seconds)</string>
+    <string name="shared_interception_include_cidr">Include source CIDR</string>
+    <string name="shared_interception_exclude_cidr">Exclude source CIDR</string>
+    <string name="shared_interception_include_mac">Include MAC address</string>
+    <string name="shared_interception_exclude_mac">Exclude MAC address</string>
+    <string name="shared_interception_filter_hint">Comma-separated. Excluded sources always win over included ones.</string>
+    <string name="shared_interception_preflight_failed">Shared interception cannot start: eBPF preflight failed (%1$s). The data plane was not switched.</string>
+    <string name="shared_interception_invalid">Check the shared interception settings: %1$s</string>
+    <string name="shared_interception_tun_note">LAN gateway only shares this device as a proxy gateway for other devices. It does not intercept tethered traffic; interception needs the eBPF shared path.</string>
+    <!-- B6（N5）：分应用按用户（design.md §10 原句）。 -->
+    <string name="per_user_apps_title">Per-app proxy by Android user</string>
+    <string name="per_user_apps_summary">The same app installed for different users or clones is listed separately.</string>
+    <string name="per_user_apps_user">Android user %1$d</string>
+    <string name="per_user_apps_legacy_kept">%1$d legacy entries could not be matched to an app and were kept. Review them manually.</string>
+    <string name="per_user_app_whitelist_empty">None of the selected apps can be proxied (system components or no longer installed). Please reselect them under per-app proxy.</string>
+    <string name="smart_auto_stop_permission">Notification settings for Smart Auto-stop. Enable app notifications and the Smart Auto-stop channel to use Resume and Stop controls. Tap to open settings.</string>
+    <string name="smart_auto_stop_suspended">Suspended · Smart Auto-stop</string>
+    <string name="smart_auto_stop_resume_hint">Proxy is suspended. Tap Resume to continue.</string>
+    <string name="smart_auto_stop_resume">Resume</string>
+    <string name="smart_auto_stop_permission_denied">Smart Auto-stop remains disabled. Enable app notifications and the Smart Auto-stop channel in notification settings.</string>
+    <string name="policy_groups">Policy groups</string>
+    <string name="policy_refresh">Refresh</string>
+    <string name="policy_retry">Retry</string>
+    <string name="policy_loading">Loading running policy groups…</string>
+    <string name="policy_unavailable">Core is not running or the controller is unreachable.</string>
+    <string name="policy_empty">No policy groups in the running snapshot.</string>
+    <string name="policy_skipped">Skipped unsupported or malformed entries: %1$d</string>
+    <string name="policy_summary">Current: %1$s · Members: %2$d</string>
+    <string name="policy_unknown">Unknown</string>
+    <string name="policy_automatic">Automatic selection</string>
+    <string name="policy_check_all">Check all now</string>
+    <string name="policy_stats_failures">Failures: %1$d</string>
+    <string name="policy_stats_last_error">Last error: %1$s</string>
+    <string name="policy_lock_applied">Locked. Rebuilding config…</string>
+    <string name="policy_resume_applied">Auto selection resumed</string>
+    <string name="policy_no_members">No members</string>
+    <string name="policy_selected">Selected</string>
+    <string name="policy_switch_success">Selection verified</string>
+    <string name="policy_switch_failed">Switch failed. Reloading the actual selection.</string>
+    <string name="policy_latency">%1$d ms</string>
+    <string name="policy_failed">Failed</string>
+    <string name="policy_direct">Direct</string>
+    <string name="policy_block">Block</string>
+    <string name="module_diagnostics_health">Health</string>
+    <string name="module_diagnostics_exit_reason">Last exit reason</string>
+    <string name="module_diagnostics_exit_code">Last exit code</string>
+    <string name="module_diagnostics_exit_time">Last exit time</string>
+    <string name="module_diagnostics_retry_count">Retry count</string>
+    <string name="module_diagnostics_event">Recent module event</string>
+    <string name="export_diagnostics">Export diagnostics package</string>
+    <string name="export_diagnostics_confirm">The package contains desensitized runtime config, logs and status. Subscription URLs, node credentials, server addresses, SSIDs and MAC addresses are redacted. Routing domains are kept. Review before sharing.</string>
+    <string name="export_diagnostics_success">Diagnostics package exported: %1$s (%2$s)</string>
+    <string name="export_diagnostics_failed">Failed to export diagnostics package: %1$s</string>
+    <string name="stopped_nodes_hint">Service stopped. Nodes, subscriptions and rules can still be browsed, edited and speed-tested.</string>
+    <string name="group_editor_local">Edit local strategy groups</string>
+    <string name="resource_source_local">Local</string>
+    <string name="resource_source_subscription">Subscription</string>
+    <string name="resource_update_current_subscription">Update current subscription</string>
+    <string name="resource_update_selected_subscriptions">Update selected subscriptions</string>
+    <string name="resource_update_not_subscription">The current group is not a subscription</string>
+    <string name="resource_no_subscriptions">No subscriptions to update</string>
+    <string name="resource_select_none">Select at least one subscription</string>
+    <string name="resource_update_progress">Updating %1$s (%2$d/%3$d)…</string>
+    <string name="resource_update_all_done">All %1$d subscription(s) updated</string>
+    <string name="resource_update_result">Updated: %1$d succeeded, %2$d failed</string>
+    <string name="resource_update_failed_title">Some subscriptions failed to update</string>
+    <string name="group_editor_create">Create Selector / URLTest</string>
+    <string name="group_editor_add_member">Add member</string>
+    <string name="group_editor_up">Up</string>
+    <string name="group_editor_down">Down</string>
+    <string name="group_editor_remove">Remove</string>
+    <string name="group_editor_apply">Validate and apply</string>
+    <string name="group_editor_checking">Checking; not yet applied</string>
+    <string name="group_editor_applied">Applied and confirmed</string>
+    <string name="group_editor_not_applied">Not applied. Keep this draft and check module status or correct the fields before retrying.</string>
+    <string name="group_editor_invalid">Invalid value</string>
+    <string name="group_editor_invalid_members">Members are required and must exist, be unique and contain no cycle.</string>
+    <string name="group_editor_member_error">Member row %1$d: missing, duplicate or cyclic reference; correct this member.</string>
+    <string name="group_editor_missing_member">Missing entity #%1$d</string>
+    <string name="group_editor_conflict">Not applied: inputs or revision changed. Reopen the editor and retry.</string>
+    <string name="group_editor_missing_reference">Not applied: a route references a missing outbound. Correct the route; no confirmation can bypass this editor error.</string>
+    <string name="group_editor_cleanup">Application status cannot be confirmed and changes may have partially taken effect. Restore the module configuration before continuing to edit.</string>
+    <string name="group_editor_core_invalid">Not applied: core validation rejected the configuration. Correct the draft and retry.</string>
+    <string name="group_editor_partition_error">Not applied: these members would also change non-outbound configuration. Choose members that preserve the other configuration partitions.</string>
+    <string name="group_editor_profile_missing">Not applied: select a valid main node first, then reopen this editor.</string>
+    <string name="group_editor_module_not_ready">Not applied: the module is not ready or a data update is pending. Resolve module status and retry.</string>
+    <string name="group_editor_duplicate_tag">Not applied: the group name conflicts with a generated outbound tag. Choose another name.</string>
+    <string name="group_editor_member_detail">Member row %1$d %2$s: %3$s</string>
+    <string name="group_editor_identity_locked">Name and type are read-only after creation.</string>
+    <string name="group_editor_missing_entity">Referenced entity does not exist.</string>
+    <string name="group_editor_cycle">This member closes a reference cycle.</string>
+    <string name="group_editor_duplicate_member">This member is duplicated.</string>
+    <string name="group_editor_positive_seconds">Enter a positive number of seconds.</string>
+    <string name="group_editor_nonnegative">Enter a nonnegative number of milliseconds.</string>
+    <string name="group_editor_duration">Enter a nonnegative core duration, for example 0s or 30m.</string>
+    <string name="group_editor_url">Enter an HTTP(S) URL, or leave blank to inherit.</string>
+    <string name="group_editor_recover">Recover previous group configuration</string>
+    <string name="group_editor_baseline_error">Not applied: the current configuration cannot be read or does not contain these members. Apply a regular configuration first, then reopen this editor.</string>
+    <string name="backup_legacy_unavailable">Legacy export is not available yet</string>
+    <string name="group_editor_stability_limits">Locked off; interval ≥ 10s and idle timeout ≥ 30m</string>
+    <string name="group_editor_recovery_required">The previous policy-group edit did not finish. Open Policy groups → Recover previous group configuration to restore it before connecting.</string>
+    <string name="root_module_duplicate_tag">A group name duplicates a node name. Rename the conflicting entry and try again.</string>
+    <string name="group_editor_subscription_member_locked">Subscription nodes stay owned by their subscription and cannot be moved into ordinary groups here. Reorder or tune them in their subscription group; add or remove them at the subscription source.</string>
+    <string name="group_editor_ungrouped_member_locked">This node has nowhere to go, so it cannot be removed from this group. Move it to another group first.</string>
+    <string name="group_editor_interrupt_locked">Interrupt existing connections: locked off (keeps long connections stable)</string>
+    <string name="group_editor_mode_locked_hint">Change an existing group\'s type on its group settings page</string>
+    <string name="group_editor_abandon">Discard unfinished edit</string>
+    <string name="group_editor_abandon_confirm">Restores the local configuration from before the edit. If the module is running, its rebuild and fresh status must succeed before the recovery marker is cleared. Failures keep recovery available for retry. Stopped or suspended modules stay that way; only local recovery is completed. Use this only when recovering the previous configuration cannot finish.</string>
+    <string name="group_editor_abandon_done">The unfinished edit was discarded. You can connect again.</string>
+    <string name="group_editor_recovery_failed_choice">The previous group configuration could not be recovered (its saved baseline may be stale). Retry later or discard the unfinished edit.</string>
+    <string name="autostart_sync_pending">Syncing with the module…</string>
+    <string name="autostart_sync_failed">Boot-at-startup setting was not applied; the previous setting is kept. %1$s</string>
+    <string name="autostart_sync_mismatch">The module has boot-at-startup %1$s, which differs from this app. Toggle the switch again to sync it.</string>
+    <string name="autostart_state_on">on</string>
+    <string name="autostart_state_off">off</string>
+    <string name="autostart_module_not_applied">The module still reports the old value</string>
+    <string name="autostart_module_unconfirmed">The module did not confirm the change</string>
+    <string name="autostart_boot_config_broken">The module\'s boot setting is unreadable or corrupt, so it will not start at boot. Toggle this switch once to rewrite it. %1$s</string>
+    <string name="autostart_boot_config_invalid">The module\'s boot setting file is corrupt or has an invalid field</string>
+    <string name="autostart_boot_config_unreadable">The module\'s boot setting file cannot be read (permissions or I/O error)</string>
+    <string name="udp_probe_server_title">UDP echo endpoint</string>
+    <string name="udp_probe_server_summary">Optional for priority-ordered groups. Use a UDP echo endpoint you control (IPv4:port or [IPv6]:port). Leave blank to disable UDP probing. Changes take effect when you reapply the configuration.</string>
+    <string name="udp_probe_server_invalid">Enter a numeric IPv4:port or [IPv6]:port UDP echo endpoint.</string>
+    <!-- @author 雾晚: E subscription group "last update" result -->
+    <string name="subscription_last_update">Last update</string>
+    <string name="subscription_last_update_never">Not updated yet</string>
+    <string name="subscription_last_update_success">Succeeded</string>
+    <string name="subscription_last_update_partial">Partially succeeded</string>
+    <string name="subscription_last_update_failed">Failed</string>
+    <string name="subscription_last_update_headline">%1$s · %2$s</string>
+    <string name="subscription_last_update_counts">Updated %1$d · Failed %2$d · Skipped %3$d</string>
+    <string name="subscription_last_update_expand">Tap to show %1$d reason types</string>
+    <string name="subscription_last_update_reason_line">• %1$s ×%2$d</string>
+    <string name="subscription_reason_network_timeout">Network timed out</string>
+    <string name="subscription_reason_network_unreachable">Server unreachable or DNS failed</string>
+    <string name="subscription_reason_tls_error">TLS / certificate error</string>
+    <string name="subscription_reason_insecure_link">Link is not HTTPS</string>
+    <string name="subscription_reason_invalid_link">Invalid subscription link</string>
+    <string name="subscription_reason_no_nodes">No usable nodes in the subscription</string>
+    <string name="subscription_reason_data_update_pending">Skipped: a data reset is pending</string>
+    <string name="subscription_reason_subscription_changed">Discarded: the subscription link changed during the update</string>
+    <string name="subscription_reason_storage_error">Could not save to the local database</string>
+    <string name="subscription_reason_proxy_untrusted">The core on the subscription fetch port could not be verified</string>
+    <string name="subscription_reason_http_auth">Server refused access (401/403)</string>
+    <string name="subscription_reason_http_not_found">Subscription address not found (404)</string>
+    <string name="subscription_reason_http_rate_limited">Too many requests (429)</string>
+    <string name="subscription_reason_http_server">Subscription server error (5xx)</string>
+    <string name="subscription_reason_http_client">Request rejected by the server (4xx)</string>
+    <string name="subscription_reason_http_error">Server returned an error response</string>
+    <string name="subscription_reason_response_too_large">Subscription content is too large</string>
+    <string name="subscription_reason_node_parse_failed">Node could not be parsed</string>
+    <string name="subscription_reason_deletion_skipped">Too many nodes disappeared; existing nodes were kept</string>
+    <string name="subscription_reason_unknown">Unknown error</string>
 </resources>

@@ -106,21 +106,54 @@ fun String.decodeBase64UrlSafe(): String {
 
 class SubscriptionFoundException(val link: String) : RuntimeException()
 
-suspend fun parseProxies(text: String): List<AbstractBean> {
-    val rawLines = text.split('\n').map { it.trim() }.filter { it.isNotBlank() }
-    val isSingleLink = rawLines.size == 1
+suspend fun parseProxies(text: String): List<AbstractBean> =
+    parseShareLinks(text, reportUnsupportedSchemes = false).proxies
 
-    val schemes = listOf("ss://", "ssr://", "vmess://", "vless://", "trojan://", "trojan-go://", "socks://", "socks5://", "hysteria://", "hysteria2://", "hy2://", "tuic://", "juicity://", "snell://", "anytls://", "awg://", "wireguard://", "sn://")
+/**
+ * Share-link batch parse that keeps the per-link outcome: links that parse are
+ * returned exactly as [parseProxies] always returned them, and manual imports can
+ * report every link that could not be parsed (or whose scheme is unknown). The
+ * legacy subscription path keeps its pre-report splitting and selection rules.
+ */
+suspend fun parseShareLinks(
+    text: String,
+    reportUnsupportedSchemes: Boolean = false,
+): io.nekohasekai.sagernet.group.ImportParseReport {
+    val rawLines = text.split('\n').map { it.trim() }.filter { it.isNotBlank() }
+    val schemePattern = Regex("[A-Za-z][A-Za-z0-9+.-]*://", RegexOption.IGNORE_CASE)
+    val legacySchemes = listOf(
+        "ss://", "ssr://", "vmess://", "vless://", "trojan://", "trojan-go://", "socks://",
+        "socks5://", "hysteria://", "hysteria2://", "hy2://", "tuic://", "juicity://", "snell://",
+        "anytls://", "awg://", "wireguard://", "sn://",
+    )
     fun splitLinks(line: String): List<String> {
         val indices = mutableListOf<Int>()
-        for (s in schemes) {
-            var idx = line.indexOf(s)
-            while (idx >= 0) {
-                indices.add(idx)
-                idx = line.indexOf(s, idx + s.length)
+        if (reportUnsupportedSchemes) {
+            indices.addAll(
+                schemePattern.findAll(line)
+                    .filter { match ->
+                        val start = match.range.first
+                        start == 0 || line[start - 1].isWhitespace()
+                    }
+                    .map { it.range.first }
+                    .toList()
+            )
+        } else {
+            for (scheme in legacySchemes) {
+                var index = line.indexOf(scheme)
+                while (index >= 0) {
+                    indices.add(index)
+                    index = line.indexOf(scheme, index + scheme.length)
+                }
             }
         }
-        if (indices.size <= 1) return listOf(line)
+        if (indices.size <= 1) {
+            val onlySchemeIndex = indices.singleOrNull()
+            if (reportUnsupportedSchemes && onlySchemeIndex != null && onlySchemeIndex > 0) {
+                return listOf(line.substring(onlySchemeIndex).trim())
+            }
+            return listOf(line)
+        }
         indices.sort()
         val result = mutableListOf<String>()
         for (i in indices.indices) {
@@ -132,13 +165,49 @@ suspend fun parseProxies(text: String): List<AbstractBean> {
         return result
     }
 
+    // Manual imports also keep truncated copies (known scheme, missing "//") so they are reported.
+    fun isReportableItem(item: String) =
+        io.nekohasekai.sagernet.group.ImportFailure.looksLikeLink(item) ||
+            io.nekohasekai.sagernet.group.ImportFailure.looksLikeTruncatedLink(item)
     val links = rawLines.flatMap { splitLinks(it) }
-    val linksByLine = rawLines
+        .let { parsedLinks ->
+            if (reportUnsupportedSchemes) {
+                parsedLinks.filter(::isReportableItem)
+            } else {
+                parsedLinks
+            }
+        }
+    val linksByLine = if (reportUnsupportedSchemes) {
+        rawLines.flatMap { line ->
+            splitLinks(line).takeIf { it.size == 1 } ?: emptyList()
+        }.filter(::isReportableItem)
+    } else {
+        rawLines
+    }
+    // Manual batches should use the subscription shortcut only for one candidate;
+    // keep the legacy line-based condition unchanged for subscription callers.
+    val isSingleLink = if (reportUnsupportedSchemes) links.size == 1 else rawLines.size == 1
 
     val entities = ArrayList<AbstractBean>()
     val entitiesByLine = ArrayList<AbstractBean>()
+    val failures = ArrayList<io.nekohasekai.sagernet.group.ImportFailure>()
+    val failuresByLine = ArrayList<io.nekohasekai.sagernet.group.ImportFailure>()
+    var position = 0
 
     fun String.parseLink(entities: ArrayList<AbstractBean>) {
+        val failed = if (entities === entitiesByLine) failuresByLine else failures
+        fun fail(error: Throwable) {
+            if (error is kotlinx.coroutines.CancellationException) throw error
+            Logs.w("Share link parse failed (${error.javaClass.simpleName})")
+            // Parser messages may quote the raw link (credentials); report the error type only.
+            failed.add(
+                io.nekohasekai.sagernet.group.ImportFailure.ofLink(
+                    position,
+                    this,
+                    io.nekohasekai.sagernet.group.ImportFailure.reasonOf(error),
+                )
+            )
+        }
         if (startsWith("clash://install-config?") || startsWith("sn://subscription?")) {
             if (isSingleLink) {
                 throw SubscriptionFoundException(this)
@@ -148,28 +217,24 @@ suspend fun parseProxies(text: String): List<AbstractBean> {
         }
 
         if (startsWith("sn://")) {
-            Logs.d("Try parse universal link: $this")
+            Logs.d("Try parse universal link")
             runCatching {
                 entities.add(parseUniversal(this))
-            }.onFailure {
-                Logs.w(it)
-            }
+            }.onFailure(::fail)
         } else if (startsWith("socks://") || startsWith("socks4://") || startsWith("socks4a://") || startsWith(
                 "socks5://"
             )
         ) {
-            Logs.d("Try parse socks link: $this")
+            Logs.d("Try parse socks link")
             runCatching {
                 entities.add(parseSOCKS(this))
-            }.onFailure {
-                Logs.w(it)
-            }
+            }.onFailure(::fail)
         } else if (matches("(http|https)://.*".toRegex())) {
-            Logs.d("Try parse http link: $this")
+            Logs.d("Try parse http link")
             runCatching {
                 entities.add(parseHttp(this))
             }.onFailure {
-                Logs.w(it)
+                fail(it)
                 if (isSingleLink) {
                     val clashUrl = HttpUrl.Builder()
                         .scheme("https")
@@ -182,124 +247,121 @@ suspend fun parseProxies(text: String): List<AbstractBean> {
                 }
             }
         } else if (startsWith("vmess://")) {
-            Logs.d("Try parse v2ray link: $this")
+            Logs.d("Try parse v2ray link")
             runCatching {
                 entities.add(parseV2Ray(this))
-            }.onFailure {
-                Logs.w(it)
-            }
+            }.onFailure(::fail)
         } else if (startsWith("vless://")) {
-            Logs.d("Try parse vless link: $this")
+            Logs.d("Try parse vless link")
             runCatching {
                 entities.add(parseV2Ray(this))
-            }.onFailure {
-                Logs.w(it)
-            }
+            }.onFailure(::fail)
         } else if (startsWith("trojan://")) {
-            Logs.d("Try parse trojan link: $this")
+            Logs.d("Try parse trojan link")
             runCatching {
                 entities.add(parseTrojan(this))
-            }.onFailure {
-                Logs.w(it)
-            }
+            }.onFailure(::fail)
         } else if (startsWith("trojan-go://")) {
-            Logs.d("Try parse trojan-go link: $this")
+            Logs.d("Try parse trojan-go link")
             runCatching {
                 entities.add(parseTrojanGo(this))
-            }.onFailure {
-                Logs.w(it)
-            }
+            }.onFailure(::fail)
         } else if (startsWith("ss://")) {
-            Logs.d("Try parse shadowsocks link: $this")
+            Logs.d("Try parse shadowsocks link")
             runCatching {
                 entities.add(parseShadowsocks(this))
-            }.onFailure {
-                Logs.w(it)
-            }
+            }.onFailure(::fail)
         } else if (startsWith("ssr://")) {
-            Logs.d("Try parse shadowsocksr link: $this")
+            Logs.d("Try parse shadowsocksr link")
             runCatching {
                 entities.add(parseShadowsocksR(this))
-            }.onFailure {
-                Logs.w(it)
-            }
+            }.onFailure(::fail)
         } else if (startsWith("naive+")) {
-            Logs.d("Try parse naive link: $this")
+            Logs.d("Try parse naive link")
             runCatching {
                 entities.add(parseNaive(this))
-            }.onFailure {
-                Logs.w(it)
-            }
+            }.onFailure(::fail)
         } else if (startsWith("hysteria://")) {
-            Logs.d("Try parse hysteria1 link: $this")
+            Logs.d("Try parse hysteria1 link")
             runCatching {
                 entities.add(parseHysteria1(this))
-            }.onFailure {
-                Logs.w(it)
-            }
+            }.onFailure(::fail)
         } else if (startsWith("hysteria2://") || startsWith("hy2://")) {
-            Logs.d("Try parse hysteria2 link: $this")
+            Logs.d("Try parse hysteria2 link")
             runCatching {
                 entities.add(parseHysteria2(this))
-            }.onFailure {
-                Logs.w(it)
-            }
+            }.onFailure(::fail)
         } else if (startsWith("tuic://")) {
-            Logs.d("Try parse TUIC link: $this")
+            Logs.d("Try parse TUIC link")
             runCatching {
                 entities.add(parseTuic(this))
-            }.onFailure {
-                Logs.w(it)
-            }
+            }.onFailure(::fail)
         } else if (startsWith("juicity://")) {
-            Logs.d("Try parse Juicity link: $this")
+            Logs.d("Try parse Juicity link")
             runCatching {
                 entities.add(parseJuicity(this))
-            }.onFailure {
-                Logs.w(it)
-            }
+            }.onFailure(::fail)
         } else if (startsWith("snell://")) {
-            Logs.d("Try parse Snell link: $this")
+            Logs.d("Try parse Snell link")
             runCatching {
                 entities.add(parseSnell(this))
-            }.onFailure {
-                Logs.w(it)
-            }
+            }.onFailure(::fail)
         } else if (startsWith("anytls://")) {
-            Logs.d("Try parse anytls link: $this")
+            Logs.d("Try parse anytls link")
             runCatching {
                 entities.add(parseAnytls(this))
-            }.onFailure {
-                Logs.w(it)
-            }
+            }.onFailure(::fail)
         } else if (startsWith("awg://") || startsWith("wireguard://")) {
-            Logs.d("Try parse WireGuard/AWG link: $this")
+            Logs.d("Try parse WireGuard/AWG link")
             runCatching {
                 io.nekohasekai.sagernet.fmt.wireguard.parseWireGuardLink(this)?.let { entities.add(it) }
-            }.onFailure {
-                Logs.w(it)
-            }
+            }.onFailure(::fail)
+        } else if (reportUnsupportedSchemes && isReportableItem(this)) {
+            failed.add(io.nekohasekai.sagernet.group.ImportFailure.unsupported(position, this))
         }
     }
 
-    for (link in links) {
+    for ((index, link) in links.withIndex()) {
+        position = index + 1
         link.parseLink(entities)
     }
-    for (link in linksByLine) {
+    for ((index, link) in linksByLine.withIndex()) {
+        position = index + 1
         link.parseLink(entitiesByLine)
     }
-//    var isBadLink = false
-    if (entities.onEach { it.initializeDefaultValues() }.size == entitiesByLine.onEach { it.initializeDefaultValues() }.size) run test@{
-        entities.forEachIndexed { index, bean ->
-            val lineBean = entitiesByLine[index]
-            if (bean == lineBean && bean.displayName() != lineBean.displayName()) {
-//                isBadLink = true
-                return@test
-            }
+    // L4: the old dead comparison shell had no effect and is gone, but its
+    // condition carried a real side effect: both candidate lists must be
+    // initialized (default port/name/finalAddress/finalPort) before selection.
+    entities.forEach { it.initializeDefaultValues() }
+    entitiesByLine.forEach { it.initializeDefaultValues() }
+    val containsMultipleLinksOnLine = reportUnsupportedSchemes &&
+        rawLines.any { splitLinks(it).size > 1 }
+    val byLine = if (!reportUnsupportedSchemes) {
+        // Keep parseProxies / subscription node results identical to the pre-report parser.
+        entitiesByLine.size >= entities.size
+    } else if (containsMultipleLinksOnLine) {
+        // A combined line must be evaluated item-by-item so unknown schemes are not hidden.
+        false
+    } else {
+        when {
+            entitiesByLine.size > entities.size -> true
+            entitiesByLine.size < entities.size -> false
+            failuresByLine.size > failures.size -> false
+            else -> true
         }
     }
-    val chosen = if (entitiesByLine.size >= entities.size) entitiesByLine else entities
-    return chosen
+    val chosen = if (byLine) entitiesByLine else entities
+    val chosenFailures = if (byLine) failuresByLine else failures
+    val chosenItemCount = if (byLine) linksByLine.size else links.size
+    if (chosen.isNotEmpty()) {
+        // Preserve the subscription update summary without exposing raw links in logs.
+        val parseFailureCount = chosenFailures.count {
+            it.reason != io.nekohasekai.sagernet.group.ImportFailure.UNSUPPORTED
+        }
+        kotlinx.coroutines.currentCoroutineContext()[io.nekohasekai.sagernet.group.SubscriptionParseFailures]
+            ?.commit(parseFailureCount)
+    }
+    return io.nekohasekai.sagernet.group.ImportParseReport(chosen, chosenFailures, chosenItemCount)
 }
 
 fun <T : Serializable> T.applyDefaultValues(): T {

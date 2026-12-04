@@ -3,6 +3,7 @@ package urltest_test
 
 import (
 	"context"
+	"errors"
 	"github.com/sagernet/sing-box/adapter"
 	"github.com/sagernet/sing-box/adapter/endpoint"
 	"github.com/sagernet/sing-box/adapter/outbound"
@@ -30,7 +31,7 @@ func (s *loopbackOutbound) DialContext(ctx context.Context, network string, dst 
 func (s *loopbackOutbound) ListenPacket(ctx context.Context, dst M.Socksaddr) (net.PacketConn, error) {
 	return (&net.ListenConfig{}).ListenPacket(ctx, "udp", "127.0.0.1:0")
 }
-func manager(t *testing.T, kind, member, link string) (*outbound.Manager, *adapter.Scope) {
+func manager(t *testing.T, kind, member, link string, expectInitErr bool) (*outbound.Manager, *adapter.Scope) {
 	t.Helper()
 	registry := outbound.NewRegistry()
 	custom.RegisterURLTest(registry)
@@ -60,6 +61,19 @@ func manager(t *testing.T, kind, member, link string) (*outbound.Manager, *adapt
 	if err := m.Create(ctx, nil, logger, "probe", kind, options); err != nil {
 		t.Fatal(err)
 	}
+	// alpha.16 requires an explicit manager initialization step before staged start.
+	initErr := m.Initialize(func() (adapter.Outbound, error) {
+		return nil, errors.New("no fallback outbound in test")
+	})
+	if expectInitErr {
+		if initErr == nil {
+			t.Fatal("missing member accepted at manager initialization")
+		}
+		return nil, nil
+	}
+	if initErr != nil {
+		t.Fatal(initErr)
+	}
 	return m, scope
 }
 func TestManagerStartsCustomGroupsAndProbeSurvivesShutdown(t *testing.T) {
@@ -67,7 +81,7 @@ func TestManagerStartsCustomGroupsAndProbeSurvivesShutdown(t *testing.T) {
 	defer server.Close()
 	for _, kind := range []string{"urltest", "loadbalance"} {
 		t.Run(kind, func(t *testing.T) {
-			m, scope := manager(t, kind, "direct", server.URL)
+			m, scope := manager(t, kind, "direct", server.URL, false)
 			transport := &http.Transport{DialContext: func(ctx context.Context, n, a string) (net.Conn, error) {
 				return m.Default().DialContext(ctx, n, M.ParseSocksaddr(a))
 			}}
@@ -109,15 +123,14 @@ func TestManagerStartsCustomGroupsAndProbeSurvivesShutdown(t *testing.T) {
 func TestManagerRejectsMissingGroupDependency(t *testing.T) {
 	for _, kind := range []string{"urltest", "loadbalance"} {
 		t.Run(kind, func(t *testing.T) {
-			m, scope := manager(t, kind, "missing", "http://127.0.0.1:1")
-			if err := scope.Start("outbounds", m, adapter.StartStateInitialize); err != nil {
-				t.Fatal(err)
+			m, scope := manager(t, kind, "missing", "http://127.0.0.1:1", true)
+			if m != nil {
+				t.Fatal("missing dependency should be rejected during manager initialization")
 			}
-			if err := scope.Start("outbounds", m, adapter.StartStateStart); err == nil {
-				t.Fatal("missing member accepted")
-			}
-			if err := scope.Close(); err != nil {
-				t.Fatal(err)
+			if scope != nil {
+				if err := scope.Close(); err != nil {
+					t.Fatal(err)
+				}
 			}
 		})
 	}

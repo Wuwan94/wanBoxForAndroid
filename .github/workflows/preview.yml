@@ -10,22 +10,54 @@ on:
       publish_release:
         description: '发布预览版；取消勾选仅构建验证并保留下载产物'
         type: boolean
+        default: false
+      approved_sha:
+        description: '候选构建与发布均须填写 main 上经审查的精确 40 位提交 SHA；清理时填已发布预览的批准 SHA'
+        type: string
+        required: false
+      cleanup_preview:
+        description: '只运行旧预览清理门控（不构建、不发布）；须文档回填已合入 main'
+        type: boolean
+        default: false
+      cleanup_dry_run:
+        description: '清理门控只报告计划、不删除（默认开启）'
+        type: boolean
         default: true
+      candidate_run_id:
+        description: '发布时填已审阅成功候选 run ID；清理时填已发布预览所用 run ID'
+        type: string
+        required: false
+      expected_checksums_sha256:
+        description: '发布时须与已审阅候选的 SHA256SUMS 文件哈希完全一致'
+        type: string
+        required: false
+        default: ""
 
 concurrency:
   group: wanbox-release-publication
   cancel-in-progress: false
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   libcore:
     name: Native Build (LibCore)
-    runs-on: ubuntu-latest
+    # @author 雾晚: cleanup and publish-only dispatches build nothing; build/benchmark follow via needs.
+    if: github.event_name != 'workflow_dispatch' || (inputs.cleanup_preview != true && inputs.publish_release != true)
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Verify approved main SHA for candidate build
+        if: github.event_name == 'workflow_dispatch' && inputs.cleanup_preview != true && inputs.publish_release != true
+        env:
+          APPROVED_SHA: ${{ inputs.approved_sha }}
+        run: |
+          set -euo pipefail
+          [[ "$APPROVED_SHA" =~ ^[0-9a-f]{40}$ ]]
+          test "$GITHUB_REF" = refs/heads/main
+          test "$GITHUB_SHA" = "$APPROVED_SHA"
       - name: Golang Status
         run: find buildScript libcore/*.sh nb4a.properties | xargs cat | sha1sum > golang_status
       - name: Libcore Status
@@ -42,7 +74,7 @@ jobs:
       - name: Install Golang
         uses: actions/setup-go@v5
         with:
-          go-version: 1.26.10
+          go-version: 1.27.4
       - name: Native Build
         if: steps.cache.outputs.cache-hit != 'true'
         run: ./run lib core
@@ -51,6 +83,8 @@ jobs:
         run: |
           bash buildScript/lib/core/get_source.sh
           (cd libcore && go mod tidy)
+      - name: Verify Xray v26.11.9 XHTTP interop matrix
+        run: bash tools/verify_xhttp_xray_interop.sh
       - name: Verify LibCore AAR
         run: |
           test -s app/libs/libcore.aar
@@ -80,13 +114,17 @@ jobs:
                     test -f "$CLANG"
       - name: Verify and package Root module
         run: |
-          go -C rootmodule test -race ./...
+          set -o pipefail
+          go -C rootmodule test -race -json ./... | tee root-module-tests.jsonl
           go -C rootmodule vet ./...
+          node --test rootmodule/test_webui.mjs
           python3 -m unittest discover -s rootmodule -p 'test_*.py'
           python3 -m unittest discover -s tools/diagnostics -p test_sample_root_runtime.py
           python3 -m unittest discover -s tools -p test_verify_apk_abi.py
           (cd libcore && go test -tags=with_clash_api,with_gvisor,with_quic,with_wireguard,with_utls .)
-          (cd libcore && go test ./internal/... ./protocol/urltest ./protocol/loadbalance)
+          (cd libcore && go test -race -tags=with_clash_api,with_gvisor,with_quic,with_wireguard,with_utls .)
+          (cd libcore && go test ./internal/... ./protocol/urltest ./protocol/loadbalance ./protocol/vless/xhttp)
+          (cd libcore && go test -race ./protocol/vless/xhttp)
           ANDROID_NDK_HOME="$ANDROID_HOME/ndk/25.0.8775105" bash rootmodule/build.sh
       - name: Upload Root module
         uses: actions/upload-artifact@v4
@@ -94,9 +132,15 @@ jobs:
           name: root-module
           path: rootmodule/build/wanbox-root-module-arm64-v8a.zip
           if-no-files-found: error
+      - name: Preserve module test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: root-module-test-results
+          path: root-module-tests.jsonl
   build:
     name: Build OSS APK
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     needs:
       - libcore
     steps:
@@ -137,10 +181,10 @@ jobs:
           echo "ndk.dir=${ANDROID_HOME}/ndk/25.0.8775105" >> local.properties
           export LOCAL_PROPERTIES="${{ secrets.LOCAL_PROPERTIES }}"
           ./run init action gradle
-          ./gradlew app:testPreviewDebugUnitTest app:compilePreviewDebugAndroidTestKotlin
+          ./gradlew :core-domain:test app:testPreviewDebugUnitTest app:compilePreviewDebugAndroidTestKotlin
           python3 -m unittest discover -s tools -p 'test_*.py'
-          python3 tools/check_android_security.py
-          ./gradlew app:assemblePreviewRelease
+          ./gradlew app:assemblePreviewRelease -PwanboxThin=true
+          python3 tools/check_android_security.py previewRelease
           APK_DIR=app/build/outputs/apk/preview/release
           find app/build/outputs/apk -type f -name '*.apk' -print
           test -d "$APK_DIR"
@@ -149,16 +193,17 @@ jobs:
           test -n "$APKSIGNER"
           test -n "$AAPT"
           PREVIEW_VERSION=$(grep '^PRE_VERSION_NAME=' nb4a.properties | cut -d= -f2 | tr -d '\r')
-          PREVIEW_CODE=$(grep '^PRE_VERSION_CODE=' nb4a.properties | cut -d= -f2 | tr -d '\r')
-          FORMAL_CODE=$(grep '^VERSION_CODE=' nb4a.properties | cut -d= -f2 | tr -d '\r')
-          test "$PREVIEW_CODE" -gt "$FORMAL_CODE"
-          PREVIEW_CODE=$((PREVIEW_CODE * 5))
+          FORMAL_APK_CODE=$(python3 tools/version_code.py --properties nb4a.properties --channel formal --json | python3 -c 'import json,sys; print(json.load(sys.stdin)["apk_version_code"])')
+          PREVIEW_APK_CODE=$(python3 tools/version_code.py --properties nb4a.properties --channel preview --json | python3 -c 'import json,sys; print(json.load(sys.stdin)["apk_version_code"])')
+          python3 tools/version_code.py --channel formal --enforce --baseline-apk-code 10065 --baseline-module-code 2013
+          python3 tools/version_code.py --channel preview --enforce --baseline-apk-code 10077 --baseline-module-code 2015
+          test "$PREVIEW_APK_CODE" -gt "$FORMAL_APK_CODE"
           test "$(find "$APK_DIR" -maxdepth 1 -name '*.apk' | wc -l)" -eq 1
           test "$(grep -c 'android:targetPackage="com.lit008834.pixel.wanboxforandroid"' app/src/main/res/xml/shortcuts.xml)" -eq 4
           for apk in "$APK_DIR"/*.apk; do
             case "$(basename "$apk")" in wanBoxForAndroid-"$PREVIEW_VERSION"-*.apk) ;; *) exit 1 ;; esac
-            python3 tools/verify_apk_abi.py "$apk"
-            "$AAPT" dump badging "$apk" | grep -q "^package: name='com.lit008834.pixel.wanboxforandroid' versionCode='$PREVIEW_CODE' versionName='$PREVIEW_VERSION' "
+            python3 tools/verify_apk_abi.py --thin "$apk"
+            "$AAPT" dump badging "$apk" | grep -q "^package: name='com.lit008834.pixel.wanboxforandroid' versionCode='$PREVIEW_APK_CODE' versionName='$PREVIEW_VERSION' "
             manifest=$($AAPT dump xmltree "$apk" AndroidManifest.xml)
             printf '%s\n' "$manifest" | grep -q 'com.lit008834.pixel.wanboxforandroid.cache'
             printf '%s\n' "$manifest" | grep -q 'io.nekohasekai.sagernet.widget.WidgetControlReceiver'
@@ -169,6 +214,15 @@ jobs:
           mkdir -p public-apks
           cp "$APK_DIR"/*arm64-v8a*.apk public-apks/
           echo "APK=public-apks" >> "$GITHUB_ENV"
+          ./gradlew app:assembleOssRelease -PwanboxThin=true
+          FORMAL_APK=$(find app/build/outputs/apk/oss/release -name '*arm64-v8a*.apk')
+          test -n "$FORMAL_APK"
+          "$AAPT" dump badging "$FORMAL_APK" | tee formal-apk-badging.txt
+          FORMAL_VERSION=$(grep '^VERSION_NAME=' nb4a.properties | cut -d= -f2 | tr -d '\r')
+          grep -q "versionCode='$FORMAL_APK_CODE' versionName='$FORMAL_VERSION'" formal-apk-badging.txt
+          "$APKSIGNER" verify --verbose --print-certs "$FORMAL_APK" > formal-apk-signature.txt
+          grep -qi '80ecee1c42d861d59cdc460447335fc4bfdf80103d6225a17c1bdf83a33521f6' formal-apk-signature.txt
+          python3 tools/verify_apk_abi.py --thin "$FORMAL_APK"
           # @author 雾晚: same source and signature, emulator-only ABI; never uploaded to Release.
           WANBOX_INTERNAL_TEST=1 ./gradlew app:assemblePreviewRelease -PwanboxInternalTestAbi=x86_64
           mkdir -p internal-apks
@@ -197,6 +251,46 @@ jobs:
           name: root-module-with-manager
           path: module-artifacts/wanbox-root-module-with-manager-arm64-v8a.zip
           if-no-files-found: error
+      - name: Validate unpublished candidate assets
+        run: |
+          python3 tools/diagnostics/check_current_version_docs.py
+          python3 tools/version_code.py --check-kotlin --check-app-tag
+          git diff --exit-code -- nb4a.properties
+          python3 tools/size_budget.py --module module-artifacts/wanbox-root-module-arm64-v8a.zip --apk public-apks/*arm64-v8a*.apk --bundle module-artifacts/wanbox-root-module-with-manager-arm64-v8a.zip --webui-source rootmodule/package/webroot --enforce-limit --json candidate-size-budget.json
+          mkdir candidate
+          cp public-apks/*.apk module-artifacts/*.zip candidate/
+          AAPT=$(find "${ANDROID_HOME}/build-tools" -name aapt | sort -V | tail -n 1)
+          APKSIGNER=$(find "${ANDROID_HOME}/build-tools" -name apksigner | sort -V | tail -n 1)
+          python3 tools/verify_preview_candidate.py --directory candidate --report candidate-validation.json --aapt "$AAPT" --apksigner "$APKSIGNER"
+          PREVIEW_TAG="v$(grep '^PRE_VERSION_NAME=' nb4a.properties | cut -d= -f2 | tr -d '\r')" python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          path = Path("candidate-validation.json")
+          report = json.loads(path.read_text(encoding="utf-8"))
+          report["source_sha"] = os.environ["GITHUB_SHA"]
+          report["run_id"] = int(os.environ["GITHUB_RUN_ID"])
+          report["candidate_tag"] = os.environ["PREVIEW_TAG"]
+          path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+          Path("candidate/candidate-validation.json").write_text(path.read_text(encoding="utf-8"), encoding="utf-8")
+          PY
+          (cd candidate && sha256sum --check SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: preview-candidate
+          path: candidate/*
+          if-no-files-found: error
+      - name: Preserve candidate validation reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: preview-validation-reports
+          path: |
+            candidate-validation.json
+            candidate-size-budget.json
+            formal-apk-badging.txt
+            formal-apk-signature.txt
+            app/build/test-results
+            app/build/reports/tests
       - uses: actions/upload-artifact@v4
         with:
           name: internal-upgrade-fixture
@@ -210,76 +304,276 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+  benchmark:
+    name: Candidate cold-start measurement (emulator only)
+    needs: libcore
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/download-artifact@v4
+        with:
+          name: libcore-aar
+          path: app/libs
+      - name: Prepare benchmark build
+        env:
+          BUILD_PLUGIN: none
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "sdk.dir=${ANDROID_HOME}" > local.properties
+          ./run init action gradle
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Measure existing no-profile cold-start benchmark
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          WANBOX_INTERNAL_TEST: '1'
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7_pro
+          script: |
+            ./gradlew app:connectedPreviewDebugAndroidTest -PwanboxThin=true -PwanboxInternalTestAbi=x86_64 -Pandroid.testInstrumentationRunnerArguments.class=io.nekohasekai.sagernet.PortableBackupCompatibilityTest,io.nekohasekai.sagernet.GroupEditorPersistenceTest
+            ./gradlew :benchmark:connectedOssBenchmarkAndroidTest -PwanboxBenchmark=true -PwanboxThin=true -PwanboxInternalTestAbi=x86_64 -Pandroid.testInstrumentationRunnerArguments.class=com.lit008834.wanbox.benchmark.StartupBenchmark#coldStartNoProfile -Pandroid.testInstrumentationRunnerArguments.androidx.benchmark.suppressErrors=EMULATOR
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: emulator-cold-start-baseline
+          path: |
+            benchmark/build/outputs
+            benchmark/build/reports
+            app/build/outputs/androidTest-results
+            app/build/reports/androidTests
+          if-no-files-found: warn
+
   publish:
     name: Publish Preview Release
     # @author 雾晚: validation-only runs must never replace an existing Release.
-    if: github.event_name != 'workflow_dispatch' || inputs.publish_release
-    runs-on: ubuntu-latest
-    needs: build
+    if: github.event_name == 'workflow_dispatch' && inputs.publish_release == true && inputs.cleanup_preview != true
+    runs-on: ubuntu-24.04
     permissions:
+      actions: read
       contents: write
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Verify exact reviewed main SHA
+        env:
+          APPROVED_SHA: ${{ inputs.approved_sha }}
+        run: |
+          set -euo pipefail
+          [[ "$APPROVED_SHA" =~ ^[0-9a-f]{40}$ ]]
+          test "$GITHUB_EVENT_NAME" = workflow_dispatch
+          test "$GITHUB_REF" = refs/heads/main
+          test "$GITHUB_SHA" = "$APPROVED_SHA"
+      - name: Validate prior candidate run provenance
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CANDIDATE_RUN_ID: ${{ inputs.candidate_run_id }}
+          APPROVED_SHA: ${{ inputs.approved_sha }}
+          CURRENT_RUN_ID: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json
+          import os
+          import re
+          import urllib.request
+
+          repository = os.environ["GITHUB_REPOSITORY"]
+          token = os.environ["GH_TOKEN"]
+          run_id = os.environ["CANDIDATE_RUN_ID"].strip()
+          approved_sha = os.environ["APPROVED_SHA"].strip()
+          current_run_id = os.environ["CURRENT_RUN_ID"].strip()
+          if not re.fullmatch(r"[0-9]{1,20}", run_id):
+              raise SystemExit("candidate_run_id must be a numeric successful candidate run ID")
+
+          api = f"https://api.github.com/repos/{repository}"
+          headers = {
+              "Authorization": f"Bearer {token}",
+              "Accept": "application/vnd.github+json",
+              "X-GitHub-Api-Version": "2022-11-28",
+          }
+
+          def get(path):
+              request = urllib.request.Request(api + path, headers=headers)
+              with urllib.request.urlopen(request, timeout=30) as response:
+                  return json.load(response)
+
+          current = get(f"/actions/runs/{current_run_id}")
+          candidate = get(f"/actions/runs/{run_id}")
+          if current.get("head_sha") != approved_sha or candidate.get("head_sha") != approved_sha:
+              raise SystemExit("candidate and publication runs must use the exact approved commit")
+          if current.get("path") != ".github/workflows/preview.yml" or candidate.get("path") != current.get("path"):
+              raise SystemExit("candidate run must come from this Preview Build workflow")
+          if candidate.get("workflow_id") != current.get("workflow_id"):
+              raise SystemExit("candidate run workflow ID does not match this publication workflow")
+          if current.get("event") != "workflow_dispatch" or current.get("head_branch") != "main":
+              raise SystemExit("publication run must be dispatched from main")
+          if candidate.get("event") != "workflow_dispatch" or candidate.get("head_branch") != "main":
+              raise SystemExit("candidate run must be dispatched from main")
+          if candidate.get("status") != "completed" or candidate.get("conclusion") != "success":
+              raise SystemExit("candidate run must have completed successfully")
+          if candidate.get("created_at", "") >= current.get("created_at", ""):
+              raise SystemExit("candidate run must precede the publication run")
+
+          jobs = get(f"/actions/runs/{run_id}/jobs?per_page=100").get("jobs", [])
+          conclusions = {job.get("name"): job.get("conclusion") for job in jobs}
+          required = (
+              "Native Build (LibCore)",
+              "Build OSS APK",
+              "Candidate cold-start measurement (emulator only)",
+          )
+          if any(conclusions.get(name) != "success" for name in required):
+              raise SystemExit("candidate run is missing a successful build, module, or emulator verification job")
+          if conclusions.get("Publish Preview Release") != "skipped":
+              raise SystemExit("candidate run must not have published a Preview Release")
+
+          artifacts = get(f"/actions/runs/{run_id}/artifacts?per_page=100").get("artifacts", [])
+          matches = [item for item in artifacts if item.get("name") == "preview-candidate" and not item.get("expired")]
+          if len(matches) != 1 or matches[0].get("size_in_bytes", 0) <= 0:
+              raise SystemExit("candidate run must have one unexpired preview-candidate artifact")
+          print(f"Verified candidate run {run_id} on {approved_sha}; artifact size {matches[0]['size_in_bytes']} bytes")
+          PY
       - name: Get Version
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
+          set -euo pipefail
           VERSION=$(grep '^PRE_VERSION_NAME=' nb4a.properties | cut -d'=' -f2 | tr -d '\r\n')
-          # @author 雾晚: a new preview must never overwrite an already published tag.
-          if git ls-remote --exit-code --tags origin "refs/tags/v$VERSION" > "$RUNNER_TEMP/preview-existing-tag.txt"; then
-            echo "Preview tag v$VERSION already exists; refusing to replace it."
-            exit 1
-          else
-            test "$?" -eq 2
-          fi
-          echo "PREVIEW_TAG=v$VERSION" >> "$GITHUB_ENV"
-      - name: Download Artifacts
-        uses: actions/download-artifact@v4
+          export RELEASE_TAG="v$VERSION"
+          bash tools/check_release_tag.sh
+          echo "PREVIEW_TAG=$RELEASE_TAG" >> "$GITHUB_ENV"
+      - name: Download the previously reviewed candidate from the exact candidate run
+        uses: actions/download-artifact@v5
         with:
-          name: APKs
-          path: artifacts
-      - name: Prepare APKs
+          name: preview-candidate
+          path: candidate
+          run-id: ${{ inputs.candidate_run_id }}
+          github-token: ${{ github.token }}
+      - name: Verify candidate provenance and confirmed manifest
+        env:
+          APPROVED_SHA: ${{ inputs.approved_sha }}
+          CANDIDATE_RUN_ID: ${{ inputs.candidate_run_id }}
+          EXPECTED_CHECKSUMS_SHA256: ${{ inputs.expected_checksums_sha256 }}
         run: |
-          mkdir -p apks
-          find artifacts -name "*.apk" -exec cp {} apks/ \;
-          ls -la apks/
-          test "$(find apks -maxdepth 1 -name '*.apk' | wc -l)" -eq 1
-          (cd apks && sha256sum *.apk > SHA256SUMS && sha256sum --check SHA256SUMS)
-          CODE=$(grep '^PRE_VERSION_CODE=' nb4a.properties | cut -d= -f2 | tr -d '\r')
-          CODE=$((CODE * 5))
-          cp PREVIEW_NOTES.md "$RUNNER_TEMP/preview-notes.md"
-      - name: Download Root module
-        uses: actions/download-artifact@v4
-        with:
-          name: root-module
-          path: apks
-      - name: Verify module and combined checksums
-        run: |
-          test -s apks/wanbox-root-module-arm64-v8a.zip
-          python3 -m zipfile -t apks/wanbox-root-module-arm64-v8a.zip
-          (cd apks && sha256sum *.apk *.zip > SHA256SUMS && sha256sum --check SHA256SUMS)
-      - name: Download module with manager
-        uses: actions/download-artifact@v4
-        with:
-          name: root-module-with-manager
-          path: apks
-      - name: Verify both module variants
-        run: |
-          test "$(find apks -maxdepth 1 -name '*.zip' | wc -l)" -eq 2
-          python3 rootmodule/verify_version.py apks/*.zip
-          python3 -m zipfile -t apks/wanbox-root-module-with-manager-arm64-v8a.zip
-          (cd apks && sha256sum *.apk *.zip > SHA256SUMS && sha256sum --check SHA256SUMS)
+          set -euo pipefail
+          [[ "$EXPECTED_CHECKSUMS_SHA256" =~ ^[0-9a-f]{64}$ ]] || { echo 'expected_checksums_sha256 must be a lowercase SHA-256 digest'; exit 1; }
+          actual=$(sha256sum candidate/SHA256SUMS | awk '{print $1}')
+          test "$actual" = "$EXPECTED_CHECKSUMS_SHA256" || { echo 'candidate manifest differs from the confirmed payload'; exit 1; }
+          python3 tools/verify_preview_candidate_artifact.py --directory candidate --source-sha "$APPROVED_SHA" --run-id "$CANDIDATE_RUN_ID" --tag "$PREVIEW_TAG"
+          (cd candidate && sha256sum --check SHA256SUMS)
+          python3 tools/prepare_preview_release_notes.py --input PREVIEW_NOTES.md --output "$RUNNER_TEMP/preview-notes.md"
       - name: Publish to GitHub Releases
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ env.PREVIEW_TAG }}
           target_commitish: ${{ github.sha }}
-          name: wanBox ${{ env.PREVIEW_TAG }}
+          name: wanBox ${{ env.PREVIEW_TAG }} — 稳定性预览
           body_path: ${{ runner.temp }}/preview-notes.md
-          files: apks/*
+          files: |
+            candidate/*.apk
+            candidate/*.zip
+            candidate/SHA256SUMS
           draft: false
           prerelease: true
           make_latest: false
+      - name: Verify published tag and release before cleanup
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APPROVED_SHA: ${{ inputs.approved_sha }}
+        run: |
+          set -euo pipefail
+          release_json=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$PREVIEW_TAG")
+          jq -e --arg tag "$PREVIEW_TAG" --arg title "wanBox $PREVIEW_TAG — 稳定性预览" '.tag_name == $tag and .name == $title and .draft == false and .prerelease == true' <<<"$release_json" >/dev/null
+          tag_ref=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$PREVIEW_TAG")
+          object_type=$(jq -r '.object.type' <<<"$tag_ref")
+          object_sha=$(jq -r '.object.sha' <<<"$tag_ref")
+          if [ "$object_type" = tag ]; then
+            tag_object=$(gh api "repos/$GITHUB_REPOSITORY/git/tags/$object_sha")
+            object_type=$(jq -r '.object.type' <<<"$tag_object")
+            object_sha=$(jq -r '.object.sha' <<<"$tag_object")
+          fi
+          test "$object_type" = commit
+          test "$object_sha" = "$APPROVED_SHA"
+          echo "PUBLISHED_TAG_COMMIT=$object_sha" >> "$GITHUB_ENV"
+      # @author 雾晚: evidence -> reviewable docs patch/report as an artifact; never committed or pushed here.
+      - name: Prepare reviewable docs backfill (no push)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APPROVED_SHA: ${{ inputs.approved_sha }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/published" docs-backfill
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$PREVIEW_TAG" > "$RUNNER_TEMP/release.json"
+          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" > "$RUNNER_TEMP/releases.json"
+          gh release download "$PREVIEW_TAG" --repo "$GITHUB_REPOSITORY" --dir "$RUNNER_TEMP/published"
+          APK_CODE=$(python3 tools/version_code.py --properties nb4a.properties --channel preview --json | python3 -c 'import json,sys; print(json.load(sys.stdin)["apk_version_code"])')
+          python3 tools/diagnostics/sync_published_preview_docs.py record --tag "$PREVIEW_TAG" --approved-sha "$APPROVED_SHA" --run-id "$GITHUB_RUN_ID" --release-json "$RUNNER_TEMP/release.json" --releases-json "$RUNNER_TEMP/releases.json" --tag-commit "$PUBLISHED_TAG_COMMIT" --download-dir "$RUNNER_TEMP/published" --candidate-dir candidate --apk-version-code "$APK_CODE" --out docs-backfill/publication-record.json
+          python3 tools/diagnostics/sync_published_preview_docs.py sync --root . --record docs-backfill/publication-record.json --patch docs-backfill/docs-backfill.diff --report docs-backfill/docs-backfill-report.md
+          cat docs-backfill/docs-backfill-report.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: preview-docs-backfill
+          path: docs-backfill/
+          if-no-files-found: warn
+      # @author 雾晚: the docs at the approved SHA still record the previous preview, so this gate
+      # defers (exit 0) and keeps old previews; cleanup runs later via cleanup_preview after the backfill merges.
       - name: Verify published preview and retain only newest prerelease
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 tools/prune_prereleases.py --repo "$GITHUB_REPOSITORY" --keep-tag "$PREVIEW_TAG"
+          APPROVED_SHA: ${{ inputs.approved_sha }}
+        run: python3 tools/prune_prereleases.py --repo "$GITHUB_REPOSITORY" --keep-tag "$PREVIEW_TAG" --approved-sha "$APPROVED_SHA" --candidate-dir candidate --docs-root .
+
+  cleanup:
+    name: Gated cleanup of superseded previews
+    if: github.event_name == 'workflow_dispatch' && inputs.cleanup_preview == true && inputs.publish_release != true
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Require main with merged docs backfill
+        env:
+          APPROVED_SHA: ${{ inputs.approved_sha }}
+        run: |
+          set -euo pipefail
+          [[ "$APPROVED_SHA" =~ ^[0-9a-f]{40}$ ]]
+          test "$GITHUB_REF" = refs/heads/main
+          read -r PUBLISHED_TAG PUBLISHED_SHA < <(python3 tools/diagnostics/sync_published_preview_docs.py published)
+          test "$PUBLISHED_SHA" = "$APPROVED_SHA"
+          echo "PREVIEW_TAG=$PUBLISHED_TAG" >> "$GITHUB_ENV"
+      - name: Download the candidate the preview was published from
+        uses: actions/download-artifact@v4
+        with:
+          name: preview-candidate
+          path: candidate
+          run-id: ${{ inputs.candidate_run_id }}
+          github-token: ${{ github.token }}
+      - name: Gated cleanup (dry-run unless explicitly disabled)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APPROVED_SHA: ${{ inputs.approved_sha }}
+          DRY_RUN: ${{ inputs.cleanup_dry_run }}
+        run: |
+          set -euo pipefail
+          args=(--repo "$GITHUB_REPOSITORY" --keep-tag "$PREVIEW_TAG" --approved-sha "$APPROVED_SHA" --candidate-dir candidate --docs-root . --report cleanup-plan.json)
+          if [ "$DRY_RUN" != false ]; then args+=(--dry-run); fi
+          python3 tools/prune_prereleases.py "${args[@]}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: preview-cleanup-plan
+          path: cleanup-plan.json
+          if-no-files-found: warn

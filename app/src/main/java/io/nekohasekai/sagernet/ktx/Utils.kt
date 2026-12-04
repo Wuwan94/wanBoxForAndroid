@@ -276,15 +276,18 @@ fun Fragment.safeSnackbar(@StringRes textId: Int) {
     if (text.isNotEmpty()) safeSnackbar(text)
 }
 
+/** Returns false when no picker could be launched (the snackbar already told the user). */
 fun ThemedActivity.startFilesForResult(
     launcher: ActivityResultLauncher<String>, input: String
-) {
+): Boolean {
     try {
-        return launcher.launch(input)
+        launcher.launch(input)
+        return true
     } catch (_: ActivityNotFoundException) {
     } catch (_: SecurityException) {
     }
     snackbar(getString(R.string.file_manager_missing)).show()
+    return false
 }
 
 fun Fragment.startFilesForResult(

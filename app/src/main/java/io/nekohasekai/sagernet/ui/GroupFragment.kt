@@ -11,22 +11,25 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.widget.PopupMenu
 import androidx.appcompat.widget.Toolbar
 import androidx.core.view.*
+import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import androidx.recyclerview.widget.SimpleItemAnimator
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import io.nekohasekai.sagernet.GroupType
 import io.nekohasekai.sagernet.R
 import io.nekohasekai.sagernet.SagerNet
+import io.nekohasekai.sagernet.bg.SubscriptionUpdater
 import io.nekohasekai.sagernet.database.*
 import io.nekohasekai.sagernet.databinding.LayoutGroupItemBinding
 import io.nekohasekai.sagernet.fmt.toUniversalLink
 import io.nekohasekai.sagernet.group.GroupUpdater
 import io.nekohasekai.sagernet.ktx.*
-import io.nekohasekai.sagernet.widget.ListListener
 import io.nekohasekai.sagernet.widget.QRCodeDialog
 import io.nekohasekai.sagernet.widget.UndoSnackbarManager
 import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.async
@@ -43,6 +46,36 @@ class GroupFragment : ToolbarFragment(R.layout.layout_group),
 
     private fun runOnDefaultDispatcher(block: suspend kotlinx.coroutines.CoroutineScope.() -> Unit) = viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO, block = block)
 
+    private suspend fun updateGroup(group: ProxyGroup): Boolean = try {
+        GroupUpdater.executeUpdate(group, false)
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (e: Throwable) {
+        Logs.w("Batch update failed for ${group.displayName()}: ${e.readableMessage}")
+        false
+    }
+
+    /** N6：删除被路由规则引用的组时阻断，对话框定位到该组并可跳转到引用规则。 */
+    fun showGroupDeleteBlocked(groupId: Long, ruleId: Long, ruleName: String) {
+        runOnDefaultDispatcher {
+            val groupName = SagerDatabase.groupDao.getById(groupId)?.displayName()
+                ?: return@runOnDefaultDispatcher
+            onMainDispatcher {
+                if (!isAdded) return@onMainDispatcher
+                MaterialAlertDialogBuilder(requireContext())
+                    .setTitle(groupName)
+                    .setMessage(getString(R.string.route_policy_group_blocked_delete, groupName, ruleName))
+                    .setPositiveButton(R.string.route_policy_group_review_rule) { _, _ ->
+                        startActivity(Intent(requireContext(), RouteSettingsActivity::class.java).apply {
+                            putExtra(RouteSettingsActivity.EXTRA_ROUTE_ID, ruleId)
+                        })
+                    }
+                    .setNegativeButton(android.R.string.cancel, null)
+                    .show()
+            }
+        }
+    }
+
     lateinit var activity: MainActivity
     lateinit var groupListView: RecyclerView
     lateinit var layoutManager: LinearLayoutManager
@@ -51,24 +84,13 @@ class GroupFragment : ToolbarFragment(R.layout.layout_group),
 
     // preview.18 UI 改造：订阅批量选择
     val selectedGroupIds = mutableSetOf<Long>()
-    var selectionMode = false
-        private set
+    // remove(D10c)：勾选框常驻，长按多选已删除；selectionMode 恒为 true
+    val selectionMode = true
 
-    fun setSelectionMode(enabled: Boolean) {
-        selectionMode = enabled
-        if (!enabled) selectedGroupIds.clear()
-        selectionMode = true
-        groupAdapter.notifyDataSetChanged()
-        updateSelectionUI()
-    }
-
-    fun toggleGroupSelection(groupId: Long) {
-        if (selectedGroupIds.contains(groupId)) {
-            selectedGroupIds.remove(groupId)
-        } else {
-            selectedGroupIds.add(groupId)
-        }
-        groupAdapter.notifyDataSetChanged()
+    fun clearSelection() {
+        selectedGroupIds.clear()
+        // phase2: rebind visible rows only (stable ids), no full-list invalidation
+        groupAdapter.notifyItemRangeChanged(0, groupAdapter.itemCount)
         updateSelectionUI()
     }
 
@@ -81,26 +103,21 @@ class GroupFragment : ToolbarFragment(R.layout.layout_group),
         }
     }
 
+    // B2/O5: entering the subscription group page catches up due subscriptions.
+    override fun onResume() {
+        super.onResume()
+        SubscriptionUpdater.checkPendingUpdates(onlyIfConnected = false)
+    }
+
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         activity = requireActivity() as MainActivity
 
-        selectionMode = true
         toolbar.setTitle(R.string.minimal_subscriptions_title)
         toolbar.inflateMenu(R.menu.add_group_menu)
-        toolbar.menu.findItem(R.id.action_update_all).isVisible = false
-        toolbar.menu.findItem(R.id.action_update_selected).isVisible = false
         toolbar.setOnMenuItemClickListener(this)
-        view.findViewById<View>(R.id.subscriptions_update_all).setOnClickListener { onMenuItemClick(toolbar.menu.findItem(R.id.action_update_all)) }
-        view.findViewById<View>(R.id.subscriptions_update_selected).setOnClickListener { onMenuItemClick(toolbar.menu.findItem(R.id.action_update_selected)) }
-        view.findViewById<View>(R.id.subscriptions_auto_update).setOnClickListener {
-            val groups = groupAdapter.groupList.filter { it.type == GroupType.SUBSCRIPTION }
-            if (groups.isEmpty()) { safeSnackbar(R.string.minimal_settings_empty); return@setOnClickListener }
-            MaterialAlertDialogBuilder(requireContext()).setTitle(R.string.minimal_auto_update)
-                .setItems(groups.map { it.displayName() }.toTypedArray()) { _, index ->
-                    startActivity(Intent(requireContext(), GroupSettingsActivity::class.java).putExtra(GroupSettingsActivity.EXTRA_GROUP_ID, groups[index].id))
-                }.setNegativeButton(android.R.string.cancel, null).show()
-        }
+        view.findViewById<View>(R.id.subscriptions_update_all).setOnClickListener { updateAllSubscriptions() }
+        view.findViewById<View>(R.id.subscriptions_update_selected).setOnClickListener { updateSelectedSubscriptions() }
         updateSelectionUI()
 
         groupListView = view.findViewById(R.id.group_list)
@@ -110,6 +127,8 @@ class GroupFragment : ToolbarFragment(R.layout.layout_group),
         groupAdapter = GroupAdapter()
         GroupManager.addListener(groupAdapter)
         groupListView.adapter = groupAdapter
+        // @author 雾晚：行内容刷新不做交叉淡入，避免流量/状态更新时整行闪烁
+        (groupListView.itemAnimator as? SimpleItemAnimator)?.supportsChangeAnimations = false
         groupAdapter.registerAdapterDataObserver(object : RecyclerView.AdapterDataObserver() {
             override fun onChanged() = refreshOverview()
             override fun onItemRangeInserted(positionStart: Int, itemCount: Int) = refreshOverview()
@@ -174,88 +193,82 @@ class GroupFragment : ToolbarFragment(R.layout.layout_group),
 
     override fun onMenuItemClick(item: MenuItem): Boolean {
         when (item.itemId) {
+            R.id.action_policy_groups -> {
+                startActivity(Intent(context, PolicyGroupsActivity::class.java))
+            }
             R.id.action_new_group -> {
                 startActivity(Intent(context, GroupSettingsActivity::class.java))
             }
 
-            R.id.action_update_all -> {
-                MaterialAlertDialogBuilder(requireContext()).setTitle(R.string.confirm)
-                    .setMessage(R.string.update_all_subscription)
-                    .setPositiveButton(R.string.yes) { _, _ ->
-                        val subGroups = SagerDatabase.groupDao.allGroups().filter { it.type == GroupType.SUBSCRIPTION }
-                        if (subGroups.isEmpty()) return@setPositiveButton
-                        runOnDefaultDispatcher {
-                            supervisorScope {
-                                val tasks = subGroups.map { group ->
-                                    async {
-                                        runCatching {
-                                            GroupUpdater.executeUpdate(group, false)
-                                        }.getOrElse { e ->
-                                            Logs.w("Batch update failed for ${group.displayName()}: ${e.readableMessage}")
-                                            false
-                                        }
-                                    }
-                                }
-                                val results = tasks.awaitAll()
-                                val successCount = results.count { it }
-                                val failCount = results.count { !it }
-                                onMainDispatcher {
-                                    val msg = if (failCount == 0) {
-                                        "全部订阅更新完成（共 ${successCount} 个）"
-                                    } else {
-                                        "订阅更新完成：${successCount} 个成功，${failCount} 个失败"
-                                    }
-                                    safeSnackbar(msg)
-                                }
+        }
+        return true
+    }
+
+    // remove(D10c)：顶栏隐藏菜单项删除，按钮直接调用
+    private fun updateAllSubscriptions() {
+        MaterialAlertDialogBuilder(requireContext()).setTitle(R.string.confirm)
+            .setMessage(R.string.update_all_subscription)
+            .setPositiveButton(R.string.yes) { _, _ ->
+                val subGroups = SagerDatabase.groupDao.allGroups().filter { it.type == GroupType.SUBSCRIPTION }
+                if (subGroups.isEmpty()) return@setPositiveButton
+                runOnDefaultDispatcher {
+                    supervisorScope {
+                        val tasks = subGroups.map { group ->
+                            async {
+                                updateGroup(group)
                             }
                         }
-                    }
-                    .setNegativeButton(R.string.no, null)
-                    .show()
-            }
-
-            // preview.18 UI 改造：更新选中订阅
-            R.id.action_update_selected -> {
-                if (selectedGroupIds.isEmpty()) {
-                    safeSnackbar("请先选择要更新的订阅")
-                } else {
-                    val groups = SagerDatabase.groupDao.allGroups()
-                        .filter { it.id in selectedGroupIds && it.type == GroupType.SUBSCRIPTION }
-                    if (groups.isEmpty()) {
-                        safeSnackbar("选中的订阅中没有可更新的项")
-                    } else {
-                        runOnDefaultDispatcher {
-                            supervisorScope {
-                                val tasks = groups.map { group ->
-                                    async {
-                                        runCatching {
-                                            GroupUpdater.executeUpdate(group, false)
-                                        }.getOrElse { e ->
-                                            Logs.w("Batch update failed for ${group.displayName()}: ${e.readableMessage}")
-                                            false
-                                        }
-                                    }
-                                }
-                                val results = tasks.awaitAll()
-                                val successCount = results.count { it }
-                                val failCount = results.count { !it }
-                                onMainDispatcher {
-                                    val msg = if (failCount == 0) {
-                                        "选中订阅更新完成（共 ${successCount} 个）"
-                                    } else {
-                                        "订阅更新完成：${successCount} 个成功，${failCount} 个失败"
-                                    }
-                                    safeSnackbar(msg)
-                                    setSelectionMode(false)
-                                }
+                        val results = tasks.awaitAll()
+                        val successCount = results.count { it }
+                        val failCount = results.count { !it }
+                        onMainDispatcher {
+                            val msg = if (failCount == 0) {
+                                "全部订阅更新完成（共 ${successCount} 个）"
+                            } else {
+                                "订阅更新完成：${successCount} 个成功，${failCount} 个失败"
                             }
+                            safeSnackbar(msg)
+                        }
+                    }
+                }
+            }
+            .setNegativeButton(R.string.no, null)
+            .show()
+    }
+
+    private fun updateSelectedSubscriptions() {
+        if (selectedGroupIds.isEmpty()) {
+            safeSnackbar("请先选择要更新的订阅")
+        } else {
+            val groups = SagerDatabase.groupDao.allGroups()
+                .filter { it.id in selectedGroupIds && it.type == GroupType.SUBSCRIPTION }
+            if (groups.isEmpty()) {
+                safeSnackbar("选中的订阅中没有可更新的项")
+            } else {
+                runOnDefaultDispatcher {
+                    supervisorScope {
+                        val tasks = groups.map { group ->
+                            async {
+                                updateGroup(group)
+                            }
+                        }
+                        val results = tasks.awaitAll()
+                        val successCount = results.count { it }
+                        val failCount = results.count { !it }
+                        onMainDispatcher {
+                            val msg = if (failCount == 0) {
+                                "选中订阅更新完成（共 ${successCount} 个）"
+                            } else {
+                                "订阅更新完成：${successCount} 个成功，${failCount} 个失败"
+                            }
+                            safeSnackbar(msg)
+                            clearSelection()
                         }
                     }
                 }
             }
         }
-        return true
-    }
+        }
 
     private fun refreshOverview() {
         if (!::groupAdapter.isInitialized || view == null) return
@@ -322,12 +335,27 @@ class GroupFragment : ToolbarFragment(R.layout.layout_group),
                     groups.remove(ungroupedGroup)
                 }
             }
-            groupCounts = SagerDatabase.proxyDao.countByGroups(groups.map { it.id })
+            val counts = SagerDatabase.proxyDao.countByGroups(groups.map { it.id })
                 .associate { it.groupId to it.count }
-            groupList.clear()
-            groupList.addAll(groups)
+            // @author 雾晚：列表只在主线程替换（原先在 IO 线程改 groupList 存在竞态），
+            // 并用 DiffUtil 派发增删/移动，订阅增减时有平滑动画。
             groupListView.post {
-                notifyDataSetChanged()
+                val oldIds = groupList.map { it.id }
+                val newIds = groups.map { it.id }
+                groupCounts = counts
+                groupList.clear()
+                groupList.addAll(groups)
+                if (oldIds.isEmpty()) {
+                    notifyDataSetChanged()
+                } else {
+                    DiffUtil.calculateDiff(object : DiffUtil.Callback() {
+                        override fun getOldListSize() = oldIds.size
+                        override fun getNewListSize() = newIds.size
+                        override fun areItemsTheSame(oldItemPosition: Int, newItemPosition: Int) =
+                            oldIds[oldItemPosition] == newIds[newItemPosition]
+                        override fun areContentsTheSame(oldItemPosition: Int, newItemPosition: Int) = false
+                    }, true).dispatchUpdatesTo(this)
+                }
                 refreshOverview()
             }
         }
@@ -346,7 +374,36 @@ class GroupFragment : ToolbarFragment(R.layout.layout_group),
 
         override fun onBindViewHolder(holder: GroupHolder, position: Int) {
             val group = groupList[position]
-            holder.bind(group, groupCounts[group.id] ?: 0L)
+            holder.bind(group, groupCounts[group.id] ?: 0L, groupRowLabel(group))
+        }
+
+        // Batch 4b: group row labels with duplicate names disambiguated by
+        // source, then by stable group ID (display layer only).
+        private var groupLabelCacheKey: Int = Int.MIN_VALUE
+        private var groupLabelCache: Map<Long, String> = emptyMap()
+
+        private fun groupRowLabel(group: ProxyGroup): String {
+            val key = groupList.fold(17) { acc, item ->
+                acc * 31 + item.id.hashCode() * 3 + item.displayName().hashCode() * 5 + item.type
+            }
+            if (key != groupLabelCacheKey) {
+                groupLabelCache = ResourceDisplayLabels.labels(
+                    groupList.map {
+                        ResourceDisplayLabels.Item(
+                            it.id, it.displayName(),
+                            getString(
+                                if (it.type == GroupType.SUBSCRIPTION) {
+                                    R.string.resource_source_subscription
+                                } else {
+                                    R.string.resource_source_local
+                                }
+                            ),
+                        )
+                    }
+                )
+                groupLabelCacheKey = key
+            }
+            return groupLabelCache[group.id] ?: group.displayName()
         }
 
         override fun getItemCount(): Int {
@@ -399,7 +456,14 @@ class GroupFragment : ToolbarFragment(R.layout.layout_group),
         override fun commit(actions: List<Pair<Int, ProxyGroup>>) {
             val groups = actions.map { it.second }
             runOnDefaultDispatcher {
-                GroupManager.deleteGroup(groups)
+                try {
+                    GroupManager.deleteGroup(groups)
+                } catch (blocked: GroupManager.GroupReferencedByRoutesException) {
+                    // N6：阻断时恢复被乐观移除的行，并定位到该组。
+                    reload()
+                    showGroupDeleteBlocked(blocked.groupId, blocked.ruleId, blocked.ruleName)
+                    return@runOnDefaultDispatcher
+                }
                 reload()
             }
         }
@@ -483,7 +547,6 @@ class GroupFragment : ToolbarFragment(R.layout.layout_group),
         val groupStatus = binding.groupStatus
         val groupTraffic = binding.groupTraffic
         val groupUser = binding.groupUser
-        val editButton = binding.edit
         val optionsButton = binding.options
         val updateButton = binding.groupUpdate
         val subscriptionUpdateProgress = binding.subscriptionUpdateProgress
@@ -562,20 +625,27 @@ class GroupFragment : ToolbarFragment(R.layout.layout_group),
                             val groupId = proxyGroup.id
                             undoManager.flush()
                             runOnDefaultDispatcher {
-                                if (DataStore.selectedProxy > 0L) {
-                                    val currentProxy = SagerDatabase.proxyDao.getById(DataStore.selectedProxy)
-                                    if (currentProxy != null && currentProxy.groupId == groupId) {
-                                        val fallback = SagerDatabase.proxyDao.getAll().firstOrNull {
-                                            it.groupId != groupId && !DataStore.isGroupDisabled(it.groupId)
-                                        }
-                                        DataStore.selectedProxy = fallback?.id ?: 0L
-                                    }
+                                // N6：先快照选中状态再删组（被引用时阻断抛错），成功后才迁移
+                                // 选中节点/分组；阻断时不改任何选中状态。
+                                val currentProxy = if (DataStore.selectedProxy > 0L)
+                                    SagerDatabase.proxyDao.getById(DataStore.selectedProxy) else null
+                                val selectedGroupWasDeleted = DataStore.selectedGroup == groupId
+                                try {
+                                    GroupManager.deleteGroup(groupId)
+                                } catch (blocked: GroupManager.GroupReferencedByRoutesException) {
+                                    showGroupDeleteBlocked(blocked.groupId, blocked.ruleId, blocked.ruleName)
+                                    return@runOnDefaultDispatcher
                                 }
-                                if (DataStore.selectedGroup == groupId) {
+                                if (currentProxy != null && currentProxy.groupId == groupId) {
+                                    val fallback = SagerDatabase.proxyDao.getAll().firstOrNull {
+                                        it.groupId != groupId && !DataStore.isGroupDisabled(it.groupId)
+                                    }
+                                    DataStore.selectedProxy = fallback?.id ?: 0L
+                                }
+                                if (selectedGroupWasDeleted) {
                                     val remaining = SagerDatabase.groupDao.allGroups().filter { it.id != groupId }
                                     DataStore.selectedGroup = remaining.firstOrNull()?.id ?: DataStore.currentGroupId()
                                 }
-                                GroupManager.deleteGroup(groupId)
                                 onMainDispatcher {
                                     safeSnackbar(getString(R.string.group_deleted, proxyGroup.displayName()))
                                 }
@@ -590,7 +660,7 @@ class GroupFragment : ToolbarFragment(R.layout.layout_group),
         }
 
 
-        fun bind(group: ProxyGroup, size: Long) {
+        fun bind(group: ProxyGroup, size: Long, displayLabel: String = group.displayName()) {
             proxyGroup = group
 
             itemView.setOnClickListener {
@@ -600,7 +670,7 @@ class GroupFragment : ToolbarFragment(R.layout.layout_group),
 
             // preview.18 UI 改造：批量选择勾选框
             val fragment = this@GroupFragment
-            checkBox.visibility = if (group.type == GroupType.SUBSCRIPTION) View.VISIBLE else View.INVISIBLE
+            checkBox.visibility = if (fragment.selectionMode && group.type == GroupType.SUBSCRIPTION) View.VISIBLE else View.INVISIBLE
             checkBox.contentDescription = getString(R.string.minimal_select_subscription, group.displayName())
             checkBox.setOnCheckedChangeListener(null)
             checkBox.isChecked = fragment.selectedGroupIds.contains(group.id)
@@ -613,25 +683,11 @@ class GroupFragment : ToolbarFragment(R.layout.layout_group),
                 fragment.updateSelectionUI()
                 (itemView as com.google.android.material.card.MaterialCardView).setCardBackgroundColor(requireContext().getColor(if (isChecked) R.color.minimal_selected else R.color.minimal_card))
             }
-            itemView.setOnLongClickListener {
-                if (!fragment.selectionMode) {
-                    fragment.setSelectionMode(true)
-                    fragment.toggleGroupSelection(group.id)
-                    true
-                } else false
-            }
 
             val isDisabled = DataStore.isGroupDisabled(proxyGroup.id)
-            editButton.isGone = true
             updateButton.isInvisible = proxyGroup.type != GroupType.SUBSCRIPTION
-            groupName.text = if (isDisabled) "${proxyGroup.displayName()} ${getString(R.string.group_disabled_status)}" else proxyGroup.displayName()
+            groupName.text = if (isDisabled) "$displayLabel ${getString(R.string.group_disabled_status)}" else displayLabel
             itemView.alpha = if (isDisabled) 0.6f else 1.0f
-
-            editButton.setOnClickListener {
-                startActivity(Intent(it.context, GroupSettingsActivity::class.java).apply {
-                    putExtra(GroupSettingsActivity.EXTRA_GROUP_ID, group.id)
-                })
-            }
 
             updateButton.setOnClickListener {
                 GroupUpdater.startUpdate(proxyGroup, true)
@@ -672,16 +728,14 @@ class GroupFragment : ToolbarFragment(R.layout.layout_group),
                 }
 
                 updateButton.isInvisible = true
-                editButton.isGone = true
-            } else {
+                } else {
                 (groupName.parent as LinearLayout).apply {
                     setPadding(paddingLeft, dp2px(15), paddingRight, paddingBottom)
                 }
 
                 subscriptionUpdateProgress.isVisible = false
                 updateButton.isInvisible = proxyGroup.type != GroupType.SUBSCRIPTION
-                editButton.isGone = true
-            }
+                }
 
             val subscription = proxyGroup.subscription
             if (subscription != null && subscription.bytesUsed > 0L) { // SIP008 & Open Online Config

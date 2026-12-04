@@ -1,9 +1,13 @@
 // @author 雾晚
 package io.nekohasekai.sagernet.utils
 
+import io.nekohasekai.sagernet.SagerNet
+import io.nekohasekai.sagernet.bg.ExitQueryGate
 import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.ktx.USER_AGENT
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
@@ -51,8 +55,15 @@ object LandingIpManager {
     private val cache = LandingIpCache()
     private val queries = Mutex()
     @Volatile private var isQuerying = false
-    fun clearCache() = cache.clear()
-    fun getCachedInfo(): LandingIpInfo? = cache.get(DataStore.selectedProxy)
+    private val gate = ExitQueryGate({ SagerNet.isProfileSwitching }, cache::clear)
+    val exitGeneration get() = gate.generation
+    fun clearCache() = gate.invalidate()
+    // B1/O9a: 缓存按“实际在跑的节点”（currentProfile）键入，而不是按选中项
+    //（selectedProxy）。组内成员切换时 selectedProxy（组 id）不变、currentProfile
+    //（成员 id）变了，按 selectedProxy 读会在 60 秒 TTL 内返回旧成员的出口 IP。
+    fun getCachedInfo(): LandingIpInfo? = gate.ifCurrent(exitGeneration) { cache.get(DataStore.currentProfile) }
+    /** 只读：该节点自己的未过期落地 IP 结果；不触发查询。 */
+    fun getCachedInfoFor(profileId: Long): LandingIpInfo? = gate.ifCurrent(exitGeneration) { cache.get(profileId) }
     fun isCurrentlyQuerying(): Boolean = isQuerying
     fun updateCachedDuration(duration: Long) = cache.duration(duration)
 
@@ -197,41 +208,6 @@ object LandingIpManager {
         return null
     }
 
-    private suspend fun fetchIpApi(client: LandingIpHttp, ua: String, startTime: Long): LandingIpInfo? {
-        try {
-            val body = client.text("http://ip-api.com/json/?fields=status,message,country,countryCode,regionName,city,isp,org,as,query", ua)
-            val json = JSONObject(body)
-            if (json.optString("status") == "success") {
-                val ip = json.optString("query").trim()
-                val countryCode = json.optString("countryCode").uppercase()
-                val rawCountry = json.optString("country")
-                val country = localizeCountry(countryCode, rawCountry)
-                val flag = countryCodeToFlagEmoji(countryCode)
-                val city = json.optString("city")
-                val region = json.optString("regionName")
-                val isp = json.optString("isp")
-                val org = json.optString("org")
-                val asn = json.optString("as")
-                val cost = ((System.nanoTime() - startTime) / 1_000_000L).coerceAtLeast(0L)
-
-                return LandingIpInfo(
-                    ip = ip,
-                    country = country,
-                    countryCode = countryCode,
-                    countryFlag = flag,
-                    city = city,
-                    region = region,
-                    isp = isp,
-                    org = org,
-                    asn = asn,
-                    durationMs = cost,
-                )
-            }
-        } catch (e: CancellationException) { throw e }
-          catch (_: Exception) { }
-        return null
-    }
-
     private suspend fun fetchCloudflare(client: LandingIpHttp, ua: String, startTime: Long): LandingIpInfo? {
         try {
             val body = client.text("https://cloudflare.com/cdn-cgi/trace", ua)
@@ -298,19 +274,27 @@ object LandingIpManager {
         forceRefresh: Boolean = false,
         onUpdate: ((LandingIpInfo) -> Unit)? = null,
     ): Result<LandingIpInfo> = withContext(Dispatchers.IO) {
-        if (!DataStore.serviceState.connected || DataStore.currentProfile != profileId) {
+        fun matchesExit() = DataStore.serviceState.connected && DataStore.currentProfile == profileId && !SagerNet.isProfileSwitching
+        if (!matchesExit()) {
             return@withContext Result.failure(IllegalStateException("service_not_connected"))
         }
 
+        if (forceRefresh) clearCache()
+        val generation = exitGeneration
         queries.withLock {
-            if (forceRefresh) clearCache()
-            cache.get(profileId)?.let { return@withContext Result.success(it) }
+            val retired = IllegalStateException("landing_ip_query_retired")
+            if (!matchesExit() || generation != exitGeneration) return@withContext Result.failure(retired)
+            gate.ifCurrent(generation) { cache.get(profileId) }?.let { return@withContext Result.success(it) }
             if (DataStore.mixedInboundDisabled || DataStore.mixedPort <= 0) {
                 return@withContext Result.failure(IllegalStateException("mixed_inbound_required_for_ip_query"))
             }
-            val ticket = cache.ticket(profileId)
-            fun publish(info: LandingIpInfo) {
-                if (DataStore.serviceState.connected && DataStore.selectedProxy == profileId && DataStore.currentProfile == profileId && cache.put(ticket, info)) onUpdate?.invoke(info)
+            val job = currentCoroutineContext()[Job]!!
+            if (!gate.admit(generation, job)) return@withContext Result.failure(retired)
+            val ticket = gate.ifCurrent(generation) { cache.ticket(profileId) }
+            fun publish(info: LandingIpInfo): Boolean {
+                val published = ticket != null && gate.ifCurrent(generation) { matchesExit() && cache.put(ticket, info) } == true
+                if (published) onUpdate?.invoke(info)
+                return published
             }
             isQuerying = true
             val startTime = System.nanoTime()
@@ -342,11 +326,6 @@ object LandingIpManager {
 
                     jobs += launch {
                         val info = withTimeoutOrNull(2500L) { fetchIpSb(client, ua, startTime) }
-                        if (info != null) resultChannel.send(info)
-                    }
-
-                    jobs += launch {
-                        val info = withTimeoutOrNull(2500L) { fetchIpApi(client, ua, startTime) }
                         if (info != null) resultChannel.send(info)
                     }
 
@@ -382,8 +361,8 @@ object LandingIpManager {
                     }
 
                     if (winningInfo != null) {
-                        if (DataStore.serviceState.connected && DataStore.selectedProxy == profileId && DataStore.currentProfile == profileId && cache.put(ticket, winningInfo)) Result.success(winningInfo)
-                        else Result.failure(IllegalStateException("landing_ip_query_retired"))
+                        if (publish(winningInfo)) Result.success(winningInfo)
+                        else Result.failure(retired)
                     } else {
                         Result.failure(Exception("无法获取落地 IP 信息"))
                     }
@@ -394,6 +373,7 @@ object LandingIpManager {
               catch (e: Exception) {
                 Result.failure(e)
             } finally {
+                gate.release(job)
                 isQuerying = false
             }
         }

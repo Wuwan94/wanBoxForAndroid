@@ -6,7 +6,7 @@
     android:layout_height="match_parent"
     android:orientation="vertical">
 
-    <!-- 顶部导航栏 (移除 fitsSystemWindows，由 ThemedActivity.applyAppBarInsets 统一适配状态栏高度，避免双重 Inset 导致空白过大) -->
+    <!-- ThemedActivity applies system-bar and cutout safety at the content root. -->
     <com.google.android.material.appbar.AppBarLayout
         android:id="@+id/appbar"
         android:layout_width="match_parent"
@@ -61,7 +61,7 @@
                         android:layout_width="32dp"
                         android:layout_height="32dp"
                         android:layout_gravity="center"
-                        android:src="@drawable/ic_social_share"
+                        android:src="@drawable/ic_line_share"
                         app:tint="?attr/colorPrimary" />
 
                 </FrameLayout>
@@ -121,7 +121,7 @@
             <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                app:cardCornerRadius="16dp"
+                app:cardCornerRadius="@dimen/card_corner_radius"
                 app:cardElevation="0dp"
                 app:strokeColor="@color/card_stroke"
                 app:strokeWidth="1dp">
@@ -146,7 +146,7 @@
                         <ImageView
                             android:layout_width="24dp"
                             android:layout_height="24dp"
-                            android:src="@drawable/ic_social_share"
+                            android:src="@drawable/ic_line_share"
                             app:tint="?android:attr/textColorSecondary" />
 
                         <LinearLayout
@@ -167,6 +167,15 @@
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="2dp"
                                 android:text="@string/lan_sharing_switch_sub"
+                                android:textAppearance="?attr/textAppearanceCaption"
+                                android:textColor="?android:attr/textColorSecondary" />
+
+                            <!-- B6（N4）：LAN 网关 ≠ 共享流量接管；接管需要 eBPF 共享路径。 -->
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="6dp"
+                                android:text="@string/shared_interception_tun_note"
                                 android:textAppearance="?attr/textAppearanceCaption"
                                 android:textColor="?android:attr/textColorSecondary" />
 
@@ -205,7 +214,7 @@
                             <ImageView
                                 android:layout_width="24dp"
                                 android:layout_height="24dp"
-                                android:src="@drawable/ic_hardware_router"
+                                android:src="@drawable/ic_line_server"
                                 app:tint="?android:attr/textColorSecondary" />
 
                             <TextView
@@ -534,7 +543,7 @@
                         <ImageView
                             android:layout_width="24dp"
                             android:layout_height="24dp"
-                            android:src="@drawable/ic_baseline_security_24"
+                            android:src="@drawable/ic_line_shield"
                             app:tint="?android:attr/textColorSecondary" />
 
                         <LinearLayout
@@ -621,7 +630,7 @@
                 android:id="@+id/card_devices_container"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                app:cardCornerRadius="16dp"
+                app:cardCornerRadius="@dimen/card_corner_radius"
                 app:cardElevation="0dp"
                 app:strokeColor="@color/card_stroke"
                 app:strokeWidth="1dp">
@@ -644,7 +653,7 @@
                             android:layout_width="36dp"
                             android:layout_height="36dp"
                             android:contentDescription="@string/lan_sharing_no_devices"
-                            android:src="@drawable/ic_baseline_multiple_stop_24"
+                            android:src="@drawable/ic_line_swap"
                             app:tint="?android:attr/textColorSecondary" />
 
                         <TextView
@@ -689,7 +698,7 @@
                 android:layout_marginTop="16dp"
                 android:clickable="true"
                 android:focusable="true"
-                app:cardCornerRadius="16dp"
+                app:cardCornerRadius="@dimen/card_corner_radius"
                 app:cardElevation="0dp"
                 app:strokeColor="@color/card_stroke"
                 app:strokeWidth="1dp">

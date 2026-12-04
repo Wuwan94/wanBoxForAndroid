@@ -69,3 +69,23 @@ func TestRootTrafficTagsAreUniqueAcrossOutboundsAndEndpoints(t *testing.T) {
 		t.Fatal("duplicate/empty tags", proxy, direct)
 	}
 }
+
+func TestRootTrafficSampleKeepsExactTotalsAcrossUnevenIntervals(t *testing.T) {
+	var totals rootTrafficTotals
+	reads := 0
+	query := func(tag, dir string) int64 {
+		reads++
+		if tag == "direct" {
+			return 7
+		}
+		if dir == "uplink" {
+			return 51
+		}
+		return 103
+	}
+	first := totals.sample("carrier", []string{"proxy"}, []string{"direct"}, 2, query)
+	second := totals.sample("next", []string{"proxy"}, []string{"direct"}, 0.5, query)
+	if first.Tx != 25 || first.Rx != 51 || second.Tx != 102 || second.Rx != 206 || second.TotalTx != 116 || second.TotalRx != 220 || reads != 8 {
+		t.Fatalf("rate and exact totals should share one query per counter: first=%+v second=%+v reads=%d", first, second, reads)
+	}
+}

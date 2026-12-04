@@ -2,6 +2,7 @@
 package io.nekohasekai.sagernet.group
 
 import io.nekohasekai.sagernet.*
+import io.nekohasekai.sagernet.core.contracts.SubscriptionUpdateAttempt
 import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.database.GroupManager
 import io.nekohasekai.sagernet.database.ProxyGroup
@@ -24,12 +25,13 @@ import java.util.concurrent.atomic.AtomicInteger
 
 abstract class GroupUpdater {
 
+    /** Returns the counts of what was committed; throws when nothing was committed. */
     abstract suspend fun doUpdate(
         proxyGroup: ProxyGroup,
         subscription: SubscriptionBean,
         userInterface: GroupManager.Interface?,
         byUser: Boolean
-    )
+    ): SubscriptionUpdateCounts
 
     data class Progress(
         var max: Int
@@ -142,16 +144,34 @@ abstract class GroupUpdater {
                     }
                 }
 
+                // @author 雾晚: D/E the start time orders same-group results (an older request that
+                // finishes late never overwrites a newer one); cancellation keeps the last result.
+                val startedAt = System.currentTimeMillis()
                 try {
-                    RawUpdater.doUpdate(proxyGroup, subscription, userInterface, byUser)
+                    val counts = RawUpdater.doUpdate(proxyGroup, subscription, userInterface, byUser)
+                    SubscriptionUpdateHistory.record(
+                        SubscriptionUpdateAttempt.Completed(
+                            proxyGroup.id, startedAt, System.currentTimeMillis(),
+                            counts.updated, counts.failed, counts.skipped, counts.reasons,
+                        )
+                    )
                     true
+                } catch (cancelled: CancellationException) {
+                    SubscriptionUpdateHistory.record(SubscriptionUpdateAttempt.Cancelled(proxyGroup.id, startedAt))
+                    throw cancelled
                 } catch (e: Throwable) {
-                    Logs.w(e)
+                    // Only a stable category: the exception may carry the URL/query or config text.
+                    val reason = SubscriptionFailureReason.classify(e)
+                    Logs.w("Subscription update failed: group=${proxyGroup.id} reason=$reason (${e.javaClass.simpleName})")
+                    SubscriptionUpdateHistory.record(
+                        SubscriptionUpdateAttempt.Failed(proxyGroup.id, startedAt, System.currentTimeMillis(), reason)
+                    )
                     if (byUser) {
-                        userInterface?.onUpdateFailure(proxyGroup, e.readableMessage)
+                        userInterface?.onUpdateFailure(proxyGroup, SubscriptionUpdateHistory.reasonText(app, reason))
                     }
-                    finishUpdate(proxyGroup)
                     false
+                } finally {
+                    finishUpdate(proxyGroup)
                 }
             }
         }

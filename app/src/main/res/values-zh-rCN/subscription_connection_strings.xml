@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="subscription_connection_policy">订阅更新连接方式</string>
+    <string name="subscription_connection_proxy_only">仅通过代理（默认）</string>
+    <string name="subscription_connection_proxy_then_direct">优先代理，失败后直连</string>
+    <string name="subscription_connection_direct_only">仅直连</string>
+    <string name="subscription_connection_real_ip_warning">直连可能向订阅服务商暴露你的真实 IP 地址。这个选择也适用于自动更新。</string>
+    <string name="subscription_connection_allow_direct">允许直连</string>
+</resources>

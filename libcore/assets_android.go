@@ -7,7 +7,6 @@ import (
 	"io"
 	"log"
 	"os"
-	"path/filepath"
 	"strconv"
 
 	"golang.org/x/mobile/asset"
@@ -19,13 +18,14 @@ func extractAssets() {
 	extract := func(name string) {
 		err := extractAssetName(name, useOfficialAssets)
 		if err != nil {
-			log.Println("Extract", geoipDat, "failed:", err)
+			// B1/O2: 日志必须写本次解压的资产名，不是写死的 geoipDat。
+			log.Println("Extract", name, "failed:", err)
 		}
 	}
 
 	extract(geoipDat)
 	extract(geositeDat)
-	extract(yacdDstFolder)
+	// @author 雾晚 (size-budget): yacd 网页面板已整体移除，不再有 yacd 资产需要落地。
 }
 
 // 这里解压的是 apk 里面的
@@ -43,9 +43,6 @@ func extractAssetName(name string, useOfficialAssets bool) error {
 	case geositeDat:
 		version = geositeVersion
 		apkPrefix = apkAssetPrefixSingBox
-	case yacdDstFolder:
-		version = yacdVersion
-		replaceable = false
 	}
 
 	var dir string
@@ -88,7 +85,8 @@ func extractAssetName(name string, useOfficialAssets bool) error {
 		if err != nil {
 			// versionFileMissing
 			doExtract = true
-			_ = os.RemoveAll(version)
+			// B1/O2: 清理的是 dir 下的版本文件，不是当前工作目录下的同名路径。
+			_ = os.RemoveAll(dir + version)
 		} else {
 			localVersion = string(b)
 			if localVersion == "Custom" {
@@ -124,36 +122,13 @@ func extractAssetName(name string, useOfficialAssets bool) error {
 		return nil
 	}
 
-	extracZip := func(f asset.File, outDir string) error {
-		tmpZipName := dstName + ".zip"
-		err := extractAsset(f, tmpZipName)
-		if err == nil {
-			err = Unzip(tmpZipName, outDir)
-			os.Remove(tmpZipName)
-		}
-		if err != nil {
-			return fmt.Errorf("extract zip: %v", err)
-		}
-		return nil
-	}
-
 	if f, err := asset.Open(apkPrefix + name + ".xz"); err == nil {
-		extractXz(f)
-	} else if f, err := asset.Open("yacd.zip"); err == nil {
-		os.RemoveAll(dstName)
-		extracZip(f, internalAssetsPath)
-		m, err := filepath.Glob(internalAssetsPath + "/Yacd-*")
-		if err != nil {
-			return fmt.Errorf("glob Yacd: %v", err)
+		// B1/O2: 解压失败必须返回错误，不得静默吞掉（否则会留下一个不完整资产
+		// 却继续写版本文件，下次启动误判为已解压成功）。
+		// wanBox 已移除 yacd 网页面板，不再有 yacd.zip 分支。
+		if err := extractXz(f); err != nil {
+			return err
 		}
-		if len(m) != 1 {
-			return fmt.Errorf("glob Yacd found %d result, expect 1", len(m))
-		}
-		err = os.Rename(m[0], dstName)
-		if err != nil {
-			return fmt.Errorf("rename Yacd: %v", err)
-		}
-
 	} // TODO normal file
 
 	o, err := os.Create(dir + version)

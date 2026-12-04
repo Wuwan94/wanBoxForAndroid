@@ -10,13 +10,14 @@ import android.view.Menu
 import android.view.MenuItem
 import android.view.View
 import android.widget.Toast
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.LayoutRes
 import androidx.appcompat.app.AlertDialog
-import androidx.core.view.ViewCompat
 import androidx.preference.*
 import com.github.shadowsocks.plugin.Empty
 import com.github.shadowsocks.plugin.fragment.AlertDialogFragment
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import io.nekohasekai.sagernet.GroupType
 import io.nekohasekai.sagernet.Key
 import io.nekohasekai.sagernet.R
@@ -26,12 +27,20 @@ import io.nekohasekai.sagernet.database.*
 import io.nekohasekai.sagernet.database.preference.OnPreferenceDataStoreChangeListener
 import io.nekohasekai.sagernet.group.GroupUpdater
 import io.nekohasekai.sagernet.group.RawUpdater
+import io.nekohasekai.sagernet.group.SubscriptionUpdateHistory
+import io.nekohasekai.sagernet.group.SubscriptionUpdateSummary
+import io.nekohasekai.sagernet.core.contracts.SubscriptionUpdateRecord
 import io.nekohasekai.sagernet.ktx.Logs
 import io.nekohasekai.sagernet.ktx.applyDefaultValues
 import io.nekohasekai.sagernet.ktx.onMainDispatcher
 import io.nekohasekai.sagernet.ktx.runOnDefaultDispatcher
-import io.nekohasekai.sagernet.widget.ListListener
 import io.nekohasekai.sagernet.widget.OutboundPreference
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.parcelize.Parcelize
 import moe.matsuri.nb4a.ui.SimpleMenuPreference
 
@@ -43,6 +52,41 @@ class GroupSettingsActivity(
 
     private lateinit var frontProxyPreference: OutboundPreference
     private lateinit var landingProxyPreference: OutboundPreference
+    private var unsavedChangesCallback: OnBackPressedCallback? = null
+
+    // @author 雾晚: E read-only "last update" block; shows only a confirmed, stored result.
+    private var lastUpdatePreference: Preference? = null
+    private var lastUpdateRecord: SubscriptionUpdateRecord? = null
+    private var lastUpdateExpanded = false
+
+    private var lastUpdateJob: Job? = null
+
+    private fun refreshLastUpdate() {
+        if (lastUpdatePreference == null) return
+        val groupId = DataStore.editingId
+        if (groupId <= 0L) return
+        // Lifecycle-bound read: a storage failure degrades to "never updated"
+        // instead of escaping into the global crash handler, and a stale read
+        // for a group the user has since left is discarded.
+        lastUpdateJob?.cancel()
+        lastUpdateJob = lifecycleScope.launch {
+            val record = withContext(Dispatchers.IO) {
+                readLastUpdateOrNull(groupId, read = { SubscriptionUpdateHistory.read(it) })
+            }
+            if (isFinishing || isDestroyed) return@launch
+            if (DataStore.editingId != groupId) return@launch
+            lastUpdateRecord = record
+            renderLastUpdate()
+        }
+    }
+
+    private fun renderLastUpdate() {
+        val preference = lastUpdatePreference ?: return
+        val format = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT)
+        preference.summary = SubscriptionUpdateSummary.text(
+            lastUpdateRecord, lastUpdateExpanded, SubscriptionUpdateHistory.labels(this),
+        ) { millis -> format.format(java.util.Date(millis)) }
+    }
 
     fun ProxyGroup.init() {
         DataStore.groupName = name ?: ""
@@ -51,11 +95,12 @@ class GroupSettingsActivity(
         DataStore.groupIsSelector = isSelector
         DataStore.groupIsUrlTest = DataStore.groupIsUrlTest(id)
         DataStore.groupIsLoadBalance = DataStore.groupIsLoadBalance(id)
-        DataStore.groupUrlTestUrl = DataStore.groupUrlTestUrl(id)
+        DataStore.groupUrlTestUrlOverride = DataStore.readAndMigrateGroupUrlTestUrlOverride(id)
         DataStore.groupUrlTestInterval = DataStore.groupUrlTestInterval(id).toInt()
         DataStore.groupUrlTestTolerance = DataStore.groupUrlTestTolerance(id)
         DataStore.groupUrlTestIdleTimeout = DataStore.groupUrlTestIdleTimeout(id)
-        DataStore.groupUrlTestInterruptExist = DataStore.groupUrlTestInterruptExist(id)
+        // N4: interrupt_exist_connections is locked off (clampUrlTestParams); never surface a stale true.
+        DataStore.groupUrlTestInterruptExist = false
 
         DataStore.frontProxy = frontProxy
         DataStore.landingProxy = landingProxy
@@ -72,7 +117,8 @@ class GroupSettingsActivity(
         DataStore.subscriptionUserAgent = subscription.customUserAgent
         DataStore.subscriptionLockUserAgent = subscription.lockUserAgent ?: false
         DataStore.subscriptionAutoUpdate = subscription.autoUpdate
-        DataStore.subscriptionAutoUpdateDelay = subscription.autoUpdateDelay
+        // B2/O5: clamp legacy sub-15-minute values to the WorkManager minimum on load.
+        DataStore.subscriptionAutoUpdateDelay = (subscription.autoUpdateDelay ?: 360).coerceAtLeast(15)
         DataStore.subscriptionFilterMode = subscription.filterMode
         DataStore.subscriptionFilterRegex = subscription.filterRegex
         // Throne upstream 尚未支持自定义服务器 DNS，入口停用期间不再加载其 UI 缓存。
@@ -81,7 +127,9 @@ class GroupSettingsActivity(
     }
 
     fun ProxyGroup.serialize() {
-        val rawName = DataStore.groupName.trim()
+        // An edited group's identity is locked to its database row; the saved draft carries no name truth.
+        val lockedIdentity = io.nekohasekai.sagernet.group.editor.GroupEditorStore.read(id)
+        val rawName = if (lockedIdentity != null) displayName() else DataStore.groupName.trim()
         name = if (rawName.isNotBlank() && !RawUpdater.isDefaultGroupName(rawName)) {
             rawName
         } else if (type == GroupType.SUBSCRIPTION) {
@@ -92,16 +140,17 @@ class GroupSettingsActivity(
         } else {
             if (rawName.isNotBlank()) rawName else "My group"
         }
-        type = DataStore.groupType
+        if (lockedIdentity == null) type = DataStore.groupType
         order = DataStore.groupOrder
         isSelector = DataStore.groupIsSelector
-        DataStore.setGroupIsUrlTest(id, false)
-        DataStore.setGroupIsLoadBalance(id, false)
-        DataStore.setGroupUrlTestUrl(id, DataStore.groupUrlTestUrl)
+        DataStore.setGroupIsUrlTest(id, DataStore.groupIsUrlTest)
+        DataStore.setGroupIsLoadBalance(id, DataStore.groupIsLoadBalance)
+        DataStore.setGroupUrlTestUrl(id, DataStore.groupUrlTestUrlOverride)
         DataStore.setGroupUrlTestInterval(id, DataStore.groupUrlTestInterval.toLong())
         DataStore.setGroupUrlTestTolerance(id, DataStore.groupUrlTestTolerance)
         DataStore.setGroupUrlTestIdleTimeout(id, DataStore.groupUrlTestIdleTimeout)
-        DataStore.setGroupUrlTestInterruptExist(id, DataStore.groupUrlTestInterruptExist)
+        // N4: locked off, matching the builder and the editor; saving normalizes legacy values.
+        DataStore.setGroupUrlTestInterruptExist(id, false)
 
         frontProxy =
             if (DataStore.frontProxyTmp == OutboundPreference.VALUE_SELECT_PROFILE.toInt()) {
@@ -126,7 +175,7 @@ class GroupSettingsActivity(
                 customUserAgent = DataStore.subscriptionUserAgent
                 lockUserAgent = DataStore.subscriptionLockUserAgent
                 autoUpdate = DataStore.subscriptionAutoUpdate
-                autoUpdateDelay = DataStore.subscriptionAutoUpdateDelay
+                autoUpdateDelay = DataStore.subscriptionAutoUpdateDelay.coerceAtLeast(15)
                 filterMode = DataStore.subscriptionFilterMode
                 filterRegex = DataStore.subscriptionFilterRegex
                 // 入口停用期间不要用未展示的 UI 缓存覆盖历史数据库值。
@@ -136,6 +185,7 @@ class GroupSettingsActivity(
         }
     }
 
+    private var editorIdentityLocked = false
     private var isFromClipboard = false
 
     fun needSave(): Boolean {
@@ -147,6 +197,11 @@ class GroupSettingsActivity(
         rootKey: String?,
     ) {
         addPreferencesFromResource(R.xml.group_preferences)
+        if (editorIdentityLocked) {
+            findPreference<Preference>(Key.GROUP_NAME)?.isEnabled = false
+            findPreference<Preference>(Key.GROUP_TYPE)?.isEnabled = false
+            findPreference<Preference>(Key.GROUP_IS_SELECTOR)?.isEnabled = false
+        }
 
         frontProxyPreference = findPreference(Key.GROUP_FRONT_PROXY)!!
         frontProxyPreference.apply {
@@ -197,6 +252,18 @@ class GroupSettingsActivity(
         val groupSubscription = findPreference<PreferenceCategory>(Key.GROUP_SUBSCRIPTION)!!
         val subscriptionUpdate = findPreference<PreferenceCategory>(Key.SUBSCRIPTION_UPDATE)!!
 
+        lastUpdatePreference = findPreference<Preference>(KEY_SUBSCRIPTION_LAST_UPDATE)?.apply {
+            // A new group has never run; the stored result belongs to an existing group id.
+            isVisible = DataStore.editingId > 0L
+            setOnPreferenceClickListener {
+                lastUpdateExpanded = !lastUpdateExpanded
+                renderLastUpdate()
+                true
+            }
+        }
+        renderLastUpdate()
+        refreshLastUpdate()
+
         fun updateGroupType(groupType: Int = DataStore.groupType) {
             val isSubscription = groupType == GroupType.SUBSCRIPTION
             groupSubscription.isVisible = isSubscription
@@ -211,20 +278,38 @@ class GroupSettingsActivity(
 
         val subscriptionAutoUpdate =
             findPreference<SwitchPreference>(Key.SUBSCRIPTION_AUTO_UPDATE)!!
+        // B2/O5: plain Preference opening the preset/custom dialog; the minute
+        // value itself is unchanged (DataStore.subscriptionAutoUpdateDelay).
         val subscriptionAutoUpdateDelay =
-            findPreference<EditTextPreference>(Key.SUBSCRIPTION_AUTO_UPDATE_DELAY)!!
+            findPreference<Preference>(Key.SUBSCRIPTION_AUTO_UPDATE_DELAY)!!
 
-        subscriptionAutoUpdateDelay.isEnabled = subscriptionAutoUpdate.isChecked
-        subscriptionAutoUpdateDelay.setOnPreferenceChangeListener { _, newValue ->
-            val delay = (newValue as String).toIntOrNull()
-            if (delay == null) {
-                false
-            } else {
-                delay >= 15
-            }
+        fun updateDelaySummary(enabled: Boolean = subscriptionAutoUpdate.isChecked) {
+            subscriptionAutoUpdateDelay.isEnabled = enabled
+            subscriptionAutoUpdateDelay.summary = SubscriptionAutoUpdateDialog.formatSummary(
+                requireContext(),
+                DataStore.subscriptionAutoUpdateDelay,
+                enabled
+            )
         }
+        updateDelaySummary()
+
+        subscriptionAutoUpdateDelay.setOnPreferenceClickListener {
+            SubscriptionAutoUpdateDialog.show(
+                requireContext(),
+                DataStore.subscriptionAutoUpdateDelay
+            ) { newMinutes ->
+                DataStore.subscriptionAutoUpdateDelay = newMinutes
+                DataStore.dirty = true
+                updateDelaySummary()
+            }
+            true
+        }
+
         subscriptionAutoUpdate.setOnPreferenceChangeListener { _, newValue ->
-            subscriptionAutoUpdateDelay.isEnabled = (newValue as Boolean)
+            val enabled = newValue as Boolean
+            DataStore.subscriptionAutoUpdate = enabled
+            DataStore.dirty = true
+            updateDelaySummary(enabled)
             true
         }
 
@@ -290,10 +375,31 @@ class GroupSettingsActivity(
         override fun AlertDialog.Builder.prepare(listener: DialogInterface.OnClickListener) {
             setTitle(R.string.delete_group_prompt)
             setPositiveButton(R.string.yes) { _, _ ->
+                val activity = requireActivity()
                 runOnDefaultDispatcher {
-                    GroupManager.deleteGroup(arg.groupId)
+                    try {
+                        GroupManager.deleteGroup(arg.groupId)
+                    } catch (blocked: GroupManager.GroupReferencedByRoutesException) {
+                        // N6：阻断时不关闭设置页，对话框定位到该组并可跳转到引用规则。
+                        val groupName = SagerDatabase.groupDao.getById(blocked.groupId)?.displayName()
+                            ?: return@runOnDefaultDispatcher
+                        onMainDispatcher {
+                            MaterialAlertDialogBuilder(activity)
+                                .setTitle(groupName)
+                                .setMessage(activity.getString(R.string.route_policy_group_blocked_delete,
+                                    groupName, blocked.ruleName))
+                                .setPositiveButton(R.string.route_policy_group_review_rule) { _, _ ->
+                                    activity.startActivity(Intent(activity, RouteSettingsActivity::class.java).apply {
+                                        putExtra(RouteSettingsActivity.EXTRA_ROUTE_ID, blocked.ruleId)
+                                    })
+                                }
+                                .setNegativeButton(android.R.string.cancel, null)
+                                .show()
+                        }
+                        return@runOnDefaultDispatcher
+                    }
+                    onMainDispatcher { activity.finish() }
                 }
-                requireActivity().finish()
             }
             setNegativeButton(R.string.no, null)
         }
@@ -302,12 +408,21 @@ class GroupSettingsActivity(
     companion object {
         const val EXTRA_GROUP_ID = "id"
         const val EXTRA_FROM_CLIPBOARD = "fromClipboard"
+        const val KEY_SUBSCRIPTION_LAST_UPDATE = "subscriptionLastUpdate"
         const val EXTRA_GROUP_SUBSCRIPTION_LINK = "subscription_link"
     }
 
     @SuppressLint("CommitTransaction")
     override fun onCreate(savedInstanceState: Bundle?) {
+        editorIdentityLocked = savedInstanceState?.getBoolean("editorIdentityLocked", true) ?: true
         super.onCreate(savedInstanceState)
+        unsavedChangesCallback = object : OnBackPressedCallback(false) {
+            override fun handleOnBackPressed() {
+                UnsavedChangesDialogFragment().apply { key() }
+                    .show(supportFragmentManager, null)
+            }
+        }.also { onBackPressedDispatcher.addCallback(this, it) }
+        syncUnsavedChangesBackCallback()
         setSupportActionBar(findViewById(R.id.toolbar))
         supportActionBar?.apply {
             setTitle(R.string.group_settings)
@@ -346,18 +461,31 @@ class GroupSettingsActivity(
                     entity.init()
                 }
 
+                editorIdentityLocked = io.nekohasekai.sagernet.group.editor.GroupEditorStore.read(editingId) != null
                 onMainDispatcher {
                     supportFragmentManager.beginTransaction()
                         .replace(R.id.settings, MyPreferenceFragmentCompat())
                         .commit()
 
                     DataStore.dirty = false
+                    syncUnsavedChangesBackCallback()
                     DataStore.profileCacheStore.registerChangeListener(this@GroupSettingsActivity)
                 }
             }
 
         }
 
+    }
+
+    override fun onResume() {
+        super.onResume()
+        syncUnsavedChangesBackCallback()
+        refreshLastUpdate()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putBoolean("editorIdentityLocked", editorIdentityLocked)
+        super.onSaveInstanceState(outState)
     }
 
     suspend fun saveAndExit() {
@@ -399,15 +527,13 @@ class GroupSettingsActivity(
 
     override fun onOptionsItemSelected(item: MenuItem) = child.onOptionsItemSelected(item)
 
-    override fun onBackPressed() {
-        if (needSave()) {
-            UnsavedChangesDialogFragment().apply { key() }.show(supportFragmentManager, null)
-        } else super.onBackPressed()
+    override fun onSupportNavigateUp(): Boolean {
+        onBackPressedDispatcher.onBackPressed()
+        return true
     }
 
-    override fun onSupportNavigateUp(): Boolean {
-        if (!super.onSupportNavigateUp()) finish()
-        return true
+    private fun syncUnsavedChangesBackCallback() {
+        unsavedChangesCallback?.isEnabled = needSave()
     }
 
     override fun onDestroy() {
@@ -419,6 +545,7 @@ class GroupSettingsActivity(
         if (key != Key.PROFILE_DIRTY) {
             DataStore.dirty = true
         }
+        syncUnsavedChangesBackCallback()
     }
 
     class MyPreferenceFragmentCompat : PreferenceFragmentCompat() {
@@ -444,7 +571,6 @@ class GroupSettingsActivity(
         override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
             super.onViewCreated(view, savedInstanceState)
 
-            ViewCompat.setOnApplyWindowInsetsListener(listView, ListListener)
             setDivider(null)
             setDividerHeight(0)
         }
@@ -536,3 +662,23 @@ private fun isValidServerDns(raw: String): Boolean {
     return host.isNotEmpty()
 }
 */
+
+/**
+ * M1: guarded read of the stored "last update" record. A missing record is a
+ * legitimate null; a storage/decode failure also degrades to null (the UI then
+ * shows "never updated") instead of crashing the settings page. Only the group
+ * id and the exception class are logged — never the exception message, which
+ * may contain paths or other local details.
+ */
+internal suspend fun readLastUpdateOrNull(
+    groupId: Long,
+    read: suspend (Long) -> SubscriptionUpdateRecord?,
+    logFailure: (String) -> Unit = { Logs.w(it) },
+): SubscriptionUpdateRecord? = try {
+    read(groupId)
+} catch (cancelled: CancellationException) {
+    throw cancelled
+} catch (e: Exception) {
+    logFailure("Last-update read failed: group=$groupId (${e.javaClass.simpleName})")
+    null
+}

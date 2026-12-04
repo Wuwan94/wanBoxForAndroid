@@ -56,21 +56,23 @@ var (
 )
 
 type nodeStats struct {
-	consecutiveFails atomic.Int32
-	lastFailTime     atomic.Int64 // UnixMilli
-	totalDials       atomic.Int64
-	successDials     atomic.Int64
-	latencyEmaMs     atomic.Int64
+	consecutiveFails   atomic.Int32
+	lastFailTime       atomic.Int64 // UnixMilli
+	totalDials         atomic.Int64
+	successDials       atomic.Int64
+	latencyEmaMs       atomic.Int64
+	lastResponseTime   atomic.Int64
+	passiveProbeActive atomic.Bool
 }
 
 // @author 雾晚: keep application dial time out of health-probe latency.
 func (s *nodeStats) recordDialSuccess() {
-	s.consecutiveFails.Store(0)
 	s.totalDials.Add(1)
 	s.successDials.Add(1)
 }
 
 func (s *nodeStats) recordSuccess(latencyMs int64) {
+	s.consecutiveFails.Store(0)
 	s.recordDialSuccess()
 	if latencyMs > 0 {
 		old := s.latencyEmaMs.Load()
@@ -252,8 +254,8 @@ func NewLoadBalance(ctx context.Context, router adapter.Router, logger log.Conte
 	return lb, nil
 }
 
-func (s *LoadBalance) References() []string {
-	return s.tags
+func (s *LoadBalance) References() (outbounds []string, dnsServers []string) {
+	return s.tags, nil
 }
 
 func (s *LoadBalance) All() []string {
@@ -804,6 +806,9 @@ func (s *LoadBalance) DialContext(ctx context.Context, network string, destinati
 					},
 				}
 			}
+			if N.NetworkName(network) == N.NetworkTCP {
+				conn = s.watchFirstResponse(conn, idx, indices)
+			}
 			return s.interruptGroup.NewConn(conn, interrupt.IsExternalConnectionFromContext(ctx), interrupt.IsResourceDownloadFromContext(ctx)), nil
 		}
 		if idx < len(s.stats) && s.stats[idx] != nil {
@@ -897,12 +902,12 @@ func (s *LoadBalance) ListenPacket(ctx context.Context, destination M.Socksaddr)
 }
 
 func (s *LoadBalance) NewConnection(ctx context.Context, conn net.Conn, metadata adapter.InboundContext, onClose N.CloseHandlerFunc) {
-	ctx = interrupt.ContextWithIsExternalConnection(ctx)
+	ctx = interrupt.ContextWithIsExternalConnection(ctx, true)
 	s.connection.NewConnection(ctx, s, conn, metadata, onClose)
 }
 
 func (s *LoadBalance) NewPacketConnection(ctx context.Context, conn N.PacketConn, metadata adapter.InboundContext, onClose N.CloseHandlerFunc) {
-	ctx = interrupt.ContextWithIsExternalConnection(ctx)
+	ctx = interrupt.ContextWithIsExternalConnection(ctx, true)
 	s.connection.NewPacketConnection(ctx, s, conn, metadata, onClose)
 }
 

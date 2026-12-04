@@ -29,6 +29,43 @@ type ProfileTag struct {
 	Name string `json:"name"`
 }
 
+// ProfileTags returns only the tag mapping staged with the currently running generation.
+// It is read-only and never asks the Clash API to switch the active selector.
+func (r *Runtime) ProfileTags() (map[string]string, error) {
+	st, err := r.ProfileStatus()
+	return st.ProfileTags, err
+}
+
+// ProfileStatus reads the running identity and its tags under one runtime lock.
+func (r *Runtime) ProfileStatus() (State, error) {
+	var st State
+	result := make(map[string]string)
+	err := r.withLock(func() error {
+		st = r.Status()
+		if st.Phase != "connected" || st.RunningRevision == "" {
+			return errors.New("module_not_running")
+		}
+		var tags map[string]ProfileTag
+		if e := readJSON(r.path("generations", st.RunningRevision, "files", profileTagFile), &tags, 1<<20); e != nil {
+			return errors.New("node_tag_not_found")
+		}
+		for id, tag := range tags {
+			profileID, e := strconv.ParseInt(id, 10, 64)
+			if e != nil || profileID <= 0 || strconv.FormatInt(profileID, 10) != id ||
+				tag.Tag == "" || len(tag.Tag) > 256 || strings.IndexFunc(tag.Tag, func(r rune) bool { return r < 0x20 || r == 0x7f }) >= 0 {
+				continue
+			}
+			result[id] = tag.Tag
+		}
+		if len(result) == 0 {
+			return errors.New("node_tag_not_found")
+		}
+		st.ProfileTags = result
+		return nil
+	})
+	return st, err
+}
+
 // SelectNode hot-switches the running core to another node without restart.
 // It moves the top-level "proxy" selector through the config's own Clash API,
 // then confirms the switch by reading the selector back. The persisted manager
@@ -178,6 +215,8 @@ func (r *Runtime) SelectNode(ctx context.Context, profileID int64) error {
 			_ = jsonWrite(r.path("state.json"), s)
 		}
 		r.recordEvent("node_hot_switched")
+		// @author 雾晚 (phase 2): "code:<number>" is now an accepted event format
+		// (it was silently dropped by the old ^[a-z_]+$ check).
 		r.recordEvent("node_hot_switch_ms:" + strconv.FormatInt(time.Since(started).Milliseconds(), 10))
 		return nil
 	})

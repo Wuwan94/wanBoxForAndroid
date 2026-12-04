@@ -25,10 +25,13 @@ import libcore.BoxInstance
 import libcore.Libcore
 import moe.matsuri.nb4a.net.LocalResolverImpl
 import java.io.File
+import io.nekohasekai.sagernet.core.CoreRuntime
 
 abstract class BoxInstance(
     val profile: ProxyEntity,
     private val rootInboundBackend: RootInboundBackend = RootInboundBackend.TUN,
+    private val rootRouteSnapshot: io.nekohasekai.sagernet.route.RootRouteBuildSnapshot? = null,
+    private val persistBuildMetadata: Boolean = true,
 ) : AbstractInstance {
 
     private val diagnosticId = Integer.toHexString(System.identityHashCode(this))
@@ -49,13 +52,13 @@ abstract class BoxInstance(
     }
 
     protected open fun buildConfig() {
-        config = buildConfig(profile, rootInboundBackend = rootInboundBackend)
-        DataStore.mixedInboundAuthed = DataStore.mixedInboundNeedsAuth
+        config = buildConfig(profile, rootInboundBackend = rootInboundBackend, rootRouteSnapshot = rootRouteSnapshot)
+        if (persistBuildMetadata) DataStore.mixedInboundAuthed = DataStore.mixedInboundNeedsAuth
     }
 
     protected open suspend fun loadConfig() {
         // @author 雾晚: root TUN runs the core in a privileged process, not through VpnService.
-        if (DataStore.serviceMode != Key.MODE_ROOT) {
+        if (CoreRuntime.available && DataStore.serviceMode != Key.MODE_ROOT) {
             box = Libcore.newSingBoxInstance(config.config, LocalResolverImpl)
         }
     }
@@ -189,6 +192,10 @@ abstract class BoxInstance(
 
                         val commands = mutableListOf(
                             initPlugin("hysteria-plugin").path,
+                            // @author 雾晚: Hysteria v1 的 --no-check 是
+                            // "disable update check"（关闭版本更新检查），不是 TLS
+                            // 证书校验开关。保留它可避免运行时外联；证书校验由
+                            // allowInsecure / globalAllowInsecure 控制，默认启用。
                             "--no-check",
                             "--config",
                             configFile.absolutePath,

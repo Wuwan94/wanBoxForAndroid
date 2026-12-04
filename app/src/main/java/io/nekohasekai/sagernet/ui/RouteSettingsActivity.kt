@@ -10,12 +10,12 @@ import android.view.Menu
 import android.view.MenuItem
 import android.view.View
 import android.widget.Toast
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.component1
 import androidx.activity.result.component2
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.LayoutRes
 import androidx.appcompat.app.AlertDialog
-import androidx.core.view.ViewCompat
 import androidx.preference.EditTextPreference
 import androidx.preference.Preference
 import androidx.preference.PreferenceDataStore
@@ -37,19 +37,21 @@ import io.nekohasekai.sagernet.ktx.onMainDispatcher
 import io.nekohasekai.sagernet.ktx.runOnDefaultDispatcher
 import io.nekohasekai.sagernet.utils.PackageCache
 import io.nekohasekai.sagernet.widget.AppListPreference
-import io.nekohasekai.sagernet.widget.ListListener
 import io.nekohasekai.sagernet.widget.OutboundPreference
 import kotlinx.parcelize.Parcelize
 import moe.matsuri.nb4a.ui.EditConfigPreference
 import io.nekohasekai.sagernet.route.RouteRuleEditor
 import io.nekohasekai.sagernet.ui.route.RouteRulePreferences
 import java.util.concurrent.atomic.AtomicBoolean
+import io.nekohasekai.sagernet.core.CoreRuntime
 
 @Suppress("UNCHECKED_CAST")
 class RouteSettingsActivity(
     @LayoutRes resId: Int = R.layout.layout_settings_activity,
 ) : ThemedActivity(resId),
     OnPreferenceDataStoreChangeListener {
+
+    private var unsavedChangesCallback: OnBackPressedCallback? = null
 
     fun init(packageName: String?) {
         RuleEntity().apply {
@@ -78,6 +80,8 @@ class RouteSettingsActivity(
             -2L -> 2
             else -> OutboundPreference.VALUE_SELECT_PROFILE.toInt()
         }
+        // N6：组目标默认不启用（0）；用户显式选择后才生效。
+        DataStore.routePolicyGroup = policyGroupId ?: 0L
         DataStore.routePackages = packages.joinToString("\n")
     }
 
@@ -98,6 +102,8 @@ class RouteSettingsActivity(
             2 -> -2L
             else -> DataStore.routeOutboundRule
         }
+        // N6：组目标默认不启用（0）；用户显式选择后才生效，与节点出站正交。
+        policyGroupId = DataStore.routePolicyGroup.takeIf { it > 0L }
         packages = DataStore.routePackages.split("\n").filter { it.isNotBlank() }.toSet()
 
         if (DataStore.editingId == 0L) {
@@ -125,10 +131,12 @@ class RouteSettingsActivity(
 
     override fun onResume() {
         super.onResume()
+        syncUnsavedChangesBackCallback()
 
         if (::editConfigPreference.isInitialized) {
             editConfigPreference.notifyChanged()
             rulePreferences?.refresh()
+            if (::policyGroup.isInitialized) refreshPolicyGroupSummary()
         }
     }
 
@@ -156,10 +164,53 @@ class RouteSettingsActivity(
 
     lateinit var outbound: OutboundPreference
     lateinit var apps: AppListPreference
+    lateinit var policyGroup: Preference
+
+    /** 编辑态策略组目标的摘要：组名，未指定时显示未设置。 */
+    fun refreshPolicyGroupSummary() {
+        runOnDefaultDispatcher {
+            val groupId = DataStore.routePolicyGroup
+            val name = if (groupId > 0) SagerDatabase.groupDao.getById(groupId)?.displayName() else null
+            onMainDispatcher {
+                if (::policyGroup.isInitialized) {
+                    policyGroup.summary = name ?: getString(R.string.route_policy_group_not_set)
+                }
+            }
+        }
+    }
+
+    /** N6：策略组选择器（组列表 + 清除项）；只写编辑态，不直接改规则。 */
+    fun showPolicyGroupPicker() {
+        runOnDefaultDispatcher {
+            val groups = SagerDatabase.groupDao.allGroups()
+            onMainDispatcher {
+                val names = (groups.map { it.displayName() } + getString(R.string.route_policy_group_none))
+                    .toTypedArray()
+                MaterialAlertDialogBuilder(this@RouteSettingsActivity)
+                    .setTitle(R.string.route_policy_group_pick)
+                    .setItems(names) { _, which ->
+                        val selected = groups.getOrNull(which)
+                        DataStore.routePolicyGroup = selected?.id ?: 0L
+                        DataStore.dirty = true
+                        policyGroup.summary = selected?.displayName()
+                            ?: getString(R.string.route_policy_group_not_set)
+                    }
+                    .setNegativeButton(android.R.string.cancel, null)
+                    .show()
+            }
+        }
+    }
 
     fun PreferenceFragmentCompat.viewCreated(view: View, savedInstanceState: Bundle?) {
         outbound = findPreference(Key.ROUTE_OUTBOUND)!!
         apps = findPreference(Key.ROUTE_PACKAGES)!!
+        policyGroup = findPreference(Key.ROUTE_POLICY_GROUP)!!
+        refreshPolicyGroupSummary()
+
+        policyGroup.setOnPreferenceClickListener {
+            showPolicyGroupPicker()
+            true
+        }
 
         outbound.setOnPreferenceChangeListener { _, newValue ->
             if (newValue.toString() == OutboundPreference.VALUE_SELECT_PROFILE) {
@@ -230,6 +281,13 @@ class RouteSettingsActivity(
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        unsavedChangesCallback = object : OnBackPressedCallback(false) {
+            override fun handleOnBackPressed() {
+                UnsavedChangesDialogFragment().apply { key() }
+                    .show(supportFragmentManager, null)
+            }
+        }.also { onBackPressedDispatcher.addCallback(this, it) }
+        syncUnsavedChangesBackCallback()
         setSupportActionBar(findViewById(R.id.toolbar))
         supportActionBar?.apply {
             setTitle(R.string.cag_route)
@@ -260,6 +318,7 @@ class RouteSettingsActivity(
                         .commit()
 
                     DataStore.dirty = false
+                    syncUnsavedChangesBackCallback()
                     DataStore.profileCacheStore.registerChangeListener(this@RouteSettingsActivity)
                 }
             }
@@ -329,10 +388,48 @@ class RouteSettingsActivity(
                 .setMessage(R.string.rr_value_error).setPositiveButton(android.R.string.ok, null).show() }
             return
         }
+        // N6：节点与组目标互斥，拒绝保存并定位到目标字段。
+        if (io.nekohasekai.sagernet.route.RouteGroupTarget.mutualExclusionViolation(candidate)) {
+            onMainDispatcher {
+                (supportFragmentManager.findFragmentById(R.id.settings) as? MyPreferenceFragmentCompat)
+                    ?.scrollToPreference(Key.ROUTE_POLICY_GROUP)
+                MaterialAlertDialogBuilder(this@RouteSettingsActivity).setTitle(R.string.rr_invalid)
+                    .setMessage(R.string.route_policy_group_conflict)
+                    .setPositiveButton(android.R.string.ok, null).show()
+            }
+            return
+        }
+        // N6：无法确认插入位置（多条件/logical/invert，或自定义配置可能改写 route.rules）
+        // 时交给 JSON 编辑器，表单拒绝保存。
+        if (candidate.policyGroupId != null) {
+            val hasCustomConfig = DataStore.globalCustomConfig.isNotBlank() ||
+                runCatching {
+                    ProfileManager.getProfile(DataStore.selectedProxy)?.requireBean()?.customConfigJson
+                }.getOrNull()?.isNotBlank() == true
+            if (!io.nekohasekai.sagernet.route.RouteGroupTarget.canUseForm(candidate, hasCustomConfig)) {
+                onMainDispatcher {
+                    MaterialAlertDialogBuilder(this@RouteSettingsActivity).setTitle(R.string.rr_invalid)
+                        .setMessage(R.string.route_policy_group_json_editor)
+                        .setPositiveButton(android.R.string.ok, null).show()
+                }
+                return
+            }
+            if (SagerDatabase.groupDao.getById(candidate.policyGroupId!!) == null) {
+                onMainDispatcher {
+                    MaterialAlertDialogBuilder(this@RouteSettingsActivity).setTitle(R.string.rr_invalid)
+                        .setMessage(R.string.route_policy_group_missing)
+                        .setPositiveButton(android.R.string.ok, null).show()
+                }
+                return
+            }
+        }
         try {
             // Constructor + close only: actual pinned core schema/Go RE2 validation, no Start(),
             // TUN creation, DNS downloads or change to the running proxy instance.
-            libcore.Libcore.newTestSingBoxInstance(RouteRuleEditor.validationConfig(candidate), null).close()
+            // @author 雾晚 (B 路线): 本地 schema/RE2 校验依赖内嵌核心，瘦版交给模块侧 --check。
+            if (CoreRuntime.available) {
+                libcore.Libcore.newTestSingBoxInstance(RouteRuleEditor.validationConfig(candidate), null).close()
+            }
         } catch (e: Exception) {
             onMainDispatcher { MaterialAlertDialogBuilder(this@RouteSettingsActivity).setTitle(R.string.rr_invalid)
                 .setMessage(getString(R.string.rr_core_error, e.message.orEmpty()))
@@ -374,20 +471,18 @@ class RouteSettingsActivity(
     }
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
-        if (item.itemId == android.R.id.home) { onBackPressed(); return true }
+        if (item.itemId == android.R.id.home) { onBackPressedDispatcher.onBackPressed(); return true }
         return (supportFragmentManager.findFragmentById(R.id.settings) as? MyPreferenceFragmentCompat)
             ?.onOptionsItemSelected(item) ?: super.onOptionsItemSelected(item)
     }
 
-    override fun onBackPressed() {
-        if (needSave()) {
-            UnsavedChangesDialogFragment().apply { key() }.show(supportFragmentManager, null)
-        } else super.onBackPressed()
+    override fun onSupportNavigateUp(): Boolean {
+        onBackPressedDispatcher.onBackPressed()
+        return true
     }
 
-    override fun onSupportNavigateUp(): Boolean {
-        onBackPressed()
-        return true
+    private fun syncUnsavedChangesBackCallback() {
+        unsavedChangesCallback?.isEnabled = needSave()
     }
 
     override fun onDestroy() {
@@ -399,6 +494,7 @@ class RouteSettingsActivity(
         if (key != Key.PROFILE_DIRTY) {
             DataStore.dirty = true
         }
+        syncUnsavedChangesBackCallback()
     }
 
     class MyPreferenceFragmentCompat : PreferenceFragmentCompat() {
@@ -424,7 +520,6 @@ class RouteSettingsActivity(
         override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
             super.onViewCreated(view, savedInstanceState)
 
-            ViewCompat.setOnApplyWindowInsetsListener(listView, ListListener)
             setDivider(null)
             setDividerHeight(0)
 

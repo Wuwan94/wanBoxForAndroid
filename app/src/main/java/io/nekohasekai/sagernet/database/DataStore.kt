@@ -30,7 +30,9 @@ object DataStore : OnPreferenceDataStoreChangeListener {
     var serviceState = BaseService.State.Idle
     @Volatile
     var mixedInboundAuthed: Boolean = false
-    val configurationStore = RoomPreferenceDataStore(PublicDatabase.kvPairDao)
+    // L6: pass the database so the store can follow Room's multi-instance
+    // invalidation and keep its read cache fresh across processes.
+    val configurationStore = RoomPreferenceDataStore(PublicDatabase.kvPairDao, PublicDatabase.instance)
     val profileCacheStore = RoomPreferenceDataStore(TempDatabase.profileCacheDao)
     // last used, but may not be running
     var currentProfile by configurationStore.long(Key.PROFILE_CURRENT)
@@ -109,7 +111,22 @@ object DataStore : OnPreferenceDataStoreChangeListener {
     var rootUidPolicy by configurationStore.stringToInt(Key.ROOT_UID_POLICY) { 0 }
     //
     var isExpert by configurationStore.boolean(Key.APP_EXPERT)
-    var appTheme by configurationStore.int(Key.APP_THEME) { Theme.LIGHT_GRAY }
+    var appTheme by configurationStore.int(Key.APP_THEME) { Theme.MILK_TEA }
+    /** phase2: one-shot flag for the LIGHT_GRAY → MILK_TEA migration (see SagerNet.onCreate). */
+    /** phase2: node health check policy sent to the module (off / notify / auto). Default notify-only. */
+    var healthCheckMode by configurationStore.string("healthCheckMode") { "notify" }
+    var smartAutoStopEnabled by configurationStore.boolean(Key.SMART_AUTO_STOP_ENABLED) { false }
+    var smartAutoStopRules by configurationStore.string(Key.SMART_AUTO_STOP_RULES) { "" }
+    // B6（N3）：统一按网络规则表 JSON；开关复用 smartAutoStopEnabled（单规则表、单开关）。
+    var networkRulesJson by configurationStore.string(Key.NETWORK_RULES) { "" }
+    // B6（N4）：共享接管开关与配置 JSON；默认关闭。
+    var sharedInterceptionEnabled by configurationStore.boolean(Key.SHARED_INTERCEPTION_ENABLED) { false }
+    var sharedInterceptionConfig by configurationStore.string(Key.SHARED_INTERCEPTION_CONFIG) { "" }
+    var sharedInterceptionDefaultInterface by configurationStore.boolean(Key.SHARED_INTERCEPTION_DEFAULT_INTERFACE) { false }
+    // B6（N5）：分应用名单新键；individual 为旧字段（迁移源，只读保留，本轮不设清理版本）。
+    var individualPerUser by configurationStore.string(Key.INDIVIDUAL_PER_USER) { "" }
+    var individualUnresolved by configurationStore.string(Key.INDIVIDUAL_UNRESOLVED) { "" }
+    var themeMilkTeaMigrated by configurationStore.boolean("themeMilkTeaMigrated") { false }
     val useSystemTheme: Boolean get() = false
     var nightTheme by configurationStore.stringToInt(Key.NIGHT_THEME)
     var appLanguage by configurationStore.string(Key.APP_LANGUAGE) { "" }
@@ -118,6 +135,7 @@ object DataStore : OnPreferenceDataStoreChangeListener {
         get() = Key.MODE_ROOT
         set(@Suppress("UNUSED_PARAMETER") value) { configurationStore.putString(Key.SERVICE_MODE, Key.MODE_ROOT) }
     var trafficSniffing by configurationStore.stringToInt(Key.TRAFFIC_SNIFFING) { 1 }
+    var blockQuic by configurationStore.boolean(Key.BLOCK_QUIC) { true }
     var resolveDestination by configurationStore.boolean(Key.RESOLVE_DESTINATION)
     var mtu by configurationStore.stringToInt(Key.MTU) { 9000 }
     var bypassLan by configurationStore.boolean(Key.BYPASS_LAN)
@@ -126,7 +144,7 @@ object DataStore : OnPreferenceDataStoreChangeListener {
     var dualNetworkAcceleration by configurationStore.boolean(Key.DUAL_NETWORK_ACCELERATION)
     var autoSelectLowestLatency by configurationStore.boolean(Key.AUTO_SELECT_LOWEST_LATENCY)
     var allowAccess by configurationStore.boolean(Key.ALLOW_ACCESS)
-    var speedInterval by configurationStore.stringToInt(Key.SPEED_INTERVAL)
+    var speedInterval by configurationStore.stringToInt(Key.SPEED_INTERVAL) { 1000 }
     var showGroupInNotification by configurationStore.boolean("showGroupInNotification")
     var globalCustomConfig by configurationStore.string(Key.GLOBAL_CUSTOM_CONFIG) { "" }
     var remoteDns by configurationStore.string(Key.REMOTE_DNS) { "https://dns.google/dns-query" }
@@ -159,6 +177,7 @@ object DataStore : OnPreferenceDataStoreChangeListener {
         get() = !mixedInboundDisabled && mixedUsername.isNotBlank()
     val mixedInboundUser: String get() = if (mixedInboundAuthed) mixedUsername else ""
     val mixedInboundPass: String get() = if (mixedInboundAuthed) mixedPassword else ""
+    var subscriptionConnectionPolicy by configurationStore.string(Key.SUBSCRIPTION_CONNECTION_POLICY) { "" }
     var defaultSubscriptionUserAgent: String
         get() {
             val stored = configurationStore.getString(Key.DEFAULT_SUBSCRIPTION_USER_AGENT, "")
@@ -211,12 +230,13 @@ object DataStore : OnPreferenceDataStoreChangeListener {
     var individual by configurationStore.string(Key.INDIVIDUAL)
     var showDirectSpeed by configurationStore.boolean(Key.SHOW_DIRECT_SPEED) { true }
     var showLandingIp by configurationStore.boolean(Key.SHOW_LANDING_IP) { true }
-    val persistAcrossReboot by configurationStore.boolean(Key.PERSIST_ACROSS_REBOOT) { false }
+    var persistAcrossReboot by configurationStore.boolean(Key.PERSIST_ACROSS_REBOOT) { false }
     var httpProxyBypass by configurationStore.string(Key.HTTP_PROXY_BYPASS) { "" }
     var dnsHosts by configurationStore.string(Key.DNS_HOSTS) { "" }
     var strictRoute by configurationStore.boolean(Key.STRICT_ROUTE) { true }
     // false = extreme low memory GC mode (default); true = high performance, allow high RAM
     var performancePriorityMode by configurationStore.boolean(Key.PERFORMANCE_PRIORITY_MODE) { false }
+    var udpProbeServer by configurationStore.string(Key.UDP_PROBE_SERVER) { "" }
     private var rawConnectionTestURL by configurationStore.string(Key.CONNECTION_TEST_URL) {
         SagerNet.application.getString(R.string.default_connection_test_url)
     }
@@ -282,7 +302,7 @@ object DataStore : OnPreferenceDataStoreChangeListener {
                 value
             }
         })
-    var yacdURL by configurationStore.string("yacdURL") { "http://127.0.0.1:9090/ui" }
+    // @author 雾晚 (size-budget): yacdURL 随 yacd 网页面板一并移除。
     // protocol
     var globalAllowInsecure by configurationStore.boolean(Key.GLOBAL_ALLOW_INSECURE) { false }
     var enableTLSFragment by configurationStore.boolean(Key.ENABLE_TLS_FRAGMENT) { false }
@@ -343,6 +363,8 @@ object DataStore : OnPreferenceDataStoreChangeListener {
     var routeRuleset by profileCacheStore.string(Key.ROUTE_RULESET)
     var routeOutbound by profileCacheStore.stringToInt(Key.ROUTE_OUTBOUND)
     var routeOutboundRule by profileCacheStore.long(Key.ROUTE_OUTBOUND + "Long")
+    /** N6：编辑态的策略组目标，0 表示未指定。 */
+    var routePolicyGroup by profileCacheStore.long(Key.ROUTE_POLICY_GROUP)
     var routePackages by profileCacheStore.string(Key.ROUTE_PACKAGES)
     var frontProxy by profileCacheStore.long(Key.GROUP_FRONT_PROXY + "Long")
     var landingProxy by profileCacheStore.long(Key.GROUP_LANDING_PROXY + "Long")
@@ -367,27 +389,27 @@ object DataStore : OnPreferenceDataStoreChangeListener {
     var balancerLandingProxyTmp by profileCacheStore.stringToInt("balancerLandingProxy")
     var balancerNameExclude by profileCacheStore.string("balancerNameExclude") { "" }
     var balancerNameInclude by profileCacheStore.string("balancerNameInclude") { "" }
+    // B7a/O7：混搭解析后的成员上限，0 = 不限（与 BalancerBean.maxMembers 同语义）。
+    var balancerMaxMembers by profileCacheStore.stringToInt("balancerMaxMembers") { 0 }
+    // B7c/O7：层级规则持久化串（见 fmt/BalancerTierScheduler 的编解码），
+    // 空 = 只有保底层级；节点优先级顺序与排除名单（逗号分隔的成员 id，见
+    // fmt/BalancerPriorityOrder 的编解码）。三者都是设置页编辑草稿，
+    // 随 BalancerSettingsActivity.serialize() 写回 BalancerBean（v7 字段）。
+    var balancerTierRules by profileCacheStore.string("balancerTierRules") { "" }
+    var balancerPriorityOrder by profileCacheStore.string("balancerPriorityOrder") { "" }
+    var balancerPriorityExcluded by profileCacheStore.string("balancerPriorityExcluded") { "" }
     var groupName by profileCacheStore.string(Key.GROUP_NAME)
     var groupType by profileCacheStore.stringToInt(Key.GROUP_TYPE)
     var groupOrder by profileCacheStore.stringToInt(Key.GROUP_ORDER)
     var groupIsSelector by profileCacheStore.boolean(Key.GROUP_IS_SELECTOR)
     var groupIsUrlTest by profileCacheStore.boolean("groupIsUrlTest")
     var groupIsLoadBalance by profileCacheStore.boolean("groupIsLoadBalance")
-    private var rawGroupUrlTestUrl by profileCacheStore.string("groupUrlTestUrl") {
-        SagerNet.application.getString(R.string.default_group_test_url)
-    }
-    var groupUrlTestUrl: String
-        get() {
-            val url = rawGroupUrlTestUrl.trim()
-            if (url.isBlank()) {
-                val newUrl = SagerNet.application.getString(R.string.default_group_test_url)
-                rawGroupUrlTestUrl = newUrl
-                return newUrl
-            }
-            return url
-        }
+    private var rawGroupUrlTestUrlOverride by profileCacheStore.string("groupUrlTestUrl") { "" }
+    // Blank is intentional: it follows the current global URL test setting.
+    var groupUrlTestUrlOverride: String
+        get() = rawGroupUrlTestUrlOverride
         set(value) {
-            rawGroupUrlTestUrl = value.trim()
+            rawGroupUrlTestUrlOverride = value
         }
     var groupUrlTestInterval by profileCacheStore.stringToInt("groupUrlTestInterval") { 600 }
     var groupUrlTestTolerance by profileCacheStore.stringToInt("groupUrlTestTolerance") { 100 }
@@ -412,10 +434,20 @@ object DataStore : OnPreferenceDataStoreChangeListener {
     }
     fun groupIsLoadBalance(groupId: Long): Boolean = isGroupLoadBalance(groupId)
     fun setGroupIsLoadBalance(groupId: Long, value: Boolean) = setGroupLoadBalance(groupId, value)
-    fun groupUrlTestUrl(groupId: Long): String {
-        val stored = configurationStore.getString("group_${groupId}_urlTestUrl", "")?.trim()?.takeIf { it.isNotBlank() }
-        return stored ?: SagerNet.application.getString(R.string.default_group_test_url)
+    // B7b/O7：严格手动锁定（运行时状态，非编辑草稿）：编码见 fmt/BalancerManualLock，
+    // "<balancerId>:<memberId>;..."，空 = 全部自动。锁是运行时选择，不进 BalancerBean 记录。
+    var balancerManualLock by configurationStore.string("balancerManualLock") { "" }
+    fun readAndMigrateGroupUrlTestUrlOverride(groupId: Long): String {
+        val key = "group_${groupId}_urlTestUrl"
+        val stored = configurationStore.getString(key, "") ?: ""
+        if (stored == SagerNet.application.getString(R.string.default_group_test_url)) {
+            configurationStore.putString(key, "")
+            return ""
+        }
+        return stored
     }
+    fun resolvedGroupUrlTestUrl(groupId: Long): String =
+        readAndMigrateGroupUrlTestUrlOverride(groupId).trim().takeIf { it.isNotBlank() } ?: connectionTestURL
     fun setGroupUrlTestUrl(groupId: Long, value: String) {
         configurationStore.putString("group_${groupId}_urlTestUrl", value)
     }

@@ -1,22 +1,29 @@
 <?xml version="1.0" ?>
 <resources>
-    <color name="minimal_background">#FFFFFF</color>
-    <color name="minimal_card">#FAFAFB</color>
-    <color name="minimal_selected">#F1F2F3</color>
-    <color name="minimal_segment">#F7F7F8</color>
-    <color name="minimal_active">#E7E8EA</color>
-    <color name="minimal_text">#18191B</color>
-    <color name="minimal_secondary">#70757C</color>
-    <color name="minimal_line">#ECEDEF</color>
-    <color name="minimal_icon">#565B63</color>
-    <style name="Widget.WanBox.Minimal.Card" parent="Widget.MaterialComponents.CardView">
+    <style name="Widget.WanBox.Minimal.Card" parent="Widget.Material3.CardView.Outlined">
         <item name="cardBackgroundColor">@color/minimal_card</item>
-        <item name="cardCornerRadius">10dp</item>
+        <item name="cardCornerRadius">@dimen/card_corner_radius</item>
         <item name="cardElevation">0dp</item>
         <item name="strokeColor">@color/minimal_line</item>
         <item name="strokeWidth">1dp</item>
     </style>
-    <style name="Widget.WanBox.Minimal.Segment" parent="Widget.MaterialComponents.Button.TextButton">
+    <style name="Widget.WanBox.Minimal.DashboardCard" parent="Widget.WanBox.Minimal.Card" />
+    <style name="Widget.WanBox.Minimal.GroupedCard" parent="Widget.WanBox.Minimal.Card" />
+    <style name="TextAppearance.WanBox.Minimal.SectionTitle" parent="TextAppearance.Material3.TitleMedium">
+        <item name="android:textSize">@dimen/ui_text_section_title</item>
+        <item name="android:textColor">@color/minimal_text</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+    </style>
+    <style name="TextAppearance.WanBox.Minimal.CardTitle" parent="TextAppearance.Material3.TitleMedium">
+        <item name="android:textSize">@dimen/ui_text_card_title</item>
+        <item name="android:textColor">@color/minimal_text</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+    </style>
+    <style name="TextAppearance.WanBox.Minimal.Supporting" parent="TextAppearance.Material3.BodySmall">
+        <item name="android:textSize">@dimen/ui_text_supporting</item>
+        <item name="android:textColor">@color/minimal_secondary</item>
+    </style>
+    <style name="Widget.WanBox.Minimal.Segment" parent="Widget.Material3.Button.TextButton">
         <item name="android:textColor">@color/minimal_text</item>
         <item name="android:textSize">14sp</item>
         <item name="android:minWidth">0dp</item>
@@ -24,14 +31,17 @@
         <item name="android:insetTop">0dp</item>
         <item name="android:insetBottom">0dp</item>
         <item name="android:textAllCaps">false</item>
-        <item name="cornerRadius">10dp</item>
+        <item name="cornerRadius">@dimen/corner_small</item>
     </style>
-    <style name="Widget.WanBox.Minimal.Action" parent="Widget.MaterialComponents.Button.OutlinedButton">
+    <style name="Widget.WanBox.Minimal.DashboardSegment" parent="Widget.WanBox.Minimal.Segment">
+        <item name="cornerRadius">@dimen/corner_small</item>
+    </style>
+    <style name="Widget.WanBox.Minimal.Action" parent="Widget.Material3.Button.OutlinedButton">
         <item name="android:textColor">@color/minimal_text</item>
         <item name="iconTint">@color/minimal_icon</item>
         <item name="strokeColor">@color/minimal_line</item>
         <item name="strokeWidth">1dp</item>
-        <item name="cornerRadius">8dp</item>
+        <item name="cornerRadius">@dimen/corner_small</item>
         <item name="android:textAllCaps">false</item>
         <item name="android:textSize">13sp</item>
         <item name="android:minHeight">48dp</item>
@@ -41,7 +51,7 @@
         <item name="iconSize">20dp</item>
     </style>
     <style name="TextAppearance.WanBox.Minimal.Title" parent="TextAppearance.MaterialComponents.Headline6">
-        <item name="android:textSize">26sp</item>
+        <item name="android:textSize">@dimen/ui_text_page_title</item>
         <item name="android:textStyle">bold</item>
         <item name="android:textColor">@color/minimal_text</item>
     </style>
@@ -57,15 +67,16 @@
     <string name="minimal_hours_ago">%1$d 小时前</string>
     <string name="minimal_days_ago">%1$d 天前</string>
     <string name="minimal_group_summary">%1$d 个节点 · %2$s</string>
-    <string name="minimal_root">Root 模块管理</string>
+    <string name="minimal_root">连接与核心</string>
+    <string name="minimal_connection_toggle">代理服务开关</string>
+    <string name="minimal_routing_mode">路由模式</string>
     <string name="minimal_dns">DNS 设置</string>
     <string name="minimal_network">网络自动策略</string>
     <string name="minimal_appearance">主题与外观</string>
     <string name="minimal_logs">日志与诊断</string>
     <string name="minimal_backup">备份与恢复</string>
     <string name="minimal_about">关于 wanBox</string>
-    <string name="minimal_advanced">高级设置与工具</string>
-    <string name="minimal_auto_update">自动更新</string>
+    <string name="minimal_advanced">高级设置</string>
     <string name="minimal_auto_update_hint">各订阅可分别设置更新周期</string>
     <string name="minimal_display_hint">名称过长时居中省略</string>
     <string name="minimal_selected">已选择</string>
@@ -84,4 +95,15 @@
     <string name="minimal_node_section">%1$s · %2$d 个节点</string>
     <string name="minimal_select_subscription">选择订阅 %1$s</string>
     <string name="minimal_subscriptions_title">订阅管理</string>
+    <string name="minimal_quick_check">连接检查</string>
+    <string name="minimal_connection_test">连接测试</string>
+    <string name="minimal_landing_ip">落地 IP</string>
+    <string name="minimal_landing_ip_refresh">刷新落地 IP</string>
+    <string name="minimal_update_subscription">更新订阅</string>
+    <string name="minimal_advanced_summary">DNS · 网络 · 入站 · 安全 · 规则库与维护</string>
+    <string name="minimal_advanced_inbound">连接与入站</string>
+    <string name="minimal_advanced_security">安全与订阅</string>
+    <string name="minimal_advanced_ui">界面</string>
+    <string name="minimal_advanced_others">其他</string>
+    <string name="minimal_no_subscription">还没有订阅，请先在「订阅」页添加</string>
 </resources>
