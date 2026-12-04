@@ -61,7 +61,7 @@ func (r *Runtime) Supervise(ctx context.Context) error {
 	defer cancel()
 	var mu sync.Mutex
 	persist := func() {
-		if jsonWrite(r.path("state.json"), s) != nil {
+		if persistMerged(&mu, &s, r.path("state.json")) != nil {
 			cancel()
 		} else {
 			// Wake loopback long polls (channel.go) so they can re-render
