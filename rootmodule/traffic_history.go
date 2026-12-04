@@ -29,9 +29,33 @@ type trafficHistory struct {
 	LastTag string `json:"-"`
 }
 
+// D2：落盘必须与读取上限同源推导。
+//
+// 修复前写入侧无界（按应用 / 按节点可无限增长），读取侧硬编码 16 KiB：
+// 300 个应用就能把文件写到约 18 KB，下次 loadTrafficHistory 直接 input_too_large，
+// recorder.ready 恒为 false → 概览固定 503 且永远不再记录（永久停记）。
+//
+// 现在写入侧按 topK 截断并把其余合并成「其他」，读取上限由同一组常量推导，
+// 保证「写得出来的文件一定读得回来」。
+const (
+	// trafficHistoryTopK 是按应用 / 按节点保留的明细条数，其余合并为「其他」。
+	trafficHistoryTopK = 32
+	// trafficHistoryKeepDays 是按日保留的天数（近 30 天窗口）。
+	trafficHistoryKeepDays = 30
+	// trafficHistoryOtherBucket 是被截断条目的合并桶名。
+	trafficHistoryOtherBucket = "其他"
+	// trafficHistoryEntryBudget 是单条明细的字节预算上界（名称 + 两个 uint64），
+	// 用于从 topK 推导读取上限。
+	trafficHistoryEntryBudget = 640
+)
+
+// trafficHistoryReadLimit 由写入侧上界推导：Session/Lifetime/Day 固定开销 +
+// topK 条应用 + topK 条节点 + 合并桶，再留一倍余量应对 JSON 编码膨胀。
+const trafficHistoryReadLimit = int64(64<<10) + int64(2*trafficHistoryTopK+2)*trafficHistoryEntryBudget
+
 func loadTrafficHistory(path string) (trafficHistory, error) {
 	h := trafficHistory{Day: make(map[string]trafficBytes), Nodes: make(map[string]trafficBytes), Apps: make(map[string]trafficBytes)}
-	if err := readJSON(path, &h, 16<<10); err != nil && !os.IsNotExist(err) {
+	if err := readJSON(path, &h, trafficHistoryReadLimit); err != nil && !os.IsNotExist(err) {
 		return trafficHistory{}, err
 	}
 	if h.Day == nil {
@@ -44,6 +68,44 @@ func loadTrafficHistory(path string) (trafficHistory, error) {
 		h.Apps = make(map[string]trafficBytes)
 	}
 	return h, nil
+}
+
+// compactBounds 截断按应用 / 按节点的明细：保留前 topK 名，其余合并成「其他」。
+// 「其他」保留总量不丢，只是不再逐条展示——界面本就只显示前 20 条。
+func compactBounds(in map[string]trafficBytes) map[string]trafficBytes {
+	if len(in) <= trafficHistoryTopK {
+		return in
+	}
+	type entry struct {
+		name  string
+		bytes trafficBytes
+	}
+	all := make([]entry, 0, len(in))
+	for name, bytes := range in {
+		all = append(all, entry{name, bytes})
+	}
+	sort.Slice(all, func(i, j int) bool {
+		left := all[i].bytes.Tx + all[i].bytes.Rx
+		right := all[j].bytes.Tx + all[j].bytes.Rx
+		if left != right {
+			return left > right
+		}
+		return all[i].name < all[j].name
+	})
+	out := make(map[string]trafficBytes, trafficHistoryTopK+1)
+	var other trafficBytes
+	for i, item := range all {
+		if i < trafficHistoryTopK {
+			out[item.name] = item.bytes
+			continue
+		}
+		other.Tx += item.bytes.Tx
+		other.Rx += item.bytes.Rx
+	}
+	if other != (trafficBytes{}) {
+		out[trafficHistoryOtherBucket] = other
+	}
+	return out
 }
 
 func (h *trafficHistory) record(at time.Time, session string, counters trafficBytes) error {
@@ -104,7 +166,12 @@ func (h *trafficHistory) recordTagged(at time.Time, session, tag string, counter
 	return nil
 }
 
-func (h trafficHistory) save(path string) error { return jsonWrite(path, h) }
+func (h trafficHistory) save(path string) error {
+	// D2：落盘前截断明细，保证写得出来的文件一定读得回来。
+	h.Nodes = compactBounds(h.Nodes)
+	h.Apps = compactBounds(h.Apps)
+	return jsonWrite(path, h)
+}
 
 // One recorder belongs to one child core's stats-reader goroutine. It does not
 // block dashboard requests or create another root listener or sampler.
@@ -114,6 +181,9 @@ type trafficHistoryRecorder struct {
 	history       trafficHistory
 	lastWrite     time.Time
 	seen          map[string]trafficBytes
+	// seenApp remembers which app each live connection belongs to, so a
+	// connection that disappears can be attributed when settling its last delta.
+	seenApp       map[string]string
 	dirty, ready  bool
 }
 
@@ -126,7 +196,22 @@ type connectionSample struct {
 
 func newTrafficHistoryRecorder(path, session string) *trafficHistoryRecorder {
 	history, err := loadTrafficHistory(path)
-	return &trafficHistoryRecorder{path: path, session: session, history: history, seen: make(map[string]trafficBytes), ready: err == nil}
+	if err != nil {
+		// D2：读取超限或解析失败必须自愈——把损坏文件备份成 .corrupt 后从空开始
+		// 并继续记录。修复前这里直接 ready=false，概览固定 503 且永远不再记录。
+		quarantineTrafficHistory(path)
+		history, err = loadTrafficHistory(path)
+	}
+	return &trafficHistoryRecorder{
+		path: path, session: session, history: history,
+		seen: make(map[string]trafficBytes), seenApp: make(map[string]string),
+		ready: err == nil,
+	}
+}
+
+// quarantineTrafficHistory 把读不回来的历史文件改名留档，不删除用户数据。
+func quarantineTrafficHistory(path string) {
+	_ = os.Rename(path, path+".corrupt")
 }
 
 func (r *trafficHistoryRecorder) observe(at time.Time, tag string, tx, rx *uint64) {
@@ -151,11 +236,17 @@ func (r *trafficHistoryRecorder) observe(at time.Time, tag string, tx, rx *uint6
 	}
 }
 
-// The first sighting of a connection is only a baseline. Later sightings add
-// the delta since the previous poll; regressive counters replace the baseline
-// without counting another (impossible) delta.
+// The first sighting of a connection counts what it already accumulated: a
+// connection polled every 10s would otherwise lose the bytes it moved before
+// the first poll. Later sightings add the delta since the previous poll;
+// regressive counters replace the baseline without counting another
+// (impossible) delta.
+//
+// Connections that disappear from the sample list are settled and dropped from
+// `seen`. Keeping them forever (the old behavior) filled the 512-entry cap, after
+// which every new connection was skipped and per-app totals froze.
 func (r *trafficHistoryRecorder) observeConnections(at time.Time, samples []connectionSample) {
-	if at.IsZero() || len(samples) == 0 {
+	if at.IsZero() {
 		return
 	}
 	r.mu.Lock()
@@ -166,40 +257,52 @@ func (r *trafficHistoryRecorder) observeConnections(at time.Time, samples []conn
 	if r.seen == nil {
 		r.seen = make(map[string]trafficBytes)
 	}
+	if r.seenApp == nil {
+		r.seenApp = make(map[string]string)
+	}
 	if r.history.Apps == nil {
 		r.history.Apps = make(map[string]trafficBytes)
 	}
 	changed := false
+	present := make(map[string]struct{}, len(samples))
 	for _, sample := range samples {
 		app := strings.TrimSpace(sample.app)
 		id := strings.TrimSpace(sample.id)
 		if app == "" || id == "" || len(app) > 512 || len(id) > 512 {
 			continue
 		}
+		present[id] = struct{}{}
 		current := trafficBytes{sample.tx, sample.rx}
 		previous, ok := r.seen[id]
 		if !ok {
-			if len(r.seen) >= 512 {
-				continue
+			// D3：首见即计入其已有累计值，不再只记基线。
+			if r.addAppBytes(app, current) {
+				changed = true
 			}
 			r.seen[id] = current
+			r.seenApp[id] = app
 			continue
 		}
 		if current.Tx < previous.Tx || current.Rx < previous.Rx {
 			r.seen[id] = current
+			r.seenApp[id] = app
 			continue
 		}
 		delta := trafficBytes{current.Tx - previous.Tx, current.Rx - previous.Rx}
-		if delta == (trafficBytes{}) {
-			continue
+		if r.addAppBytes(app, delta) {
+			changed = true
 		}
-		total := r.history.Apps[app]
-		if delta.Tx > math.MaxUint64-total.Tx || delta.Rx > math.MaxUint64-total.Rx {
-			continue
-		}
-		r.history.Apps[app] = trafficBytes{total.Tx + delta.Tx, total.Rx + delta.Rx}
 		r.seen[id] = current
-		changed = true
+		r.seenApp[id] = app
+	}
+	// D3：关闭的连接从 seen 移除，避免填满上限后新连接被跳过。
+	// 最后增量已在本轮（或此前轮次）结算过，这里只做清理。
+	for id := range r.seen {
+		if _, ok := present[id]; ok {
+			continue
+		}
+		delete(r.seen, id)
+		delete(r.seenApp, id)
 	}
 	if !changed {
 		return
@@ -211,6 +314,19 @@ func (r *trafficHistoryRecorder) observeConnections(at time.Time, samples []conn
 			r.lastWrite = at
 		}
 	}
+}
+
+// addAppBytes accumulates into the per-app totals, refusing to overflow.
+func (r *trafficHistoryRecorder) addAppBytes(app string, delta trafficBytes) bool {
+	if delta == (trafficBytes{}) {
+		return false
+	}
+	total := r.history.Apps[app]
+	if delta.Tx > math.MaxUint64-total.Tx || delta.Rx > math.MaxUint64-total.Rx {
+		return false
+	}
+	r.history.Apps[app] = trafficBytes{total.Tx + delta.Tx, total.Rx + delta.Rx}
+	return true
 }
 
 func (r *trafficHistoryRecorder) flush() {
@@ -267,7 +383,13 @@ func trafficBreakdowns(in map[string]trafficBytes) []trafficBreakdown {
 func loadTrafficOverview(path string, at time.Time) (trafficOverview, error) {
 	h, err := loadTrafficHistory(path)
 	if err != nil {
-		return trafficOverview{}, err
+		// D2：概览也不能因损坏文件永久 503——同样隔离后从空开始返回，
+		// 由 recorder 随后重建文件。
+		quarantineTrafficHistory(path)
+		h, err = loadTrafficHistory(path)
+		if err != nil {
+			return trafficOverview{}, err
+		}
 	}
 	overview := trafficOverview{Session: h.Last, Today: h.Day[at.Format(time.DateOnly)], Lifetime: h.Lifetime, Dates: make([]trafficDay, 0, len(h.Day))}
 	for offset := 0; offset < 30; offset++ {

@@ -164,7 +164,9 @@ func TestTrafficHistoryRecorderAccumulatesPerAppConnectionDeltas(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if h.Apps["com.example.chat"] != (trafficBytes{30, 60}) {
+	// D3 之后首见即计入：c1(100,200) + c2(50,60) = (150,260)，
+	// 加上 c1 第二轮的增量 (30,60)；c2 无变化；c1 第三轮计数回退只替换基线。
+	if h.Apps["com.example.chat"] != (trafficBytes{180, 320}) {
 		t.Fatalf("per-app deltas must accumulate once and ignore regressive counters: %+v", h.Apps)
 	}
 	if _, ok := h.Apps[""]; ok {
@@ -190,7 +192,8 @@ func TestTrafficOverviewIncludesNodeAndAppDetails(t *testing.T) {
 	if len(got.Nodes) != 1 || got.Nodes[0].Name != "node-a" || got.Nodes[0].Bytes != (trafficBytes{200, 100}) {
 		t.Fatalf("overview must carry per-node details: %+v", got.Nodes)
 	}
-	if len(got.Apps) != 1 || got.Apps[0].Name != "com.example.chat" || got.Apps[0].Bytes != (trafficBytes{15, 25}) {
+	// D3 之后首见即计入：(10,20) + 第二轮增量 (15,25) = (25,45)。
+	if len(got.Apps) != 1 || got.Apps[0].Name != "com.example.chat" || got.Apps[0].Bytes != (trafficBytes{25, 45}) {
 		t.Fatalf("overview must carry per-app details: %+v", got.Apps)
 	}
 }
