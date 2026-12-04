@@ -126,7 +126,8 @@ func (h *trafficHistory) recordTagged(at time.Time, session, tag string, counter
 	} else {
 		previousTag = ""
 	}
-	day := at.Format(time.DateOnly)
+	// D1：按设备本地日切分，不再按 UTC。
+	day := localDay(at)
 	current := h.Day[day]
 	var nodeCurrent trafficBytes
 	if previousTag != "" {
@@ -157,7 +158,7 @@ func (h *trafficHistory) recordTagged(at time.Time, session, tag string, counter
 	if previousTag != "" && delta != (trafficBytes{}) {
 		h.Nodes[previousTag] = trafficBytes{nodeCurrent.Tx + delta.Tx, nodeCurrent.Rx + delta.Rx}
 	}
-	cutoff := at.AddDate(0, 0, -29).Format(time.DateOnly)
+	cutoff := localShift(at, -(trafficHistoryKeepDays - 1))
 	for key := range h.Day {
 		if key < cutoff {
 			delete(h.Day, key)
@@ -221,14 +222,14 @@ func (r *trafficHistoryRecorder) observe(at time.Time, tag string, tx, rx *uint6
 		return
 	}
 	sample := trafficBytes{*tx, *rx}
-	if !r.dirty && r.history.Session == r.session && r.history.Last == sample && (r.lastWrite.IsZero() || r.lastWrite.Format(time.DateOnly) == at.Format(time.DateOnly)) {
+	if !r.dirty && r.history.Session == r.session && r.history.Last == sample && (r.lastWrite.IsZero() || localDay(r.lastWrite) == localDay(at)) {
 		return
 	}
 	if r.history.recordTagged(at, r.session, tag, sample) != nil {
 		return
 	}
 	r.dirty = true
-	if r.lastWrite.IsZero() || at.Sub(r.lastWrite) >= 30*time.Second || r.lastWrite.Format(time.DateOnly) != at.Format(time.DateOnly) {
+	if r.lastWrite.IsZero() || at.Sub(r.lastWrite) >= 30*time.Second || localDay(r.lastWrite) != localDay(at) {
 		if r.history.save(r.path) == nil {
 			r.dirty = false
 			r.lastWrite = at
@@ -308,7 +309,7 @@ func (r *trafficHistoryRecorder) observeConnections(at time.Time, samples []conn
 		return
 	}
 	r.dirty = true
-	if r.lastWrite.IsZero() || at.Sub(r.lastWrite) >= 30*time.Second || r.lastWrite.Format(time.DateOnly) != at.Format(time.DateOnly) {
+	if r.lastWrite.IsZero() || at.Sub(r.lastWrite) >= 30*time.Second || localDay(r.lastWrite) != localDay(at) {
 		if r.history.save(r.path) == nil {
 			r.dirty = false
 			r.lastWrite = at
@@ -391,9 +392,9 @@ func loadTrafficOverview(path string, at time.Time) (trafficOverview, error) {
 			return trafficOverview{}, err
 		}
 	}
-	overview := trafficOverview{Session: h.Last, Today: h.Day[at.Format(time.DateOnly)], Lifetime: h.Lifetime, Dates: make([]trafficDay, 0, len(h.Day))}
+	overview := trafficOverview{Session: h.Last, Today: h.Day[localDay(at)], Lifetime: h.Lifetime, Dates: make([]trafficDay, 0, len(h.Day))}
 	for offset := 0; offset < 30; offset++ {
-		date := at.AddDate(0, 0, -offset).Format(time.DateOnly)
+		date := localShift(at, -offset)
 		bytes, ok := h.Day[date]
 		if !ok {
 			continue

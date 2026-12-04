@@ -85,7 +85,10 @@ func TestTrafficHistoryRecorderWritesPendingSampleAfterTrafficGoesIdle(t *testin
 }
 
 func TestSavedTrafficOverviewUsesCalendarDayWindowsAcrossCoreRestarts(t *testing.T) {
-	zone := time.FixedZone("device", 8*60*60)
+	// D1：不再用 time.FixedZone 构造时间——那会绕开生产的 UTC 路径，
+	// 让「按 UTC 分日」的缺陷在测试里看不见（假阳性）。
+	// 时区正确性由 device_timezone_test.go 覆盖，这里只验窗口口径。
+	zone := time.UTC
 	today := time.Date(2026, 12, 4, 0, 5, 0, 0, zone)
 	path := filepath.Join(t.TempDir(), "traffic.json")
 	h, err := loadTrafficHistory(path)

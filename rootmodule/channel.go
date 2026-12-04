@@ -260,7 +260,8 @@ func (cs *channelServer) serveTrafficOverview(w http.ResponseWriter, req *http.R
 	if !cs.requireRead(w, req) {
 		return
 	}
-	totals, err := loadTrafficOverview(cs.runtime.path("traffic-history.json"), time.Now())
+	// D1：按设备本地时区取「今日 / 近 7·30 天」，不再按 UTC。
+	totals, err := loadTrafficOverview(cs.runtime.path("traffic-history.json"), localNow())
 	if err != nil {
 		w.WriteHeader(http.StatusServiceUnavailable)
 		return
