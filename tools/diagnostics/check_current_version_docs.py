@@ -26,12 +26,12 @@ STABLE_APK_CODE = "10220"
 # 仍为 alpha.13-reF1nd，由各文档当前区以文字写明（见 README / 版本对照 / 发布清单）。
 PUBLISHED_SINGBOX_VERSION = "v1.15.0-alpha.16"
 # wanbox:published-preview:begin — 由 tools/diagnostics/sync_published_preview_docs.py 依已验证发布证据生成，勿手改。
-# v3.0.21-preview.4 已发布：Preview Build run 47284219346 于 Fri 2026-12-04 2:49 PM CST (UTC+08:00) 上架；tag 与批准 SHA 同为
-# 65c5b238b8c3360188dc66f99eb83f623733024d，四件套经 Release 摘要、公开 SHA256SUMS 与下载回读核对一致。
-PUBLISHED_PREVIEW = "v3.0.21-preview.4"
-PUBLISHED_PREVIEW_COMMIT = "65c5b238b8c3360188dc66f99eb83f623733024d"
-# 上一已发布预览 v3.0.21-preview.3 已被取代：当前区不再指向它，说明与资产快照只留在历史区。
-ARCHIVED_PREVIEW = "v3.0.21-preview.3"
+# v3.0.21-preview.5 已发布：Preview Build run 47388208207 于 Sat 2026-12-05 1:33 AM CST (UTC+08:00) 上架；tag 与批准 SHA 同为
+# aceb57c6600c739c3a990797691f0e1543b3f3b9，四件套经 Release 摘要、公开 SHA256SUMS 与下载回读核对一致。
+PUBLISHED_PREVIEW = "v3.0.21-preview.5"
+PUBLISHED_PREVIEW_COMMIT = "aceb57c6600c739c3a990797691f0e1543b3f3b9"
+# 上一已发布预览 v3.0.21-preview.4 已被取代：当前区不再指向它，说明与资产快照只留在历史区。
+ARCHIVED_PREVIEW = "v3.0.21-preview.4"
 # wanbox:published-preview:end
 # 源码预览线（nb4a.properties 的 PRE_VERSION_NAME / PRE_VERSION_CODE），由升版 PR 维护：与 PUBLISHED_PREVIEW
 # 相同表示该预览已发布；不同表示未发布候选，发行说明当前区段必须明确标为「未发布候选」。
@@ -285,9 +285,10 @@ def failures(root: Path = ROOT) -> list[str]:
 
     # 6. CHANGELOG：正式版本版、最近已发布预览与归档预览分别记账。
     # 每条预览记录只占一两行，但每发一版都会在顶部插一条；40 行窗口在多版后会挤掉正式版条目，
-    # 窗口随预览条目累积两度放宽（40 → 60 → 90 行）：preview.2 升版后正式版条目已到第 56 行，
-    # 发布同步再插入发布块即越过 60 行；放宽到 90 行，断言语义不变（正式版、已发布预览、归档预览都必须在最近记录区内）。
-    changelog_head = "\n".join(changelog.splitlines()[:90])
+    # 窗口随预览条目累积三度放宽（40 → 60 → 90 → 120 行）：preview.2 升版后正式版条目已到第 56 行，
+    # 发布同步再插入发布块即越过 60 行；preview.5 回填后正式版条目已到第 86 行，测试 fixture 再前置
+    # 合成候选条目即越过 90 行；放宽到 120 行，断言语义不变（正式版、已发布预览、归档预览都必须在最近记录区内）。
+    changelog_head = "\n".join(changelog.splitlines()[:120])
     if f"### {STABLE_TAG}（正式版）" not in changelog_head:
         errors.append(f"CHANGELOG.md 缺少 {STABLE_TAG}（正式版）条目")
     if PUBLISHED_PREVIEW not in changelog_head:

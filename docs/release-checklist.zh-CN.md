@@ -9,7 +9,7 @@
 - 内核：正式版 `v3.0.19` 为 `reF1nd/sing-box v1.15.0-alpha.13-reF1nd`；主线 `main` 自 PR #139（合并提交 `2b3c3715`）为官方 `v1.15.0-alpha.16` 加仓库内可复核兼容补丁（PR #142 / #143 收口移植遗留），已随预览 `v3.0.21-preview.1`（tag `51270065`）首次发布。targetSdk 阶段只评估，升级须另获确认。
 - 模块拥有代理生命周期；管理器为瘦 APK，不引入多内核、不恢复 VPN、不重做 UI。
 - 不删除或改名设置键、不改默认值；TLS 默认证书验证；日志不得含备份内容、节点凭据、订阅原文。
-- 本版元数据：正式线 `3.0.19 / 2044`（APK `10220`、模块 `2044`）；当前源码预览线 `3.0.21-preview.5 / 2050`（未发布候选，派生 APK `10255`、模块 `2050`）；正式线 `SINGBOX_VERSION` 口径不变（主线内核另见上条）。
+- 本版元数据：正式线 `3.0.19 / 2044`（APK `10220`、模块 `2044`）；当前源码预览线 `3.0.21-preview.5 / 2050`（已发布预览，派生 APK `10255`、模块 `2050`）；正式线 `SINGBOX_VERSION` 口径不变（主线内核另见上条）。
 - 预览 `v3.0.19-preview.4`（`10219 / 2043`，tag `cfb1e25c`，现行资产源提交 `303aa996`）的 Release 与 tag 已按单预览策略清理（原链接现为 404），只保留在 CHANGELOG 与版本对照的历史记录中；已装该版的设备可由 `10219 → 10220` 覆盖升级到正式版。
 
 ## 版本规则（`nb4a.properties`）
@@ -77,7 +77,17 @@ S6 收尾 PR：把候选/正式 run ID、实测字节与 SHA-256 回填到本清
 - 阶段二（正式，run `44477065390`）：首次在 `Build OSS APK` 的「Run unit and Android tests」红于 plugins.gradle.org 解析 `org.jetbrains.kotlin:kotlin-gradle-plugin:2.0.21` / `kotlin-gradle-plugins-bom` 瞬时不可用，失败在发布断言之前，未创建任何 Release/tag；`gh run rerun --failed` 后四作业全绿，2026-11-19T07:24:49Z 发布。
 - 发布后回读：`prerelease=false`、资产 4 个、名称/大小/digest 与 `SHA256SUMS` 一致；APK `6363231` B / `5e21c0bf…b76dba`、Root ZIP `18133473` B / `8e4d9d16…493ef4`、合一 ZIP `23776260` B / `2a7ea8b1…b50b29`、`SHA256SUMS` `315` B / `c513a2c5…066d1ca`；APK + 模块 `24496704` B（23.36 MiB）< `27262976` B。本地 `sha256sum -c` 三件 OK；APK manifest `versionCode=10175` / `versionName=3.0.17`，无 `lib/`；模块 `3.0.17 / 2035`；四处同源均为 `d4e7c5d0`；`v3.0.14`、`v3.0.11` 与 `v3.0.17-preview.4` 保留。
 
-## 预览线现状（v3.0.21-preview.3，2026-12-03 发布）
+## 预览线现状（v3.0.21-preview.5，2026-12-05 发布）
+
+`PRE_VERSION_NAME=3.0.21-preview.5`、`PRE_VERSION_CODE=2050`，派生 APK `10255` / 模块 `2050`；APK 严格高于已发布 `v3.0.21-preview.4` 的 `10249` 与正式版 `v3.0.19` 的 `10220`；预览序号合法范围本版起由 `1–4` 扩展为 `1–9`（`tools/version_code.py`、`buildSrc/Helpers.kt` 与 `UpdateRelease.kt` 三份复刻同步）；`VERSION_NAME` / `VERSION_CODE` / `SINGBOX_VERSION` 不动。按预览门禁（`preview.yml`）发布：升版提交即 `APPROVED_SHA` → 候选 run（`publish_release=false`）→ 发布 run（`publish_release=true`，带 `candidate_run_id` 与 `expected_checksums_sha256`）→ 文档回填 → `cleanup_preview=true` 先 dry-run 再清理 `v3.0.21-preview.3` 与 `v3.0.21-preview.4`。
+
+- 内容：preview.4 之后合入 `main` 的六组复审修复——PR #160（订阅拉取入站安全加固：随机端口与高熵凭据、UID 白名单路由、两段哨兵预检、绝不回退直连）、#161（URLTest 看门狗按出站链归属 `ChainTracker`、换 IP 只清失效地址连接）、#162（preview.4 发布状态回填与 33 处死链清理）、#163（策略组切换 `persistMerged` 与目标身份、启动对账）、#164（流量统计本地时区分日、落盘有界与读取自愈）、#165（扫码门闩原子释放与 ZIP 导入报告先行展示）。
+- 未验收边界：订阅哨兵预检真实路由、看门狗链归属、`persistMerged` 子进程合并、本地时区分日、扫码 picker 并发释放均未真机验收；Root 真机矩阵、真实 mTLS 联网仍未实测。
+- 发布：升版提交 `aceb57c6600c739c3a990797691f0e1543b3f3b9` 即 `APPROVED_SHA`（升版途中两轮候选前置提交 `1d00de2d` / `7a8049f6` 的 Preview Build 分别红于序号范围测试与签名全验断言，均已修复，`aceb57c6` 为签名断言修复）；候选 run `47383205060`（`publish_release=false`）→ 发布 run `47388208207`（`publish_release=true`，`candidate_run_id=47383205060`），Sat 2026-12-05 1:33 AM CST (UTC+08:00) 上架；tag 与 `targetCommitish` 同为 `aceb57c6`。
+- 资产回读（本地 `sha256sum -c` 三件 OK）：APK `6529134` B / `fbd9e89885dc16d04e135fd3efe32d66894694120932c9b5134842387043b4b6`、普通 Root ZIP `18767632` B / `ae9a807582507e110b927b144c6fcb6fb76b546c281969fab4243dc112521a6b`、合一 ZIP `24557531` B / `bba58a9abe9f42fb712b85d69e19f0513ae0bbbd31696cb7d89b1966547ed711`、`SHA256SUMS` `333` B / `7e436064968e18676f60dcff34e703e964b1cd09c4189722f7be6e8957f51b79`；APK + 普通模块 `25296766` B（24.13 MiB）< `27262976` B；APK `versionCode=10255` / `3.0.21-preview.5`。
+- 清理：文档回填合入后，按 `cleanup_preview=true` 门控先 dry-run、再清理已被取代的 `v3.0.21-preview.3` 与 `v3.0.21-preview.4`；正式版 `v3.0.19` / `v3.0.17` / `v3.0.14` / `v3.0.11` 不受影响。
+
+## 预览线历史（v3.0.21-preview.3，2026-12-03 发布，现由 `v3.0.21-preview.5` 取代）
 
 `PRE_VERSION_NAME=3.0.21-preview.3`、`PRE_VERSION_CODE=2049`，派生 APK `10248` / 模块 `2049`；APK 严格高于已发布 `v3.0.21-preview.2` 的 `10247` 与正式版 `v3.0.19` 的 `10220`，模块码与 preview.1 / .2 同为 `2049`；`VERSION_NAME` / `VERSION_CODE` / `SINGBOX_VERSION` 不动。按预览门禁（`preview.yml`）发布：升版 PR 合并提交即 `APPROVED_SHA` → 候选 run（`publish_release=false`）→ 发布 run（`publish_release=true`，带 `candidate_run_id` 与 `expected_checksums_sha256`）→ 文档回填 → `cleanup_preview=true` 先 dry-run 再清理 `v3.0.21-preview.1` 与 `v3.0.21-preview.2`。
 
