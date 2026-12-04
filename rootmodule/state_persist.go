@@ -5,8 +5,6 @@ package module
 import (
 	"sync"
 )
-
-// persistMerged 写 state.json，但节点身份（ProfileID / ProfileName）以磁盘为准。
 //
 // 背景（C2）：`wanboxctl node select` 是独立子进程，它在 supervisor 之外持文件锁
 // 热切换成功后会直接把磁盘上的 state.json 的 ProfileID 改成新节点
@@ -20,10 +18,9 @@ import (
 // 读不到（文件缺失或损坏）时退化为直接写内存态，绝不因此卡死或丢掉本次写入。
 //
 // 调用方必须已持 mu；本函数在锁内完成「读-合并-写」，避免与子进程的写入交错。
-func persistMerged(mu *sync.Mutex, s *State, path string) error {
-	mu.Lock()
-	defer mu.Unlock()
-
+// 切勿在此再加锁：生产调用点（health.go 的 setHealth）已经 mu.Lock()，
+// 内部重复加锁会自死锁——CI 的 rootmodule 测试曾因此撞满 10 分钟超时。
+func persistMerged(_ *sync.Mutex, s *State, path string) error {
 	var onDisk State
 	if readJSON(path, &onDisk, 1<<20) == nil {
 		// 只有子进程会改这两个字段，且它代表「模块实际正在跑的节点」，

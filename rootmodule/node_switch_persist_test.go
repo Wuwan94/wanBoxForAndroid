@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"sync"
 	"testing"
+	"time"
 )
 
 // C2：supervisor 的 persist() 把内存里的 State 整体写回 state.json，而
@@ -181,5 +182,37 @@ func TestMergedPersistSurvivesCorruptState(t *testing.T) {
 	}
 	if after.ProfileID != 1001 || after.Health != "ok" {
 		t.Fatalf("损坏时应以内存态重建: got %d/%s", after.ProfileID, after.Health)
+	}
+}
+
+// persistMerged 被生产调用点（health.go 的 setHealth）在已持 mu 的情况下调用。
+// 若函数内部再次 Lock 会自死锁，CI 的 Linux 测试曾因此撞满 10 分钟超时。
+// 这条测试在持锁状态下调用，必须在极短时间内返回。
+func TestMergedPersistDoesNotDeadlockWhenCallerHoldsLock(t *testing.T) {
+	dir := t.TempDir()
+	statePath := filepath.Join(dir, "state.json")
+	if err := jsonWrite(statePath, State{
+		SchemaVersion: Version, Phase: "running", ProfileID: 1001,
+	}); err != nil {
+		t.Fatalf("seed: %v", err)
+	}
+
+	var mu sync.Mutex
+	mu.Lock()
+	defer mu.Unlock()
+
+	done := make(chan error, 1)
+	go func() {
+		s := State{SchemaVersion: Version, Phase: "running", ProfileID: 1001, Health: "degraded"}
+		done <- persistMerged(&mu, &s, statePath)
+	}()
+
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatalf("merged persist: %v", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("C2: persistMerged 在调用方已持锁时自死锁（生产 setHealth 路径会永久卡住）")
 	}
 }
