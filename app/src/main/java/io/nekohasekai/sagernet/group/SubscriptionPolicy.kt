@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.nekohasekai.sagernet.group
 
+import io.nekohasekai.sagernet.core.WanHttpException
 import java.io.IOException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -20,7 +21,7 @@ internal enum class SubscriptionPolicy(val storedValue: String) {
     }
 
     suspend fun <T> fetch(
-        canFallback: (IOException) -> Boolean = { true },
+        onProxyFallback: (IOException) -> Unit = {},
         request: suspend (SubscriptionRoute) -> T,
     ): T {
         currentCoroutineContext().ensureActive()
@@ -29,7 +30,8 @@ internal enum class SubscriptionPolicy(val storedValue: String) {
             request(SubscriptionRoute.Proxy)
         } catch (proxyFailure: IOException) {
             currentCoroutineContext().ensureActive()
-            if (this != ProxyThenDirect || !canFallback(proxyFailure)) throw proxyFailure
+            if (this != ProxyThenDirect || !isProxyTransportFailure(proxyFailure)) throw proxyFailure
+            onProxyFallback(proxyFailure)
             request(SubscriptionRoute.Direct)
         }
     }
@@ -37,16 +39,26 @@ internal enum class SubscriptionPolicy(val storedValue: String) {
     companion object {
         fun fromPreference(value: String?): SubscriptionPolicy =
             entries.firstOrNull { it.preferenceValue(acknowledged = true) == value } ?: ProxyOnly
-
-        fun effective(value: String?, consentMarker: String?): SubscriptionPolicy {
-            val requested = from(value)
-            return if (!requested.requiresDirectConsent || requested.directConsentMarker == consentMarker) requested else ProxyOnly
-        }
-
-        fun from(value: String?): SubscriptionPolicy = when (value) {
-            "proxy_then_direct" -> ProxyThenDirect
-            "direct_only" -> DirectOnly
-            else -> ProxyOnly
-        }
     }
+}
+
+/**
+ * Only "the proxy itself could not be reached" may fall back to a direct
+ * request. Everything else means the proxy worked and the answer was simply
+ * unusable, so a direct retry would leak the real IP for no reason:
+ *
+ *  - HTTP status errors and oversized bodies: the proxy delivered a response;
+ *  - an untrusted peer on the fetch port: retrying directly would hand the
+ *    subscription URL to a listener that is not our core;
+ *  - name resolution failures: the destination is unreachable on any route.
+ */
+internal fun isProxyTransportFailure(error: Throwable): Boolean {
+    if (error !is IOException) return false
+    if (error is WanHttpException) return false
+    if (error is SubscriptionFetchPreflight.UntrustedPeerException) return false
+    if (error is java.net.UnknownHostException) return false
+    return error is java.net.SocketException || // refused, reset, unreachable
+        error is java.net.SocketTimeoutException ||
+        error is java.io.InterruptedIOException || // OkHttp call timeout
+        error is java.io.EOFException
 }

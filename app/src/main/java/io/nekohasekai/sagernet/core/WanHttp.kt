@@ -8,6 +8,7 @@ import okhttp3.Request
 import okhttp3.Response
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.TlsVersion
+import io.nekohasekai.sagernet.group.SubscriptionFetchEndpoint
 import kotlinx.coroutines.suspendCancellableCoroutine
 import java.io.File
 import java.net.InetSocketAddress
@@ -170,6 +171,7 @@ class WanHttpClient {
 
     private var tls13Only = false
     private var loopbackProxyPort: Int? = null
+    private var proxyAuthorization: String? = null
 
     /** 现代 TLS（默认配置即可，保留以对齐旧调用点）。 */
     fun modernTLS() = apply { tls13Only = false }
@@ -191,14 +193,22 @@ class WanHttpClient {
      * (127.0.0.1:[port]), whose routing rule forces the selected proxy
      * outbound. Unlike the shared mixed inbound, user direct rules and the
      * dashboard direct mode cannot redirect this traffic to a direct egress.
+     *
+     * A1: the inbound requires this generation's credentials, so the request
+     * carries them. A `407` is therefore never retried and never treated as a
+     * transport failure — it means the peer is not our core.
      */
-    fun useLoopbackProxy(port: Int) = apply {
-        require(port in 1..65535) { "invalid loopback proxy port" }
-        loopbackProxyPort = port
+    fun useLoopbackProxy(endpoint: SubscriptionFetchEndpoint) = apply {
+        require(endpoint.port in 1..65535) { "invalid loopback proxy port" }
+        loopbackProxyPort = endpoint.port
+        proxyAuthorization = endpoint.proxyAuthorization
     }
 
     /** Explicitly bypass any proxy (direct egress), for the direct route. */
-    fun useDirect() = apply { loopbackProxyPort = null }
+    fun useDirect() = apply {
+        loopbackProxyPort = null
+        proxyAuthorization = null
+    }
 
     fun newRequest(): WanHttpRequest = WanHttpRequest(this)
 
@@ -217,6 +227,14 @@ class WanHttpClient {
         val builder = shared.newBuilder()
         if (proxyPort != null) {
             builder.proxy(Proxy(Proxy.Type.HTTP, InetSocketAddress("127.0.0.1", proxyPort)))
+            val authorization = proxyAuthorization
+            if (authorization != null) {
+                // Give up after one attempt: a second 407 means the peer is not our core.
+                builder.proxyAuthenticator { _, response ->
+                    if (response.request.header("Proxy-Authorization") != null) null
+                    else response.request.newBuilder().header("Proxy-Authorization", authorization).build()
+                }
+            }
         } else {
             builder.proxy(Proxy.NO_PROXY)
         }

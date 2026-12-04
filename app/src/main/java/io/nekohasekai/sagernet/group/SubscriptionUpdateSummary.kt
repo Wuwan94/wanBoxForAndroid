@@ -22,6 +22,7 @@ object SubscriptionUpdateSummary {
         SubscriptionFailureReason.DATA_UPDATE_PENDING,
         SubscriptionFailureReason.SUBSCRIPTION_CHANGED,
         SubscriptionFailureReason.STORAGE_ERROR,
+        SubscriptionFailureReason.PROXY_UNTRUSTED,
         SubscriptionFailureReason.HTTP_AUTH,
         SubscriptionFailureReason.HTTP_NOT_FOUND,
         SubscriptionFailureReason.HTTP_RATE_LIMITED,

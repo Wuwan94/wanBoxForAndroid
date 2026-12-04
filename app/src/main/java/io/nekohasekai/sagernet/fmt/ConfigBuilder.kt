@@ -34,6 +34,7 @@ import io.nekohasekai.sagernet.fmt.snell.SnellBean
 import io.nekohasekai.sagernet.fmt.snell.buildSingBoxOutboundSnellBean
 import io.nekohasekai.sagernet.fmt.wireguard.WireGuardBean
 import io.nekohasekai.sagernet.fmt.wireguard.buildSingBoxEndpointWireGuardBean
+import io.nekohasekai.sagernet.group.SubscriptionFetchEndpointStore
 import io.nekohasekai.sagernet.ktx.Logs
 import io.nekohasekai.sagernet.ktx.isIpAddress
 import io.nekohasekai.sagernet.ktx.isIpAddressV6
@@ -934,16 +935,29 @@ fun buildConfig(
                 }
             })
             // Dedicated loopback-only inbound for subscription fetches. Its route
-            // rule (below, ahead of user/direct rules and the direct dashboard
-            // mode) pins this traffic to the selected proxy outbound, so the
+            // rules (below, ahead of user/direct rules and the direct dashboard
+            // mode) pin this traffic to the selected proxy outbound, so the
             // proxy-only subscription policy cannot leak the real IP through a
             // direct rule on the shared mixed inbound. It stays available even
             // when the mixed inbound is disabled.
-            inbounds.add(Inbound_MixedOptions().apply {
+            //
+            // A1: loopback is not a security boundary — any app with network
+            // permission can connect to 127.0.0.1 — so every core generation
+            // gets a fresh random port plus cryptographically random
+            // credentials, and the route rules admit the manager's own UID
+            // only. Exported configurations never contain this inbound.
+            val subFetchEndpoint = if (forExport) null else SubscriptionFetchEndpointStore.rotate(
+                excludedPorts = setOf(DataStore.mixedPort)
+            )
+            if (subFetchEndpoint != null) inbounds.add(Inbound_MixedOptions().apply {
                 type = "mixed"
                 tag = TAG_SUB_FETCH
                 listen = LOCALHOST
-                listen_port = DataStore.subscriptionFetchPort
+                listen_port = subFetchEndpoint.port
+                users = listOf(User().also { u ->
+                    u.username = subFetchEndpoint.username
+                    u.password = subFetchEndpoint.password
+                })
             })
         }
 
@@ -2152,12 +2166,31 @@ fun buildConfig(
                 })
             }
 
-            // Subscription fetches via the dedicated loopback inbound are pinned
-            // to the selected proxy outbound ahead of every user/direct rule.
-            topRouteRules.add(Rule_DefaultOptions().apply {
-                inbound = listOf(TAG_SUB_FETCH)
-                outbound = mainProxyTag
-            })
+            // A1: subscription fetches via the dedicated loopback inbound.
+            //  - the preflight sentinel (a dead loopback destination) is answered
+            //    locally, so the identity probe never touches the proxy;
+            //  - real fetches from the manager's own UID are pinned to the
+            //    selected proxy ahead of every user/direct rule;
+            //  - anything else on that inbound is rejected. A Root module that
+            //    cannot resolve the caller's UID therefore fails closed.
+            if (!forExport) {
+                val managerUid = SagerNet.application.applicationInfo.uid
+                topRouteRules.add(Rule_DefaultOptions().apply {
+                    inbound = listOf(TAG_SUB_FETCH)
+                    user_id = listOf(managerUid)
+                    ip_cidr = listOf("127.0.0.1/32")
+                    outbound = TAG_DIRECT
+                })
+                topRouteRules.add(Rule_DefaultOptions().apply {
+                    inbound = listOf(TAG_SUB_FETCH)
+                    user_id = listOf(managerUid)
+                    outbound = mainProxyTag
+                })
+                topRouteRules.add(Rule_DefaultOptions().apply {
+                    inbound = listOf(TAG_SUB_FETCH)
+                    action = "reject"
+                })
+            }
 
             // @author 雾晚: sniff must run before Root's configured probe/domain routes.
             // This keeps local CONNECT measurements on the same selected proxy as core tests.

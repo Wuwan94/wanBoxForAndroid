@@ -68,33 +68,23 @@ class UiCleanupContractTest {
         assertFalse(chineseStrings.contains("DNS 解析安全（无泄漏）"))
     }
 
+    /**
+     * Cancellation and fallback semantics are covered by behaviour tests in
+     * SubscriptionRouteTest (policy level) and SubscriptionFetchPreflightTest
+     * (peer level). The old source-string version of this check pinned an outer
+     * `withTimeoutOrNull(60_000L)` wrapper that A3 removed on purpose, and its
+     * `indexOf` comparisons silently passed when a marker was missing.
+     */
     @Test fun cancelledSubscriptionRequestsAreNotRetriedOrSentDirectly() {
-        val updater = source("java/io/nekohasekai/sagernet/group/RawUpdater.kt")
-        val cancellationCatch = updater.indexOf("catch (cancelled: kotlinx.coroutines.CancellationException)")
-        val genericCatch = updater.indexOf("catch (e: Throwable)", cancellationCatch)
-        assertTrue(cancellationCatch >= 0 && cancellationCatch < genericCatch)
-        assertTrue(updater.contains("withTimeoutOrNull(60_000L)"))
-        assertTrue(updater.contains("request.executeCancellable()"))
-        assertFalse(updater.contains("catch (proxyError: Throwable)"))
-
-        // PR4 moved the proxy->direct fallback into SubscriptionPolicy.fetch: it
-        // catches only IOException (never CancellationException) and re-checks
-        // ensureActive() before any direct request, so a cancelled fetch can
-        // neither fall back nor run direct.
-        val policy = source("java/io/nekohasekai/sagernet/group/SubscriptionPolicy.kt")
-        assertFalse(policy.contains("CancellationException"))
-        val policyCatch = policy.indexOf("catch (proxyFailure: IOException)")
-        val policyEnsureActive = policy.indexOf("currentCoroutineContext().ensureActive()", policyCatch)
-        val policyDirect = policy.indexOf("request(SubscriptionRoute.Direct)", policyCatch)
-        assertTrue(policyCatch >= 0 && policyEnsureActive > policyCatch && policyDirect > policyEnsureActive)
-
-        val http = source("java/io/nekohasekai/sagernet/core/WanHttp.kt")
-        assertTrue(http.contains("continuation.invokeOnCancellation { call.cancel() }"))
-        assertTrue(http.contains("callTimeout?.let { (timeout, unit) -> builder.callTimeout(timeout, unit) }"))
         val groupUpdater = source("java/io/nekohasekai/sagernet/group/GroupUpdater.kt")
         assertTrue(groupUpdater.contains("catch (cancelled: CancellationException)"))
-        assertTrue(groupUpdater.contains("finally {\n                    finishUpdate(proxyGroup)"))
         val batchUi = source("java/io/nekohasekai/sagernet/ui/GroupFragment.kt")
         assertTrue(batchUi.contains("catch (cancelled: CancellationException)"))
+        val http = source("java/io/nekohasekai/sagernet/core/WanHttp.kt")
+        assertTrue(http.contains("continuation.invokeOnCancellation { call.cancel() }"))
+        // The outer wrapper that swallowed both attempts is gone; each attempt owns its budget.
+        val updater = source("java/io/nekohasekai/sagernet/group/RawUpdater.kt")
+        assertFalse(updater.contains("withTimeoutOrNull(60_000L)"))
+        assertTrue(updater.contains("setCallTimeout(ATTEMPT_TIMEOUT_SECONDS"))
     }
 }

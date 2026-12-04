@@ -28,6 +28,8 @@ object SubscriptionFailureReason {
     const val DATA_UPDATE_PENDING = "data_update_pending"
     const val SUBSCRIPTION_CHANGED = "subscription_changed"
     const val STORAGE_ERROR = "storage_error"
+    /** A2: the peer on the subscription fetch port is not this generation's core. */
+    const val PROXY_UNTRUSTED = "proxy_untrusted"
     const val UNKNOWN = "unknown"
 
     /** M2：WanHttp 结构化 HTTP 失败的稳定分类码（状态码只进日志，不进码本身）。 */
@@ -72,6 +74,8 @@ object SubscriptionFailureReason {
             else -> HTTP_ERROR
         }
         error is WanHttpException.ResponseTooLarge -> RESPONSE_TOO_LARGE
+        // A2: an untrusted peer must not be reported as a plain network failure.
+        error is SubscriptionFetchPreflight.UntrustedPeerException -> PROXY_UNTRUSTED
         error is SSLException -> TLS_ERROR
         error is UnknownHostException || error is ConnectException ||
             error is NoRouteToHostException -> NETWORK_UNREACHABLE

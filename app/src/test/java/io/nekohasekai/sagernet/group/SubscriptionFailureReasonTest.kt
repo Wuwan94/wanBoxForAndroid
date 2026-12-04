@@ -106,11 +106,28 @@ class SubscriptionFailureReasonTest {
             WanHttpException.HttpStatus(429), WanHttpException.HttpStatus(500),
             WanHttpException.HttpStatus(400), WanHttpException.HttpStatus(301),
             WanHttpException.ResponseTooLarge(null),
+            SubscriptionFetchPreflight.UntrustedPeerException("peer rejected this generation"),
             RuntimeException(),
         ).map { SubscriptionFailureReason.classify(it) }
         for (code in producible) {
             assertTrue("$code missing from REASON_CODES", SubscriptionUpdateSummary.REASON_CODES.contains(code))
         }
+    }
+
+    @Test
+    fun untrustedFetchPeerHasItsOwnStableCode() {
+        assertEquals(
+            SubscriptionFailureReason.PROXY_UNTRUSTED,
+            SubscriptionFailureReason.classify(
+                SubscriptionFetchPreflight.UntrustedPeerException("peer rejected credentials for $secretUrl")
+            ),
+        )
+        assertEquals(
+            SubscriptionFailureReason.PROXY_UNTRUSTED,
+            SubscriptionFailureReason.classify(
+                IOException("wrap", SubscriptionFetchPreflight.UntrustedPeerException("stalled"))
+            ),
+        )
     }
 
     @Test

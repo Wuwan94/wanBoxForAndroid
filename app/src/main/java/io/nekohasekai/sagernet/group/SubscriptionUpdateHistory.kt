@@ -98,6 +98,7 @@ object SubscriptionUpdateHistory : SubscriptionUpdateRecordStore {
             SubscriptionFailureReason.DATA_UPDATE_PENDING -> R.string.subscription_reason_data_update_pending
             SubscriptionFailureReason.SUBSCRIPTION_CHANGED -> R.string.subscription_reason_subscription_changed
             SubscriptionFailureReason.STORAGE_ERROR -> R.string.subscription_reason_storage_error
+            SubscriptionFailureReason.PROXY_UNTRUSTED -> R.string.subscription_reason_proxy_untrusted
             SubscriptionFailureReason.HTTP_AUTH -> R.string.subscription_reason_http_auth
             SubscriptionFailureReason.HTTP_NOT_FOUND -> R.string.subscription_reason_http_not_found
             SubscriptionFailureReason.HTTP_RATE_LIMITED -> R.string.subscription_reason_http_rate_limited

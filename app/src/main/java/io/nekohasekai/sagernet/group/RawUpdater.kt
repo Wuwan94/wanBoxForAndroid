@@ -49,6 +49,12 @@ import io.nekohasekai.sagernet.core.WanHttpResponse
 @Suppress("EXPERIMENTAL_API_USAGE")
 object RawUpdater : GroupUpdater() {
 
+    /**
+     * A3: one budget per attempt. The proxy attempt and the direct attempt are
+     * timed independently, so a proxy timeout can still fall back.
+     */
+    private const val ATTEMPT_TIMEOUT_SECONDS = 60L
+
     @SuppressLint("Recycle")
     override suspend fun doUpdate(
         proxyGroup: ProxyGroup,
@@ -96,14 +102,30 @@ object RawUpdater : GroupUpdater() {
             var lastRespHeaderProfileTitle: String? = null
             var lastException: Throwable? = null
 
+            // A1/A2: the fetch port is only trusted after the peer proves it holds this
+            // generation's credentials. The preflight never mentions the subscription URL,
+            // so a listener that grabbed the port learns nothing from it.
+            val policy = SubscriptionPolicy.fromPreference(DataStore.subscriptionConnectionPolicy)
+            val endpoint = if (policy == SubscriptionPolicy.DirectOnly) null else run {
+                val stored = SubscriptionFetchEndpointStore.load()
+                    ?: throw SubscriptionFetchPreflight.UntrustedPeerException(
+                        "no subscription fetch endpoint is known for the running core"
+                    )
+                if (!DataStore.serviceState.connected) {
+                    throw java.io.IOException("Subscription proxy service is not connected")
+                }
+                SubscriptionFetchPreflight.verify(stored)
+                stored
+            }
+
             suspend fun executeRequest(ua: String, route: SubscriptionRoute): WanHttpResponse {
                 val client = CoreRuntime.httpClient().apply {
                     when (route) {
                         SubscriptionRoute.Proxy -> {
-                            if (!DataStore.serviceState.connected) {
-                                throw java.io.IOException("Subscription proxy service is not connected")
-                            }
-                            useLoopbackProxy(DataStore.subscriptionFetchPort)
+                            val proxy = endpoint ?: throw SubscriptionFetchPreflight.UntrustedPeerException(
+                                "no subscription fetch endpoint is known for the running core"
+                            )
+                            useLoopbackProxy(proxy)
                         }
                         SubscriptionRoute.Direct -> useDirect()
                     }
@@ -117,24 +139,25 @@ object RawUpdater : GroupUpdater() {
                     }
                     setURL(subscription.link)
                     setUserAgent(ua)
-                    setCallTimeout(60, java.util.concurrent.TimeUnit.SECONDS)
+                    // A3: every attempt (proxy or direct) owns its own budget; an outer
+                    // timeout used to cover both and could not trigger a fallback.
+                    setCallTimeout(ATTEMPT_TIMEOUT_SECONDS, java.util.concurrent.TimeUnit.SECONDS)
                 }
                 return request.executeCancellable()
             }
 
             for (ua in candidateUas) {
                 try {
-                    // @author 雾晚: cancel the underlying HTTP call when this UA attempt times out.
-                    val response = kotlinx.coroutines.withTimeoutOrNull(60_000L) {
-                        SubscriptionPolicy.fromPreference(DataStore.subscriptionConnectionPolicy).fetch { route ->
-                            executeRequest(ua, route)
-                        }
-                    }
-                    if (response == null) {
-                        val timeout = java.net.SocketTimeoutException("Subscription request timed out for UA $ua")
-                        Logs.w(timeout.message ?: "Subscription request timed out")
-                        lastException = timeout
-                        continue
+                    val response = policy.fetch(
+                        onProxyFallback = { failure ->
+                            // A3: no URL, host or token in the log line.
+                            Logs.w(
+                                "Subscription fetch fell back to a direct request after a proxy transport failure" +
+                                    " (${failure.javaClass.simpleName})"
+                            )
+                        },
+                    ) { route ->
+                        executeRequest(ua, route)
                     }
 
                     val userInfo = response.getHeader("Subscription-Userinfo")
@@ -171,6 +194,10 @@ object RawUpdater : GroupUpdater() {
                     }
                 } catch (cancelled: kotlinx.coroutines.CancellationException) {
                     throw cancelled
+                } catch (untrusted: SubscriptionFetchPreflight.UntrustedPeerException) {
+                    // A2: an untrusted peer must stop the update immediately; retrying with
+                    // another user agent or a direct route would hand out the subscription URL.
+                    throw untrusted
                 } catch (e: Throwable) {
                     Logs.w("Subscription download failed with UA: $ua (${SubscriptionFailureReason.classify(e)})")
                     lastException = e
