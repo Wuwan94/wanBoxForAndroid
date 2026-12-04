@@ -43,9 +43,11 @@ class ScanImportGateE2Test {
     @Test
     fun releaseIsAtomicSoTwoConcurrentReleasesCannotBothClear() {
         // 两个导入先后启动、先后结束：只有仍持有门闩的那个能释放。
+        // 用 picker 批次作为可重复入口（单扫一次即锁死，无法用于此测试）。
         val firstHold = CompletableDeferred<Unit>()
         val secondHold = CompletableDeferred<Unit>()
-        val first = gate.onScanResult { firstHold.await() }
+        assertTrue(gate.tryOpenPicker())
+        val first = gate.onPickerResult(itemCount = 1) { firstHold.await() }
         settle()
         assertTrue(gate.isImporting)
 
@@ -53,7 +55,8 @@ class ScanImportGateE2Test {
         settle()
         assertFalse(gate.isImporting)
 
-        val second = gate.onScanResult { secondHold.await() }
+        assertTrue(gate.tryOpenPicker())
+        val second = gate.onPickerResult(itemCount = 1) { secondHold.await() }
         settle()
         assertTrue(gate.isImporting)
 

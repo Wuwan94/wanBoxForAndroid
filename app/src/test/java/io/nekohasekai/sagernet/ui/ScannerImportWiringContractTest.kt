@@ -24,7 +24,7 @@ class ScannerImportWiringContractTest {
     fun everyEntryPointGoesThroughTheSharedGate() {
         assertTrue(activity.contains("private val importGate = ScanImportGate {"))
         assertTrue(activity.contains("importGate.tryOpenPicker()"))
-        assertTrue(activity.contains("importGate.onPickerResult(uris.size)"))
+        assertTrue(activity.contains("importGate.onPickerResultDetailed(uris.size)"))
         // E2：multi 参数已删除，扫码只走单扫路径。
         assertTrue(activity.contains("importGate.onScanResult {"))
         assertFalse(activity.contains("importGate.onScanResult(multi)"))

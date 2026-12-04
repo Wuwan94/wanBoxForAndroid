@@ -66,38 +66,23 @@ class ScanImportGateTest {
     }
 
     @Test
-    fun multiScansStaySingleFlightButAreNotOneShot() {
-        val hold = CompletableDeferred<Unit>()
-        var runs = 0
-
-        assertNotNull(gate.onScanResult { runs++; hold.await() })
-        assertNull(gate.onScanResult { runs++ })
-        settle()
-        assertEquals(1, runs)
-
-        hold.complete(Unit)
-        settle()
-        assertNotNull(gate.onScanResult { runs++ })
-        settle()
-        assertEquals(2, runs)
-    }
-
-    @Test
     fun secondPickerTapWhilePickerIsOpenIsRejected() {
         assertTrue(gate.tryOpenPicker())
         assertFalse(gate.tryOpenPicker())
     }
 
     @Test
-    fun pickerTapWhileScanImportRunsIsRejected() {
+    fun pickerTapWhileImportRunsIsRejected() {
         val hold = CompletableDeferred<Unit>()
-        gate.onScanResult { hold.await() }
+        assertTrue(gate.tryOpenPicker())
+        val batch = gate.onPickerResult(itemCount = 2) { hold.await() }
         settle()
 
         assertFalse(gate.tryOpenPicker())
 
         hold.complete(Unit)
         settle()
+        assertNotNull(batch)
         assertTrue(gate.tryOpenPicker())
     }
 
@@ -233,7 +218,8 @@ class ScanImportGateTest {
         var newRuns = 0
         var extraRuns = 0
 
-        val old = gate.onScanResult {
+        assertTrue(gate.tryOpenPicker())
+        val old = gate.onPickerResult(itemCount = 2) {
             try {
                 CompletableDeferred<Unit>().await()
             } finally {
@@ -247,7 +233,8 @@ class ScanImportGateTest {
         assertFalse(old.isActive)
 
         // The old import is no longer active, so a new one may start...
-        val fresh = gate.onScanResult { newRuns++; newHold.await() }
+        assertTrue(gate.tryOpenPicker())
+        val fresh = gate.onPickerResult(itemCount = 2) { newRuns++; newHold.await() }
         settle()
         assertNotNull(fresh)
         assertEquals(1, newRuns)
@@ -257,7 +244,6 @@ class ScanImportGateTest {
         settle()
         assertTrue(fresh!!.isActive)
         assertTrue(gate.isImporting)
-        assertNull(gate.onScanResult { extraRuns++ })
         assertFalse(gate.tryOpenPicker())
         settle()
         assertEquals(0, extraRuns)
