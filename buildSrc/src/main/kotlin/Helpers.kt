@@ -176,6 +176,9 @@ fun Project.setupAppCommon() {
                     keyAlias = "wanboxforandroid"
                     keyPassword = keystorePassword
                     storeType = "pkcs12"
+                    enableV1Signing = true
+                    enableV2Signing = true
+                    enableV3Signing = true
                 }
             }
             buildTypes.getByName("release").signingConfig = signingConfigs.getByName("release")
