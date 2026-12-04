@@ -9,7 +9,7 @@
 - 内核：正式版 `v3.0.19` 为 `reF1nd/sing-box v1.15.0-alpha.13-reF1nd`；主线 `main` 自 PR #139（合并提交 `2b3c3715`）为官方 `v1.15.0-alpha.16` 加仓库内可复核兼容补丁（PR #142 / #143 收口移植遗留），已随预览 `v3.0.21-preview.1`（tag `51270065`）首次发布。targetSdk 阶段只评估，升级须另获确认。
 - 模块拥有代理生命周期；管理器为瘦 APK，不引入多内核、不恢复 VPN、不重做 UI。
 - 不删除或改名设置键、不改默认值；TLS 默认证书验证；日志不得含备份内容、节点凭据、订阅原文。
-- 本版元数据：正式线 `3.0.19 / 2044`（APK `10220`、模块 `2044`）；当前源码预览线 `3.0.21-preview.3 / 2049`（已发布预览，派生 APK `10248`、模块 `2049`）；正式线 `SINGBOX_VERSION` 口径不变（主线内核另见上条）。
+- 本版元数据：正式线 `3.0.19 / 2044`（APK `10220`、模块 `2044`）；当前源码预览线 `3.0.21-preview.4 / 2049`（未发布候选，派生 APK `10249`、模块 `2049`）；正式线 `SINGBOX_VERSION` 口径不变（主线内核另见上条）。
 - 正式发布时保留的预览 `v3.0.19-preview.4`（`10219 / 2043`，tag `cfb1e25c`，现行资产源提交 `303aa996`）仍在 Releases 中（正式发布不执行 `prune_prereleases.py`）；已装 preview.4 的设备可由 `10219 → 10220` 覆盖升级。
 
 ## 版本规则（`nb4a.properties`）
@@ -18,7 +18,7 @@
 |---|---|---|
 | `VERSION_NAME` | `3.0.19` | tag 必须严格等于 `v$VERSION_NAME` → `v3.0.19` |
 | `VERSION_CODE` | `2044` | APK `versionCode = 2044 × 5 = 10220`；Root 模块码 `2044` |
-| `PRE_VERSION_NAME` | `3.0.21-preview.3` | 当前源码预览线，避免与正式版撞号；派生预览 APK `versionCode=10248` |
+| `PRE_VERSION_NAME` | `3.0.21-preview.4` | 当前源码预览线，避免与正式版撞号；派生预览 APK `versionCode=10249` |
 | `PRE_VERSION_CODE` | `2049` | 必须 `> VERSION_CODE`（`preview.yml` 硬断言）；模块码 `2049` |
 | `SINGBOX_VERSION` | `v1.15.0-alpha.13-reF1nd`（正式版 `v3.0.19`） | 与 v3.0.14 一致。主线自 PR #139 起为 `v1.15.0-alpha.16`，已随 `v3.0.21-preview.1` 发布 |
 
