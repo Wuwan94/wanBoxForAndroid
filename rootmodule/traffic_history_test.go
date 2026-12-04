@@ -85,7 +85,10 @@ func TestTrafficHistoryRecorderWritesPendingSampleAfterTrafficGoesIdle(t *testin
 }
 
 func TestSavedTrafficOverviewUsesCalendarDayWindowsAcrossCoreRestarts(t *testing.T) {
-	zone := time.FixedZone("device", 8*60*60)
+	// D1：不再用 time.FixedZone 构造时间——那会绕开生产的 UTC 路径，
+	// 让「按 UTC 分日」的缺陷在测试里看不见（假阳性）。
+	// 时区正确性由 device_timezone_test.go 覆盖，这里只验窗口口径。
+	zone := time.UTC
 	today := time.Date(2026, 12, 4, 0, 5, 0, 0, zone)
 	path := filepath.Join(t.TempDir(), "traffic.json")
 	h, err := loadTrafficHistory(path)
@@ -164,7 +167,9 @@ func TestTrafficHistoryRecorderAccumulatesPerAppConnectionDeltas(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if h.Apps["com.example.chat"] != (trafficBytes{30, 60}) {
+	// D3 之后首见即计入：c1(100,200) + c2(50,60) = (150,260)，
+	// 加上 c1 第二轮的增量 (30,60)；c2 无变化；c1 第三轮计数回退只替换基线。
+	if h.Apps["com.example.chat"] != (trafficBytes{180, 320}) {
 		t.Fatalf("per-app deltas must accumulate once and ignore regressive counters: %+v", h.Apps)
 	}
 	if _, ok := h.Apps[""]; ok {
@@ -190,7 +195,8 @@ func TestTrafficOverviewIncludesNodeAndAppDetails(t *testing.T) {
 	if len(got.Nodes) != 1 || got.Nodes[0].Name != "node-a" || got.Nodes[0].Bytes != (trafficBytes{200, 100}) {
 		t.Fatalf("overview must carry per-node details: %+v", got.Nodes)
 	}
-	if len(got.Apps) != 1 || got.Apps[0].Name != "com.example.chat" || got.Apps[0].Bytes != (trafficBytes{15, 25}) {
+	// D3 之后首见即计入：(10,20) + 第二轮增量 (15,25) = (25,45)。
+	if len(got.Apps) != 1 || got.Apps[0].Name != "com.example.chat" || got.Apps[0].Bytes != (trafficBytes{25, 45}) {
 		t.Fatalf("overview must carry per-app details: %+v", got.Apps)
 	}
 }
