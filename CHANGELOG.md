@@ -4,9 +4,12 @@
 
 ## wanBox 3.0.x 发布记录
 
-### v3.0.21-preview.5（候选，未发布）
+### v3.0.21-preview.5（已发布预览）
 
-- 候选未发布：`3.0.21` 预览线第五版，收录 preview.4 发布后合入 `main` 的 PR #160（合并提交 `080d10f0`，订阅拉取入站安全加固：随机端口 + 高熵随机凭据 + UID 白名单 + 两段哨兵预检 fail-closed）、#161（`6d4801e6`，URLTest 看门狗改挂连接接缝 `ChainTracker` 并修换 IP 无差别断连）、#162（`3df7faa2`，preview.4 发布状态回填、preview.3 归档与 33 处死链修正）、#163（`f32c52de`，`persistMerged` 节点身份磁盘合并与热切换警告携带切换目标）、#164（`9087dfd0`，流量历史按设备本地时区分日与读写边界修复）和 #165（`460b6191`，ZIP 导入报告先展示后跳转与扫码门闩四处修正）。
+<!-- wanbox:published-preview-changelog:v3.0.21-preview.5:begin -->
+- 发布：[GitHub Release v3.0.21-preview.5](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.21-preview.5) 由 `Preview Build` [run `47388208207`](https://github.com/Wuwan94/wanBoxForAndroid/actions/runs/47388208207) 于 Sat 2026-12-05 1:33 AM CST (UTC+08:00) 发布；tag 与 `APPROVED_SHA` 同为 `aceb57c6600c739c3a990797691f0e1543b3f3b9`。四件套：APK `6529134` B / `fbd9e898…7043b4b6`、普通 Root ZIP `18767632` B / `ae9a8075…12521a6b`、合一 ZIP `24557531` B / `bba58a9a…547ed711`、`SHA256SUMS` `333` B / `7e436064…57f51b79`。APK + 普通模块合计 `25296766` B（24.12 MiB），低于 26 MiB 上限 `27262976` B。
+<!-- wanbox:published-preview-changelog:v3.0.21-preview.5:end -->
+- 内容：`3.0.21` 预览线第五版，收录 preview.4 发布后合入 `main` 的 PR #160（合并提交 `080d10f0`，订阅拉取入站安全加固：随机端口 + 高熵随机凭据 + UID 白名单 + 两段哨兵预检 fail-closed）、#161（`6d4801e6`，URLTest 看门狗改挂连接接缝 `ChainTracker` 并修换 IP 无差别断连）、#162（`3df7faa2`，preview.4 发布状态回填、preview.3 归档与 33 处死链修正）、#163（`f32c52de`，`persistMerged` 节点身份磁盘合并与热切换警告携带切换目标）、#164（`9087dfd0`，流量历史按设备本地时区分日与读写边界修复）和 #165（`460b6191`，ZIP 导入报告先展示后跳转与扫码门闩四处修正）。
 - 元数据：`PRE_VERSION_NAME=3.0.21-preview.5` / `PRE_VERSION_CODE=2050`，派生 APK `10255` / Root 模块 `2050`；APK 高于已发布 preview.4 的 `10249`，模块码高于 preview.1–.4 的 `2049`。预览序号合法范围扩展为 1–9（三份版本规则复刻同步）。正式线 `3.0.19 / 2044` 不变；`SINGBOX_VERSION=v1.15.0-alpha.16` 不变。
 - 验证边界：六 PR 的 `Verify Android Build` 在各自 head 上全绿（#160 run `47334952478`；#161 run `47324009685`；#162 run `47324016616`；#163 run `47363671521`；#164 run `47324026720`；#165 run `47339362812`）。#163 首轮 instrumented 暴露的 proguard keep 签名问题已在 #163 内修复；#165 前三轮失败为模拟器 UI 抖动，重跑全绿。上述场景均未真机验收；Root 真机矩阵与真实 mTLS 联网仍未实测。
 
