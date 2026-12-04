@@ -1303,12 +1303,20 @@ class ConfigurationFragment @JvmOverloads constructor(
                             // 新建的节点与失败不得被吞掉。修复前这里直接跳转，
                             // 用户只看到跳到订阅页，既不知道新增了几个也不知道哪些失败了。
                             val plan = io.nekohasekai.sagernet.group.ImportOutcomeReport.plan(outcome)
-                            val jump = {
+                            // onDismiss 必须是 () -> Unit，且 MainActivity.importSubscription
+                            // 是 suspend——因此这里显式声明返回 Unit，并在生命周期绑定的
+                            // dispatcher 里启动跳转，不在 lambda 里直接调 suspend。
+                            val jump: () -> Unit = {
                                 plan.subscriptionLink?.let { link ->
-                                    ((activity as? MainActivity)
-                                        ?: (MessageStore.getCurrentActivity() as? MainActivity))
-                                        ?.importSubscription(link.toUri())
+                                    val activity = (activity as? MainActivity)
+                                        ?: (MessageStore.getCurrentActivity() as? MainActivity)
+                                    if (activity != null) {
+                                        runOnDefaultDispatcher {
+                                            activity.importSubscription(link.toUri())
+                                        }
+                                    }
                                 }
+                                Unit
                             }
                             onMainDispatcher {
                                 val ctx = context
