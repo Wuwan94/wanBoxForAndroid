@@ -28,6 +28,7 @@ import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.database.preference.EditTextPreferenceModifiers
 import io.nekohasekai.sagernet.database.preference.OnPreferenceDataStoreChangeListener
 import io.nekohasekai.sagernet.ktx.*
+import io.nekohasekai.sagernet.group.SubscriptionPolicy
 import io.nekohasekai.sagernet.utils.AppLocale
 import io.nekohasekai.sagernet.utils.Theme
 import moe.matsuri.nb4a.ui.*
@@ -275,6 +276,46 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat(), OnPreferenceDataS
         true
     }
 
+    private fun setupSubscriptionConnectionPolicy() {
+        val preference = findPreference<Preference>(Key.SUBSCRIPTION_CONNECTION_POLICY) ?: return
+        val modes = SubscriptionPolicy.entries
+        val labels = modes.map { mode ->
+            getString(when (mode) {
+                SubscriptionPolicy.ProxyOnly -> R.string.subscription_connection_proxy_only
+                SubscriptionPolicy.ProxyThenDirect -> R.string.subscription_connection_proxy_then_direct
+                SubscriptionPolicy.DirectOnly -> R.string.subscription_connection_direct_only
+            })
+        }.toTypedArray()
+        fun selected() = SubscriptionPolicy.fromPreference(DataStore.subscriptionConnectionPolicy)
+        fun select(mode: SubscriptionPolicy, acknowledged: Boolean) {
+            val value = mode.preferenceValue(acknowledged) ?: return
+            DataStore.subscriptionConnectionPolicy = value
+            preference.summary = labels[modes.indexOf(selected())]
+        }
+        preference.summary = labels[modes.indexOf(selected())]
+        preference.setOnPreferenceClickListener {
+            MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.subscription_connection_policy)
+                .setSingleChoiceItems(labels, modes.indexOf(selected())) { dialog, index ->
+                    dialog.dismiss()
+                    val mode = modes[index]
+                    if (mode.requiresDirectConsent) {
+                        MaterialAlertDialogBuilder(requireContext())
+                            .setTitle(labels[index])
+                            .setMessage(R.string.subscription_connection_real_ip_warning)
+                            .setNegativeButton(android.R.string.cancel, null)
+                            .setPositiveButton(R.string.subscription_connection_allow_direct) { _, _ -> select(mode, true) }
+                            .show()
+                    } else {
+                        select(mode, false)
+                    }
+                }
+                .setNegativeButton(android.R.string.cancel, null)
+                .show()
+            true
+        }
+    }
+
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
         preferenceManager.preferenceDataStore = DataStore.configurationStore
         DataStore.initGlobal()
@@ -282,6 +323,8 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat(), OnPreferenceDataS
 
         val iconColor = Theme.getPrimaryColor(requireContext())
         tintPreferenceIcons(preferenceScreen, iconColor)
+
+        setupSubscriptionConnectionPolicy()
 
         val nightTheme = findPreference<SimpleMenuPreference>(Key.NIGHT_THEME)!!
         nightTheme.setOnPreferenceChangeListener { _, newTheme ->
@@ -1108,7 +1151,7 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat(), OnPreferenceDataS
                 "speedTestMode", "speedTestTimeoutMs", "simpleDownloadURL",
             ),
             R.string.minimal_advanced_security to listOf(
-                "defaultSubscriptionUserAgent", "appTLSVersion", "globalAllowInsecure",
+                "defaultSubscriptionUserAgent", "subscriptionConnectionPolicy", "appTLSVersion", "globalAllowInsecure",
                 "allowInsecureOnRequest",
             ),
             R.string.minimal_advanced_ui to listOf("confirmProfileDelete"),

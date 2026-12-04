@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="traffic_chart_title">Live traffic</string>
+    <string name="traffic_chart_marker">Vertical markers show node changes</string>
+    <string name="traffic_chart_scale">Peak: %1$s · Vertical markers show node changes</string>
+    <string name="traffic_chart_waiting">Waiting for confirmed traffic samples</string>
+    <string name="traffic_chart_hidden">All curves are hidden</string>
+    <string name="traffic_chart_minutes">%1$dm</string>
+    <string name="traffic_chart_health">Core memory: %1$s · Active connections: %2$s · Core CPU: %3$s</string>
+    <string name="traffic_chart_session">This session · Upload %1$s · Download %2$s</string>
+    <string name="traffic_chart_unknown">Unavailable</string>
+    <string name="traffic_chart_proxy_up">Proxy upload</string>
+    <string name="traffic_chart_proxy_down">Proxy download</string>
+    <string name="traffic_chart_direct_up">Direct upload</string>
+    <string name="traffic_chart_direct_down">Direct download</string>
+    <string name="traffic_chart_reload">Refresh saved totals</string>
+    <string name="traffic_chart_saved_loading">Loading saved totals…</string>
+    <string name="traffic_chart_saved_unavailable">Saved totals unavailable</string>
+    <string name="traffic_chart_totals_row">%1$s · Upload %2$s · Download %3$s</string>
+    <string name="traffic_chart_today">Today</string>
+    <string name="traffic_chart_seven_days">Last 7 days</string>
+    <string name="traffic_chart_thirty_days">Last 30 days</string>
+    <string name="traffic_chart_lifetime">Lifetime</string>
+    <string name="traffic_chart_by_day">By date</string>
+    <string name="traffic_chart_by_node">By node</string>
+    <string name="traffic_chart_by_app">By app</string>
+</resources>

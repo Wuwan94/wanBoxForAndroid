@@ -96,10 +96,16 @@ object RawUpdater : GroupUpdater() {
             var lastRespHeaderProfileTitle: String? = null
             var lastException: Throwable? = null
 
-            suspend fun executeRequest(ua: String, useProxy: Boolean): WanHttpResponse {
+            suspend fun executeRequest(ua: String, route: SubscriptionRoute): WanHttpResponse {
                 val client = CoreRuntime.httpClient().apply {
-                    if (useProxy) {
-                        tryProxyOutbound()
+                    when (route) {
+                        SubscriptionRoute.Proxy -> {
+                            if (!DataStore.serviceState.connected) {
+                                throw java.io.IOException("Subscription proxy service is not connected")
+                            }
+                            useLoopbackProxy(DataStore.subscriptionFetchPort)
+                        }
+                        SubscriptionRoute.Direct -> useDirect()
                     }
                     when (DataStore.appTLSVersion) {
                         "1.3" -> restrictedTLS()
@@ -119,18 +125,11 @@ object RawUpdater : GroupUpdater() {
             for (ua in candidateUas) {
                 try {
                     // @author 雾晚: cancel the underlying HTTP call when this UA attempt times out.
-                    val response = kotlinx.coroutines.withTimeoutOrNull(60_000L) { if (DataStore.serviceState.connected) {
-                        try {
-                            executeRequest(ua, useProxy = true)
-                        } catch (cancelled: kotlinx.coroutines.CancellationException) {
-                            throw cancelled
-                        } catch (proxyError: Throwable) {
-                            Logs.w("Subscription proxy fetch failed for UA $ua (${SubscriptionFailureReason.classify(proxyError)}), falling back to direct network...")
-                            executeRequest(ua, useProxy = false)
+                    val response = kotlinx.coroutines.withTimeoutOrNull(60_000L) {
+                        SubscriptionPolicy.fromPreference(DataStore.subscriptionConnectionPolicy).fetch { route ->
+                            executeRequest(ua, route)
                         }
-                    } else {
-                        executeRequest(ua, useProxy = false)
-                    } }
+                    }
                     if (response == null) {
                         val timeout = java.net.SocketTimeoutException("Subscription request timed out for UA $ua")
                         Logs.w(timeout.message ?: "Subscription request timed out")

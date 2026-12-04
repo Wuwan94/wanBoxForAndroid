@@ -790,7 +790,7 @@ class MainActivity : ThemedActivity(),
     // may NOT called when app is in background
     // ONLY do UI update here, write DB in bg process
     override fun cbSpeedUpdate(stats: SpeedDisplayData) {
-        telemetrySession.onSpeedUpdate(stats)
+        telemetrySession.onSpeedUpdate(stats, android.os.SystemClock.elapsedRealtime())
     }
 
     override suspend fun cbTrafficUpdate(data: TrafficDataBatch) {

@@ -91,6 +91,7 @@ data class ModuleTelemetry(
 class TelemetrySession(
     initialState: BaseService.State = BaseService.State.Idle
 ) {
+    internal val trafficRates = io.nekohasekai.sagernet.bg.proto.TrafficRateWindow()
     var serviceState: BaseService.State = initialState
         private set
     var connectedSince: Long = 0L
@@ -106,22 +107,29 @@ class TelemetrySession(
         serviceState = newState
         if (newState == BaseService.State.Connected) {
             if (!wasConnected) {
+                trafficRates.clear()
                 lastSpeedStats = null
                 connectedSince = elapsedRealtime
             }
         } else {
+            trafficRates.clear()
             connectedSince = 0L
             lastSpeedStats = null
         }
         return wasConnected != (newState == BaseService.State.Connected)
     }
 
-    fun onSpeedUpdate(stats: SpeedDisplayData): Boolean {
+    fun onSpeedUpdate(stats: SpeedDisplayData, elapsedRealtime: Long? = null): Boolean {
         lastHealth = stats
         // a failed-read health ping carries no traffic data; keep the last real sample
         if (stats.commFailures > 0) return false
         if (serviceState == BaseService.State.Connected) {
             lastSpeedStats = stats
+            if (stats.observedTrafficRates && elapsedRealtime != null) {
+                trafficRates.add(elapsedRealtime, io.nekohasekai.sagernet.bg.proto.TrafficRates(
+                    stats.txRateProxy, stats.rxRateProxy, stats.txRateDirect, stats.rxRateDirect,
+                ), stats.observedCarrierTag)
+            }
             return true
         }
         return false

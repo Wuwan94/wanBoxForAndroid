@@ -71,13 +71,22 @@ class UiCleanupContractTest {
     @Test fun cancelledSubscriptionRequestsAreNotRetriedOrSentDirectly() {
         val updater = source("java/io/nekohasekai/sagernet/group/RawUpdater.kt")
         val cancellationCatch = updater.indexOf("catch (cancelled: kotlinx.coroutines.CancellationException)")
-        val proxyFallbackCatch = updater.indexOf("catch (proxyError: Throwable)")
-        val uaLoopCancellationCatch = updater.lastIndexOf("catch (cancelled: kotlinx.coroutines.CancellationException)")
-        val uaLoopGenericCatch = updater.indexOf("catch (e: Throwable)", uaLoopCancellationCatch)
-        assertTrue(cancellationCatch >= 0 && cancellationCatch < proxyFallbackCatch)
-        assertTrue(uaLoopCancellationCatch >= 0 && uaLoopCancellationCatch < uaLoopGenericCatch)
+        val genericCatch = updater.indexOf("catch (e: Throwable)", cancellationCatch)
+        assertTrue(cancellationCatch >= 0 && cancellationCatch < genericCatch)
         assertTrue(updater.contains("withTimeoutOrNull(60_000L)"))
         assertTrue(updater.contains("request.executeCancellable()"))
+        assertFalse(updater.contains("catch (proxyError: Throwable)"))
+
+        // PR4 moved the proxy->direct fallback into SubscriptionPolicy.fetch: it
+        // catches only IOException (never CancellationException) and re-checks
+        // ensureActive() before any direct request, so a cancelled fetch can
+        // neither fall back nor run direct.
+        val policy = source("java/io/nekohasekai/sagernet/group/SubscriptionPolicy.kt")
+        assertFalse(policy.contains("CancellationException"))
+        val policyCatch = policy.indexOf("catch (proxyFailure: IOException)")
+        val policyEnsureActive = policy.indexOf("currentCoroutineContext().ensureActive()", policyCatch)
+        val policyDirect = policy.indexOf("request(SubscriptionRoute.Direct)", policyCatch)
+        assertTrue(policyCatch >= 0 && policyEnsureActive > policyCatch && policyDirect > policyEnsureActive)
 
         val http = source("java/io/nekohasekai/sagernet/core/WanHttp.kt")
         assertTrue(http.contains("continuation.invokeOnCancellation { call.cancel() }"))

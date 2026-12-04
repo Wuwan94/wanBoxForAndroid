@@ -11,6 +11,7 @@ import kotlinx.coroutines.coroutineScope
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.net.HttpURLConnection
+import java.net.Proxy
 import java.net.URL
 import java.net.URLEncoder
 
@@ -181,8 +182,13 @@ internal object RootModuleChannelTransport {
         query: RootModuleReadQuery,
         waitSeconds: Int = 0,
         sinceRevision: String? = null,
-    ): String = coroutineScope {
-        val connection = open(info, query, waitSeconds, sinceRevision)
+    ): String = read(info, channelUrl(info, query, waitSeconds, sinceRevision), waitSeconds)
+
+    suspend fun trafficOverview(info: RootModuleChannelInfo): String =
+        read(info, "http://127.0.0.1:${info.port}/v1/traffic-overview", 0)
+
+    private suspend fun read(info: RootModuleChannelInfo, url: String, waitSeconds: Int): String = coroutineScope {
+        val connection = open(info, url, waitSeconds)
         val deferred = async(Dispatchers.IO) { readBody(connection) }
         try {
             deferred.await()
@@ -197,12 +203,11 @@ internal object RootModuleChannelTransport {
 
     private fun open(
         info: RootModuleChannelInfo,
-        query: RootModuleReadQuery,
+        url: String,
         waitSeconds: Int,
-        sinceRevision: String?,
     ): HttpURLConnection {
-        val connection = URL(channelUrl(info, query, waitSeconds, sinceRevision))
-            .openConnection() as HttpURLConnection
+        val connection = URL(url).openConnection(Proxy.NO_PROXY) as HttpURLConnection
+        connection.instanceFollowRedirects = false
         connection.connectTimeout = CONNECT_TIMEOUT_MS
         connection.readTimeout = if (waitSeconds > 0) {
             waitSeconds * 1_000 + LONG_POLL_READ_SLACK_MS

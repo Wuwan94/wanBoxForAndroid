@@ -19,7 +19,7 @@ import (
 )
 
 // Loopback long-poll channel: a read-only HTTP view of the exact status and
-// dashboard payloads the wanboxctl CLI prints, served by the supervisor on
+// dashboard payloads the wanboxctl CLI prints, plus saved traffic totals, served on
 // 127.0.0.1 only. The manager currently spawns one `su` bridge process per
 // poll (100-300ms each); with this channel it can instead hold a long poll
 // that returns the moment the state revision advances.
@@ -29,7 +29,7 @@ import (
 // channel only loses an optimization — the manager falls back to the
 // su/stdio bridge and supervision runs unchanged — so startup failure is
 // recorded as an event and never propagated, and the server exposes no
-// mutating endpoint at all: the two GET views above are the whole surface.
+// mutating endpoint at all: only read-only GET views are exposed.
 
 // channelFile is the on-disk channel.json contract: how a root CLI process
 // (or any local root reader) finds the supervisor's loopback server. The
@@ -203,6 +203,7 @@ func (r *Runtime) startChannelServer(ctx context.Context) *channelServer {
 	mux.HandleFunc("/v1/dashboard", func(w http.ResponseWriter, req *http.Request) {
 		cs.serveState(w, req, "dashboard")
 	})
+	mux.HandleFunc("/v1/traffic-overview", cs.serveTrafficOverview)
 	cs.server = &http.Server{Handler: mux, ReadHeaderTimeout: 5 * time.Second}
 	addr, ok := listener.Addr().(*net.TCPAddr)
 	if !ok {
@@ -242,14 +243,35 @@ func (cs *channelServer) authorized(req *http.Request) bool {
 	return subtle.ConstantTimeCompare([]byte(got), []byte(cs.token)) == 1
 }
 
-func (cs *channelServer) serveState(w http.ResponseWriter, req *http.Request, command string) {
+func (cs *channelServer) requireRead(w http.ResponseWriter, req *http.Request) bool {
 	if !cs.authorized(req) {
 		// 403 with an empty body: never confirm anything about the payload.
 		w.WriteHeader(http.StatusForbidden)
-		return
+		return false
 	}
 	if req.Method != http.MethodGet {
 		w.WriteHeader(http.StatusMethodNotAllowed)
+		return false
+	}
+	return true
+}
+
+func (cs *channelServer) serveTrafficOverview(w http.ResponseWriter, req *http.Request) {
+	if !cs.requireRead(w, req) {
+		return
+	}
+	totals, err := loadTrafficOverview(cs.runtime.path("traffic-history.json"), time.Now())
+	if err != nil {
+		w.WriteHeader(http.StatusServiceUnavailable)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(totals)
+}
+
+func (cs *channelServer) serveState(w http.ResponseWriter, req *http.Request, command string) {
+	if !cs.requireRead(w, req) {
 		return
 	}
 	query := req.URL.Query()
