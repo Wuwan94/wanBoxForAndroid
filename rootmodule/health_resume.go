@@ -94,3 +94,34 @@ func (r *resumeDetector) pollWake(ctx context.Context, now time.Time, displayPow
 	display := r.observeDisplay(now, string(data))
 	return resumed || display
 }
+
+// displayAsleep 判断屏幕当前是否处于休眠态（Asleep / Dozing）。
+//
+// D5：息屏时降低连接列表拉取与文件重写频率。连接轮询每 10 秒一次、
+// 每次一个 su/HTTP 往返，息屏后用户看不到数据，却仍在持续消耗电量。
+// 这里只做只读判断，不改动 resumeDetector 的唤醒状态机。
+//
+// 读不到 dumpsys（设备没有该命令或超时）时返回 false：按亮屏处理，
+// 宁可多拉一次也不因探测失败而停止统计。
+func displayAsleep(ctx context.Context) bool {
+	if _, err := os.Stat("/system/bin/dumpsys"); err != nil {
+		return false
+	}
+	probe, cancel := context.WithTimeout(ctx, time.Second)
+	defer cancel()
+	data, err := exec.CommandContext(probe, "/system/bin/dumpsys", "-t", "1", "power").Output()
+	if err != nil {
+		return false
+	}
+	state := ""
+	for _, line := range strings.Split(string(data), "\n") {
+		if value, ok := strings.CutPrefix(strings.TrimSpace(line), "mWakefulness="); ok {
+			if state != "" && state != value {
+				// 多个互相矛盾的读数：不可信，按亮屏处理。
+				return false
+			}
+			state = value
+		}
+	}
+	return state == "Asleep" || state == "Dozing"
+}

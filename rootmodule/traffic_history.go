@@ -123,6 +123,10 @@ func (h *trafficHistory) recordTagged(at time.Time, session, tag string, counter
 // 节点的流量，节点排行虚高。总量（Lifetime / 按日）仍含直连——只有按节点
 // 归属要扣除。
 func (h *trafficHistory) recordTaggedSplit(at time.Time, session, tag string, counters, direct trafficBytes) error {
+	// D5：纯空白节点名归一化为空串。空白名不是空串，trafficBreakdowns 跳不过它，
+	// 会带着空白进概览（界面上是一行看不见的条目）并在 JSON 里留下无意义键。
+	// 归一化后走「无 tag」路径：总量照记，只是不归属到任何节点。
+	tag = strings.TrimSpace(tag)
 	if session == "" || len(session) > 160 || len(tag) > 512 || at.IsZero() {
 		return errors.New("traffic_sample_invalid")
 	}
@@ -447,3 +451,9 @@ func loadTrafficOverview(path string, at time.Time) (trafficOverview, error) {
 	overview.Apps = trafficBreakdowns(h.Apps)
 	return overview, nil
 }
+
+// D5：连接列表拉取间隔。亮屏 10 秒（保持既有及时性），息屏 60 秒。
+const (
+	connPollAwakeInterval  = 10 * time.Second
+	connPollAsleepInterval = 60 * time.Second
+)

@@ -455,7 +455,10 @@ func (r *Runtime) runGeneration(ctx context.Context, rev string, snapshot Snapsh
 	}()
 	go func() {
 		defer close(connPollDone)
-		ticker := time.NewTicker(10 * time.Second)
+		// D5：息屏时降低连接列表拉取频率（10 秒 → 60 秒）。息屏后用户看不到
+		// 数据，却仍在每 10 秒付一次 HTTP 往返；按应用历史只在亮屏时需要及时更新。
+		// 亮屏间隔不变，息屏也不停拉（避免长时间息屏后统计断档）。
+		ticker := time.NewTicker(connPollAwakeInterval)
 		defer ticker.Stop()
 		for {
 			select {
@@ -463,6 +466,11 @@ func (r *Runtime) runGeneration(ctx context.Context, rev string, snapshot Snapsh
 				return
 			case now := <-ticker.C:
 				history.observeConnections(now, r.queryClashConnections(childCtx, rev))
+				if displayAsleep(childCtx) {
+					ticker.Reset(connPollAsleepInterval)
+				} else {
+					ticker.Reset(connPollAwakeInterval)
+				}
 			}
 		}
 	}()
