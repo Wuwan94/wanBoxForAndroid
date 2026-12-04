@@ -4,6 +4,12 @@
 
 ## wanBox 3.0.x 发布记录
 
+### v3.0.21-preview.4（候选，未发布）
+
+- 候选未发布：`3.0.21` 预览线第四版，收录 preview.3 发布后合入 `main` 的 PR #154（合并提交 `73cc30a2`，Release APK v1+v2+v3 三重签名）、#155（`4ba642a8`，策略组切换状态串台与落地 IP 旧出口修复）、#156（`3990e71c`，策略组防假死、8 秒首包看门狗与大流量防断流六项稳定性）和 #157（`324984e3`，订阅更新默认仅代理与实时流量图表/三维度统计），即基于 OwnBox `v26.12.1` 的上游对标移植。
+- 元数据：`PRE_VERSION_NAME=3.0.21-preview.4` / `PRE_VERSION_CODE=2049`，派生 APK `10249` / Root 模块 `2049`；APK 高于已发布 preview.3 的 `10248`，模块码与 preview.1 / .2 / .3 同为 `2049`。正式线 `3.0.19 / 2044` 不变；`SINGBOX_VERSION=v1.15.0-alpha.16` 不变。
+- 验证边界：四 PR 的 `Verify Android Build` 与 `Verify Core` 在各自 head 上全绿（#154 runs `47151337158` / `47151474400`；#155 runs `47157438907` / `47162826016`；#156 runs `47179348825` / `47183515098`；#157 runs `47186501830` / `47186600679`）；Release APK 三重签名已实测。上述场景均未真机验收；Root 真机矩阵与真实 mTLS 联网仍未实测。
+
 ### v3.0.21-preview.3（已发布预览）
 
 <!-- wanbox:published-preview-changelog:v3.0.21-preview.3:begin -->

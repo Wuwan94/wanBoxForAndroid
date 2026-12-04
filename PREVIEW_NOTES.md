@@ -1,29 +1,31 @@
-# v3.0.21-preview.3 发行说明
+# v3.0.21-preview.4 发行说明（候选）
 
-**状态：已发布的稳定性预览版。** 正式版为 [v3.0.19](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.19)；最近已发布预览为 [v3.0.21-preview.2](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.21-preview.2)。
+**状态：未发布的稳定性预览版候选。** 正式版为 [v3.0.19](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.19)；最近已发布预览为 [v3.0.21-preview.3](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.21-preview.3)。
 
-本版收录 `v3.0.21-preview.2` 之后合入 `main` 的 [PR #149](https://github.com/Wuwan94/wanBoxForAndroid/pull/149) 与 [#150](https://github.com/Wuwan94/wanBoxForAndroid/pull/150)，即 preview.2 复审的两项 P2 修复。内核不变（`SINGBOX_VERSION=v1.15.0-alpha.16`）。
+本版收录 `v3.0.21-preview.3` 之后合入 `main` 的 [PR #154](https://github.com/Wuwan94/wanBoxForAndroid/pull/154)、[#155](https://github.com/Wuwan94/wanBoxForAndroid/pull/155)、[#156](https://github.com/Wuwan94/wanBoxForAndroid/pull/156) 与 [#157](https://github.com/Wuwan94/wanBoxForAndroid/pull/157)，即基于 OwnBox `v26.12.1` 的上游对标移植。内核不变（`SINGBOX_VERSION=v1.15.0-alpha.16`）。
 
-### 【扫码：相册按钮不再卡死】
+### 【签名：Release APK v1+v2+v3 三重签名】
 
-- [PR #149](https://github.com/Wuwan94/wanBoxForAndroid/pull/149)（合并提交 `d914bb21212483e7a89e1e5813adbd73160b82c9`）：
-  - 扫码页的相册选择器无法启动时（设备没有文件选择器，或系统拒绝），之前单飞门闩已置位却永远等不到回调，本次扫码页里相册按钮再也点不开；现在启动失败会立即释放门闩，按钮可再次使用。
-  - 门闩逻辑原样抽成独立的 `ScanImportGate`，扫码页实际调用它；补 17 条回归测试，覆盖快速重复触发、选择器打开期间的扫码、成功 / 失败 / 取消三种结束路径与选择器取消。另加固：已取消、仍在收尾的旧导入不会再放开新导入的门闩（生产中不可达，无用户可见变化）。
+- [PR #154](https://github.com/Wuwan94/wanBoxForAndroid/pull/154)（合并提交 `73cc30a2a032bcec6f1c872e91dbae84b513ec05`）：`release` 签名配置显式启用 v1、v2、v3 三重签名，提升 Android 新系统及各品牌系统安装器兼容性；补静态断言防止回退成仅 v2 签名。Release APK 已实测 `apksigner` 校验通过（API 24–27 含 v2，API 28–32 含 v3，API 23 含 v1），证书一致。
 
-### 【ZIP 导入：失败编号指回原始位置】
+### 【策略组：切换状态串台与落地 IP 旧出口修复】
 
-- [PR #150](https://github.com/Wuwan94/wanBoxForAndroid/pull/150)（合并提交 `b0f47473460c4fa55804026355a79dd536c637fd`）：ZIP 导入报告的 `#N` 是条目在压缩包中的原始位置；之前被跳过的订阅条目不占编号，排在它之后的失败编号会整体前移（例：第 1 项是订阅、第 2 项解析失败，报告写成 `#1`）。现在订阅条目照样占位，报告指向 `#2`；单个条目内含订阅行时同样占位。行格式、失败原因、来源标注、订阅跳转与创建的节点均不变；非 ZIP 导入编号不变。
+- [PR #155](https://github.com/Wuwan94/wanBoxForAndroid/pull/155)（合并提交 `4ba642a8b1a34cc744c51b679d9b34d71555c542`）：切换策略组时按当前实际选中的策略组同步读取实时状态与承载节点，不再沿用启动时的首个策略组标识；切换承载节点或手动刷新落地 IP 时同步清理旧落地 IP 缓存、重置退避状态并隔离复用的旧长连接，点击新卡片但后台切换未完成前拦截抢跑查询；热切换未生效时回退重建连接；切回普通单节点时隐藏策略组状态横幅。Android 侧与 Root 模块侧均已补齐对应回归测试。
 
-### 【说明更正】
+### 【稳定性：防假死、8 秒首包看门狗与大流量防断流】
 
-- [PR #147](https://github.com/Wuwan94/wanBoxForAndroid/pull/147) 的正文已于 2026-12-03 更正：合并内容除 L3 / L7 外还包含 L2（删组历史清理 + 晚写保护 + 孤儿记录清扫）与 M2（订阅 HTTP 失败分类），二者属该批次获准范围并已随 preview.2 发布；本仓库发布文档原本即按「L3 / L7 / L2 / M2」记录。只改说明，本版没有对应代码改动。
+- [PR #156](https://github.com/Wuwan94/wanBoxForAndroid/pull/156)（合并提交 `3990e71cd1609050bcf4d070504d89d0d638daa0`）：统一跟踪「发出请求但无响应」的假死连接，请求超 8 秒无回包也未断开时触发后台探活，真挂则切走并重置远程 DNS 解析连接池、目标站慢则不误切（普通单节点同样覆盖）；亮屏唤醒与偶发告警只验活、不抢跑换线，当前节点健康时不提前按延迟对比切走、不打乱检查间隔；持续大流量期间感知双向流量，不因并发取消慢连接、短暂未收首包或长耗时上传误判假死，定时巡检撞上大流量且节点健康时暂缓纯延迟优选切换；正在使用的节点偶发探测超时先复测确认，切走后须经冷静期并连续通过 2 次稳定探测才允许切回（备用节点挂掉时零等待应急切回）；识别同网卡换 IP 并平滑重置连接池，识别 5G 同前缀临时隐私 IPv6 轮换不触发多余重置与重测；息屏超过 30 秒亮屏或退出深度休眠时带 30 秒防抖，先快速复检当前节点与前几个常用备用节点，头部全不通再兜底全组。
+
+### 【体验：订阅更新仅代理与实时流量统计】
+
+- [PR #157](https://github.com/Wuwan94/wanBoxForAndroid/pull/157)（合并提交 `324984e375591b855a2abe7a8d6b7ecd11d886c3`）：订阅更新连接方式默认「仅通过代理」，直连（含代理失败回退直连）须用户主动选择，并在设置中明确提示真实 IP 暴露风险；无需开启仪表板即可查看代理/直连实时上下行网速曲线（`1m / 2m / 5m / 10m` 窗口、平滑曲线、单线显隐、节点切换标记）及 CPU / 核心内存 / 活跃连接数；下方提供「本次会话 / 今日 / 近 7 天 / 近 30 天 / 累计」概览与按日期、按节点、按应用的明细，跨会话总量落盘保留。
 
 ### 【升级与边界】
 
-- **版本码**：`PRE_VERSION_NAME=3.0.21-preview.3` / `PRE_VERSION_CODE=2049`，由 `tools/version_code.py` 派生 APK `versionCode=10248`、Root 模块码 `2049`；APK 高于已发布预览 `v3.0.21-preview.2` 的 `10247` 与正式版 `v3.0.19` 的 `10220`，可直接覆盖升级；模块码与 preview.1 / .2 相同。
-- **成套安装与回退**：管理器 APK 与 Root 模块须取自同一 Release 成套安装；回退到 `v3.0.19` 或更早预览时 APK 版本码更低，请先备份再卸载重装。
-- **验证范围**：#149、#150 的 `Verify Android Build` 在各自 PR head 上全绿（#149 前两次红在三项已知模拟器 UiAutomation 抖动，重跑后全绿）；本版二进制由升版提交的门禁与 `Preview Build` 覆盖。
-- **未实机验收**：相册选择器无法启动的设备场景、含订阅条目的 ZIP 导入报告均未真机验收；Root 真机矩阵（Magisk / KernelSU / APatch）与真实 mTLS 端到端联网仍未实测，本版不宣称这些场景已通过。
+- **版本码**：`PRE_VERSION_NAME=3.0.21-preview.4` / `PRE_VERSION_CODE=2049`，由 `tools/version_code.py` 派生 APK `versionCode=10249`、Root 模块码 `2049`；APK 高于已发布预览 `v3.0.21-preview.3` 的 `10248` 与正式版 `v3.0.19` 的 `10220`，可直接覆盖升级；模块码与 preview.1 / .2 / .3 相同。
+- **成套安装与回退**：管理器 APK 与 Root 模块须取自同一 Release 成套安装；回退到 `v3.0.19` 或更早预览时 APK 版本码更低，请先备份再卸载重装。回退本次合入内容可 `git revert` 对应合并提交（#154 `73cc30a2`、#155 `4ba642a8`、#156 `3990e71c`、#157 `324984e3`），升版提交回退后须重新走候选构建流程。
+- **验证范围**：四 PR 的 `Verify Android Build` 与 `Verify Core` 在各自 head 上均全绿（#154 Android run `47151337158`、Core run `47151474400`；#155 Android run `47157438907`、Core run `47162826016`；#156 Android run `47179348825`、Core run `47183515098`；#157 Android run `47186501830`、Core run `47186600679`）；本地 Python、Root Go、WebUI 与 Kotlin/JUnit 定向测试均通过。本版二进制由升版提交门禁与 `Preview Build` 覆盖。
+- **未实机验收**：本机未完成 Root 真机验证；策略组热切换、首包看门狗切走、订阅仅代理真实路由、流量统计落盘等场景均未真机验收；Root 真机矩阵（Magisk / KernelSU / APatch）与真实 mTLS 端到端联网仍未实测，本版不宣称这些场景已通过。
 
 ---
 
