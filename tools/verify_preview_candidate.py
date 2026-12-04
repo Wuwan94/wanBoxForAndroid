@@ -30,7 +30,10 @@ def probe_apk(path, *, aapt, apksigner):
             encoding="utf-8", errors="replace",
         ).stdout
         signature = subprocess.run(
-            [str(Path(apksigner).resolve()), "verify", "--verbose", "--print-certs", apk.name],
+            # minSdk 31 下 apksig 认为 v1（≤ API 23）与 v2（≤ API 27）不在 APK 支持区间内，会把两者报成
+            # "not verified: false"，仅剩 v3 为 true。从 API 23 起校验可让三块签名在各自适用区间被真正验证。
+            [str(Path(apksigner).resolve()), "verify", "--verbose", "--print-certs",
+             "--min-sdk-version", "23", apk.name],
             cwd=apk.parent, check=True, capture_output=True, text=True,
             encoding="utf-8", errors="replace",
         ).stdout
@@ -52,7 +55,8 @@ def probe_apk(path, *, aapt, apksigner):
         raise ValueError("APK must have exactly one verified signing certificate")
     # F4：成品 APK 必须同时带 v1 / v2 / v3 签名块，且三者都用同一张证书。
     # apksigner verify --verbose 会逐块输出 "Verified using vN scheme (...): true/false"，
-    # 这里要求三块都存在且为 true；任一缺失或为 false 即拒收候选。
+    # 这里要求三块都存在且为 true；任一缺失或为 false 即拒收候选。验证起点固定为 API 23（见上），
+    # 否则 minSdk 31 的 APK 会把 v1 / v2 报成不适用。
     schemes = dict(re.findall(
         r"^Verified using (v[123]) scheme \([^)]*\): (true|false)\s*$",
         signature, re.MULTILINE,

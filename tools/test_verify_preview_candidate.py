@@ -122,6 +122,20 @@ class CandidateAssetsTest(unittest.TestCase):
             report["apk"]["signature_schemes"],
         )
 
+    def test_signature_probe_covers_every_supported_sdk_range(self):
+        """minSdk 31 下 apksig 会跳过 v1 / v2；探测必须从 API 23 起校验三块签名。"""
+        self.validate()
+        apksigner_argv = [
+            call.args[0] for call in self.sdk.call_args_list
+            if Path(call.args[0][0]).name == "sdk-apksigner"
+        ]
+        self.assertEqual(1, len(apksigner_argv))
+        self.assertEqual(
+            ["verify", "--verbose", "--print-certs", "--min-sdk-version", "23"],
+            apksigner_argv[0][1:6],
+        )
+        self.assertEqual(self.apk, Path(apksigner_argv[0][6]).name)
+
     def test_missing_signature_scheme_is_rejected(self):
         for scheme in ("v1", "v2", "v3"):
             with self.subTest(scheme=scheme):

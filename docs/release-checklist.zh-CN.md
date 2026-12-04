@@ -34,7 +34,7 @@
 | G4 | tag == `v$VERSION_NAME`；tag 不存在；dispatch 的 `approved_sha` == `github.sha` | 停止 |
 | G5 | `version_code.py --enforce`：APK `> 10065`、模块 `> 2013` | 停止 |
 | G6 | `aapt`：包名 / `versionName=3.0.19` / `versionCode=10220` / `minSdk=31` / `targetSdk=35`；`verify_apk_abi.py --thin`；`lib/` 条目为 0 | 停止 |
-| G7 | `apksigner`：v1 / v2 / v3 签名块全验（`Verified using vN scheme: true`）+ 证书 `80ecee…21f6`；**下载 v3.0.11 实际 APK 做跨版本包名 / 签名 / 版本码比对** | 停止 |
+| G7 | `apksigner`：v1 / v2 / v3 签名块全验（`Verified using vN scheme: true`，校验起点固定 `--min-sdk-version 23`，否则 minSdk 31 的 APK 会把 v1 / v2 判为不适用）+ 证书 `80ecee…21f6`；**下载 v3.0.11 实际 APK 做跨版本包名 / 签名 / 版本码比对** | 停止 |
 | G8 | 正式模块 `--channel formal`；`module.prop` 为 `3.0.19` / `2044`；ZIP 完整性 | 停止 |
 | G9 | 普通模块 ZIP 与带管理器 ZIP 均通过 `python3 -m zipfile -t` | 停止 |
 | G10 | 资产白名单恰为 `{APK, 普通模块 ZIP, 带管理器 ZIP, SHA256SUMS}` | 停止 |
