@@ -30,7 +30,12 @@ def probe_apk(path, *, aapt, apksigner):
             encoding="utf-8", errors="replace",
         ).stdout
         signature = subprocess.run(
-            [str(Path(apksigner).resolve()), "verify", "--verbose", "--print-certs", apk.name],
+            # minSdk=31：apksigner 不带 --min-sdk-version 时按 manifest 的 minSdk 判定，
+            # v1 对 ≥24 永远报 false、v2 在 v3/v3.1 块参与时也可能报 false，
+            # 而 AGP 实际签了 v1（META-INF JAR）/ v2 / v3 / v3.1 全部块。显式按 23 验证
+            # 强制覆盖三块的真实有效性，F4 的 v1/v2/v3 全验断言据此才有可判定输入。
+            [str(Path(apksigner).resolve()), "verify", "--verbose", "--print-certs",
+             "--min-sdk-version", "23", apk.name],
             cwd=apk.parent, check=True, capture_output=True, text=True,
             encoding="utf-8", errors="replace",
         ).stdout

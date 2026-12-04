@@ -60,7 +60,10 @@ class CandidateAssetsTest(unittest.TestCase):
             output = self.badging
         else:
             self.assertEqual("sdk-apksigner", Path(command[0]).name)
-            self.assertEqual(["verify", "--verbose", "--print-certs"], command[1:4])
+            self.assertEqual(
+                ["verify", "--verbose", "--print-certs", "--min-sdk-version", "23"],
+                command[1:6],
+            )
             output = self.signature
         self.assertTrue(kwargs["check"])
         return subprocess.CompletedProcess(command, 0, stdout=output, stderr="")
