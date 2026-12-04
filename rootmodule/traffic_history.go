@@ -113,6 +113,16 @@ func (h *trafficHistory) record(at time.Time, session string, counters trafficBy
 }
 
 func (h *trafficHistory) recordTagged(at time.Time, session, tag string, counters trafficBytes) error {
+	return h.recordTaggedSplit(at, session, tag, counters, trafficBytes{})
+}
+
+// recordTaggedSplit 记录总量，并从「按节点归属」里扣除直连字节。
+//
+// D4：修复前把整个 delta 记到 previousTag（代理节点）名下，而 delta 来自
+// stats.TotalTx/TotalRx（含直连）。规则命中 direct 出站的流量因此被算成代理
+// 节点的流量，节点排行虚高。总量（Lifetime / 按日）仍含直连——只有按节点
+// 归属要扣除。
+func (h *trafficHistory) recordTaggedSplit(at time.Time, session, tag string, counters, direct trafficBytes) error {
 	if session == "" || len(session) > 160 || len(tag) > 512 || at.IsZero() {
 		return errors.New("traffic_sample_invalid")
 	}
@@ -133,10 +143,21 @@ func (h *trafficHistory) recordTagged(at time.Time, session, tag string, counter
 	if previousTag != "" {
 		nodeCurrent = h.Nodes[previousTag]
 	}
+	// D4：按节点归属只算代理部分，直连字节不计入任何代理节点。
+	nodeDelta := delta
+	if previousTag != "" {
+		nodeDelta = trafficBytes{
+			subtractFloor(delta.Tx, direct.Tx),
+			subtractFloor(delta.Rx, direct.Rx),
+		}
+	}
 	for _, total := range []trafficBytes{h.Lifetime, current, nodeCurrent} {
 		if delta.Tx > math.MaxUint64-total.Tx || delta.Rx > math.MaxUint64-total.Rx {
 			return errors.New("traffic_total_overflow")
 		}
+	}
+	if nodeDelta.Tx > math.MaxUint64-nodeCurrent.Tx || nodeDelta.Rx > math.MaxUint64-nodeCurrent.Rx {
+		return errors.New("traffic_total_overflow")
 	}
 	if h.Day == nil {
 		h.Day = make(map[string]trafficBytes)
@@ -155,8 +176,8 @@ func (h *trafficHistory) recordTagged(at time.Time, session, tag string, counter
 	}
 	h.Lifetime = trafficBytes{h.Lifetime.Tx + delta.Tx, h.Lifetime.Rx + delta.Rx}
 	h.Day[day] = trafficBytes{current.Tx + delta.Tx, current.Rx + delta.Rx}
-	if previousTag != "" && delta != (trafficBytes{}) {
-		h.Nodes[previousTag] = trafficBytes{nodeCurrent.Tx + delta.Tx, nodeCurrent.Rx + delta.Rx}
+	if previousTag != "" && nodeDelta != (trafficBytes{}) {
+		h.Nodes[previousTag] = trafficBytes{nodeCurrent.Tx + nodeDelta.Tx, nodeCurrent.Rx + nodeDelta.Rx}
 	}
 	cutoff := localShift(at, -(trafficHistoryKeepDays - 1))
 	for key := range h.Day {
@@ -165,6 +186,15 @@ func (h *trafficHistory) recordTagged(at time.Time, session, tag string, counter
 		}
 	}
 	return nil
+}
+
+// subtractFloor 做饱和减法：直连采样与总量采样错位时（直连报得比 delta 还大）
+// 归零而不是下溢成天文数字。
+func subtractFloor(total, part uint64) uint64 {
+	if part >= total {
+		return 0
+	}
+	return total - part
 }
 
 func (h trafficHistory) save(path string) error {
@@ -216,6 +246,11 @@ func quarantineTrafficHistory(path string) {
 }
 
 func (r *trafficHistoryRecorder) observe(at time.Time, tag string, tx, rx *uint64) {
+	r.observeTagged(at, tag, tx, rx, 0, 0)
+}
+
+// observeTagged 记录总量，并把直连字节从按节点归属里扣除（D4）。
+func (r *trafficHistoryRecorder) observeTagged(at time.Time, tag string, tx, rx *uint64, directTx, directRx uint64) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if !r.ready || tx == nil || rx == nil {
@@ -225,7 +260,7 @@ func (r *trafficHistoryRecorder) observe(at time.Time, tag string, tx, rx *uint6
 	if !r.dirty && r.history.Session == r.session && r.history.Last == sample && (r.lastWrite.IsZero() || localDay(r.lastWrite) == localDay(at)) {
 		return
 	}
-	if r.history.recordTagged(at, r.session, tag, sample) != nil {
+	if r.history.recordTaggedSplit(at, r.session, tag, sample, trafficBytes{directTx, directRx}) != nil {
 		return
 	}
 	r.dirty = true

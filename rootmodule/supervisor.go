@@ -432,7 +432,9 @@ func (r *Runtime) runGeneration(ctx context.Context, rev string, snapshot Snapsh
 				}
 				if json.Unmarshal([]byte(raw), &stats) == nil && len(stats.Tag) <= 512 && stats.Tx >= 0 && stats.Rx >= 0 && stats.DirectTx >= 0 && stats.DirectRx >= 0 {
 					last = time.Now()
-					history.observe(last, stats.Tag, stats.TotalTx, stats.TotalRx)
+					// D4：直连字节不计入任何代理节点；stats 已带 DirectTx / DirectRx。
+					history.observeTagged(last, stats.Tag, stats.TotalTx, stats.TotalRx,
+						uint64(stats.DirectTx), uint64(stats.DirectRx))
 					stats.TotalTx, stats.TotalRx = nil, nil // Lifetime totals are served separately.
 					if stats.ProcessCPUPercent != nil && *stats.ProcessCPUPercent < 0 {
 						stats.ProcessCPUPercent = nil
