@@ -102,6 +102,9 @@ jobs:
           python3 -m unittest discover -s tools -p test_clean_subscription.py
           python3 -m unittest discover -s tools -p 'test_*.py'
           python3 tools/check_current_version_docs.py
+          # @author 雾晚: P2-13 gate — no new GlobalScope usage or wrapper calls.
+          python3 tools/check_global_scope.py
+          python3 -m unittest tools/test_check_global_scope.py
           go -C ../sing-box-netproxy run ./cmd/sing-box check -c "$GITHUB_WORKSPACE/docs/config/local-proxy.json"
           go -C ../sing-box-netproxy run ./cmd/sing-box check -c "$GITHUB_WORKSPACE/docs/config/tun-fakeip.json"
           # Upstream checks standard VLESS fields; root tests above check the full wanBox XHTTP transport.

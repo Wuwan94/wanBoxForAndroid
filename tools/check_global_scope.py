@@ -83,15 +83,28 @@ def scan(src: Path = SRC, root: Path = ROOT):
     return violations, counts
 
 
-def compare(counts: dict, baseline: dict):
+def _first_call_line(rel: str, name: str, root: Path) -> int:
+    """Line of the first wrapper reference in the same comment-stripped view as scan()."""
+    path = root / rel
+    if not path.exists():
+        return 0
+    for i, line in enumerate(strip_comments(path.read_text(encoding="utf-8")).splitlines(), 1):
+        if re.search(r"(?<!\w)" + name + r"\b", line):
+            return i
+    return 0
+
+
+def compare(counts: dict, baseline: dict, root: Path = ROOT):
     errors = []
     for rel, found in counts.items():
         allowed = baseline.get(rel, {})
         for name, n in found.items():
             cap = allowed.get(name, 0)
             if n > cap:
+                line = _first_call_line(rel, name, root)
+                where = f"{rel}:{line}" if line else rel
                 errors.append(
-                    f"{rel}: {name} used {n} times (baseline {cap}); launch on an explicit scope instead of the GlobalScope wrapper"
+                    f"{where}: {name} used {n} times (baseline {cap}); launch on an explicit scope instead of the GlobalScope wrapper"
                 )
     return errors
 
