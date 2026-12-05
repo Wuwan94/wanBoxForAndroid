@@ -29,7 +29,9 @@ import io.nekohasekai.sagernet.fmt.removePriorityOrder
 import io.nekohasekai.sagernet.fmt.replacePriorityOrder
 import io.nekohasekai.sagernet.fmt.sortPriorityOrderByLatencyWithinTiers
 import io.nekohasekai.sagernet.ktx.onMainDispatcher
-import io.nekohasekai.sagernet.ktx.runOnDefaultDispatcher
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import io.nekohasekai.sagernet.ui.ProfileSelectActivity
 import io.nekohasekai.sagernet.ui.ThemedActivity
 
@@ -179,7 +181,7 @@ class BalancerPriorityActivity : ThemedActivity(R.layout.layout_balancer_priorit
         }
         looseIds = newLoose
         excludedIds.remove(newId)
-        runOnDefaultDispatcher {
+        lifecycleScope.launch(Dispatchers.Default) {
             val profile = ProfileManager.getProfile(newId)
             onMainDispatcher {
                 if (profile != null) {
@@ -217,7 +219,7 @@ class BalancerPriorityActivity : ThemedActivity(R.layout.layout_balancer_priorit
             val newIds = data.getLongArrayExtra(ProfileSelectActivity.EXTRA_PROFILE_IDS)?.toList()
                 .orEmpty()
             if (newIds.isEmpty()) return@registerForActivityResult
-            runOnDefaultDispatcher {
+            lifecycleScope.launch(Dispatchers.Default) {
                 val profiles = ProfileManager.getProfiles(newIds).associateBy { it.id }
                 onMainDispatcher {
                     for (id in newIds) {

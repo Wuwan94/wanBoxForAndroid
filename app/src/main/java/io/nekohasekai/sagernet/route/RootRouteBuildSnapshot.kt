@@ -30,7 +30,8 @@ class RootRouteBuildSnapshot private constructor(
         suspend fun capture(): RootRouteBuildSnapshot {
             // Preserve existing rule initialization/migration before freezing the build inputs.
             io.nekohasekai.sagernet.database.ProfileManager.getRules()
-            return SagerDatabase.instance.runInTransaction(
+            // P2-12: Room no longer allows main-thread queries.
+            return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { SagerDatabase.instance.runInTransaction(
                 java.util.concurrent.Callable {
                     val profiles = SagerDatabase.proxyDao.getAll()
                     val groups = SagerDatabase.groupDao.allGroups()
@@ -42,7 +43,7 @@ class RootRouteBuildSnapshot private constructor(
                         io.nekohasekai.sagernet.group.editor.GroupEditorStore.effectiveDrafts(groups, profiles),
                     )
                 }
-            )
+            ) }
         }
     }
 }

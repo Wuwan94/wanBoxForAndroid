@@ -24,6 +24,7 @@ import io.nekohasekai.sagernet.R
 import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.database.ProfileManager
 import io.nekohasekai.sagernet.database.ProxyEntity
+import io.nekohasekai.sagernet.database.DatabaseThreads
 import io.nekohasekai.sagernet.database.SagerDatabase
 import io.nekohasekai.sagernet.databinding.LayoutAddEntityBinding
 import io.nekohasekai.sagernet.databinding.LayoutProfileBinding
@@ -43,6 +44,9 @@ import io.nekohasekai.sagernet.fmt.moveTierRuleUp
 import io.nekohasekai.sagernet.fmt.removeTierRule
 import io.nekohasekai.sagernet.fmt.resolveBalancerMembers
 import io.nekohasekai.sagernet.ktx.*
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import io.nekohasekai.sagernet.ui.ProfileSelectActivity
 import io.nekohasekai.sagernet.widget.OutboundPreference
 import moe.matsuri.nb4a.Protocols.getProtocolColor
@@ -56,10 +60,10 @@ class BalancerSettingsActivity : ProfileSettingsActivity<BalancerBean>(R.layout.
     val selectProfileForAddFront = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) {
-        if (it.resultCode == Activity.RESULT_OK) runOnDefaultDispatcher {
+        if (it.resultCode == Activity.RESULT_OK) lifecycleScope.launch(Dispatchers.Default) {
             val profile = ProfileManager.getProfile(
                 it.data!!.getLongExtra(ProfileSelectActivity.EXTRA_PROFILE_ID, 0)
-            ) ?: return@runOnDefaultDispatcher
+            ) ?: return@launch
             DataStore.balancerFrontProxy = profile.id
             onMainDispatcher {
                 frontProxyPreference.value = OutboundPreference.VALUE_SELECT_PROFILE
@@ -70,10 +74,10 @@ class BalancerSettingsActivity : ProfileSettingsActivity<BalancerBean>(R.layout.
     val selectProfileForAddLanding = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) {
-        if (it.resultCode == Activity.RESULT_OK) runOnDefaultDispatcher {
+        if (it.resultCode == Activity.RESULT_OK) lifecycleScope.launch(Dispatchers.Default) {
             val profile = ProfileManager.getProfile(
                 it.data!!.getLongExtra(ProfileSelectActivity.EXTRA_PROFILE_ID, 0)
-            ) ?: return@runOnDefaultDispatcher
+            ) ?: return@launch
             DataStore.balancerLandingProxy = profile.id
             onMainDispatcher {
                 landingProxyPreference.value = OutboundPreference.VALUE_SELECT_PROFILE
@@ -82,7 +86,7 @@ class BalancerSettingsActivity : ProfileSettingsActivity<BalancerBean>(R.layout.
     }
 
     override fun createEntity(): BalancerBean {
-        val count = runCatching { SagerDatabase.proxyDao.getByType(ProxyEntity.TYPE_BALANCER).size }.getOrDefault(0) + 1
+        val count = runCatching { DatabaseThreads.blockingOffMain { SagerDatabase.proxyDao.getByType(ProxyEntity.TYPE_BALANCER).size } }.getOrDefault(0) + 1
         return BalancerBean().apply {
             name = String.format("Balancer %02d", count)
         }
@@ -193,7 +197,7 @@ class BalancerSettingsActivity : ProfileSettingsActivity<BalancerBean>(R.layout.
         val bean = currentBalancerBean()
         val resolution = runCatching {
             resolveBalancerMembers(bean) { gid ->
-                runCatching { SagerDatabase.proxyDao.getByGroup(gid) }.getOrDefault(emptyList())
+                runCatching { DatabaseThreads.blockingOffMain { SagerDatabase.proxyDao.getByGroup(gid) } }.getOrDefault(emptyList())
                     .map { BalancerMemberRef(it.id, it.displayName()) }
             }
         }.getOrNull()
@@ -230,7 +234,7 @@ class BalancerSettingsActivity : ProfileSettingsActivity<BalancerBean>(R.layout.
         proxyList.forEach { namesById[it.id] = it.displayName() }
         val resolution = runCatching {
             resolveBalancerMembers(bean) { gid ->
-                runCatching { SagerDatabase.proxyDao.getByGroup(gid) }.getOrDefault(emptyList())
+                runCatching { DatabaseThreads.blockingOffMain { SagerDatabase.proxyDao.getByGroup(gid) } }.getOrDefault(emptyList())
                     .map { BalancerMemberRef(it.id, it.displayName()) }
                     .also { refs -> refs.forEach { namesById[it.id] = it.name } }
             }
@@ -366,12 +370,12 @@ class BalancerSettingsActivity : ProfileSettingsActivity<BalancerBean>(R.layout.
         val bean = currentBalancerBean()
         val resolution = runCatching {
             resolveBalancerMembers(bean) { gid ->
-                runCatching { SagerDatabase.proxyDao.getByGroup(gid) }.getOrDefault(emptyList())
+                runCatching { DatabaseThreads.blockingOffMain { SagerDatabase.proxyDao.getByGroup(gid) } }.getOrDefault(emptyList())
                     .map { BalancerMemberRef(it.id, it.displayName()) }
             }
         }.getOrNull() ?: return
         val memberIds = resolution.memberIds
-        runOnDefaultDispatcher {
+        lifecycleScope.launch(Dispatchers.Default) {
             val profiles = ProfileManager.getProfiles(memberIds).associateBy { it.id }
             val names = memberIds.map { profiles[it]?.displayName() ?: "" }.toTypedArray()
             val pings = memberIds.map { id ->
@@ -409,7 +413,7 @@ class BalancerSettingsActivity : ProfileSettingsActivity<BalancerBean>(R.layout.
         DataStore.balancerPriorityOrder = order.joinToString(",")
         DataStore.balancerPriorityExcluded = excluded.joinToString(",")
         DataStore.dirty = true
-        runOnDefaultDispatcher {
+        lifecycleScope.launch(Dispatchers.Default) {
             val profiles = ProfileManager.getProfiles(loose).associateBy { it.id }
             val newList = loose.mapNotNull { profiles[it] }
             onMainDispatcher {
@@ -503,7 +507,7 @@ class BalancerSettingsActivity : ProfileSettingsActivity<BalancerBean>(R.layout.
         }
 
         val groupPref = findPreference<Preference>("balancerTargetGroup")
-        val allGroups = runCatching { SagerDatabase.groupDao.allGroups() }.getOrDefault(emptyList())
+        val allGroups = runCatching { DatabaseThreads.blockingOffMain { SagerDatabase.groupDao.allGroups() } }.getOrDefault(emptyList())
 
         fun updateGroupSummary() {
             val selectedGids = DataStore.balancerTargetGroups.split(",")
@@ -528,7 +532,7 @@ class BalancerSettingsActivity : ProfileSettingsActivity<BalancerBean>(R.layout.
                 currentSelected.add(DataStore.balancerTargetGroup)
             }
             val groupNames = allGroups.map { g ->
-                val count = runCatching { SagerDatabase.proxyDao.getByGroup(g.id).size }.getOrDefault(0)
+                val count = runCatching { DatabaseThreads.blockingOffMain { SagerDatabase.proxyDao.getByGroup(g.id).size } }.getOrDefault(0)
                 "${g.displayName()} ($count)"
             }.toTypedArray()
             val checkedStates = allGroups.map { currentSelected.contains(it.id) }.toBooleanArray()
@@ -802,7 +806,7 @@ class BalancerSettingsActivity : ProfileSettingsActivity<BalancerBean>(R.layout.
             }
         }
 
-        runOnDefaultDispatcher {
+        lifecycleScope.launch(Dispatchers.Default) {
             configurationAdapter.reload()
         }
     }
@@ -885,9 +889,9 @@ class BalancerSettingsActivity : ProfileSettingsActivity<BalancerBean>(R.layout.
 
     val selectProfileForAdd =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-            if (result.resultCode == Activity.RESULT_OK) runOnDefaultDispatcher {
+            if (result.resultCode == Activity.RESULT_OK) lifecycleScope.launch(Dispatchers.Default) {
                 DataStore.dirty = true
-                val data = result.data ?: return@runOnDefaultDispatcher
+                val data = result.data ?: return@launch
                 val multiIds = data.getLongArrayExtra(ProfileSelectActivity.EXTRA_PROFILE_IDS)
                 if (multiIds != null) {
                     val profiles = ProfileManager.getProfiles(multiIds.toList()).associateBy { it.id }
@@ -997,7 +1001,7 @@ class BalancerSettingsActivity : ProfileSettingsActivity<BalancerBean>(R.layout.
 
             val serverAddress = profile.displayAddress().trim()
             val group = if (proxyEntity.groupId > 0L) {
-                runCatching { SagerDatabase.groupDao.getById(proxyEntity.groupId) }.getOrNull()
+                runCatching { DatabaseThreads.blockingOffMain { SagerDatabase.groupDao.getById(proxyEntity.groupId) } }.getOrNull()
             } else null
             val groupName = group?.takeIf { !it.ungrouped }?.name?.trim()?.takeIf {
                 it.isNotBlank() && it != "null" && it != "[]"

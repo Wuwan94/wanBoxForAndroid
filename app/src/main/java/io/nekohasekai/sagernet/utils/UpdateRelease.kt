@@ -116,14 +116,29 @@ object UpdateRelease {
     fun nextPage(page: Int, received: Int, maxPages: Int = MAX_PAGES): Int? =
         if (page < 1 || received < 0 || page >= maxPages || received < PAGE_SIZE) null else page + 1
 
+    /** 候选 versionCode 的核对结果。 */
+    enum class CodeCheck {
+        /** 候选 Release 的 version.json 已读到且与 tag 一致，newer 由已安装码与候选码决定。 */
+        VERIFIED,
+
+        /** 老 Release 没有 version.json（或调用方未提供已安装码）：回退为只比版本名。 */
+        LEGACY_NAME_ONLY,
+
+        /** Release 带 version.json 但读不到、解析失败或 tag 不符：不给安装入口，只引导到发布页。 */
+        UNVERIFIABLE,
+    }
+
     data class Selection(
         val reason: Reason,
         val record: Record? = null,
         val version: Version? = null,
-        /** 严格高于本地版本。 */
+        /** 严格高于本地版本；带 version.json 的 Release 还要求候选码严格高于已安装码。 */
         val newer: Boolean = false,
-        /** 只来自 record 自身；为 null 表示资产不完整，必须引导到发布页。 */
+        /** 只来自 record 自身；为 null 表示资产不完整或版本码无法核对，必须引导到发布页。 */
         val bundle: UpdateArtifacts.Bundle? = null,
+        /** 候选 APK versionCode（来自 version.json）；老 Release 为 null。 */
+        val candidateVersionCode: Long? = null,
+        val codeCheck: CodeCheck? = null,
     )
 
     /**
@@ -131,8 +146,21 @@ object UpdateRelease {
      *
      * 同一 tag 带不同标题视为同一版本：优先取资产完整的那一个，仍只使用该
      * Release 自己的资产；不会被当成两个版本重复提示，也不会跨 Release 补齐。
+     *
+     * 版本码：只比版本名会提示 Android 装不上的包（例如正式 3.0.21 若用 2051，
+     * APK 码 10255 与已装 preview.5 相等）。因此给出 [localVersionCode] 时，名字更高的
+     * 候选还要读它自己的 version.json（[versionInfoOf]，只对选中的这一个调用），候选码
+     * 严格高于已安装码才算 newer。老 Release 没有 version.json 时回退为只比版本名；
+     * 有 version.json 却读不到或 tag 不符时不给安装入口（bundle = null），只引导到发布页。
+     * [versionInfoOf] 失败时返回 null，不要在里面吞掉协程取消。
      */
-    fun select(releases: List<Record>, channel: Channel, localTag: String): Selection {
+    fun select(
+        releases: List<Record>,
+        channel: Channel,
+        localTag: String,
+        localVersionCode: Long? = null,
+        versionInfoOf: (Record) -> UpdateArtifacts.VersionInfo? = { null },
+    ): Selection {
         val current = parseVersion(localTag)
             ?: return Selection(Reason.INVALID_LOCAL_VERSION)
         val eligible = releases.filter { record ->
@@ -155,12 +183,26 @@ object UpdateRelease {
             compareBy<Record> { parseVersion(it.tagName)!! }.thenBy { it.tagName }
         )
         val bestVersion = parseVersion(best.tagName)!!
+        val nameNewer = bestVersion > current
+        val bundle = UpdateArtifacts.selectBundle(best.assets)
+        val hasVersionInfo = best.assets.any { it.name == UpdateArtifacts.VERSION_INFO_NAME }
+        if (localVersionCode == null || !hasVersionInfo) {
+            return Selection(Reason.OK, best, bestVersion, nameNewer, bundle, null, CodeCheck.LEGACY_NAME_ONLY)
+        }
+        // 名字不更高就无需再取 version.json：版本名规则已保证不提示。
+        if (!nameNewer) return Selection(Reason.OK, best, bestVersion, false, bundle, null, null)
+        val info = versionInfoOf(best)
+        if (info == null || parseVersion(info.tag) != bestVersion) {
+            return Selection(Reason.OK, best, bestVersion, true, null, null, CodeCheck.UNVERIFIABLE)
+        }
         return Selection(
             reason = Reason.OK,
             record = best,
             version = bestVersion,
-            newer = bestVersion > current,
-            bundle = UpdateArtifacts.selectBundle(best.assets),
+            newer = info.apkVersionCode > localVersionCode,
+            bundle = bundle,
+            candidateVersionCode = info.apkVersionCode,
+            codeCheck = CodeCheck.VERIFIED,
         )
     }
 }

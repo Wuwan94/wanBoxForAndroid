@@ -5,7 +5,6 @@ import io.nekohasekai.sagernet.R
 import io.nekohasekai.sagernet.database.GroupManager
 import io.nekohasekai.sagernet.database.ProxyGroup
 import io.nekohasekai.sagernet.ktx.onMainDispatcher
-import io.nekohasekai.sagernet.ktx.runOnMainDispatcher
 import io.nekohasekai.sagernet.ui.ThemedActivity
 import kotlinx.coroutines.delay
 import kotlin.coroutines.resume
@@ -14,8 +13,9 @@ import kotlin.coroutines.suspendCoroutine
 class GroupInterfaceAdapter(val context: ThemedActivity) : GroupManager.Interface {
 
     override suspend fun confirm(message: String): Boolean {
-        return suspendCoroutine {
-            runOnMainDispatcher {
+        // P2-13: build the dialog in the caller's coroutine on main instead of a GlobalScope launch.
+        return onMainDispatcher {
+            suspendCoroutine {
                 MaterialAlertDialogBuilder(context).setTitle(R.string.confirm)
                     .setMessage(message)
                     .setPositiveButton(R.string.yes) { _, _ -> it.resume(true) }
@@ -88,8 +88,9 @@ class GroupInterfaceAdapter(val context: ThemedActivity) : GroupManager.Interfac
     }
 
     override suspend fun alert(message: String) {
-        return suspendCoroutine {
-            runOnMainDispatcher {
+        // P2-13: build the dialog in the caller's coroutine on main instead of a GlobalScope launch.
+        return onMainDispatcher {
+            suspendCoroutine {
                 MaterialAlertDialogBuilder(context).setTitle(R.string.ooc_warning)
                     .setMessage(message)
                     .setPositiveButton(android.R.string.ok) { _, _ -> it.resume(Unit) }

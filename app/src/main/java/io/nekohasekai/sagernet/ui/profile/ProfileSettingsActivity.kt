@@ -32,6 +32,7 @@ import com.github.shadowsocks.plugin.fragment.AlertDialogFragment
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import io.nekohasekai.sagernet.*
 import io.nekohasekai.sagernet.database.DataStore
+import io.nekohasekai.sagernet.database.DatabaseThreads
 import io.nekohasekai.sagernet.database.GroupManager
 import io.nekohasekai.sagernet.database.ProfileManager
 import io.nekohasekai.sagernet.database.SagerDatabase
@@ -41,6 +42,7 @@ import io.nekohasekai.sagernet.fmt.AbstractBean
 import io.nekohasekai.sagernet.ktx.*
 import io.nekohasekai.sagernet.ui.ThemedActivity
 import kotlinx.parcelize.Parcelize
+import io.nekohasekai.sagernet.SagerNet
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -55,7 +57,7 @@ abstract class ProfileSettingsActivity<T : AbstractBean>(
         override fun AlertDialog.Builder.prepare(listener: DialogInterface.OnClickListener) {
             setTitle(R.string.unsaved_changes_prompt)
             setPositiveButton(R.string.yes) { _, _ ->
-                runOnDefaultDispatcher {
+                SagerNet.application.applicationScope.launch(Dispatchers.Default) {
                     (requireActivity() as ProfileSettingsActivity<*>).saveAndExit()
                 }
             }
@@ -72,7 +74,7 @@ abstract class ProfileSettingsActivity<T : AbstractBean>(
         override fun AlertDialog.Builder.prepare(listener: DialogInterface.OnClickListener) {
             setTitle(R.string.delete_confirm_prompt)
             setPositiveButton(R.string.yes) { _, _ ->
-                runOnDefaultDispatcher {
+                SagerNet.application.applicationScope.launch(Dispatchers.Default) {
                     ProfileManager.deleteProfile(arg.groupId, arg.profileId)
                 }
                 requireActivity().finish()
@@ -90,7 +92,7 @@ abstract class ProfileSettingsActivity<T : AbstractBean>(
     abstract fun T.init()
     abstract fun T.serialize()
 
-    val proxyEntity by lazy { SagerDatabase.proxyDao.getById(DataStore.editingId) }
+    val proxyEntity by lazy { DatabaseThreads.blockingOffMain { SagerDatabase.proxyDao.getById(DataStore.editingId) } }
     protected var isSubscription by Delegates.notNull<Boolean>()
     private var unsavedChangesCallback: OnBackPressedCallback? = null
 
@@ -114,7 +116,7 @@ abstract class ProfileSettingsActivity<T : AbstractBean>(
             val editingId = intent.getLongExtra(EXTRA_PROFILE_ID, 0L)
             isSubscription = intent.getBooleanExtra(EXTRA_IS_SUBSCRIPTION, false)
             DataStore.editingId = editingId
-            runOnDefaultDispatcher {
+            lifecycleScope.launch(Dispatchers.Default) {
                 if (editingId == 0L) {
                     DataStore.editingGroup = DataStore.selectedGroupForImport()
                     createEntity().applyDefaultValues().init()
@@ -123,7 +125,7 @@ abstract class ProfileSettingsActivity<T : AbstractBean>(
                         onMainDispatcher {
                             finish()
                         }
-                        return@runOnDefaultDispatcher
+                        return@launch
                     }
                     DataStore.editingGroup = proxyEntity!!.groupId
                     (proxyEntity!!.requireBean() as T).init()
@@ -296,7 +298,7 @@ abstract class ProfileSettingsActivity<T : AbstractBean>(
             }
 
             R.id.action_apply -> {
-                runOnDefaultDispatcher {
+                SagerNet.application.applicationScope.launch(Dispatchers.Default) {
                     activity?.saveAndExit()
                 }
                 true
@@ -359,7 +361,7 @@ abstract class ProfileSettingsActivity<T : AbstractBean>(
                     val ent = activity.proxyEntity!!
                     orientation = LinearLayout.VERTICAL
 
-                    SagerDatabase.groupDao.allGroups()
+                    DatabaseThreads.blockingOffMain { SagerDatabase.groupDao.allGroups() }
                         .filter { it.type == GroupType.BASIC && it.id != ent.groupId }
                         .forEach { group ->
                             LayoutGroupItemBinding.inflate(layoutInflater, this, true).apply {
@@ -367,7 +369,7 @@ abstract class ProfileSettingsActivity<T : AbstractBean>(
                                 groupName.text = group.displayName()
                                 groupUpdate.text = getString(R.string.move)
                                 groupUpdate.setOnClickListener {
-                                    runOnDefaultDispatcher {
+                                    SagerNet.application.applicationScope.launch(Dispatchers.Default) {
                                         val oldGroupId = ent.groupId
                                         val newGroupId = group.id
                                         ent.groupId = newGroupId
@@ -375,7 +377,7 @@ abstract class ProfileSettingsActivity<T : AbstractBean>(
                                         GroupManager.postUpdate(oldGroupId) // reload
                                         GroupManager.postUpdate(newGroupId)
                                         DataStore.editingGroup = newGroupId // post switch animation
-                                        runOnMainDispatcher {
+                                        SagerNet.application.applicationScope.launch(Dispatchers.Main.immediate) {
                                             activity.finish()
                                         }
                                     }

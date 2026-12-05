@@ -7,7 +7,9 @@ import io.nekohasekai.sagernet.R
 import io.nekohasekai.sagernet.databinding.LayoutStunBinding
 import io.nekohasekai.sagernet.ktx.onMainDispatcher
 import io.nekohasekai.sagernet.ktx.readableMessage
-import io.nekohasekai.sagernet.ktx.runOnDefaultDispatcher
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import libcore.Libcore
 import io.nekohasekai.sagernet.core.CoreRuntime
 
@@ -38,7 +40,7 @@ class StunActivity : ThemedActivity() {
 
     fun doTest() {
         binding.waitLayout.isVisible = true
-        runOnDefaultDispatcher {
+        lifecycleScope.launch(Dispatchers.Default) {
             val result = try {
                 // @author 雾晚 (B 路线): STUN 走内嵌核心，瘦版提示改用完整版。
                 CoreRuntime.requireAvailable("STUN 测试")
@@ -61,7 +63,7 @@ class StunActivity : ThemedActivity() {
                         }
                         .runCatching { show() }
                 }
-                return@runOnDefaultDispatcher
+                return@launch
             }
             onMainDispatcher {
                 binding.waitLayout.isVisible = false

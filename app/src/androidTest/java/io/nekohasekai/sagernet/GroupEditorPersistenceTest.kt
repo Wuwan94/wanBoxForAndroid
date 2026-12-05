@@ -356,15 +356,16 @@ class GroupEditorPersistenceTest {
             UrlTestParameters("", 31, 12, "2m", true))
         assertNull(SagerDatabase.groupDao.getById(draft.id))
         val preparation = GroupLocalPreparation(draft)
-        val listener = object : io.nekohasekai.sagernet.database.preference.OnPreferenceDataStoreChangeListener {
-            override fun onPreferenceDataStoreChanged(store: androidx.preference.PreferenceDataStore, key: String) {
-                if (key == "group_99122_editor") throw java.io.IOException("disk_full")
-            }
-        }
-        DataStore.configurationStore.registerChangeListener(listener)
+        // Fault at the storage layer: the editor row's write itself fails. (Change listeners are
+        // isolated since P2-15 and can no longer fail a write, so they are not a fault seam.)
+        val db = io.nekohasekai.sagernet.database.preference.PublicDatabase.instance.openHelper.writableDatabase
+        db.execSQL("DROP TRIGGER IF EXISTS fault_group_editor_write")
+        db.execSQL("CREATE TEMP TRIGGER fault_group_editor_write BEFORE INSERT ON KeyValuePair " +
+            "WHEN NEW.`key` = 'group_99122_editor' BEGIN SELECT RAISE(ABORT, 'disk_full'); END")
         try {
             try { preparation.prepare(); fail("write fault ignored") }
-            catch (error: java.io.IOException) { assertEquals("disk_full", error.message) }
+            catch (error: android.database.SQLException) { assertTrue(error.message.orEmpty().contains("disk_full")) }
+            db.execSQL("DROP TRIGGER IF EXISTS fault_group_editor_write")
             assertTrue(GroupLocalPreparation.pending())
             preparation.restore()
             assertNull(SagerDatabase.groupDao.getById(draft.id))
@@ -375,7 +376,7 @@ class GroupEditorPersistenceTest {
                 assertArrayEquals(old.value, after.getValue(old.key).value)
             }
         } finally {
-            DataStore.configurationStore.unregisterChangeListener(listener)
+            db.execSQL("DROP TRIGGER IF EXISTS fault_group_editor_write")
             preparation.restore(); preparation.finish()
         }
         assertFalse(GroupLocalPreparation.pending())

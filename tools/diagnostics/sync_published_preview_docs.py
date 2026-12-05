@@ -31,6 +31,8 @@ SHA256_HEX = re.compile(r"[0-9a-f]{64}")
 MODULE = "wanbox-root-module-arm64-v8a.zip"
 BUNDLE = "wanbox-root-module-with-manager-arm64-v8a.zip"
 SUMS = "SHA256SUMS"
+# version.json 从 preview.5 之后随 Release 上传；老 Release 没有它，所以按「出现即须入清单」处理。
+VERSION_JSON = "version.json"
 SIZE_LIMIT = 27_262_976  # 26 MiB，与 tools/size_budget.py 的 LIMIT 一致
 CST = timezone(timedelta(hours=8))
 
@@ -46,6 +48,11 @@ def apk_name(tag: str) -> str:
 
 def payload_names(tag: str) -> list[str]:
     return [apk_name(tag), MODULE, BUNDLE]
+
+
+def published_payload(tag: str, asset_names) -> list[str]:
+    """Release 实际载荷：三件套，外加 Release 上出现的 version.json。"""
+    return payload_names(tag) + ([VERSION_JSON] if VERSION_JSON in set(asset_names) else [])
 
 
 @dataclass(frozen=True)
@@ -104,9 +111,10 @@ def verify_publication(record: dict) -> Verdict:
         return Verdict("tag_mismatch", (f"{tag} 指向 {tag_commit}，不是批准提交 {approved}",))
 
     reasons: list[str] = []
-    expected = set(payload_names(tag)) | {SUMS}
     assets = release.get("assets") or []
     names = [a.get("name") for a in assets]
+    payload = published_payload(tag, names)
+    expected = set(payload) | {SUMS}
     if len(names) != len(set(names)):
         reasons.append("Release 资产名重复")
     if set(names) != expected:
@@ -133,7 +141,7 @@ def verify_publication(record: dict) -> Verdict:
         if got.get("sha256") != digest[7:]:
             reasons.append(f"{name} 回读 SHA-256 与 Release 摘要不符")
     sums = _parse_sums(record.get("sha256sums") or "")
-    if sums is None or set(sums) != set(payload_names(tag)):
+    if sums is None or set(sums) != set(payload):
         reasons.append("公开 SHA256SUMS 无效或不是三件载荷")
     else:
         sums_digest = hashlib.sha256((record.get("sha256sums") or "").encode("utf-8")).hexdigest()
@@ -147,7 +155,7 @@ def verify_publication(record: dict) -> Verdict:
     if candidate is None:
         warnings.append("候选产物清单未独立回读：只核对了 Release 摘要、公开 SHA256SUMS 与下载回读")
     else:
-        for name in payload_names(tag):
+        for name in payload:
             want = candidate.get(name) or {}
             got = readback.get(name) or {}
             if want.get("sha256") != got.get("sha256") or want.get("size") != got.get("size"):
@@ -624,7 +632,7 @@ def build_record(
             and preview_version(item.get("tag_name"))
         )
     readback = {}
-    for name in [*payload_names(tag), SUMS]:
+    for name in [*payload_names(tag), VERSION_JSON, SUMS]:
         path = download_dir / name
         if path.is_file():
             readback[name] = _file_facts(path)
@@ -642,7 +650,7 @@ def build_record(
     candidate = None
     if candidate_dir is not None:
         candidate = {name: _file_facts(candidate_dir / name)
-                     for name in payload_names(tag) if (candidate_dir / name).is_file()}
+                     for name in [*payload_names(tag), VERSION_JSON] if (candidate_dir / name).is_file()}
     return {
         "schema": 1,
         "repo": "Wuwan94/wanBoxForAndroid",

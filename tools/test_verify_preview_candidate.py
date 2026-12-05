@@ -33,6 +33,13 @@ class CandidateAssetsTest(unittest.TestCase):
             (candidate.ROOT / "rootmodule/package/module.prop").read_bytes(), text, channel="preview")
         self.module("wanbox-root-module-arm64-v8a.zip")
         self.module("wanbox-root-module-with-manager-arm64-v8a.zip", self.apk_bytes)
+        self.version_json = {
+            "schema_version": 1, "tag": "v" + self.current["version_name"], "channel": "preview",
+            "version_name": self.current["version_name"],
+            "apk_version_code": self.current["apk_version_code"],
+            "module_version_code": self.current["module_version_code"],
+        }
+        (self.directory / "version.json").write_text(json.dumps(self.version_json), encoding="utf-8")
         self.evidence = Path(self.tmp.name) / "evidence.json"
         self.evidence_data = json.loads(
             (candidate.ROOT / "docs/preview3-version-evidence.json").read_text(encoding="utf-8"))
@@ -97,7 +104,8 @@ class CandidateAssetsTest(unittest.TestCase):
 
     def test_container_contract_and_report_use_mocked_sdk_observations(self):
         report = self.validate()
-        self.assertEqual(3, len(report["assets"]))
+        self.assertEqual(4, len(report["assets"]))
+        self.assertIn("version.json", {asset["name"] for asset in report["assets"]})
         self.assertEqual({"formal", "preview"}, set(report["channels"]))
         self.assertTrue(all(len(asset["sha256"]) == 64 for asset in report["assets"]))
         self.assertEqual(self.current["apk_version_code"], report["apk"]["apk_version_code"])
@@ -221,6 +229,27 @@ class CandidateAssetsTest(unittest.TestCase):
         (self.directory / self.apk).unlink()
         with self.assertRaisesRegex(ValueError, "exactly"):
             self.validate()
+
+    def test_missing_version_json_is_rejected(self):
+        (self.directory / "version.json").unlink()
+        with self.assertRaisesRegex(ValueError, "exactly"):
+            self.validate()
+
+    def test_version_json_with_wrong_code_is_rejected(self):
+        self.version_json["apk_version_code"] += 1
+        (self.directory / "version.json").write_text(json.dumps(self.version_json), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "version.json"):
+            self.validate()
+
+    def test_main_writes_version_json_into_sha256sums(self):
+        report = Path(self.tmp.name) / "report.json"
+        argv = ["verify_preview_candidate.py", "--directory", str(self.directory),
+                "--properties", str(self.properties), "--evidence", str(self.evidence),
+                "--aapt", "sdk-aapt", "--apksigner", "sdk-apksigner", "--report", str(report)]
+        with patch.object(candidate.sys, "argv", argv), patch("builtins.print"):
+            candidate.main()
+        sums = (self.directory / "SHA256SUMS").read_text(encoding="ascii")
+        self.assertIn("  version.json\n", sums)
 
     def test_mismatched_bundled_manager_is_rejected(self):
         self.module("wanbox-root-module-with-manager-arm64-v8a.zip", b"different APK")

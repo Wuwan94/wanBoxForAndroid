@@ -34,7 +34,9 @@ import io.nekohasekai.sagernet.database.preference.OnPreferenceDataStoreChangeLi
 import io.nekohasekai.sagernet.ktx.Logs
 import io.nekohasekai.sagernet.ktx.app
 import io.nekohasekai.sagernet.ktx.onMainDispatcher
-import io.nekohasekai.sagernet.ktx.runOnDefaultDispatcher
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import io.nekohasekai.sagernet.utils.PackageCache
 import io.nekohasekai.sagernet.widget.AppListPreference
 import io.nekohasekai.sagernet.widget.OutboundPreference
@@ -143,12 +145,12 @@ class RouteSettingsActivity(
     val selectProfileForAdd = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { (resultCode, data) ->
-        if (resultCode == Activity.RESULT_OK) runOnDefaultDispatcher {
+        if (resultCode == Activity.RESULT_OK) lifecycleScope.launch(Dispatchers.Default) {
             val profile = ProfileManager.getProfile(
                 data!!.getLongExtra(
                     ProfileSelectActivity.EXTRA_PROFILE_ID, 0
                 )
-            ) ?: return@runOnDefaultDispatcher
+            ) ?: return@launch
             DataStore.routeOutboundRule = profile.id
             onMainDispatcher {
                 outbound.value = OutboundPreference.VALUE_SELECT_PROFILE
@@ -168,7 +170,7 @@ class RouteSettingsActivity(
 
     /** 编辑态策略组目标的摘要：组名，未指定时显示未设置。 */
     fun refreshPolicyGroupSummary() {
-        runOnDefaultDispatcher {
+        lifecycleScope.launch(Dispatchers.Default) {
             val groupId = DataStore.routePolicyGroup
             val name = if (groupId > 0) SagerDatabase.groupDao.getById(groupId)?.displayName() else null
             onMainDispatcher {
@@ -181,7 +183,7 @@ class RouteSettingsActivity(
 
     /** N6：策略组选择器（组列表 + 清除项）；只写编辑态，不直接改规则。 */
     fun showPolicyGroupPicker() {
-        runOnDefaultDispatcher {
+        lifecycleScope.launch(Dispatchers.Default) {
             val groups = SagerDatabase.groupDao.allGroups()
             onMainDispatcher {
                 val names = (groups.map { it.displayName() } + getString(R.string.route_policy_group_none))
@@ -247,7 +249,7 @@ class RouteSettingsActivity(
         override fun AlertDialog.Builder.prepare(listener: DialogInterface.OnClickListener) {
             setTitle(R.string.unsaved_changes_prompt)
             setPositiveButton(R.string.yes) { _, _ ->
-                runOnDefaultDispatcher {
+                SagerNet.application.applicationScope.launch(Dispatchers.Default) {
                     (requireActivity() as RouteSettingsActivity).saveAndExit()
                 }
             }
@@ -264,7 +266,7 @@ class RouteSettingsActivity(
         override fun AlertDialog.Builder.prepare(listener: DialogInterface.OnClickListener) {
             setTitle(R.string.delete_route_prompt)
             setPositiveButton(R.string.yes) { _, _ ->
-                runOnDefaultDispatcher {
+                SagerNet.application.applicationScope.launch(Dispatchers.Default) {
                     ProfileManager.deleteRule(arg.ruleId)
                     runCatching { SagerNet.restartService() }
                 }
@@ -298,7 +300,7 @@ class RouteSettingsActivity(
         if (savedInstanceState == null) {
             val editingId = intent.getLongExtra(EXTRA_ROUTE_ID, 0L)
             DataStore.editingId = editingId
-            runOnDefaultDispatcher {
+            lifecycleScope.launch(Dispatchers.Default) {
                 if (editingId == 0L) {
                     init(intent.getStringExtra(EXTRA_PACKAGE_NAME))
                 } else {
@@ -307,7 +309,7 @@ class RouteSettingsActivity(
                         onMainDispatcher {
                             finish()
                         }
-                        return@runOnDefaultDispatcher
+                        return@launch
                     }
                     ruleEntity.init()
                 }
@@ -378,7 +380,7 @@ class RouteSettingsActivity(
             onMainDispatcher {
                 MaterialAlertDialogBuilder(this@RouteSettingsActivity).setTitle(R.string.rr_invalid)
                     .setMessage(R.string.rr_empty).setNegativeButton(android.R.string.cancel, null)
-                    .setPositiveButton(R.string.yes) { _, _ -> runOnDefaultDispatcher { saveAndExit(true) } }.show()
+                    .setPositiveButton(R.string.yes) { _, _ -> SagerNet.application.applicationScope.launch(Dispatchers.Default) { saveAndExit(true) } }.show()
             }
             return
         }
@@ -542,7 +544,7 @@ class RouteSettingsActivity(
             }
 
             R.id.action_apply -> {
-                runOnDefaultDispatcher {
+                SagerNet.application.applicationScope.launch(Dispatchers.Default) {
                     activity?.saveAndExit()
                 }
                 true

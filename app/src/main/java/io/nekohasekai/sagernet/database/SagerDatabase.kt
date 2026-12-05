@@ -12,9 +12,6 @@ import io.nekohasekai.sagernet.SagerNet
 import io.nekohasekai.sagernet.fmt.KryoConverters
 import io.nekohasekai.sagernet.fmt.gson.GsonConverters
 import io.nekohasekai.sagernet.ktx.Logs
-import kotlinx.coroutines.DelicateCoroutinesApi
-import kotlinx.coroutines.GlobalScope
-import kotlinx.coroutines.launch
 
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
@@ -29,7 +26,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         AutoMigration(from = 6, to = 7),
         AutoMigration(from = 7, to = 8),
         AutoMigration(from = 8, to = 9),
-        AutoMigration(from = 9, to = 10),
+        // 9→10 由手写 MIGRATION_9_10 负责（幂等补 balancerBean 列）；同 from/to 的 AutoMigration 会被 Room 跳过，故不再声明。
     ]
 )
 @TypeConverters(value = [KryoConverters::class, GsonConverters::class])
@@ -98,7 +95,6 @@ abstract class SagerDatabase : RoomDatabase() {
             }
         }
 
-        @OptIn(DelicateCoroutinesApi::class)
         @Suppress("EXPERIMENTAL_API_USAGE")
         val instance by lazy {
             val app = SagerNet.application
@@ -106,7 +102,7 @@ abstract class SagerDatabase : RoomDatabase() {
             fun buildDatabase(): SagerDatabase {
                 return Room.databaseBuilder(app, SagerDatabase::class.java, Key.DB_PROFILE)
                     .setJournalMode(JournalMode.TRUNCATE)
-                    .allowMainThreadQueries()
+                    // P2-12: no main-thread queries; see DatabaseThreads.
                     .enableMultiInstanceInvalidation()
                     .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_9_10, MIGRATION_10_11)
                     .setQueryExecutor(java.util.concurrent.Executors.newFixedThreadPool(2))

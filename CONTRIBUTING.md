@@ -49,6 +49,31 @@ python3 tools/check_current_version_docs.py
 ```
 该检查验证 README、版本对照表、发布清单与发行说明之间的一致性，防止元数据在发布期发生隐性漂移。
 
+### 3. 构建 APK 前先生成 `libcore.aar`（不要提交二进制）
+`app/build.gradle.kts` 以 `implementation(files("libs/libcore.aar"))` 编译期依赖 Go 核心的 AAR；仓库**不提交** `libcore.aar` 与 `librootbox.so`（`.gitignore` 忽略 `/app/libs/`，`libcore/.gitignore` 忽略 `*.aar`/`*.jar`，`app/executableSo/.gitignore` 忽略 `*.so`）。新克隆或新工作树里没有它们，Gradle 会因缺 `app/libs/libcore.aar` 失败，必须先在本地生成：
+
+1. 准备工具链（版本以 `.github/workflows/release.yml` 的 `env` 为准）：Go `1.27.4`、JDK 17、Android SDK（`ANDROID_HOME`）、NDK `25.0.8775105`（`buildScript/init/env_ndk.sh` 依次查找 `$ANDROID_HOME/ndk/25.0.8775105`、`$ANDROID_NDK_HOME`、`$NDK`、`$ANDROID_HOME/ndk-bundle`），并能访问 GitHub。
+2. 在仓库根目录执行：
+   ```bash
+   ./run lib core
+   ```
+   它依次执行 `buildScript/lib/core/init.sh`（`get_source.sh` 按 `nb4a.properties` 的 `SINGBOX_VERSION` 把官方 sing-box 克隆/校正到仓库**同级**目录 `../sing-box-netproxy` 并打补丁；`libcore/init.sh` 安装 `gomobile-matsuri`/`gobind-matsuri` 到 `$GOPATH/bin` 并 `gomobile init`）和 `buildScript/lib/core/build.sh`（进入 `libcore/` 执行 `./build.sh`）。产物：`libcore/libcore.aar`，并复制到 `app/libs/libcore.aar`；Root 可执行文件 `app/executableSo/<abi>/librootbox.so`。CI（`release.yml` 的 `Native Build` 步骤）用的就是同一条命令。
+   - 仅本地加速时可选：`WANBOX_BIND_TARGET=android/arm64`（gomobile 只编 arm64）、`WANBOX_ROOTBOX_ABIS=arm64-v8a`（rootbox 只编 arm64）；`WANBOX_CORE_TAGS` 可覆盖构建标签，默认值见 `libcore/build.sh`。发布构建不要设这些变量。
+3. 自检产物（与 CI `Verify LibCore AAR` 步骤相同）：
+   ```bash
+   test -s app/libs/libcore.aar
+   unzip -p app/libs/libcore.aar classes.jar > /tmp/libcore-classes.jar
+   unzip -l /tmp/libcore-classes.jar | grep -q 'libcore/Libcore.class'
+   unzip -l /tmp/libcore-classes.jar | grep -q 'go/Seq.class'
+   ```
+4. 再运行 Gradle（`local.properties` 写好 `sdk.dir` / `ndk.dir`，CI 同样如此），例如：
+   ```bash
+   ./gradlew app:testOssDebugUnitTest
+   ./gradlew app:assembleOssRelease -PwanboxThin=true
+   ```
+
+`libcore.aar`、`librootbox.so` 等生成物一律不进提交；若 `git status` 里出现它们，说明忽略规则被改动，应修正而不是提交。
+
 ---
 
 ## 🌿 三、分支与提交规范

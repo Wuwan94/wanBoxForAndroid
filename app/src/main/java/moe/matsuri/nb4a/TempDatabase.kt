@@ -19,7 +19,7 @@ abstract class TempDatabase : RoomDatabase() {
         @Suppress("EXPERIMENTAL_API_USAGE")
         private val instance by lazy {
             Room.inMemoryDatabaseBuilder(SagerNet.application, TempDatabase::class.java)
-                .allowMainThreadQueries()
+                // P2-12: no main-thread queries; profileCacheStore defers main-thread writes.
                 .fallbackToDestructiveMigration()
                 .setQueryExecutor(queryExecutor)
                 .build()

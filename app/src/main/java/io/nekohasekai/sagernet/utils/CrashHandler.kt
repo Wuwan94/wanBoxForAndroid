@@ -99,7 +99,7 @@ object CrashHandler : Thread.UncaughtExceptionHandler {
 
         try {
             report += "Settings: \n"
-            for (pair in PublicDatabase.kvPairDao.all()) {
+            for (pair in io.nekohasekai.sagernet.database.DatabaseThreads.blockingOffMain { PublicDatabase.kvPairDao.all() }) {
                 report += "\n"
                 report += pair.key + ": " + pair.toString()
             }

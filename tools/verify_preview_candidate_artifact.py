@@ -11,6 +11,7 @@ MODULES = {
     "wanbox-root-module-with-manager-arm64-v8a.zip",
 }
 PREVIEW_TAG = re.compile(r"v[0-9]+\.[0-9]+\.[0-9]+-preview\.[0-9]+\Z")
+VERSION_JSON = "version.json"
 SHA256_LINE = re.compile(r"([0-9a-f]{64})  ([A-Za-z0-9._+-]+)\Z")
 
 
@@ -40,10 +41,10 @@ def verify(directory, source_sha, run_id, tag):
 
     version_name = tag.removeprefix("v")
     apk_name = f"wanBoxForAndroid-{version_name}-arm64-v8a-release.apk"
-    expected_names = {apk_name} | MODULES
+    expected_names = {apk_name, VERSION_JSON} | MODULES
     assets = report.get("assets")
-    if not isinstance(assets, list) or len(assets) != 3:
-        raise ValueError("candidate report must list exactly three release assets")
+    if not isinstance(assets, list) or len(assets) != len(expected_names):
+        raise ValueError("candidate report must list exactly the four release assets")
     names = [asset.get("name") for asset in assets]
     if len(set(names)) != len(names) or set(names) != expected_names:
         raise ValueError("candidate report asset names do not match the release allowlist")
@@ -79,6 +80,15 @@ def verify(directory, source_sha, run_id, tag):
             raise ValueError(f"candidate asset size mismatch: {name}")
         if actual_hash != asset.get("sha256") or actual_hash != checksums.get(name):
             raise ValueError(f"candidate asset hash mismatch: {name}")
+
+    try:
+        info = json.loads((folder / VERSION_JSON).read_text(encoding="utf-8"))
+    except ValueError as exc:
+        raise ValueError(f"candidate version.json is not valid JSON: {exc}") from exc
+    if not isinstance(info, dict) or info.get("tag") != tag:
+        raise ValueError("candidate version.json tag does not match the release tag")
+    if info.get("apk_version_code") != preview.get("apk_version_code"):
+        raise ValueError("candidate version.json APK version code is inconsistent")
 
     # The build-side validator writes one canonical checksum line per asset in report order.
     canonical_manifest = "".join(

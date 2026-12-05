@@ -7,8 +7,6 @@ import androidx.room.RoomDatabase
 import dev.matrix.roomigrant.GenerateRoomMigrations
 import io.nekohasekai.sagernet.Key
 import io.nekohasekai.sagernet.SagerNet
-import kotlinx.coroutines.GlobalScope
-import kotlinx.coroutines.launch
 
 @Database(entities = [KeyValuePair::class], version = 1)
 @GenerateRoomMigrations
@@ -23,16 +21,11 @@ abstract class PublicDatabase : RoomDatabase() {
                 // path does not handle -wal/-shm sidecar files. Revisit only
                 // after backup/multiprocess verification.
                 .setJournalMode(JournalMode.TRUNCATE)
-                // L6 phase 1: main-thread queries stay allowed for now.
-                // RoomPreferenceDataStore reads are cache-served after
-                // warm-up, but its miss fallback can still sync-query from
-                // the caller's thread, and several direct DAO call sites
-                // (group editor preparation, backup export/import,
-                // DataStore.clashApiSecret) are not cache-covered yet.
-                // Removing this is a follow-up phase once every remaining
-                // synchronous path is cache-covered or moved off the main
-                // thread; removing it now would crash those call sites.
-                .allowMainThreadQueries()
+                // P2-12: main-thread queries are no longer allowed.
+                // RoomPreferenceDataStore never queries on the main thread
+                // (cache + ordered deferred writes), clashApiSecret is cached
+                // and warmed off the main thread, and the remaining direct
+                // DAO callers run on IO or through DatabaseThreads.
                 .enableMultiInstanceInvalidation()
                 .setQueryExecutor(java.util.concurrent.Executors.newFixedThreadPool(2))
                 .build()

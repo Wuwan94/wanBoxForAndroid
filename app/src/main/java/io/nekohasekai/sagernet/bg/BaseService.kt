@@ -58,7 +58,7 @@ class BaseService {
             when (intent.action) {
                 Intent.ACTION_SHUTDOWN -> service.persistStats()
                 Action.RELOAD -> service.reload()
-                Action.REFRESH_NOTIFICATION -> runOnIoDispatcher { notification?.refreshPreferences() }
+                Action.REFRESH_NOTIFICATION -> SagerNet.application.applicationScope.launch(Dispatchers.IO) { notification?.refreshPreferences() }
                 Action.RESTART -> {
                     Logs.i("BaseService: received Action.RESTART, forcing full stopRunner(restart = true)")
                     service.stopRunner(restart = true)
@@ -78,7 +78,8 @@ class BaseService {
 
                 Action.RESET_UPSTREAM_CONNECTIONS -> {
                     Logs.i("BaseService: Action.RESET_UPSTREAM_CONNECTIONS received, resetting connections and restarting runner")
-                    runOnDefaultDispatcher {
+                    // P2-13: not serviceScope — stopRunner() below cancels it.
+                    SagerNet.application.applicationScope.launch(Dispatchers.Default) {
                         try {
                             CoreRuntime.resetAllConnections()
                         } catch (e: Throwable) {
@@ -86,7 +87,7 @@ class BaseService {
                         }
                         LandingIpManager.clearCache()
                         service.stopRunner(restart = true)
-                        runOnMainDispatcher {
+                        withContext(Dispatchers.Main.immediate) {
                             Util.collapseStatusBar(ctx)
                             Toast.makeText(
                                 ctx,
@@ -108,7 +109,7 @@ class BaseService {
                 Intent.ACTION_SCREEN_ON,
                 Intent.ACTION_USER_PRESENT -> {
                     runCatching { proxy?.box }.getOrNull()?.wake()
-                    runOnDefaultDispatcher {
+                    SagerNet.application.applicationScope.launch(Dispatchers.Default) {
                         proxy?.looper?.postLastSnapshotSpeed()
                     }
                     if (DataStore.wakeResetConnections) {

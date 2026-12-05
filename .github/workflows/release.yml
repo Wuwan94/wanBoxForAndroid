@@ -6,7 +6,7 @@ on:
       tag:
         description: "Release Tag（必须严格等于 v$VERSION_NAME）"
         required: true
-        default: "v3.0.14"
+        default: "v3.0.19"
       approved_sha:
         description: "获批 PR 合并后的确切提交 SHA（必须等于本次运行的 github.sha）"
         required: true
@@ -42,6 +42,8 @@ env:
   WANBOX_EMULATOR_API: '35'
   WANBOX_SIGNER_SHA256: '80ECEE1C42D861D59CDC460447335FC4BFDF80103D6225A17C1BDF83A33521F6'
   WANBOX_PACKAGE: 'com.lit008834.pixel.wanboxforandroid'
+  # @author 雾晚: WANBOX_BASELINE_* 只用于下载 v3.0.11 实物 APK 做包名 / 签名同源比对；
+  # 升级方向（版本码）一律以 tools/published_version_floor.json 的已发布最高码为准。
   WANBOX_BASELINE_TAG: 'v3.0.11'
   WANBOX_BASELINE_APK: 'wanBoxForAndroid-3.0.11-arm64-v8a.apk'
   WANBOX_BASELINE_APK_SHA256: 'e95e7331b099f9a0cc7e4e9dbf22ac3fab203656d1722d4b2041658c8d758233'
@@ -160,7 +162,9 @@ jobs:
           print('module.prop versionCode:', values.get('versionCode'))
           assert values.get('version') == expected['version_name'], 'module version mismatch'
           assert values.get('versionCode') == str(expected['module_version_code']), 'module code mismatch'
-          assert int(values['versionCode']) > 2013, 'module code must exceed v3.0.11 baseline'
+          from version_code import load_published_floor
+          floor = load_published_floor('tools/published_version_floor.json')
+          assert int(values['versionCode']) > floor['module_version_code'], 'module code must exceed published floor'
           assert 'package-manifest.json' in names, 'manifest missing'
           print('Formal module identity OK')
           PY
@@ -243,9 +247,9 @@ jobs:
           else
             echo "push-tag trigger: github.sha=$GITHUB_SHA（需人工确认该提交为获批 PR 合并提交）"
           fi
+          # 候选必须严格大于已发布最高 APK 码（正式与预览合并取最高），不再钉死 v3.0.11 基线。
           python3 tools/version_code.py --properties nb4a.properties --channel formal \
-            --baseline-apk-code "${{ env.WANBOX_BASELINE_VERSION_CODE }}" \
-            --baseline-module-code "${{ env.WANBOX_BASELINE_MODULE_CODE }}" --enforce
+            --published-floor tools/published_version_floor.json
           python3 tools/version_code.py --properties nb4a.properties --channel preview --json
       - name: Gradle Build
         env:
@@ -333,10 +337,11 @@ jobs:
           new_code=$("$AAPT" dump badging "$new_apk" | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p" | head -1)
           new_sig=$("$APKSIGNER" verify --print-certs "$new_apk" \
             | grep -m1 -i 'certificate SHA-256 digest' | sed 's/.*: *//' | tr -d ' \r' | tr '[:lower:]' '[:upper:]')
+          FLOOR_APK=$(python3 -c 'import sys; sys.path.insert(0, "tools"); from version_code import load_published_floor; print(load_published_floor("tools/published_version_floor.json")["apk_version_code"])')
           test "$new_pkg" = "$base_pkg"
           test "$new_sig" = "$base_sig"
-          test "$new_code" -gt "${{ env.WANBOX_BASELINE_VERSION_CODE }}"
-          echo "Cross-version OK: package=$new_pkg signer=$new_sig versionCode $new_code > ${{ env.WANBOX_BASELINE_VERSION_CODE }}"
+          test "$new_code" -gt "$FLOOR_APK"
+          echo "Cross-version OK: package=$new_pkg signer=$new_sig versionCode $new_code > published floor $FLOOR_APK"
           echo "> 静态升级契约检查通过（包名、签名、版本码严格递增）。" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v5
         if: always()
@@ -371,13 +376,14 @@ jobs:
           AAPT=$(find "${ANDROID_HOME}/build-tools" -name aapt | sort -V | tail -n 1)
           APKSIGNER=$(find "${ANDROID_HOME}/build-tools" -name apksigner | sort -V | tail -n 1)
           formal_code=$(python3 tools/version_code.py --properties nb4a.properties --channel formal --json | python3 -c 'import json,sys; print(json.load(sys.stdin)["apk_version_code"])')
-          test "$formal_code" -gt "${{ env.WANBOX_BASELINE_VERSION_CODE }}"
+          FLOOR_APK=$(python3 -c 'import sys; sys.path.insert(0, "tools"); from version_code import load_published_floor; print(load_published_floor("tools/published_version_floor.json")["apk_version_code"])')
+          test "$formal_code" -gt "$FLOOR_APK"
           new=$(find apks -name '*.apk' | head -1)
           test -n "$new"
           "$APKSIGNER" verify "$new"
           "$AAPT" dump badging "$new" | grep -q "^package: name='${{ env.WANBOX_PACKAGE }}' "
           "$AAPT" dump badging "$new" | grep -q "versionCode='$formal_code' "
-          echo "Static upgrade contract OK: fixture versionCode=$formal_code > baseline ${{ env.WANBOX_BASELINE_VERSION_CODE }}"
+          echo "Static upgrade contract OK: fixture versionCode=$formal_code > published floor $FLOOR_APK"
           {
             echo '### 静态升级契约'
             echo '本作业验证同包名、同签名、版本码严格递增。'
@@ -419,6 +425,8 @@ jobs:
           find artifacts -name "*.apk" -exec cp {} apks/ \;
           cp module-artifacts/wanbox-root-module-arm64-v8a.zip apks/
           cp module-artifacts/wanbox-root-module-with-manager-arm64-v8a.zip apks/
+          # @author 雾晚: version.json 让 App 更新检查比较已安装码与候选码（只比版本名会提示装不上的同码包）。
+          python3 tools/version_code.py --properties nb4a.properties --channel formal --version-json apks/version.json
           VERSION_NAME=$(python3 tools/version_code.py --properties nb4a.properties --channel formal --json | python3 -c 'import json,sys; print(json.load(sys.stdin)["version_name"])')
           python3 - "$VERSION_NAME" <<'PY'
           import os, sys
@@ -429,15 +437,16 @@ jobs:
               f'wanBoxForAndroid-{version}-arm64-v8a.apk',
               'wanbox-root-module-arm64-v8a.zip',
               'wanbox-root-module-with-manager-arm64-v8a.zip',
+              'version.json',
           }
           actual = {n for n in os.listdir('apks') if n != 'SHA256SUMS'}
           print('expected:', sorted(expected))
           print('actual  :', sorted(actual))
           assert actual == expected, f'asset whitelist mismatch: extra={actual - expected}, missing={expected - actual}'
-          assert len(actual) == 3
+          assert len(actual) == 4
           print('Asset whitelist OK')
           PY
-          (cd apks && sha256sum *.apk *.zip > SHA256SUMS && sha256sum --check SHA256SUMS)
+          (cd apks && sha256sum *.apk *.zip version.json > SHA256SUMS && sha256sum --check SHA256SUMS)
           cat apks/SHA256SUMS
       - name: Upload Release Candidate Assets
         uses: actions/upload-artifact@v5

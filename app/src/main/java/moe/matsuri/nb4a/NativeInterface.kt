@@ -1,6 +1,8 @@
 // @author 雾晚
 package moe.matsuri.nb4a
 
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
@@ -17,7 +19,6 @@ import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.database.SagerDatabase
 import io.nekohasekai.sagernet.ktx.Logs
 import io.nekohasekai.sagernet.ktx.app
-import io.nekohasekai.sagernet.ktx.runOnDefaultDispatcher
 import io.nekohasekai.sagernet.utils.DefaultNetworkListener
 import io.nekohasekai.sagernet.utils.PackageCache
 import kotlinx.coroutines.runBlocking
@@ -335,10 +336,10 @@ class NativeInterface : BoxPlatformInterface, NB4AInterface {
         }
         CoreRuntime.resetAllConnections()
         DataStore.baseService?.apply {
-            runOnDefaultDispatcher {
+            SagerNet.application.applicationScope.launch(Dispatchers.Default) {
                 val id = data.proxy!!.config.profileTagMap
                     .filterValues { it == tag }.keys.firstOrNull() ?: -1
-                val ent = SagerDatabase.proxyDao.getById(id) ?: return@runOnDefaultDispatcher
+                val ent = SagerDatabase.proxyDao.getById(id) ?: return@launch
                 // traffic & title
                 data.proxy?.apply {
                     looper?.selectMain(id)

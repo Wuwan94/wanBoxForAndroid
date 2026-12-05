@@ -17,6 +17,8 @@ CLI:
     python3 tools/version_code.py --properties nb4a.properties --channel formal
     python3 tools/version_code.py --properties nb4a.properties --channel formal \
         --baseline-apk-code 10050 --baseline-module-code 2010 --enforce
+    python3 tools/version_code.py --properties nb4a.properties --channel formal \
+        --published-floor tools/published_version_floor.json
     python3 tools/version_code.py --check-kotlin
     python3 tools/version_code.py --check-app-tag
 """
@@ -156,6 +158,21 @@ def resolve(properties: Mapping[str, str], channel: str) -> dict[str, object]:
     }
 
 
+VERSION_JSON_NAME = "version.json"
+
+
+def version_info(resolved: Mapping[str, object]) -> dict[str, object]:
+    """Release 资产 version.json 的内容：App 更新检查用它比较已安装码与候选码。"""
+    return {
+        "schema_version": 1,
+        "tag": f"v{resolved['version_name']}",
+        "channel": resolved["channel"],
+        "version_name": resolved["version_name"],
+        "apk_version_code": int(resolved["apk_version_code"]),
+        "module_version_code": int(resolved["module_version_code"]),
+    }
+
+
 def check_upgrade(
     formal_apk_code: int,
     formal_module_code: int,
@@ -179,6 +196,57 @@ def check_upgrade(
     return {"ok": not reasons, "reasons": reasons}
 
 
+def load_published_floor(path: str | Path) -> dict[str, object]:
+    """读取已发布版本码地板，返回两条线合并后的最高 APK 码与模块码。
+
+    每一条已发布记录都按本规则复核：`apk_version_code` 必须等于
+    `apk_version_code(module_version_code, version_name)`，手抄错一位就直接失败。
+    """
+    try:
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+        published = data["published"]
+        entries = [published[channel] for channel in VALID_CHANNELS]
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        raise VersionError(f"已发布版本码地板无法读取: {exc}") from exc
+    for channel, entry in zip(VALID_CHANNELS, entries):
+        name = str(entry.get("version_name", ""))
+        if entry.get("tag") != f"v{name}":
+            raise VersionError(f"地板 {channel} 的 tag 与 version_name 不一致")
+        if (channel == "preview") != ("-preview" in name):
+            raise VersionError(f"地板 {channel} 的版本名渠道不符: {name!r}")
+        module = parse_code(entry.get("module_version_code", ""), f"地板 {channel} 模块码")
+        if apk_version_code(module, name) != entry.get("apk_version_code"):
+            raise VersionError(
+                f"地板 {channel} 的 APK 码 {entry.get('apk_version_code')} 与规则 "
+                f"{apk_version_code(module, name)} 不一致"
+            )
+    return {
+        "apk_version_code": max(int(e["apk_version_code"]) for e in entries),
+        "module_version_code": max(int(e["module_version_code"]) for e in entries),
+        "published": {c: dict(e) for c, e in zip(VALID_CHANNELS, entries)},
+    }
+
+
+def check_published_floor(resolved: Mapping[str, object], floor: Mapping[str, object]) -> dict[str, object]:
+    """候选 APK 码必须严格大于已发布最高 APK 码（正式线与预览线合并取最高）。
+
+    模块码：正式候选必须严格大于已发布最高模块码；预览候选不得低于它
+    （同一预览线的多个序号历来共用 PRE_VERSION_CODE，模块码相等是既有做法）。
+    """
+    reasons: list[str] = []
+    apk = int(resolved["apk_version_code"])
+    module = int(resolved["module_version_code"])
+    floor_apk = int(floor["apk_version_code"])
+    floor_module = int(floor["module_version_code"])
+    if apk <= floor_apk:
+        reasons.append(f"APK versionCode {apk} 未严格大于已发布最高码 {floor_apk}")
+    if resolved.get("channel") == "formal" and module <= floor_module:
+        reasons.append(f"模块 versionCode {module} 未严格大于已发布最高模块码 {floor_module}")
+    elif module < floor_module:
+        reasons.append(f"模块 versionCode {module} 低于已发布最高模块码 {floor_module}")
+    return {"ok": not reasons, "reasons": reasons, "floor_apk": floor_apk, "floor_module": floor_module}
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--properties", default="nb4a.properties")
@@ -187,6 +255,16 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--baseline-module-code", type=int)
     parser.add_argument(
         "--enforce", action="store_true", help="校验升级方向，失败时非零退出"
+    )
+    parser.add_argument(
+        "--published-floor",
+        metavar="FLOOR_JSON",
+        help="已发布版本码地板（tools/published_version_floor.json）；候选不严格高于时非零退出",
+    )
+    parser.add_argument(
+        "--version-json",
+        metavar="OUT",
+        help="把该渠道的 version.json（tag / APK 码 / 模块码）写到 OUT，供 Release 上传",
     )
     parser.add_argument("--json", action="store_true", help="只输出 JSON")
     parser.add_argument(
@@ -205,33 +283,30 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
 
+    # 两个漂移检查可同时给出：必须都执行，不能前一个通过就提前返回而跳过后一个。
+    # 退出码取最严重者：读文件失败 2 > 规则不一致 1 > 通过 0。
+    checks = []
     if args.check_kotlin is not None:
-        try:
-            helpers_text = Path(args.check_kotlin).read_text(encoding="utf-8")
-        except OSError as exc:
-            print(f"version_code: {exc}", file=sys.stderr)
-            return 2
-        reasons = check_kotlin_rule(helpers_text)
-        if reasons:
-            for reason in reasons:
-                print(f"version_code: {reason}", file=sys.stderr)
-            return 1
-        print("Kotlin apkVersionCode 与本规则一致")
-        return 0
-
+        checks.append((args.check_kotlin, check_kotlin_rule, "Kotlin apkVersionCode 与本规则一致"))
     if args.check_app_tag is not None:
-        try:
-            update_release_text = Path(args.check_app_tag).read_text(encoding="utf-8")
-        except OSError as exc:
-            print(f"version_code: {exc}", file=sys.stderr)
-            return 2
-        reasons = check_app_tag_rule(update_release_text)
-        if reasons:
-            for reason in reasons:
-                print(f"version_code: {reason}", file=sys.stderr)
-            return 1
-        print("UpdateRelease TAG_REGEX 与本规则一致")
-        return 0
+        checks.append((args.check_app_tag, check_app_tag_rule, "UpdateRelease TAG_REGEX 与本规则一致"))
+    if checks:
+        status = 0
+        for path, rule, ok_message in checks:
+            try:
+                text = Path(path).read_text(encoding="utf-8")
+            except OSError as exc:
+                print(f"version_code: {exc}", file=sys.stderr)
+                status = max(status, 2)
+                continue
+            reasons = rule(text)
+            if reasons:
+                for reason in reasons:
+                    print(f"version_code: {reason}", file=sys.stderr)
+                status = max(status, 1)
+            else:
+                print(ok_message)
+        return status
 
     try:
         text = Path(args.properties).read_text(encoding="utf-8")
@@ -246,6 +321,15 @@ def main(argv: list[str] | None = None) -> int:
                 args.baseline_module_code,
             )
             resolved["upgrade"] = verdict
+        if args.version_json is not None:
+            Path(args.version_json).write_text(
+                json.dumps(version_info(resolved), ensure_ascii=False, indent=2) + "\n",
+                encoding="utf-8",
+            )
+        if args.published_floor is not None:
+            resolved["published_floor"] = check_published_floor(
+                resolved, load_published_floor(args.published_floor)
+            )
     except (OSError, VersionError) as exc:
         print(f"version_code: {exc}", file=sys.stderr)
         return 2
@@ -263,8 +347,15 @@ def main(argv: list[str] | None = None) -> int:
             print(f"upgrade feasible     : {verdict['ok']}")
             for reason in verdict["reasons"]:
                 print(f"  - {reason}")
+        if "published_floor" in resolved:
+            verdict = resolved["published_floor"]
+            print(f"above published floor: {verdict['ok']} (APK > {verdict['floor_apk']})")
+            for reason in verdict["reasons"]:
+                print(f"  - {reason}")
 
     if args.enforce and not resolved["upgrade"]["ok"]:
+        return 1
+    if "published_floor" in resolved and not resolved["published_floor"]["ok"]:
         return 1
     return 0
 

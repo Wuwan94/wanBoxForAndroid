@@ -39,8 +39,10 @@ import moe.matsuri.nb4a.utils.Util
 import org.json.JSONArray
 import org.json.JSONObject
 import org.json.JSONTokener
-import org.yaml.snakeyaml.TypeDescription
+import org.yaml.snakeyaml.LoaderOptions
 import org.yaml.snakeyaml.Yaml
+import org.yaml.snakeyaml.constructor.SafeConstructor
+import org.yaml.snakeyaml.nodes.Tag
 import androidx.core.net.toUri
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import io.nekohasekai.sagernet.core.CoreRuntime
@@ -520,9 +522,15 @@ object RawUpdater : GroupUpdater() {
         fun done(found: List<AbstractBean>, failures: List<ImportFailure> = emptyList()) =
             ImportParseReport(found, failures)
 
-        fun loadClashYaml() = Yaml().apply {
-            addTypeDescription(TypeDescription(String::class.java, "str"))
-        }.loadAs(text, Map::class.java)
+        // Untrusted YAML: SafeConstructor builds only maps/lists/scalars (no Java class tags).
+        // The local `!<str>` tag keeps the string meaning the old TypeDescription gave it.
+        fun loadClashYaml(): Map<*, *> {
+            val options = LoaderOptions().apply { codePointLimit = BoundedInput.JSON_BYTES }
+            val constructor = object : SafeConstructor(options) {
+                init { yamlConstructors[Tag("str")] = yamlConstructors[Tag.STR] }
+            }
+            return Yaml(constructor).load<Any?>(text) as Map<*, *>
+        }
 
         val parsedClashYaml = if (text.contains("proxies:")) {
             runCatching { loadClashYaml() }.getOrElse { error ->

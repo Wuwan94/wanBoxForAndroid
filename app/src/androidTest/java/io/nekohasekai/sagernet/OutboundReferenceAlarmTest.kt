@@ -762,7 +762,10 @@ class OutboundReferenceAlarmTest {
                 })
                 runBlocking {
                     adapter.reload()
-                    replaceRules(fixtures().filterNot { it.id == 910001L })
+                    // P2-12: Room forbids main-thread queries; mutate on IO while the posted reload waits.
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        replaceRules(fixtures().filterNot { it.id == 910001L })
+                    }
                     adapter.onRemoved(910001L)
                 }
             }
@@ -775,7 +778,7 @@ class OutboundReferenceAlarmTest {
                 val adapter = fragment.ruleAdapter
                 runBlocking {
                     adapter.reload()
-                    SagerDatabase.rulesDao.reset()
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { SagerDatabase.rulesDao.reset() }
                     adapter.onCleared()
                 }
             }

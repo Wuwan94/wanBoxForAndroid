@@ -381,4 +381,107 @@ class UpdateReleaseTest {
         assertTrue(UpdateRelease.parsePage("").isEmpty())
         assertTrue(UpdateRelease.parsePage("not json").isEmpty())
     }
+
+    // ---- 版本码比较（version.json）----
+
+    private val versionJson = UpdateArtifacts.VERSION_INFO_NAME
+    private val withVersionJson = defaultAssets + versionJson
+
+    private fun selectByCode(
+        record: UpdateRelease.Record,
+        localTag: String,
+        localCode: Long,
+        channel: UpdateRelease.Channel = UpdateRelease.Channel.PREVIEW,
+        info: (UpdateRelease.Record) -> UpdateArtifacts.VersionInfo?,
+    ) = UpdateRelease.select(listOf(record), channel, localTag, localCode, info)
+
+    @Test
+    fun higherNameButNotHigherCodeIsNotPrompted() {
+        // 正式 3.0.21 若用 VERSION_CODE=2051，APK 码 10255 与已装 preview.5 的 10255 相等：
+        // 名字更高但 Android 会拒绝同码覆盖，不得提示升级。
+        val formal = record("v3.0.21", prerelease = false, assetNames = withVersionJson)
+        val result = selectByCode(formal, "3.0.19", 10255, UpdateRelease.Channel.FORMAL) {
+            UpdateArtifacts.VersionInfo("v3.0.21", 10255)
+        }
+        assertEquals(UpdateRelease.Reason.OK, result.reason)
+        assertFalse(result.newer)
+        assertEquals(10255L, result.candidateVersionCode)
+        assertEquals(UpdateRelease.CodeCheck.VERIFIED, result.codeCheck)
+    }
+
+    @Test
+    fun strictlyHigherCodeIsPromptedWithBundle() {
+        val candidate = record("v3.0.21-preview.6", assetNames = withVersionJson)
+        val result = selectByCode(candidate, "3.0.21-preview.5", 10255) {
+            UpdateArtifacts.VersionInfo("v3.0.21-preview.6", 10256)
+        }
+        assertTrue(result.newer)
+        assertNotNull(result.bundle)
+        assertEquals(10256L, result.candidateVersionCode)
+        assertEquals(UpdateRelease.CodeCheck.VERIFIED, result.codeCheck)
+    }
+
+    @Test
+    fun lowerCodeIsNotPromptedEvenWhenNameIsHigher() {
+        val candidate = record("v3.0.21-preview.6", assetNames = withVersionJson)
+        val result = selectByCode(candidate, "3.0.21-preview.5", 10255) {
+            UpdateArtifacts.VersionInfo("v3.0.21-preview.6", 10250)
+        }
+        assertFalse(result.newer)
+    }
+
+    @Test
+    fun legacyReleaseWithoutVersionJsonFallsBackToNameComparison() {
+        var looked = false
+        val legacy = record("v3.0.21-preview.6")
+        val result = selectByCode(legacy, "3.0.21-preview.5", 10255) {
+            looked = true
+            null
+        }
+        assertFalse("没有 version.json 的老 Release 不发起额外请求", looked)
+        assertTrue(result.newer)
+        assertNotNull(result.bundle)
+        assertNull(result.candidateVersionCode)
+        assertEquals(UpdateRelease.CodeCheck.LEGACY_NAME_ONLY, result.codeCheck)
+    }
+
+    @Test
+    fun unreadableOrMismatchedVersionJsonNeverOffersInstall() {
+        val candidate = record("v3.0.21-preview.6", assetNames = withVersionJson)
+        for (info in listOf(null, UpdateArtifacts.VersionInfo("v3.0.21-preview.7", 10257))) {
+            val result = selectByCode(candidate, "3.0.21-preview.5", 10255) { info }
+            assertTrue("名字更高时仍引导到发布页，不说成已是最新", result.newer)
+            assertNull("码无法核对时不给下载安装入口", result.bundle)
+            assertEquals(UpdateRelease.CodeCheck.UNVERIFIABLE, result.codeCheck)
+        }
+    }
+
+    @Test
+    fun versionInfoIsOnlyFetchedForTheSelectedNewerRelease() {
+        val looked = mutableListOf<String>()
+        val older = record("v3.0.21-preview.4", assetNames = withVersionJson)
+        val same = record("v3.0.21-preview.5", assetNames = withVersionJson)
+        val result = UpdateRelease.select(
+            listOf(older, same), UpdateRelease.Channel.PREVIEW, "3.0.21-preview.5", 10255,
+        ) {
+            looked += it.tagName
+            UpdateArtifacts.VersionInfo(it.tagName, 10255)
+        }
+        assertFalse(result.newer)
+        assertTrue("名字不更高时无需再取 version.json", looked.isEmpty())
+    }
+
+    @Test
+    fun parseVersionInfoAcceptsWorkflowOutputAndRejectsGarbage() {
+        val info = UpdateArtifacts.parseVersionInfo(
+            """{"schema_version":1,"tag":"v3.0.21-preview.6","channel":"preview",""" +
+                """"version_name":"3.0.21-preview.6","apk_version_code":10256,"module_version_code":2051}"""
+        )
+        assertEquals(UpdateArtifacts.VersionInfo("v3.0.21-preview.6", 10256), info)
+        assertNull(UpdateArtifacts.parseVersionInfo("not json"))
+        assertNull(UpdateArtifacts.parseVersionInfo("""{"tag":"v3.0.21","apk_version_code":"10260"}"""))
+        assertNull(UpdateArtifacts.parseVersionInfo("""{"tag":"v3.0.21","apk_version_code":0}"""))
+        assertNull(UpdateArtifacts.parseVersionInfo("""{"tag":"v3.0.21","apk_version_code":3000000000}"""))
+        assertNull(UpdateArtifacts.parseVersionInfo("""{"apk_version_code":10260}"""))
+    }
 }

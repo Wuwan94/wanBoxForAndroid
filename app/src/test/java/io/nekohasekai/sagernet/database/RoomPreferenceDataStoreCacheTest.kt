@@ -339,14 +339,14 @@ class RoomPreferenceDataStoreCacheTest {
     }
 
     @Test
-    fun publicDatabaseKeepsTruncateAndMainThreadQueriesThisPhase() {
+    fun publicDatabaseKeepsTruncateWithoutMainThreadQueries() {
         val source = File(
             "src/main/java/io/nekohasekai/sagernet/database/preference/PublicDatabase.kt"
         ).readText()
         // WAL 与 BackupRestore 的 ATTACH + journal_mode=TRUNCATE 校验不兼容，本阶段保留
         assertTrue(source.contains(".setJournalMode(JournalMode.TRUNCATE)"))
-        // 仍有未被缓存覆盖的同步 DAO 调用点，本阶段保留主线程查询许可（见类注释）
-        assertTrue(source.contains(".allowMainThreadQueries()"))
+        // P2-12：主线程查询许可已移除（MainThreadQueriesContractTest 覆盖三个库）
+        assertFalse(source.contains(".allowMainThreadQueries()"))
         assertTrue(source.contains(".enableMultiInstanceInvalidation()"))
     }
 

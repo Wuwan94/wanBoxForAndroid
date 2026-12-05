@@ -13,7 +13,9 @@ import io.nekohasekai.sagernet.aidl.ISagerNetServiceCallback
 import io.nekohasekai.sagernet.aidl.SpeedDisplayData
 import io.nekohasekai.sagernet.aidl.TrafficDataBatch
 import io.nekohasekai.sagernet.database.DataStore
-import io.nekohasekai.sagernet.ktx.runOnMainDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 class SagerConnection(
     private var connectionId: Int,
@@ -53,6 +55,12 @@ class SagerConnection(
         fun onBinderDied() {}
     }
 
+    // P2-13: service callbacks hop to the main thread on the app-lifetime scope
+    // (same lifetime GlobalScope gave them) instead of a GlobalScope wrapper.
+    private fun onCallbackThread(block: suspend CoroutineScope.() -> Unit) {
+        io.nekohasekai.sagernet.SagerNet.application.applicationScope.launch(Dispatchers.Main.immediate, block = block)
+    }
+
     private var connectionActive = false
     private var boundServiceClass: Class<*>? = null
     private var callbackRegistered = false
@@ -62,7 +70,7 @@ class SagerConnection(
         override fun stateChanged(state: Int, profileName: String?, msg: String?) {
             if (state < 0) return // skip private
             val s = BaseService.State.values().getOrNull(state) ?: run {
-                callback?.also { runOnMainDispatcher { it.onServiceDisconnected() } }
+                callback?.also { onCallbackThread { it.onServiceDisconnected() } }
                 return
             }
             DataStore.serviceState = s
@@ -72,35 +80,35 @@ class SagerConnection(
                 SubscriptionUpdater.checkPendingUpdates(onlyIfConnected = true)
             }
             val callback = callback ?: return
-            runOnMainDispatcher {
+            onCallbackThread {
                 callback.stateChanged(s, profileName, msg)
             }
         }
 
         override fun cbSpeedUpdate(stats: SpeedDisplayData) {
             val callback = callback ?: return
-            runOnMainDispatcher {
+            onCallbackThread {
                 callback.cbSpeedUpdate(stats)
             }
         }
 
         override fun cbTrafficUpdate(stats: TrafficDataBatch) {
             val callback = callback ?: return
-            runOnMainDispatcher {
+            onCallbackThread {
                 callback.cbTrafficUpdate(stats)
             }
         }
 
         override fun cbSelectorUpdate(id: Long) {
             val callback = callback ?: return
-            runOnMainDispatcher {
+            onCallbackThread {
                 callback.cbSelectorUpdate(id)
             }
         }
 
         override fun missingPlugin(profileName: String, pluginName: String) {
             val callback = callback ?: return
-            runOnMainDispatcher {
+            onCallbackThread {
                 callback.missingPlugin(profileName, pluginName)
             }
         }
@@ -148,7 +156,7 @@ class SagerConnection(
         service = null
         callbackRegistered = false
         if (!restartingApp) {
-            callback?.also { runOnMainDispatcher { it.onBinderDied() } }
+            callback?.also { onCallbackThread { it.onBinderDied() } }
         }
     }
 

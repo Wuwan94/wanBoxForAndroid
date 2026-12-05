@@ -38,14 +38,14 @@ fun runOnIoDispatcher(block: suspend CoroutineScope.() -> Unit) =
 suspend fun <T> onIoDispatcher(block: suspend CoroutineScope.() -> T) =
     withContext(Dispatchers.IO, block = block)
 
+// P2-13: last GlobalScope entry point still called (fmt/ConfigBuilder.kt toasts,
+// left as-is because ConfigBuilder is out of scope for this change).
+@Deprecated(
+    "Launches on GlobalScope with no lifecycle or error boundary. " +
+        "Launch on an explicit CoroutineScope instead (e.g. lifecycleScope.launch(Dispatchers.Main.immediate))."
+)
 fun runOnMainDispatcher(block: suspend CoroutineScope.() -> Unit) =
     GlobalScope.launch(Dispatchers.Main.immediate, block = block)
 
 suspend fun <T> onMainDispatcher(block: suspend CoroutineScope.() -> T) =
     withContext(Dispatchers.Main.immediate, block = block)
-
-fun runBlockingOnMainDispatcher(block: suspend CoroutineScope.() -> Unit) {
-    runBlocking {
-        GlobalScope.launch(Dispatchers.Main.immediate, block = block)
-    }
-}

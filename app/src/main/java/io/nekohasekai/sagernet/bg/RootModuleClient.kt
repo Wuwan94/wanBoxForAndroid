@@ -86,7 +86,7 @@ object RootModuleClient {
     const val CLI = "/data/adb/modules/wanbox/bin/wanboxctl"
     private val commands = setOf("status", "module", "logs", "dashboard", "start", "stop", "resume", "restart", "reload",
         "config apply", "config validate", "config rollback", "autostart on", "autostart off", "data prepare", "data finish", "data rollback",
-        "node failover", "node tags", "diagnostics export")
+        "node failover", "node tags", "diagnostics export", "clash endpoint")
     private val changes = Mutex()
     // @author 雾晚: status cache TTL. The foreground observer samples every
     // 2s, but its effective period is the 2s delay plus the sample itself
@@ -102,7 +102,7 @@ object RootModuleClient {
     private val statusCache = RootModuleStatusCache(STATUS_TTL_MS) { SystemClock.elapsedRealtime() }
     // @author 雾晚: coalesce concurrent status fetches; each su spawn costs 100-300ms.
     private val statusMutex = Mutex()
-    private val readOnlyCommands = setOf("status", "module", "logs", "dashboard", "config validate", "node tags")
+    private val readOnlyCommands = setOf("status", "module", "logs", "dashboard", "config validate", "node tags", "clash endpoint")
     internal fun mutatesModule(command: String): Boolean = command !in readOnlyCommands
     // @author 雾晚: loopback read channel (see RootModuleChannel.kt). Status
     // and dashboard reads prefer it over a fresh `su` spawn; any failure
@@ -149,7 +149,11 @@ object RootModuleClient {
         // 模块本次开机不会自启；不得按 false 或旧值落库。
         val autoStart: Boolean? = null,
         val autoStartSource: String = "",
-        val autoStartError: String = "") {
+        val autoStartError: String = "",
+        // P1-10: Clash controller port from `clash endpoint`, set only when the
+        // module answered verified=true (root tied the listener to the running
+        // core). 0 = unverified/unknown: never send the controller secret then.
+        val clashApiPort: Int = 0) {
         /** 异常: module failed / needs cleanup, or connected but the data plane is degraded. */
         val abnormal get() = installData == null && (phase == "failed" || phase == "cleanup_required" ||
             (phase == "connected" && health == "degraded"))
@@ -227,7 +231,16 @@ object RootModuleClient {
             autoStartSource = state.safeString("autoStartSource"),
             // 配置损坏/不可读：模块报的是稳定错误码，界面据此显示“待处理”，
             // 而不是把开关画成开或关。
-            autoStartError = state.safeString("autoStartError"))
+            autoStartError = state.safeString("autoStartError"),
+            clashApiPort = verifiedClashApiPort(state))
+    }
+    private fun verifiedClashApiPort(state: JsonObject): Int {
+        val api = state["clashApi"]?.takeIf { it.isJsonObject }?.asJsonObject ?: return 0
+        val verified = api["verified"]?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isBoolean }?.asBoolean
+        if (verified != true) return 0
+        val raw = api["port"]?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isNumber }?.asString ?: return 0
+        if (!raw.matches(Regex("[0-9]{1,5}"))) return 0
+        return raw.toInt().takeIf { it in 1..65535 } ?: 0
     }
     suspend fun call(command: String, input: File? = null): Status = withContext(Dispatchers.IO) {
         require(command in commands || command.matches(Regex("data selection-finish [a-f0-9]{32}"))
