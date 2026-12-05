@@ -7,7 +7,6 @@ import com.esotericsoftware.kryo.KryoException;
 import com.esotericsoftware.kryo.io.ByteBufferInput;
 import com.esotericsoftware.kryo.io.ByteBufferOutput;
 
-import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 
 import io.nekohasekai.sagernet.database.SubscriptionBean;
@@ -75,6 +74,99 @@ public class KryoConverters {
         }
     }
 
+    // @author 雾晚: the legacy (non-strict) path reads Room/Parcel records that may be
+    // corrupt. Kryo's stream-backed input cannot compare a declared length with the
+    // bytes left, so a bad string/array length allocates first and only then fails
+    // (OOM). Buffer-backing the record makes "remaining bytes" meaningful; every
+    // length-driven reader rejects a length that cannot fit before allocating.
+    // OutOfMemoryError is deliberately not caught: the bound must prevent it.
+    private static final class RecordInput extends ByteBufferInput {
+        RecordInput(byte[] bytes) { super(java.nio.ByteBuffer.wrap(bytes)); }
+
+        private int remaining() { return limit() - position(); }
+
+        private void checkBytes(long length, String kind) {
+            if (length < 0 || length > remaining())
+                throw new KryoException("Invalid record " + kind + " length");
+        }
+
+        private void checkElements(int length, int bytesPerElement, String kind) {
+            checkBytes((long) length * bytesPerElement, kind);
+        }
+
+        @Override public byte[] readBytes(int length) {
+            checkBytes(length, "byte array");
+            return super.readBytes(length);
+        }
+
+        @Override public void readBytes(byte[] bytes, int offset, int count) {
+            checkBytes(count, "byte array");
+            super.readBytes(bytes, offset, count);
+        }
+
+        private void checkStringLength() {
+            int start = position();
+            if (readVarIntFlag()) {
+                int count = readVarIntFlag(true);
+                // count is chars + 1; every UTF-8 char occupies at least one byte.
+                if (count < 0 || count > 1 && count - 1 > remaining())
+                    throw new KryoException("Invalid record string length");
+            }
+            setPosition(start);
+        }
+
+        @Override public String readString() {
+            checkStringLength();
+            return super.readString();
+        }
+
+        @Override public StringBuilder readStringBuilder() {
+            checkStringLength();
+            return super.readStringBuilder();
+        }
+
+        @Override public int[] readInts(int length) {
+            checkElements(length, Integer.BYTES, "int array");
+            return super.readInts(length);
+        }
+
+        @Override public int[] readInts(int length, boolean optimizePositive) {
+            // Variable-length ints occupy at least one byte each.
+            checkElements(length, 1, "int array");
+            return super.readInts(length, optimizePositive);
+        }
+
+        @Override public long[] readLongs(int length) {
+            checkElements(length, Long.BYTES, "long array");
+            return super.readLongs(length);
+        }
+
+        @Override public long[] readLongs(int length, boolean optimizePositive) {
+            checkElements(length, 1, "long array");
+            return super.readLongs(length, optimizePositive);
+        }
+
+        @Override public float[] readFloats(int length) {
+            checkElements(length, Float.BYTES, "float array");
+            return super.readFloats(length);
+        }
+
+        @Override public double[] readDoubles(int length) {
+            checkElements(length, Double.BYTES, "double array");
+            return super.readDoubles(length);
+        }
+
+        @Override public short[] readShorts(int length) {
+            checkElements(length, Short.BYTES, "short array");
+            return super.readShorts(length);
+        }
+
+        @Override public char[] readChars(int length) {
+            checkElements(length, Character.BYTES, "char array");
+            return super.readChars(length);
+        }
+    }
+
     @TypeConverter
     public static byte[] serialize(Serializable bean) {
         if (bean == null) return NULL;
@@ -100,8 +192,7 @@ public class KryoConverters {
             }
         }
         if (bytes == null) return bean;
-        ByteArrayInputStream input = new ByteArrayInputStream(bytes);
-        ByteBufferInput buffer = KryosKt.byteBuffer(input);
+        ByteBufferInput buffer = new RecordInput(bytes);
         try {
             bean.deserializeFromBuffer(buffer);
         } catch (KryoException | IndexOutOfBoundsException | NegativeArraySizeException e) {
