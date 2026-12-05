@@ -752,8 +752,9 @@ class OutboundReferenceAlarmTest {
                 assertEquals(host.getColor(R.color.color_route_proxy), outbound.currentTextColor)
                 assertNotEquals(host.getColor(R.color.color_route_block), name.currentTextColor)
             }
-            // Queue a reload on the UI thread, mutate before its posted publication can run,
-            // and observe every publication (not just the eventual final list).
+            // Hold the UI thread while reloads fetch and post their snapshots. This makes the
+            // publication race deterministic: the stale reload must be discarded by generation,
+            // rather than being allowed to publish merely because the emulator scheduled it early.
             val publications = mutableListOf<List<Long>>()
             val fragment = host.supportFragmentManager.findFragmentById(R.id.fragment_holder) as RouteFragment
             val adapter = fragment.ruleAdapter
@@ -762,11 +763,22 @@ class OutboundReferenceAlarmTest {
                     override fun onChanged() { publications += adapter.ruleList.map { it.id } }
                 })
             }
+            val mainEntered = java.util.concurrent.CountDownLatch(1)
+            val releaseMain = java.util.concurrent.CountDownLatch(1)
+            val mainBlock = Thread {
+                instrumentation.runOnMainSync {
+                    mainEntered.countDown()
+                    releaseMain.await(5, java.util.concurrent.TimeUnit.SECONDS)
+                }
+            }.also { it.start() }
+            assertTrue("UI publication gate did not open", mainEntered.await(5, java.util.concurrent.TimeUnit.SECONDS))
             runBlocking(Dispatchers.IO) {
                 adapter.reload()
                 replaceRules(fixtures().filterNot { it.id == 910001L })
                 adapter.onRemoved(910001L)
             }
+            releaseMain.countDown()
+            mainBlock.join(5000)
             instrumentation.waitForIdleSync()
             assertTrue("Removal must publish current rules/errors", publications.isNotEmpty())
             assertTrue("A queued reload must not resurrect a removed row", publications.all { 910001L !in it })

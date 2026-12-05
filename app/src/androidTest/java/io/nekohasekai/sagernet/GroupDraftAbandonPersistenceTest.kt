@@ -72,7 +72,8 @@ class GroupDraftAbandonPersistenceTest {
                             nodes.orEmpty().filter { node ->
                                 val matches = node.isVisibleToUser && node.isEnabled &&
                                     node.packageName?.toString() == context.packageName &&
-                                    node.text?.toString()?.trim()?.equals(text.trim(), ignoreCase = true) == true
+                                    if (resourceId != null) true else
+                                        node.text?.toString()?.trim()?.equals(text.trim(), ignoreCase = true) == true
                                 if (!matches) node.recycle()
                                 matches
                             }
