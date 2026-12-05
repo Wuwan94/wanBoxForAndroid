@@ -61,6 +61,25 @@ class GroupDraftAbandonPersistenceTest {
             }
             fail("Recovery UI did not reach the expected durable state ($phase): ${instrumentation.interactiveUiDiagnostics()}")
         }
+        fun findNodesById(root: AccessibilityNodeInfo, id: String): List<AccessibilityNodeInfo> {
+            val found = mutableListOf<AccessibilityNodeInfo>()
+            fun visit(node: AccessibilityNodeInfo) {
+                val matches = node.viewIdResourceName == id ||
+                    node.viewIdResourceName?.endsWith(":${id.substringAfter(':')}") == true
+                if (matches) {
+                    found += node
+                    return
+                }
+                for (index in 0 until node.childCount) {
+                    node.getChild(index)?.let { child ->
+                        visit(child)
+                        if (!found.contains(child)) child.recycle()
+                    }
+                }
+            }
+            visit(root)
+            return found
+        }
         fun clickVisibleText(text: String, phase: String, resourceId: String? = null) {
             awaitCondition(phase) {
                 val roots = instrumentation.interactiveUiRoots()
@@ -68,7 +87,7 @@ class GroupDraftAbandonPersistenceTest {
                     roots.flatMap { root ->
                         try {
                             val nodes = if (resourceId == null) root.findAccessibilityNodeInfosByText(text)
-                            else root.findAccessibilityNodeInfosByViewId(resourceId)
+                            else findNodesById(root, resourceId)
                             nodes.orEmpty().filter { node ->
                                 val matches = node.isVisibleToUser && node.isEnabled &&
                                     node.packageName?.toString() == context.packageName &&
