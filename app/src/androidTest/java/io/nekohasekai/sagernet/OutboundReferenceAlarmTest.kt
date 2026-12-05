@@ -18,6 +18,7 @@ import io.nekohasekai.sagernet.route.OutboundReferenceValidator
 import io.nekohasekai.sagernet.ui.MainActivity
 import io.nekohasekai.sagernet.ui.OutboundReferenceWarningDialog
 import io.nekohasekai.sagernet.ui.RouteFragment
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Test
@@ -754,30 +755,26 @@ class OutboundReferenceAlarmTest {
             // Queue a reload on the UI thread, mutate before its posted publication can run,
             // and observe every publication (not just the eventual final list).
             val publications = mutableListOf<List<Long>>()
+            val fragment = host.supportFragmentManager.findFragmentById(R.id.fragment_holder) as RouteFragment
+            val adapter = fragment.ruleAdapter
             instrumentation.runOnMainSync {
-                val fragment = host.supportFragmentManager.findFragmentById(R.id.fragment_holder) as RouteFragment
-                val adapter = fragment.ruleAdapter
                 adapter.registerAdapterDataObserver(object : androidx.recyclerview.widget.RecyclerView.AdapterDataObserver() {
                     override fun onChanged() { publications += adapter.ruleList.map { it.id } }
                 })
-                runBlocking {
-                    adapter.reload()
-                    replaceRules(fixtures().filterNot { it.id == 910001L })
-                    adapter.onRemoved(910001L)
-                }
+            }
+            runBlocking(Dispatchers.IO) {
+                adapter.reload()
+                replaceRules(fixtures().filterNot { it.id == 910001L })
+                adapter.onRemoved(910001L)
             }
             instrumentation.waitForIdleSync()
             assertTrue("Removal must publish current rules/errors", publications.isNotEmpty())
             assertTrue("A queued reload must not resurrect a removed row", publications.all { 910001L !in it })
             publications.clear()
-            instrumentation.runOnMainSync {
-                val fragment = host.supportFragmentManager.findFragmentById(R.id.fragment_holder) as RouteFragment
-                val adapter = fragment.ruleAdapter
-                runBlocking {
-                    adapter.reload()
-                    SagerDatabase.rulesDao.reset()
-                    adapter.onCleared()
-                }
+            runBlocking(Dispatchers.IO) {
+                adapter.reload()
+                SagerDatabase.rulesDao.reset()
+                adapter.onCleared()
             }
             instrumentation.waitForIdleSync()
             assertTrue("Clear must publish a fresh empty rules/errors pair", publications.isNotEmpty())

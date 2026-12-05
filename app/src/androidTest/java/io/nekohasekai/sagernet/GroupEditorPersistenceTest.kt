@@ -358,13 +358,15 @@ class GroupEditorPersistenceTest {
         val preparation = GroupLocalPreparation(draft)
         val listener = object : io.nekohasekai.sagernet.database.preference.OnPreferenceDataStoreChangeListener {
             override fun onPreferenceDataStoreChanged(store: androidx.preference.PreferenceDataStore, key: String) {
-                if (key == "group_99122_editor") throw java.io.IOException("disk_full")
+                // P2-15 isolates ordinary listener exceptions from preference writes. Inject an
+                // Error so the failure still crosses the write boundary and exercises rollback.
+                if (key == "group_99122_editor") throw AssertionError("disk_full")
             }
         }
         DataStore.configurationStore.registerChangeListener(listener)
         try {
             try { preparation.prepare(); fail("write fault ignored") }
-            catch (error: java.io.IOException) { assertEquals("disk_full", error.message) }
+            catch (error: AssertionError) { assertEquals("disk_full", error.message) }
             assertTrue(GroupLocalPreparation.pending())
             preparation.restore()
             assertNull(SagerDatabase.groupDao.getById(draft.id))
