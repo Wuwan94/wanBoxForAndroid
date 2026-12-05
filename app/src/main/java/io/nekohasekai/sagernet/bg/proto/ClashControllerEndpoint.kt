@@ -46,6 +46,13 @@ internal class RootVerifiedClashEndpoint(
             verify()
         } catch (e: CancellationException) {
             throw e
+        } catch (e: IOException) {
+            // An old module does not know `clash endpoint` and answers with a
+            // stable "arguments_invalid"/"unknown_command" token. That is an
+            // upgrade problem, not a transient verification failure: surface it
+            // distinctly so the UI can ask the user to update the module.
+            if (e.message in MODULE_UPDATE_CODES) throw IOException("module_update_required", e)
+            throw IOException("controller_unverified", e)
         } catch (e: Exception) {
             throw IOException("controller_unverified", e)
         }
@@ -61,6 +68,7 @@ internal class RootVerifiedClashEndpoint(
 
     companion object {
         private const val DEFAULT_TTL_MS = 3_000L
+        private val MODULE_UPDATE_CODES = setOf("arguments_invalid", "unknown_command")
 
         /** Process-wide instance shared by the dashboard, policy groups, delay probes and mode switch. */
         val shared: RootVerifiedClashEndpoint by lazy { RootVerifiedClashEndpoint() }

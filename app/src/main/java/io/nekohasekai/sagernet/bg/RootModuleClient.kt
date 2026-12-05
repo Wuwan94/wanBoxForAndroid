@@ -13,6 +13,7 @@ import io.nekohasekai.sagernet.database.SagerDatabase
 import io.nekohasekai.sagernet.fmt.RootInboundBackend
 import io.nekohasekai.sagernet.ktx.Logs
 import io.nekohasekai.sagernet.bg.proto.ProxyInstance
+import io.nekohasekai.sagernet.bg.proto.ClashControllerPort
 import io.nekohasekai.sagernet.fmt.hysteria.HysteriaBean
 import io.nekohasekai.sagernet.fmt.mieru.MieruBean
 import io.nekohasekai.sagernet.fmt.naive.NaiveBean
@@ -705,6 +706,9 @@ object RootModuleClient {
             // If this kernel/core cannot activate eBPF, retry the same validated profile
             // with the preserved root-TUN path. Other module/permission errors stay visible.
             if (error.message !in setOf("core_config_invalid", "new_core_failed_rolled_back", "core_start_failed", "startup_timeout")) throw error
+            // R3: the core could not bind the chosen controller port (or failed to start
+            // for another reason); pick a fresh port for the retry instead of reusing it.
+            if (error.message == "core_start_failed") ClashControllerPort.invalidate()
             Logs.w("Root eBPF inbound failed; retrying with the TUN fallback (${safeError(error)})")
             val current = callFreshStatus()
             applyBackend(RootInboundBackend.TUN, current.revision)

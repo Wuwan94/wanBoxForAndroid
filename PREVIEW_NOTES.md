@@ -32,6 +32,7 @@
 
 - **版本码**：`PRE_VERSION_NAME=3.0.21-preview.5` / `PRE_VERSION_CODE=2050`，由 `tools/version_code.py` 派生 APK `versionCode=10255`、Root 模块码 `2050`；APK 高于已发布预览 `v3.0.21-preview.4` 的 `10249` 与正式版 `v3.0.19` 的 `10220`，可直接覆盖升级；模块码高于 preview.1–.4 的 `2049`。预览序号合法范围由 `preview.1–.4` 扩展为 `preview.1–.9`（`tools/version_code.py`、`buildSrc/Helpers.kt` 与更新器 `UpdateRelease.kt` 三份复刻同步，固定向量与规则测试更新）。
 - **成套安装与回退**：管理器 APK 与 Root 模块须取自同一 Release 成套安装；回退到 `v3.0.19` 或更早预览时 APK 版本码更低，请先备份再卸载重装。回退本次合入内容可 `git revert` 对应合并提交（#160 `080d10f0`、#161 `6d4801e6`、#162 `3df7faa2`、#163 `f32c52de`、#164 `9087dfd0`、#165 `460b6191`），升版提交回退后须重新走候选构建流程。
+- **最低 Root 模块版本**：本版 APK 不再把 Clash 控制端口写死为 9090，而是持久化一个空闲端口，并在每次携带控制密钥的请求前用 `wanboxctl clash endpoint` 由 root 确认监听者归属。旧模块不认识该命令（返回 `arguments_invalid`），APK 会明确提示「请更新模块」。因此 APK 必须搭配本版或更新的 Root 模块（模块码 ≥ 2050）；只升级 APK 而保留旧模块时，策略组页、延迟测试、模式切换与局域网共享的设备列表会按 Fail-Closed 不可用，不会把控制密钥发给未经校验的监听者。
 - **验证范围**：六 PR 的 `Verify Android Build`（含 Root Go / Kotlin 单测与 release androidTest）在各自 head 上均全绿（#160 run `47334952478`、#161 run `47324009685`、#162 run `47324016616`、#163 run `47363671521`、#164 run `47324026720`、#165 run `47339362812`）；本地 Python / Go / Kotlin 定向测试通过。#163 首次 instrumented 轮次暴露 proguard keep 签名问题（已修，见上）；#165 前三轮失败为模拟器 UI 抖动（flaky），重跑全绿。本版二进制由升版提交门禁与 `Preview Build` 覆盖。
 - **未实机验收**：本机未完成 Root 真机验证；订阅拉取哨兵预检真实路由、URLTest 看门狗链归属、`persistMerged` 子进程合并、本地时区分日、扫码 picker 并发释放等场景均未真机验收；Root 真机矩阵（Magisk / KernelSU / APatch）与真实 mTLS 端到端联网仍未实测，本版不宣称这些场景已通过。
 ---

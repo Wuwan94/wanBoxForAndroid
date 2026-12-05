@@ -137,6 +137,11 @@ class ServiceCommandController(
                 confirmedMode.equals(mode, ignoreCase = true)
             } catch (e: CancellationException) {
                 throw e
+            } catch (e: java.io.IOException) {
+                // R3: an old module cannot answer `clash endpoint`; keep the
+                // upgrade signal instead of folding it into mode_patch_failed.
+                if (e.message == "module_update_required") throw e
+                false
             } catch (_: Exception) {
                 false
             }

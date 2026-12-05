@@ -6,6 +6,7 @@ import io.nekohasekai.sagernet.*
 import io.nekohasekai.sagernet.bg.PerUserApps
 import io.nekohasekai.sagernet.bg.SharedInterception
 import io.nekohasekai.sagernet.bg.TunAddresses
+import io.nekohasekai.sagernet.bg.proto.ClashControllerPort
 import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.database.ProxyEntity
 import io.nekohasekai.sagernet.database.ProxyEntity.Companion.TYPE_CONFIG
@@ -800,7 +801,7 @@ fun buildConfig(
                 // identical when nothing changed.
                 if (!forExport || DataStore.enableClashAPI || DataStore.allowAccess) {
                     clash_api = ClashAPIOptions().apply {
-                        external_controller = "127.0.0.1:9090"
+                external_controller = "127.0.0.1:${ClashControllerPort.current()}"
                         secret = DataStore.clashApiSecret
                         // @author 雾晚 (size-budget): 不再下发 external_ui。yacd 网页面板已从
                         // APK 移除（省 0.73MiB assets），Clash API 本身保留——首页仪表盘的
