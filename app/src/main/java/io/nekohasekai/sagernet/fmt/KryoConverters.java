@@ -104,7 +104,8 @@ public class KryoConverters {
         ByteBufferInput buffer = KryosKt.byteBuffer(input);
         try {
             bean.deserializeFromBuffer(buffer);
-        } catch (KryoException e) {
+        } catch (KryoException | IndexOutOfBoundsException | NegativeArraySizeException e) {
+            // Corrupt/truncated records read as "missing" instead of crashing the caller.
             Logs.INSTANCE.w(e);
             return null;
         }
