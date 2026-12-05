@@ -428,7 +428,21 @@ class AboutFragment : ToolbarFragment(R.layout.layout_about) {
                                 records += parsed
                                 page = UpdateRelease.nextPage(page, parsed.size)
                             }
-                            UpdateRelease.select(records, channel, BuildConfig.VERSION_NAME)
+                            // 名字更高的候选还要比 versionCode：只读选中 Release 自己的 version.json。
+                            UpdateRelease.select(
+                                records, channel, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE.toLong(),
+                            ) { record ->
+                                val asset = record.assets.firstOrNull {
+                                    it.name == UpdateArtifacts.VERSION_INFO_NAME
+                                } ?: return@select null
+                                try {
+                                    UpdateArtifacts.parseVersionInfo(client.text(asset.downloadUrl))
+                                } catch (e: CancellationException) {
+                                    throw e
+                                } catch (_: Exception) {
+                                    null
+                                }
+                            }
                         }
                     }
                     ensureActive()

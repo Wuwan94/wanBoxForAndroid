@@ -13,6 +13,27 @@ object UpdateArtifacts {
     const val SUMS_NAME = "SHA256SUMS"
     const val MODULE_NAME = "wanbox-root-module-arm64-v8a.zip"
 
+    /** 发布流水线生成的版本信息资产（tools/version_code.py --version-json），已列入 SHA256SUMS。 */
+    const val VERSION_INFO_NAME = "version.json"
+
+    /** version.json 中更新检查需要的两项：所属 tag 与 APK versionCode。 */
+    data class VersionInfo(val tag: String, val apkVersionCode: Long)
+
+    /** 解析 version.json；字段缺失、类型不对或码不在 Android 正整数范围内一律返回 null。 */
+    fun parseVersionInfo(text: String): VersionInfo? = try {
+        val json = JSONObject(text.trim())
+        val tag = json.opt("tag") as? String
+        val code = when (val raw = json.opt("apk_version_code")) {
+            is Int -> raw.toLong()
+            is Long -> raw
+            else -> null
+        }
+        if (tag.isNullOrBlank() || code == null || code <= 0 || code > Int.MAX_VALUE) null
+        else VersionInfo(tag.trim(), code)
+    } catch (_: Exception) {
+        null
+    }
+
     data class ReleaseAsset(val name: String, val downloadUrl: String, val size: Long)
 
     data class Bundle(val apk: ReleaseAsset, val module: ReleaseAsset, val sums: ReleaseAsset)
