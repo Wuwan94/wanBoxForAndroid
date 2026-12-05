@@ -4,6 +4,7 @@ package io.nekohasekai.sagernet.utils
 import io.nekohasekai.sagernet.SagerNet
 import io.nekohasekai.sagernet.bg.ExitQueryGate
 import io.nekohasekai.sagernet.database.DataStore
+import io.nekohasekai.sagernet.ktx.Logs
 import io.nekohasekai.sagernet.ktx.USER_AGENT
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -168,7 +169,7 @@ object LandingIpManager {
                 }
             }
         } catch (e: CancellationException) { throw e }
-          catch (_: Exception) { }
+          catch (e: Exception) { Logs.w("Landing IP fetchIpWhoIs failed (${e.javaClass.simpleName})") }
         return null
     }
 
@@ -204,7 +205,7 @@ object LandingIpManager {
                 )
             }
         } catch (e: CancellationException) { throw e }
-          catch (_: Exception) { }
+          catch (e: Exception) { Logs.w("Landing IP fetchIpSb failed (${e.javaClass.simpleName})") }
         return null
     }
 
@@ -240,7 +241,7 @@ object LandingIpManager {
                 )
             }
         } catch (e: CancellationException) { throw e }
-          catch (_: Exception) { }
+          catch (e: Exception) { Logs.w("Landing IP fetchCloudflare failed (${e.javaClass.simpleName})") }
         return null
     }
 
@@ -265,7 +266,7 @@ object LandingIpManager {
                 )
             }
         } catch (e: CancellationException) { throw e }
-          catch (_: Exception) { }
+          catch (e: Exception) { Logs.w("Landing IP fetchIpify failed (${e.javaClass.simpleName})") }
         return null
     }
 

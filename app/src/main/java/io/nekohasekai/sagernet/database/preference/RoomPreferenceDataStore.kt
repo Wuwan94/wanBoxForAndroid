@@ -1,6 +1,8 @@
 // @author 雾晚
 package io.nekohasekai.sagernet.database.preference
 
+import android.os.Handler
+import android.os.Looper
 import androidx.preference.PreferenceDataStore
 import androidx.room.InvalidationTracker
 import androidx.room.RoomDatabase
@@ -50,6 +52,7 @@ open class RoomPreferenceDataStore(
         Thread(runnable, "RoomPreferenceDataStore").apply { isDaemon = true }
     },
     private val isMainThread: () -> Boolean = DatabaseThreads::isMainThread,
+    private val postToMain: (Runnable) -> Unit = ::postToMainLooper,
 ) : PreferenceDataStore() {
 
     private val cache = ConcurrentHashMap<String, KeyValuePair>()
@@ -264,11 +267,25 @@ open class RoomPreferenceDataStore(
     }
 
     private val listeners = HashSet<OnPreferenceDataStoreChangeListener>()
+    /** Callbacks touch UI: run inline on the main thread, otherwise post there (P2-15). */
     private fun fireChangeListener(key: String) {
+        if (synchronized(listeners) { listeners.isEmpty() }) return
+        if (isMainThread()) dispatchChange(key) else postToMain(Runnable { dispatchChange(key) })
+    }
+
+    private fun dispatchChange(key: String) {
+        // Snapshot at dispatch time: a listener unregistered before the post runs is skipped.
         val listeners = synchronized(listeners) {
             listeners.toList()
         }
-        listeners.forEach { it.onPreferenceDataStoreChanged(this, key) }
+        for (listener in listeners) {
+            try {
+                listener.onPreferenceDataStoreChanged(this, key)
+            } catch (e: Exception) {
+                // One faulty listener must not starve the others or fail the write.
+                Logs.w("Preference listener failed for $key (${e.javaClass.simpleName})")
+            }
+        }
     }
 
     fun registerChangeListener(listener: OnPreferenceDataStoreChangeListener) {
@@ -285,5 +302,13 @@ open class RoomPreferenceDataStore(
 
     private companion object {
         const val TABLE = "KeyValuePair"
+
+        val mainHandler by lazy { Handler(Looper.getMainLooper()) }
+
+        fun isMainLooper(): Boolean = Looper.myLooper() == Looper.getMainLooper()
+
+        fun postToMainLooper(runnable: Runnable) {
+            mainHandler.post(runnable)
+        }
     }
 }

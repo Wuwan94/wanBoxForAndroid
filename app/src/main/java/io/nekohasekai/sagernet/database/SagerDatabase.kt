@@ -26,7 +26,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         AutoMigration(from = 6, to = 7),
         AutoMigration(from = 7, to = 8),
         AutoMigration(from = 8, to = 9),
-        AutoMigration(from = 9, to = 10),
+        // 9→10 由手写 MIGRATION_9_10 负责（幂等补 balancerBean 列）；同 from/to 的 AutoMigration 会被 Room 跳过，故不再声明。
     ]
 )
 @TypeConverters(value = [KryoConverters::class, GsonConverters::class])
