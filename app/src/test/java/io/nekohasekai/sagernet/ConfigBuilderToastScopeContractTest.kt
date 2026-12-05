@@ -1,0 +1,43 @@
+// @author 雾晚
+// SPDX-License-Identifier: GPL-3.0-or-later
+package io.nekohasekai.sagernet
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+
+/**
+ * R4: ConfigBuilder must not launch Toasts through the deprecated GlobalScope
+ * wrapper. Config building runs on IO coroutines, so the three warnings are
+ * posted on the application-lifetime scope with Dispatchers.Main.immediate.
+ */
+class ConfigBuilderToastScopeContractTest {
+
+    private fun source(path: String) =
+        File("src/main/java/io/nekohasekai/sagernet/$path").readText().replace("\r\n", "\n")
+
+    @Test
+    fun configBuilderNoLongerUsesTheGlobalToastWrapper() {
+        val builder = source("fmt/ConfigBuilder.kt")
+        assertFalse(builder.contains("runOnMainDispatcher"))
+        assertFalse(builder.contains("GlobalScope"))
+    }
+
+    @Test
+    fun configBuilderPostsAllThreeWarningsOnTheApplicationScope() {
+        val builder = source("fmt/ConfigBuilder.kt")
+        assertTrue(builder.contains("applicationScope.launch(Dispatchers.Main.immediate)"))
+        // Count call sites only; the `private fun showToastOnMain(` declaration
+        // line does not start with the call.
+        val calls = builder.lines().count { it.trimStart().startsWith("showToastOnMain(") }
+        assertEquals(3, calls)
+    }
+
+    @Test
+    fun globalScopeBaselineIsEmpty() {
+        val baseline = File("../tools/global_scope_baseline.json").readText().trim()
+        assertEquals("{}", baseline)
+    }
+}

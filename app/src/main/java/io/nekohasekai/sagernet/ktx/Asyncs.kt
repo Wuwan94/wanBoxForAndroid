@@ -38,8 +38,8 @@ fun runOnIoDispatcher(block: suspend CoroutineScope.() -> Unit) =
 suspend fun <T> onIoDispatcher(block: suspend CoroutineScope.() -> T) =
     withContext(Dispatchers.IO, block = block)
 
-// P2-13: last GlobalScope entry point still called (fmt/ConfigBuilder.kt toasts,
-// left as-is because ConfigBuilder is out of scope for this change).
+// P2-13/R4: deprecated GlobalScope wrapper kept only for legacy callers outside
+// ConfigBuilder; ConfigBuilder toasts now use SagerNet.application.applicationScope.
 @Deprecated(
     "Launches on GlobalScope with no lifecycle or error boundary. " +
         "Launch on an explicit CoroutineScope instead (e.g. lifecycleScope.launch(Dispatchers.Main.immediate))."
