@@ -17,6 +17,7 @@ object CustomIconManager {
     const val FILE_TILE = "tile.png"
     const val REQUIRED_WIDTH = 512
     const val REQUIRED_HEIGHT = 512
+    const val MAX_ICON_ENTRIES = BoundedInput.ZIP_ENTRIES
 
     sealed class ImportResult {
         object Success : ImportResult()
@@ -85,33 +86,7 @@ object CustomIconManager {
         }
 
         try {
-            // 先在 BoundedInput 限额（单项/总量/条目数）内读入内存，整个压缩包读完且未超限才落盘到临时目录。
-            val extracted = linkedMapOf<String, ByteArray>()
-            try {
-                BoundedInput.zip(inputStream, validateName = { entryName ->
-                    // 安全校验：防止 Zip 路径穿越漏洞
-                    if (entryName.contains("..") || entryName.startsWith("/") || entryName.startsWith("\\")) {
-                        throw UnsafeEntry(entryName)
-                    }
-                }) { entryName, bytes ->
-                    // 规范化文件名，只接受根目录或单级文件中的 icon.png 与 tile.png
-                    val fileName = File(entryName).name.lowercase()
-                    if (fileName == FILE_ICON || fileName == FILE_TILE) extracted[fileName] = bytes
-                }
-            } catch (e: UnsafeEntry) {
-                return ImportResult.SecurityError("压缩包包含不安全的路径: ${e.entryName}")
-            } catch (e: BoundedInput.LimitExceeded) {
-                return ImportResult.SecurityError(e.message ?: "压缩包超过安全大小限制")
-            }
-            for ((fileName, bytes) in extracted) File(tempDir, fileName).writeBytes(bytes)
-            val extractedFiles = extracted.keys
-
-            if (!extractedFiles.contains(FILE_ICON)) {
-                return ImportResult.MissingFile(FILE_ICON)
-            }
-            if (!extractedFiles.contains(FILE_TILE)) {
-                return ImportResult.MissingFile(FILE_TILE)
-            }
+            extractIconPack(inputStream, tempDir)?.let { return it }
 
             val tempIcon = File(tempDir, FILE_ICON)
             val tempTile = File(tempDir, FILE_TILE)
@@ -143,6 +118,44 @@ object CustomIconManager {
         } finally {
             tempDir.deleteRecursively()
         }
+    }
+
+    /**
+     * 先在 BoundedInput 限额（单项/总量/条目数）内读入内存，整个压缩包读完且
+     * 未超限才落盘到临时目录。返回 null 表示解包成功；任何安全/缺失错误直接返回。
+     * 抽成无 Context 的步骤，便于在 JVM 单测里验证「超限不落盘」。
+     */
+    internal fun extractIconPack(inputStream: InputStream, tempDir: File): ImportResult? {
+        val extracted = linkedMapOf<String, ByteArray>()
+        try {
+            BoundedInput.zip(inputStream, validateName = { entryName ->
+                // 安全校验：防止 Zip 路径穿越漏洞
+                if (entryName.contains("..") || entryName.startsWith("/") || entryName.startsWith("\\")) {
+                    throw UnsafeEntry(entryName)
+                }
+            }) { entryName, bytes ->
+                // 规范化文件名，只接受根目录或单级文件中的 icon.png 与 tile.png
+                val fileName = File(entryName).name.lowercase()
+                if (fileName == FILE_ICON || fileName == FILE_TILE) extracted[fileName] = bytes
+            }
+        } catch (e: UnsafeEntry) {
+            return ImportResult.SecurityError("压缩包包含不安全的路径: ${e.entryName}")
+        } catch (e: BoundedInput.EntryLimitExceeded) {
+            // P1-11：条目数超限和大小/路径超限一样属于安全拒绝，不能落到通用 Error。
+            return ImportResult.SecurityError(e.message ?: "压缩包文件数量超过安全限制")
+        } catch (e: BoundedInput.LimitExceeded) {
+            return ImportResult.SecurityError(e.message ?: "压缩包超过安全大小限制")
+        }
+        for ((fileName, bytes) in extracted) File(tempDir, fileName).writeBytes(bytes)
+        val extractedFiles = extracted.keys
+
+        if (!extractedFiles.contains(FILE_ICON)) {
+            return ImportResult.MissingFile(FILE_ICON)
+        }
+        if (!extractedFiles.contains(FILE_TILE)) {
+            return ImportResult.MissingFile(FILE_TILE)
+        }
+        return null
     }
 
     /**
