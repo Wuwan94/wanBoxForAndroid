@@ -60,6 +60,16 @@ func main() {
 		}
 		return
 	}
+	// P1-10: read-only, root-verified Clash controller endpoint. The manager
+	// asks for it before every request that carries the controller secret.
+	if len(args) == 2 && args[0] == "clash" && args[1] == "endpoint" {
+		state, err := readClashEndpoint(r, os.Geteuid())
+		module.Response(os.Stdout, state, err)
+		if err != nil {
+			os.Exit(1)
+		}
+		return
+	}
 	// B5（N1/N2）：结果返回型命令，不走 Status 信封。
 	// 成功时 stdout 为结果 JSON，失败时 stdout 为 {"error":"<stable_token>"}。
 	if len(args) == 3 && args[0] == "node" && (args[1] == "urltest" || args[1] == "speedtest") {
@@ -95,6 +105,13 @@ func readChannel(r *module.Runtime, euid int) (module.State, error) {
 		return r.Status(), errors.New("root_required")
 	}
 	return r.ChannelEndpoint()
+}
+
+func readClashEndpoint(r *module.Runtime, euid int) (module.State, error) {
+	if euid != 0 {
+		return r.Status(), errors.New("root_required")
+	}
+	return r.ClashEndpoint()
 }
 
 func readProfileTags(r *module.Runtime, euid int) (module.State, error) {

@@ -74,6 +74,11 @@ type State struct {
 	// (channel.go): the supervisor's loopback long-poll endpoint. It is read
 	// from channel.json at request time and never persisted into state.json.
 	Channel *ChannelEndpoint `json:"channel,omitempty"`
+	// ClashAPI is populated only by the read-only `clash endpoint` CLI response
+	// (clash_listener.go): the running generation's loopback controller port,
+	// after root checked that its listener belongs to the running core. It never
+	// carries the controller secret and is never persisted into state.json.
+	ClashAPI *ClashAPIEndpoint `json:"clashApi,omitempty"`
 	// AutoStart is the boot setting this module will actually honour on the next
 	// boot: boot.json when present and readable, otherwise the snapshot's own flag.
 	// The App MUST read it back after `autostart on/off` instead of treating the
@@ -110,6 +115,14 @@ type Event struct {
 type ChannelEndpoint struct {
 	Port  int    `json:"port"`
 	Token string `json:"token"`
+}
+
+// ClashAPIEndpoint is the root-verified loopback Clash controller of the
+// running generation. Verified is only ever true: an unverified listener is an
+// error response with no endpoint at all (Fail-Closed).
+type ClashAPIEndpoint struct {
+	Port     int  `json:"port"`
+	Verified bool `json:"verified"`
 }
 
 // @author 雾晚：模块端遥测字段，可选。
