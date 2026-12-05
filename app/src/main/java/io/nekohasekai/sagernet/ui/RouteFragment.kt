@@ -12,6 +12,7 @@ import androidx.core.view.updatePadding
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.*
 import io.nekohasekai.sagernet.R
 import io.nekohasekai.sagernet.SagerNet
@@ -95,8 +96,10 @@ class RouteFragment : ToolbarFragment(R.layout.layout_route), Toolbar.OnMenuItem
     lateinit var ruleAdapter: RuleAdapter
     lateinit var undoManager: UndoSnackbarManager<RuleEntity>
 
+    // P2-13: rule writes and the service restart must finish after the page closes (app scope);
+    // list reloads are bound to this fragment (lifecycleScope).
     fun autoReloadServiceIfStarted() {
-        runOnDefaultDispatcher {
+        SagerNet.application.applicationScope.launch(Dispatchers.Default) {
             try {
                 // @author 雾晚: a selector-only reload does not apply changed routing rules.
                 SagerNet.restartService()
@@ -108,7 +111,7 @@ class RouteFragment : ToolbarFragment(R.layout.layout_route), Toolbar.OnMenuItem
 
     override fun onResume() {
         super.onResume()
-        if (::ruleAdapter.isInitialized) runOnDefaultDispatcher { ruleAdapter.reload() }
+        if (::ruleAdapter.isInitialized) lifecycleScope.launch(Dispatchers.Default) { ruleAdapter.reload() }
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
@@ -236,7 +239,7 @@ class RouteFragment : ToolbarFragment(R.layout.layout_route), Toolbar.OnMenuItem
                 MaterialAlertDialogBuilder(activity).setTitle(R.string.confirm)
                     .setMessage(R.string.clear_profiles_message)
                     .setPositiveButton(R.string.yes) { _, _ ->
-                        runOnDefaultDispatcher {
+                        SagerNet.application.applicationScope.launch(Dispatchers.Default) {
                             SagerDatabase.rulesDao.reset()
                             DataStore.rulesFirstCreate = false
                             ruleAdapter.reload()
@@ -263,7 +266,7 @@ class RouteFragment : ToolbarFragment(R.layout.layout_route), Toolbar.OnMenuItem
                             showDomesticRoutingPreset()
                             return@setItems
                         }
-                        runOnDefaultDispatcher {
+                        SagerNet.application.applicationScope.launch(Dispatchers.Default) {
                             when (which) {
                                 0 -> {
                                     val rule = RuleEntity(
@@ -315,9 +318,12 @@ class RouteFragment : ToolbarFragment(R.layout.layout_route), Toolbar.OnMenuItem
         suspend fun reload() {
             val generation = reloadGeneration.incrementAndGet()
             val rules = ProfileManager.getRules()
-            val errors = io.nekohasekai.sagernet.route.OutboundReferenceValidator.validate(
-                rules, SagerDatabase.proxyDao.getAll().map { it.id }.toSet(),
-                SagerDatabase.groupDao.allGroups().map { it.id }.toSet()).associateBy { it.ruleId }
+            // P2-12: reload() is also reached from main-thread callbacks.
+            val errors = withContext(Dispatchers.IO) {
+                io.nekohasekai.sagernet.route.OutboundReferenceValidator.validate(
+                    rules, SagerDatabase.proxyDao.getAll().map { it.id }.toSet(),
+                    SagerDatabase.groupDao.allGroups().map { it.id }.toSet()).associateBy { it.ruleId }
+            }
             ruleListView.post {
                 if (generation != reloadGeneration.get()) return@post
                 outboundErrors = errors
@@ -328,7 +334,7 @@ class RouteFragment : ToolbarFragment(R.layout.layout_route), Toolbar.OnMenuItem
         }
 
         init {
-            runOnDefaultDispatcher {
+            lifecycleScope.launch(Dispatchers.Default) {
                 reload()
             }
         }
@@ -373,7 +379,7 @@ class RouteFragment : ToolbarFragment(R.layout.layout_route), Toolbar.OnMenuItem
             notifyItemMoved(from, to)
         }
 
-        fun commitMove() = runOnDefaultDispatcher {
+        fun commitMove() = SagerNet.application.applicationScope.launch(Dispatchers.Default) {
             if (updated.isNotEmpty()) {
                 SagerDatabase.rulesDao.updateRules(updated.toList())
                 updated.clear()
@@ -395,7 +401,7 @@ class RouteFragment : ToolbarFragment(R.layout.layout_route), Toolbar.OnMenuItem
 
         override fun commit(actions: List<Pair<Int, RuleEntity>>) {
             val rules = actions.map { it.second }
-            runOnDefaultDispatcher {
+            SagerNet.application.applicationScope.launch(Dispatchers.Default) {
                 ProfileManager.deleteRules(rules)
                 autoReloadServiceIfStarted()
             }
@@ -474,7 +480,7 @@ class RouteFragment : ToolbarFragment(R.layout.layout_route), Toolbar.OnMenuItem
                 enableSwitch.setOnCheckedChangeListener(null)
                 enableSwitch.isChecked = rule.enabled
                 enableSwitch.setOnCheckedChangeListener { _, isChecked ->
-                    runOnDefaultDispatcher {
+                    SagerNet.application.applicationScope.launch(Dispatchers.Default) {
                         rule.enabled = isChecked
                         SagerDatabase.rulesDao.updateRule(rule)
                         autoReloadServiceIfStarted()

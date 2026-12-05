@@ -4,6 +4,7 @@ package io.nekohasekai.sagernet.database.preference
 import androidx.preference.PreferenceDataStore
 import androidx.room.InvalidationTracker
 import androidx.room.RoomDatabase
+import io.nekohasekai.sagernet.database.DatabaseThreads
 import io.nekohasekai.sagernet.ktx.Logs
 import java.util.concurrent.Callable
 import java.util.concurrent.ConcurrentHashMap
@@ -25,6 +26,15 @@ import java.util.concurrent.Executors
  * change; writes remain durable when the call returns. [reset] also waits for
  * persistence because its caller restarts the process immediately afterwards.
  *
+ * Main thread (P2-12, no Room database allows main-thread queries): every
+ * DAO call a main-thread caller needs (write, delete, cache-miss query) runs
+ * on the persistence executor while the caller waits, then the cache is
+ * updated and listeners fire on the caller, exactly as off the main thread.
+ * Writes therefore stay durable (and visible to other processes and
+ * direct-DAO readers) when the call returns; nothing is deferred, so a
+ * process kill cannot drop an acknowledged write. The persistence executor
+ * never waits for the main thread, so the hop cannot deadlock.
+ *
  * Cross-process freshness: when the owning [RoomDatabase] is provided, an
  * [InvalidationTracker] observer (backed by Room's multi-instance
  * invalidation) enqueues a cache refresh whenever the table changes in any
@@ -39,11 +49,14 @@ open class RoomPreferenceDataStore(
     private val persistenceExecutor: ExecutorService = Executors.newSingleThreadExecutor { runnable ->
         Thread(runnable, "RoomPreferenceDataStore").apply { isDaemon = true }
     },
+    private val isMainThread: () -> Boolean = DatabaseThreads::isMainThread,
 ) : PreferenceDataStore() {
 
     private val cache = ConcurrentHashMap<String, KeyValuePair>()
     private val cacheLock = Any()
     private val keyVersions = ConcurrentHashMap<String, Long>()
+
+    private val onPersistenceThread = ThreadLocal<Boolean>()
 
     @Volatile
     private var storeGeneration = 0L
@@ -54,7 +67,7 @@ open class RoomPreferenceDataStore(
     init {
         // Capture at enqueue time so a task queued before reset() cannot resurrect cleared rows.
         val gen = storeGeneration
-        persistenceExecutor.execute { syncFromDatabase(warmUp = true, generation = gen) }
+        enqueue { syncFromDatabase(warmUp = true, generation = gen) }
         database?.invalidationTracker?.addObserver(
             object : InvalidationTracker.Observer(TABLE) {
                 override fun onInvalidated(tables: Set<String>) {
@@ -74,8 +87,39 @@ open class RoomPreferenceDataStore(
     fun invalidateCache() {
         // Capture at enqueue time so a task queued before reset() cannot resurrect cleared rows.
         val gen = storeGeneration
-        persistenceExecutor.execute { syncFromDatabase(warmUp = false, generation = gen) }
+        enqueue { syncFromDatabase(warmUp = false, generation = gen) }
     }
+
+    private fun enqueue(task: () -> Unit) {
+        persistenceExecutor.execute { markPersistence(task) }
+    }
+
+    private fun <T> markPersistence(task: () -> T): T {
+        val previous = onPersistenceThread.get()
+        onPersistenceThread.set(true)
+        try {
+            return task()
+        } finally {
+            onPersistenceThread.set(previous)
+        }
+    }
+
+    /** Runs [task] on the persistence executor and waits; inline when already there. */
+    private fun <T> onPersistence(task: () -> T): T {
+        if (onPersistenceThread.get() == true) return task()
+        return try {
+            persistenceExecutor.submit(Callable { markPersistence(task) }).get()
+        } catch (e: InterruptedException) {
+            Thread.currentThread().interrupt()
+            throw e
+        } catch (e: ExecutionException) {
+            throw e.cause ?: e
+        }
+    }
+
+    /** Main-thread callers hop to the persistence executor for DAO access. */
+    private fun <T> dao(task: () -> T): T =
+        if (onPersistenceThread.get() != true && isMainThread()) onPersistence(task) else task()
 
     /**
      * For direct-DAO writers that must publish their changes to cached readers before returning.
@@ -84,14 +128,7 @@ open class RoomPreferenceDataStore(
     fun invalidateCacheAndWait() {
         // Capture at enqueue time so a task queued before reset() cannot resurrect cleared rows.
         val gen = storeGeneration
-        try {
-            persistenceExecutor.submit(Callable { syncFromDatabase(warmUp = false, generation = gen) }).get()
-        } catch (e: InterruptedException) {
-            Thread.currentThread().interrupt()
-            throw e
-        } catch (e: ExecutionException) {
-            throw e.cause ?: e
-        }
+        onPersistence { syncFromDatabase(warmUp = false, generation = gen) }
     }
 
     private fun syncFromDatabase(warmUp: Boolean, generation: Long) {
@@ -135,7 +172,7 @@ open class RoomPreferenceDataStore(
         cache[key]?.let { return snapshot(it) }
         // Miss (not warmed up yet, or a key written outside this store):
         // one synchronous query + backfill; absence is not cached.
-        val row = kvPairDao[key] ?: return null
+        val row = dao { kvPairDao[key] } ?: return null
         synchronized(cacheLock) {
             if (!cache.containsKey(key)) {
                 cache[key] = snapshot(row)
@@ -161,14 +198,7 @@ open class RoomPreferenceDataStore(
         // Wait for queued cache refreshes and the reset itself: the caller
         // restarts the process right after, so an async reset could be lost.
         // Must not be called on the persistence executor thread.
-        return try {
-            persistenceExecutor.submit(Callable { kvPairDao.reset() }).get()
-        } catch (e: InterruptedException) {
-            Thread.currentThread().interrupt()
-            throw e
-        } catch (e: ExecutionException) {
-            throw e.cause ?: e
-        }
+        return onPersistence { kvPairDao.reset() }
     }
 
     override fun getBoolean(key: String, defValue: Boolean) = getBoolean(key) ?: defValue
@@ -191,7 +221,7 @@ open class RoomPreferenceDataStore(
     fun putLong(key: String, value: Long?) = if (value == null) remove(key) else putLong(key, value)
 
     private fun putPair(pair: KeyValuePair) {
-        kvPairDao.put(snapshot(pair))
+        dao { kvPairDao.put(snapshot(pair)) }
         synchronized(cacheLock) {
             cache[pair.key] = snapshot(pair)
             bumpLocked(pair.key)
@@ -225,7 +255,7 @@ open class RoomPreferenceDataStore(
         }
 
     fun remove(key: String) {
-        kvPairDao.delete(key)
+        dao { kvPairDao.delete(key) }
         synchronized(cacheLock) {
             cache.remove(key)
             bumpLocked(key)

@@ -42,41 +42,41 @@ object DataStore : OnPreferenceDataStoreChangeListener {
     var baseService: BaseService.Interface? = null
     // main
     @Volatile var runningTest = false
+    // P2-12: the selected group id is served from configurationStore's cache;
+    // only the cold path (nothing selected yet) touches Room, bridged off main.
     fun currentGroupId(): Long {
         val currentSelected = configurationStore.getLong(Key.PROFILE_GROUP, -1)
         if (currentSelected > 0L) return currentSelected
-        val groups = SagerDatabase.groupDao.allGroups()
-        if (groups.isNotEmpty()) {
-            val groupId = groups[0].id
-            selectedGroup = groupId
-            return groupId
+        val groupId = DatabaseThreads.blockingOffMain {
+            val groups = SagerDatabase.groupDao.allGroups()
+            if (groups.isNotEmpty()) groups[0].id
+            else SagerDatabase.groupDao.createGroup(ProxyGroup(ungrouped = true))
         }
-        val groupId = SagerDatabase.groupDao.createGroup(ProxyGroup(ungrouped = true))
         selectedGroup = groupId
         return groupId
     }
     fun currentGroup(): ProxyGroup {
-        var group: ProxyGroup? = null
         val currentSelected = configurationStore.getLong(Key.PROFILE_GROUP, -1)
-        if (currentSelected > 0L) {
-            group = SagerDatabase.groupDao.getById(currentSelected)
-        }
-        if (group != null) return group
-        val groups = SagerDatabase.groupDao.allGroups()
-        if (groups.isEmpty()) {
-            group = ProxyGroup(ungrouped = true).apply {
-                id = SagerDatabase.groupDao.createGroup(this)
+        val (group, fallback) = DatabaseThreads.blockingOffMain {
+            val selected = if (currentSelected > 0L) SagerDatabase.groupDao.getById(currentSelected) else null
+            if (selected != null) return@blockingOffMain selected to false
+            val groups = SagerDatabase.groupDao.allGroups()
+            val first = if (groups.isEmpty()) {
+                ProxyGroup(ungrouped = true).apply {
+                    id = SagerDatabase.groupDao.createGroup(this)
+                }
+            } else {
+                groups[0]
             }
-        } else {
-            group = groups[0]
+            first to true
         }
-        selectedGroup = group.id
+        if (fallback) selectedGroup = group.id
         return group
     }
     fun selectedGroupForImport(): Long {
         val current = currentGroup()
         if (current.type == GroupType.BASIC) return current.id
-        val groups = SagerDatabase.groupDao.allGroups()
+        val groups = DatabaseThreads.blockingOffMain { SagerDatabase.groupDao.allGroups() }
         return groups.find { it.type == GroupType.BASIC }!!.id
     }
     var appTLSVersion by configurationStore.string(Key.APP_TLS_VERSION)
@@ -189,6 +189,7 @@ object DataStore : OnPreferenceDataStoreChangeListener {
         val newUa = targetUa?.takeIf { it.isNotBlank() } ?: defaultSubscriptionUserAgent
         try {
             val groupDao = SagerDatabase.groupDao
+            // P2-12: callers run this off the main thread.
             val allGroups = groupDao.allGroups()
             var changed = false
             for (group in allGroups) {
@@ -292,16 +293,30 @@ object DataStore : OnPreferenceDataStoreChangeListener {
             configurationStore.putString(Key.TUN_IMPLEMENTATION, safe.toString())
         }
     var profileTrafficStatistics by configurationStore.boolean(Key.PROFILE_TRAFFIC_STATISTICS) { true }
+    // P2-12: read once (created on first use, inside a transaction) and cached
+    // for the process; warmDatabaseCaches() fills it off the main thread.
+    @Volatile
+    private var clashApiSecretCache: String? = null
+    private val clashApiSecretLock = Any()
     val clashApiSecret: String
-        get() = PublicDatabase.instance.runInTransaction(java.util.concurrent.Callable {
-            val key = "clashApiSecret"
-            PublicDatabase.kvPairDao[key]?.string?.takeIf { it.length == 64 } ?: run {
-                val bytes = ByteArray(32).also { java.security.SecureRandom().nextBytes(it) }
-                val value = bytes.joinToString("") { "%02x".format(it.toInt() and 255) }
-                PublicDatabase.kvPairDao.put(io.nekohasekai.sagernet.database.preference.KeyValuePair(key).put(value))
-                value
-            }
-        })
+        get() = clashApiSecretCache ?: synchronized(clashApiSecretLock) {
+            clashApiSecretCache ?: DatabaseThreads.blockingOffMain {
+                PublicDatabase.instance.runInTransaction(java.util.concurrent.Callable {
+                    val key = "clashApiSecret"
+                    PublicDatabase.kvPairDao[key]?.string?.takeIf { it.length == 64 } ?: run {
+                        val bytes = ByteArray(32).also { java.security.SecureRandom().nextBytes(it) }
+                        val value = bytes.joinToString("") { "%02x".format(it.toInt() and 255) }
+                        PublicDatabase.kvPairDao.put(io.nekohasekai.sagernet.database.preference.KeyValuePair(key).put(value))
+                        value
+                    }
+                })
+            }.also { clashApiSecretCache = it }
+        }
+
+    /** Call off the main thread at process start. */
+    fun warmDatabaseCaches() {
+        runCatching { clashApiSecret }.onFailure { Logs.w(it) }
+    }
     // @author 雾晚 (size-budget): yacdURL 随 yacd 网页面板一并移除。
     // protocol
     var globalAllowInsecure by configurationStore.boolean(Key.GLOBAL_ALLOW_INSECURE) { false }

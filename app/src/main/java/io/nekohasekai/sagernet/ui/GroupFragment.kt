@@ -36,6 +36,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.supervisorScope
+import kotlinx.coroutines.withContext
 import moe.matsuri.nb4a.utils.Util
 import moe.matsuri.nb4a.utils.toBytesString
 import java.lang.NumberFormatException
@@ -209,9 +210,9 @@ class GroupFragment : ToolbarFragment(R.layout.layout_group),
         MaterialAlertDialogBuilder(requireContext()).setTitle(R.string.confirm)
             .setMessage(R.string.update_all_subscription)
             .setPositiveButton(R.string.yes) { _, _ ->
-                val subGroups = SagerDatabase.groupDao.allGroups().filter { it.type == GroupType.SUBSCRIPTION }
-                if (subGroups.isEmpty()) return@setPositiveButton
                 runOnDefaultDispatcher {
+                    val subGroups = SagerDatabase.groupDao.allGroups().filter { it.type == GroupType.SUBSCRIPTION }
+                    if (subGroups.isEmpty()) return@runOnDefaultDispatcher
                     supervisorScope {
                         val tasks = subGroups.map { group ->
                             async {
@@ -240,12 +241,13 @@ class GroupFragment : ToolbarFragment(R.layout.layout_group),
         if (selectedGroupIds.isEmpty()) {
             safeSnackbar("请先选择要更新的订阅")
         } else {
+            val selectedIds = selectedGroupIds.toSet()
+            runOnDefaultDispatcher {
             val groups = SagerDatabase.groupDao.allGroups()
-                .filter { it.id in selectedGroupIds && it.type == GroupType.SUBSCRIPTION }
+                .filter { it.id in selectedIds && it.type == GroupType.SUBSCRIPTION }
             if (groups.isEmpty()) {
-                safeSnackbar("选中的订阅中没有可更新的项")
+                onMainDispatcher { safeSnackbar("选中的订阅中没有可更新的项") }
             } else {
-                runOnDefaultDispatcher {
                     supervisorScope {
                         val tasks = groups.map { group ->
                             async {
@@ -329,6 +331,7 @@ class GroupFragment : ToolbarFragment(R.layout.layout_group),
         var groupCounts: Map<Long, Long> = emptyMap()
 
         suspend fun reload() {
+            val (groups, counts) = withContext(Dispatchers.IO) {
             val groups = SagerDatabase.groupDao.allGroups().toMutableList()
             groups.find { it.ungrouped }?.let { ungroupedGroup ->
                 if (groups.size > 1 && SagerDatabase.proxyDao.countByGroup(ungroupedGroup.id) == 0L) {
@@ -337,6 +340,8 @@ class GroupFragment : ToolbarFragment(R.layout.layout_group),
             }
             val counts = SagerDatabase.proxyDao.countByGroups(groups.map { it.id })
                 .associate { it.groupId to it.count }
+            groups to counts
+            }
             // @author 雾晚：列表只在主线程替换（原先在 IO 线程改 groupList 存在竞态），
             // 并用 DiffUtil 派发增删/移动，订阅增减时有平滑动画。
             groupListView.post {
@@ -485,9 +490,10 @@ class GroupFragment : ToolbarFragment(R.layout.layout_group),
         override suspend fun groupRemoved(groupId: Long) {
             val index = groupList.indexOfFirst { it.id == groupId }
             if (index == -1) return
+            val groupCount = withContext(Dispatchers.IO) { SagerDatabase.groupDao.allGroups().size }
             onMainDispatcher {
                 undoManager.flush()
-                if (SagerDatabase.groupDao.allGroups().size <= 2) {
+                if (groupCount <= 2) {
                     runOnDefaultDispatcher {
                         reload()
                     }
@@ -505,7 +511,8 @@ class GroupFragment : ToolbarFragment(R.layout.layout_group),
                 return
             }
             groupList[index] = group
-            groupCounts = SagerDatabase.proxyDao.countByGroups(groupList.map { it.id }).associate { it.groupId to it.count }
+            val ids = groupList.map { it.id }
+            groupCounts = withContext(Dispatchers.IO) { SagerDatabase.proxyDao.countByGroups(ids).associate { it.groupId to it.count } }
             onMainDispatcher {
                 undoManager.flush()
 

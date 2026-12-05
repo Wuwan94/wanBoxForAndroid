@@ -6,6 +6,8 @@ import io.nekohasekai.sagernet.group.SubscriptionUpdateHistory
 import io.nekohasekai.sagernet.ktx.Logs
 import io.nekohasekai.sagernet.ktx.applyDefaultValues
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 object GroupManager {
 
@@ -57,19 +59,22 @@ object GroupManager {
     }
 
     suspend fun clearGroup(groupId: Long) {
-        DataStore.selectedProxy = 0L
-        val removed = SagerDatabase.proxyDao.getIdsByGroup(groupId).toSet()
-        SagerDatabase.proxyDao.deleteAll(groupId)
-        io.nekohasekai.sagernet.group.editor.GroupEditorStore.removeDeletedMembers(removed)
+        withContext(Dispatchers.IO) {
+            DataStore.selectedProxy = 0L
+            val removed = SagerDatabase.proxyDao.getIdsByGroup(groupId).toSet()
+            SagerDatabase.proxyDao.deleteAll(groupId)
+            io.nekohasekai.sagernet.group.editor.GroupEditorStore.removeDeletedMembers(removed)
+        }
         iterator { groupUpdated(groupId) }
     }
 
-    fun rearrange(groupId: Long) {
+    fun rearrange(groupId: Long) = DatabaseThreads.blockingOffMain {
         val entities = SagerDatabase.proxyDao.getByGroup(groupId)
         for (index in entities.indices) {
             entities[index].userOrder = (index + 1).toLong()
         }
         SagerDatabase.proxyDao.updateProxy(entities)
+        Unit
     }
 
     suspend fun postUpdate(group: ProxyGroup) {
@@ -77,7 +82,7 @@ object GroupManager {
     }
 
     suspend fun postUpdate(groupId: Long) {
-        postUpdate(SagerDatabase.groupDao.getById(groupId) ?: return)
+        postUpdate(withContext(Dispatchers.IO) { SagerDatabase.groupDao.getById(groupId) } ?: return)
     }
 
     suspend fun postReload(groupId: Long) {
@@ -85,8 +90,10 @@ object GroupManager {
     }
 
     suspend fun createGroup(group: ProxyGroup): ProxyGroup {
-        group.userOrder = SagerDatabase.groupDao.nextOrder() ?: 1
-        group.id = SagerDatabase.groupDao.createGroup(group.applyDefaultValues())
+        withContext(Dispatchers.IO) {
+            group.userOrder = SagerDatabase.groupDao.nextOrder() ?: 1
+            group.id = SagerDatabase.groupDao.createGroup(group.applyDefaultValues())
+        }
         iterator { groupAdd(group) }
         if (group.type == GroupType.SUBSCRIPTION) {
             SubscriptionUpdater.reconfigureUpdater()
@@ -95,7 +102,7 @@ object GroupManager {
     }
 
     suspend fun updateGroup(group: ProxyGroup) {
-        SagerDatabase.groupDao.updateGroup(group)
+        withContext(Dispatchers.IO) { SagerDatabase.groupDao.updateGroup(group) }
         iterator { groupUpdated(group) }
         if (group.type == GroupType.SUBSCRIPTION) {
             SubscriptionUpdater.reconfigureUpdater()
@@ -110,17 +117,19 @@ object GroupManager {
     ) : IllegalStateException("route_group_referenced")
 
     suspend fun deleteGroup(groupId: Long) {
-        val removed = SagerDatabase.proxyDao.getIdsByGroup(groupId).toSet()
-        // 检查与删除在同一事务内：检查通过后组行与节点行一起删，检查失败则一行不动。
-        SagerDatabase.instance.runInTransaction(java.util.concurrent.Callable {
-            val blocking = io.nekohasekai.sagernet.route.RouteGroupTarget.firstBlockingReference(
-                SagerDatabase.rulesDao.allRules(), setOf(groupId))
-            if (blocking != null) throw GroupReferencedByRoutesException(
-                blocking.groupId, blocking.rule.id, blocking.rule.displayName())
-            SagerDatabase.groupDao.deleteById(groupId)
-            SagerDatabase.proxyDao.deleteByGroup(groupId)
-        })
-        io.nekohasekai.sagernet.group.editor.GroupEditorStore.removeDeletedMembers(removed)
+        withContext(Dispatchers.IO) {
+            val removed = SagerDatabase.proxyDao.getIdsByGroup(groupId).toSet()
+            // 检查与删除在同一事务内：检查通过后组行与节点行一起删，检查失败则一行不动。
+            SagerDatabase.instance.runInTransaction(java.util.concurrent.Callable {
+                val blocking = io.nekohasekai.sagernet.route.RouteGroupTarget.firstBlockingReference(
+                    SagerDatabase.rulesDao.allRules(), setOf(groupId))
+                if (blocking != null) throw GroupReferencedByRoutesException(
+                    blocking.groupId, blocking.rule.id, blocking.rule.displayName())
+                SagerDatabase.groupDao.deleteById(groupId)
+                SagerDatabase.proxyDao.deleteByGroup(groupId)
+            })
+            io.nekohasekai.sagernet.group.editor.GroupEditorStore.removeDeletedMembers(removed)
+        }
         // @author 雾晚: E drop the deleted group's "last update" result.
         // L2: best-effort — a history storage failure must not skip the
         // groupRemoved notification or the scheduler reconfiguration below.
@@ -130,16 +139,18 @@ object GroupManager {
     }
 
     suspend fun deleteGroup(group: List<ProxyGroup>) {
-        val removed = group.flatMap { SagerDatabase.proxyDao.getIdsByGroup(it.id) }.toSet()
-        SagerDatabase.instance.runInTransaction(java.util.concurrent.Callable {
-            val blocking = io.nekohasekai.sagernet.route.RouteGroupTarget.firstBlockingReference(
-                SagerDatabase.rulesDao.allRules(), group.map { it.id }.toSet())
-            if (blocking != null) throw GroupReferencedByRoutesException(
-                blocking.groupId, blocking.rule.id, blocking.rule.displayName())
-            SagerDatabase.groupDao.deleteGroup(group)
-            SagerDatabase.proxyDao.deleteByGroup(group.map { it.id }.toLongArray())
-        })
-        io.nekohasekai.sagernet.group.editor.GroupEditorStore.removeDeletedMembers(removed)
+        withContext(Dispatchers.IO) {
+            val removed = group.flatMap { SagerDatabase.proxyDao.getIdsByGroup(it.id) }.toSet()
+            SagerDatabase.instance.runInTransaction(java.util.concurrent.Callable {
+                val blocking = io.nekohasekai.sagernet.route.RouteGroupTarget.firstBlockingReference(
+                    SagerDatabase.rulesDao.allRules(), group.map { it.id }.toSet())
+                if (blocking != null) throw GroupReferencedByRoutesException(
+                    blocking.groupId, blocking.rule.id, blocking.rule.displayName())
+                SagerDatabase.groupDao.deleteGroup(group)
+                SagerDatabase.proxyDao.deleteByGroup(group.map { it.id }.toLongArray())
+            })
+            io.nekohasekai.sagernet.group.editor.GroupEditorStore.removeDeletedMembers(removed)
+        }
         // L2: same best-effort cleanup as the single delete; one group's
         // failure must not leave the other groups' records behind.
         removeHistoryBestEffort(group.map { it.id })

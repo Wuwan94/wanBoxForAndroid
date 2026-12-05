@@ -12,9 +12,6 @@ import io.nekohasekai.sagernet.SagerNet
 import io.nekohasekai.sagernet.fmt.KryoConverters
 import io.nekohasekai.sagernet.fmt.gson.GsonConverters
 import io.nekohasekai.sagernet.ktx.Logs
-import kotlinx.coroutines.DelicateCoroutinesApi
-import kotlinx.coroutines.GlobalScope
-import kotlinx.coroutines.launch
 
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
@@ -98,7 +95,6 @@ abstract class SagerDatabase : RoomDatabase() {
             }
         }
 
-        @OptIn(DelicateCoroutinesApi::class)
         @Suppress("EXPERIMENTAL_API_USAGE")
         val instance by lazy {
             val app = SagerNet.application
@@ -106,7 +102,7 @@ abstract class SagerDatabase : RoomDatabase() {
             fun buildDatabase(): SagerDatabase {
                 return Room.databaseBuilder(app, SagerDatabase::class.java, Key.DB_PROFILE)
                     .setJournalMode(JournalMode.TRUNCATE)
-                    .allowMainThreadQueries()
+                    // P2-12: no main-thread queries; see DatabaseThreads.
                     .enableMultiInstanceInvalidation()
                     .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_9_10, MIGRATION_10_11)
                     .setQueryExecutor(java.util.concurrent.Executors.newFixedThreadPool(2))

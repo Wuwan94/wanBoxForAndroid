@@ -8,6 +8,8 @@ import io.nekohasekai.sagernet.fmt.AbstractBean
 import io.nekohasekai.sagernet.ktx.Logs
 import io.nekohasekai.sagernet.ktx.app
 import io.nekohasekai.sagernet.ktx.applyDefaultValues
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.sql.SQLException
 import java.util.*
@@ -76,40 +78,41 @@ object ProfileManager {
     suspend fun createProfile(groupId: Long, bean: AbstractBean): ProxyEntity {
         bean.applyDefaultValues()
 
-        val profile = ProxyEntity(groupId = groupId).apply {
-            id = 0
-            putBean(bean)
-            userOrder = SagerDatabase.proxyDao.nextOrder(groupId) ?: 1
+        val profile = withContext(Dispatchers.IO) {
+            ProxyEntity(groupId = groupId).apply {
+                id = 0
+                putBean(bean)
+                userOrder = SagerDatabase.proxyDao.nextOrder(groupId) ?: 1
+            }.also { it.id = SagerDatabase.proxyDao.addProxy(it) }
         }
-        profile.id = SagerDatabase.proxyDao.addProxy(profile)
         iterator { onAdd(profile) }
         return profile
     }
 
     suspend fun updateProfile(profile: ProxyEntity) {
-        SagerDatabase.proxyDao.updateProxy(profile)
+        withContext(Dispatchers.IO) { SagerDatabase.proxyDao.updateProxy(profile) }
         iterator { onUpdated(profile, false) }
     }
 
     suspend fun updateProfile(profiles: List<ProxyEntity>) {
-        SagerDatabase.proxyDao.updateProxy(profiles)
+        withContext(Dispatchers.IO) { SagerDatabase.proxyDao.updateProxy(profiles) }
         profiles.forEach {
             iterator { onUpdated(it, false) }
         }
     }
 
     suspend fun updateTraffic(profileId: Long, rx: Long, tx: Long) {
-        SagerDatabase.proxyDao.updateTraffic(profileId, rx, tx)
+        withContext(Dispatchers.IO) { SagerDatabase.proxyDao.updateTraffic(profileId, rx, tx) }
     }
 
     suspend fun resetTraffic(profileIds: LongArray) {
         if (profileIds.isNotEmpty()) {
-            SagerDatabase.proxyDao.resetTraffic(profileIds)
+            withContext(Dispatchers.IO) { SagerDatabase.proxyDao.resetTraffic(profileIds) }
         }
     }
 
-    suspend fun deleteProfile2(groupId: Long, profileId: Long) {
-        if (SagerDatabase.proxyDao.deleteById(profileId) == 0) return
+    suspend fun deleteProfile2(groupId: Long, profileId: Long) = withContext(Dispatchers.IO) {
+        if (SagerDatabase.proxyDao.deleteById(profileId) == 0) return@withContext
         io.nekohasekai.sagernet.group.editor.GroupEditorStore.removeDeletedMembers(setOf(profileId))
         if (DataStore.selectedProxy == profileId) {
             DataStore.selectedProxy = 0L
@@ -117,21 +120,28 @@ object ProfileManager {
     }
 
     suspend fun deleteProfile(groupId: Long, profileId: Long) {
-        if (SagerDatabase.proxyDao.deleteById(profileId) == 0) return
-        io.nekohasekai.sagernet.group.editor.GroupEditorStore.removeDeletedMembers(setOf(profileId))
-        if (DataStore.selectedProxy == profileId) {
-            DataStore.selectedProxy = 0L
+        val deleted = withContext(Dispatchers.IO) {
+            if (SagerDatabase.proxyDao.deleteById(profileId) == 0) return@withContext false
+            io.nekohasekai.sagernet.group.editor.GroupEditorStore.removeDeletedMembers(setOf(profileId))
+            if (DataStore.selectedProxy == profileId) {
+                DataStore.selectedProxy = 0L
+            }
+            true
         }
+        if (!deleted) return
         iterator { onRemoved(groupId, profileId) }
-        if (SagerDatabase.proxyDao.countByGroup(groupId) > 1) {
-            GroupManager.rearrange(groupId)
+        withContext(Dispatchers.IO) {
+            if (SagerDatabase.proxyDao.countByGroup(groupId) > 1) {
+                GroupManager.rearrange(groupId)
+            }
         }
     }
 
     fun getProfile(profileId: Long): ProxyEntity? {
         if (profileId == 0L) return null
         return try {
-            SagerDatabase.proxyDao.getById(profileId)
+            // P2-12: sync callers include preference summaries and widgets.
+            DatabaseThreads.blockingOffMain { SagerDatabase.proxyDao.getById(profileId) }
         } catch (ex: SQLiteCantOpenDatabaseException) {
             throw IOException(ex)
         } catch (ex: SQLException) {
@@ -143,7 +153,7 @@ object ProfileManager {
     fun getProfiles(profileIds: List<Long>): List<ProxyEntity> {
         if (profileIds.isEmpty()) return listOf()
         return try {
-            SagerDatabase.proxyDao.getEntities(profileIds)
+            DatabaseThreads.blockingOffMain { SagerDatabase.proxyDao.getEntities(profileIds) }
         } catch (ex: SQLiteCantOpenDatabaseException) {
             throw IOException(ex)
         } catch (ex: SQLException) {
@@ -155,7 +165,7 @@ object ProfileManager {
     // postUpdate: post to listeners, don't change the DB
 
     suspend fun postUpdate(profileId: Long, noTraffic: Boolean = false) {
-        postUpdate(getProfile(profileId) ?: return, noTraffic)
+        postUpdate(withContext(Dispatchers.IO) { getProfile(profileId) } ?: return, noTraffic)
     }
 
     suspend fun postUpdate(profile: ProxyEntity, noTraffic: Boolean = false) {
@@ -168,8 +178,10 @@ object ProfileManager {
     }
 
     suspend fun createRule(rule: RuleEntity, post: Boolean = true): RuleEntity {
-        rule.userOrder = SagerDatabase.rulesDao.nextOrder() ?: 1
-        rule.id = SagerDatabase.rulesDao.createRule(rule)
+        withContext(Dispatchers.IO) {
+            rule.userOrder = SagerDatabase.rulesDao.nextOrder() ?: 1
+            rule.id = SagerDatabase.rulesDao.createRule(rule)
+        }
         if (post) {
             ruleIterator { onAdd(rule) }
         }
@@ -177,17 +189,17 @@ object ProfileManager {
     }
 
     suspend fun updateRule(rule: RuleEntity) {
-        SagerDatabase.rulesDao.updateRule(rule)
+        withContext(Dispatchers.IO) { SagerDatabase.rulesDao.updateRule(rule) }
         ruleIterator { onUpdated(rule) }
     }
 
     suspend fun deleteRule(ruleId: Long) {
-        SagerDatabase.rulesDao.deleteById(ruleId)
+        withContext(Dispatchers.IO) { SagerDatabase.rulesDao.deleteById(ruleId) }
         ruleIterator { onRemoved(ruleId) }
     }
 
     suspend fun deleteRules(rules: List<RuleEntity>) {
-        SagerDatabase.rulesDao.deleteRules(rules)
+        withContext(Dispatchers.IO) { SagerDatabase.rulesDao.deleteRules(rules) }
         ruleIterator {
             rules.forEach {
                 onRemoved(it.id)
@@ -195,7 +207,9 @@ object ProfileManager {
         }
     }
 
-    suspend fun getRules(): List<RuleEntity> {
+    suspend fun getRules(): List<RuleEntity> = withContext(Dispatchers.IO) { getRulesOnIo() }
+
+    private suspend fun getRulesOnIo(): List<RuleEntity> {
         // @author 雾晚: show the converted preference in the existing editable route list.
         io.nekohasekai.sagernet.route.InputMethodRouteMigration.migrate()
         var rules = SagerDatabase.rulesDao.allRules()

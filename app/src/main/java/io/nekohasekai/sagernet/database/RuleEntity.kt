@@ -60,7 +60,7 @@ data class RuleEntity(
 
     fun displayOutbound(): String {
         policyGroupId?.let { groupId ->
-            val group = runCatching { SagerDatabase.groupDao.getById(groupId) }.getOrNull()
+            val group = runCatching { DatabaseThreads.blockingOffMain { SagerDatabase.groupDao.getById(groupId) } }.getOrNull()
             return group?.name?.trim()?.takeIf { it.isNotEmpty() }
                 ?: group?.displayName()
                 ?: app.getString(R.string.route_policy_group)

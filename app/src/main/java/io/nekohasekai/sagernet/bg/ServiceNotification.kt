@@ -15,6 +15,8 @@ import androidx.core.app.NotificationManagerCompat
 import io.nekohasekai.sagernet.Action
 import io.nekohasekai.sagernet.R
 import io.nekohasekai.sagernet.SagerNet
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import io.nekohasekai.sagernet.aidl.SpeedDisplayData
 import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.database.ProxyEntity
@@ -24,7 +26,6 @@ import io.nekohasekai.sagernet.ktx.getColorAttr
 import io.nekohasekai.sagernet.ui.SwitchActivity
 import io.nekohasekai.sagernet.utils.Theme
 import io.nekohasekai.sagernet.bg.proto.ProxyInstance
-import io.nekohasekai.sagernet.ktx.runOnIoDispatcher
 
 private fun ProxyEntity.notificationNodeName(): String =
     NotificationPresentation.nodeName(displayType(), displayName())
@@ -51,7 +52,7 @@ class ServiceNotification(
 
         fun genTitle(ent: ProxyEntity): String {
             val gn = if (DataStore.showGroupInNotification)
-                SagerDatabase.groupDao.getById(ent.groupId)?.displayName() else null
+                io.nekohasekai.sagernet.database.DatabaseThreads.blockingOffMain { SagerDatabase.groupDao.getById(ent.groupId) }?.displayName() else null
             return if (gn == null) ent.displayName() else "[$gn] ${ent.displayName()}"
         }
     }
@@ -75,7 +76,7 @@ class ServiceNotification(
         if (proxy !== observedProxy) {
             observedProxy = proxy
             tracker = ActiveOutboundTracker(proxy?.config?.profileTagMap.orEmpty().mapNotNull { (id, nativeTag) ->
-                SagerDatabase.proxyDao.getById(kotlin.math.abs(id))?.let { nativeTag to it.notificationNodeName() }
+                io.nekohasekai.sagernet.database.DatabaseThreads.blockingOffMain { SagerDatabase.proxyDao.getById(kotlin.math.abs(id)) }?.let { nativeTag to it.notificationNodeName() }
             }.toMap())
             lastSpeed = null
             contentCache.clear()
@@ -104,7 +105,7 @@ class ServiceNotification(
         val context = service as Context
         val proxy = service.data.proxy
         val profile = selectedProfile ?: proxy?.profile
-        val group = profile?.let { SagerDatabase.groupDao.getById(it.groupId) }
+        val group = profile?.let { io.nekohasekai.sagernet.database.DatabaseThreads.blockingOffMain { SagerDatabase.groupDao.getById(it.groupId) } }
         val strategy = profile?.type == ProxyEntity.TYPE_BALANCER ||
             (proxy != null && proxy.config.selectorGroupId >= 0 && group != null &&
                 (DataStore.isGroupUrlTest(group.id) || DataStore.isGroupLoadBalance(group.id)))
@@ -215,7 +216,7 @@ class ServiceNotification(
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action == Intent.ACTION_SCREEN_ON || intent.action == Intent.ACTION_SCREEN_OFF) {
             listenPostSpeed = intent.action == Intent.ACTION_SCREEN_ON
-            if (listenPostSpeed && service.data.state == BaseService.State.Connected) runOnIoDispatcher { useBuilder {
+            if (listenPostSpeed && service.data.state == BaseService.State.Connected) SagerNet.application.applicationScope.launch(Dispatchers.IO) { useBuilder {
                 lastSpeed = null
                 contentCache.clear()
                 renderAndPublish()
