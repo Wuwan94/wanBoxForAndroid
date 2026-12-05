@@ -74,7 +74,7 @@ class ThinControllerDelayClientTest {
 
     @Test
     fun authenticatedRequestIsBoundToLoopbackAndEncodesTagAndTarget() = runTest {
-        val client = ThinControllerDelayClient(baseUrl) { SECRET }
+        val client = ThinControllerDelayClient(ClashControllerEndpoint { baseUrl }) { SECRET }
         val result = client.measure("node/a", "https://example.org/check?q=one%20two", 5_000)
 
         assertEquals(37, result)
@@ -92,7 +92,7 @@ class ThinControllerDelayClientTest {
 
     @Test
     fun rejectsNonHttpTargetBeforeSendingRequest() = runTest {
-        val client = ThinControllerDelayClient(baseUrl) { SECRET }
+        val client = ThinControllerDelayClient(ClashControllerEndpoint { baseUrl }) { SECRET }
         assertThrows(IllegalArgumentException::class.java) {
             kotlinx.coroutines.runBlocking { client.measure("node", "file:///etc/passwd", 3_000) }
         }
@@ -102,7 +102,7 @@ class ThinControllerDelayClientTest {
     @Test
     fun rejectsControllerErrorsWithoutFollowingRedirects() = runTest {
         responseStatus.set(302)
-        val client = ThinControllerDelayClient(baseUrl) { SECRET }
+        val client = ThinControllerDelayClient(ClashControllerEndpoint { baseUrl }) { SECRET }
         assertThrows(IOException::class.java) {
             kotlinx.coroutines.runBlocking { client.measure("node", "https://example.org/check", 3_000) }
         }
@@ -113,10 +113,34 @@ class ThinControllerDelayClientTest {
     @Test
     fun rejectsInvalidLatencyPayload() = runTest {
         responseBody.set("{\"delay\":0}")
-        val client = ThinControllerDelayClient(baseUrl) { SECRET }
+        val client = ThinControllerDelayClient(ClashControllerEndpoint { baseUrl }) { SECRET }
         assertThrows(IOException::class.java) {
             kotlinx.coroutines.runBlocking { client.measure("node", "https://example.org/check", 3_000) }
         }
+    }
+
+    @Test
+    fun unverifiedListenerNeverReceivesTheSecret() = runTest {
+        var secretReads = 0
+        val client = ThinControllerDelayClient(ClashControllerEndpoint { throw IOException("controller_unverified") }) {
+            secretReads++
+            SECRET
+        }
+        val error = assertThrows(IOException::class.java) {
+            kotlinx.coroutines.runBlocking { client.measure("node", "https://example.org/check", 3_000) }
+        }
+        assertEquals("controller_unverified", error.message)
+        assertEquals(0, secretReads)
+        assertEquals(0, requestCount.get())
+    }
+
+    @Test
+    fun requestGoesToTheVerifiedPort() = runTest {
+        var asked = 0
+        val client = ThinControllerDelayClient(ClashControllerEndpoint { asked++; baseUrl }) { SECRET }
+        assertEquals(37, client.measure("node", "https://example.org/check", 3_000))
+        assertEquals(1, asked)
+        assertEquals(1, requestCount.get())
     }
 
     companion object {

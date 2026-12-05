@@ -31,7 +31,8 @@ internal data class PolicyGroupSnapshot(val groups: List<PolicyGroup>, val skipp
 
 /** Reads only the running controller snapshot; database names never define membership. */
 internal class PolicyGroupControllerClient(
-    private val controllerBaseUrl: String = "http://127.0.0.1:9090/",
+    // P1-10: base URL only after root verified the core owns the listener.
+    private val endpoint: ClashControllerEndpoint = RootVerifiedClashEndpoint.shared,
     private val secretProvider: () -> String = { DataStore.clashApiSecret },
 ) {
     private val client = OkHttpClient.Builder()
@@ -89,7 +90,8 @@ internal class PolicyGroupControllerClient(
     }
 
     private suspend fun request(tag: String?, member: String? = null): JSONObject {
-        val base = controllerBaseUrl.toHttpUrlOrNull() ?: throw IllegalArgumentException("invalid_controller_url")
+        // Verify the listener before the secret is even read (Fail-Closed).
+        val base = endpoint.verifiedBaseUrl().toHttpUrlOrNull() ?: throw IllegalArgumentException("invalid_controller_url")
         require(base.scheme == "http" && base.host == "127.0.0.1")
         require(base.username.isEmpty() && base.password.isEmpty())
         val secret = secretProvider()

@@ -90,10 +90,13 @@ class ServiceCommandController(
         /**
          * @author 雾晚：经 Clash API 执行 PATCH /configs 并 GET 确认
          * 使用 DataStore.clashApiSecret（与配置生成时的 secret 一致），
-         * 仅访问 127.0.0.1:9090，5s 超时。返回 true 仅当 PATCH 成功且 GET 确认模式一致。
+         * 仅访问 root 校验过监听者的 127.0.0.1:<port>，5s 超时。返回 true 仅当 PATCH 成功且 GET 确认模式一致。
+         * P1-10：先经 `clash endpoint` 由 root 确认核心在运行且监听者就是核心，
+         * 校验失败直接返回 false，不读、不发 secret（Fail-Closed）。
          */
         private suspend fun patchClashModeViaModule(mode: String): Boolean {
             return try {
+                val base = io.nekohasekai.sagernet.bg.proto.RootVerifiedClashEndpoint.shared.verifiedBaseUrl()
                 val secret = io.nekohasekai.sagernet.database.DataStore.clashApiSecret
                 val client = okhttp3.OkHttpClient.Builder()
                     .connectTimeout(5, java.util.concurrent.TimeUnit.SECONDS)
@@ -104,7 +107,7 @@ class ServiceCommandController(
                 val body = "{\"mode\":\"$mode\"}"
                     .toRequestBody("application/json".toMediaType())
                 val patchReq = okhttp3.Request.Builder()
-                    .url("http://127.0.0.1:9090/configs")
+                    .url("${base}configs")
                     .patch(body)
                     .header("Authorization", "Bearer $secret")
                     .build()
@@ -112,7 +115,7 @@ class ServiceCommandController(
                 if (!patchOk) return false
                 // GET 确认模式已生效（读回确认）
                 val getReq = okhttp3.Request.Builder()
-                    .url("http://127.0.0.1:9090/configs")
+                    .url("${base}configs")
                     .header("Authorization", "Bearer $secret")
                     .build()
                 val confirmedMode = client.newCall(getReq).execute().use { resp ->

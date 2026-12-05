@@ -39,7 +39,8 @@ internal class RunningProfileTagResolver(
 
 /** Authenticated local Controller client. It never uses the app's mixed proxy or follows redirects. */
 internal class ThinControllerDelayClient(
-    private val controllerBaseUrl: String = "http://127.0.0.1:9090/",
+    // P1-10: base URL only after root verified the core owns the listener.
+    private val endpoint: ClashControllerEndpoint = RootVerifiedClashEndpoint.shared,
     private val secretProvider: () -> String = { DataStore.clashApiSecret },
 ) {
     private val baseClient = OkHttpClient.Builder()
@@ -51,7 +52,9 @@ internal class ThinControllerDelayClient(
         .build()
 
     suspend fun measure(tag: String, targetUrl: String, timeoutMs: Int): Int {
-        val request = buildRequest(tag, targetUrl, timeoutMs)
+        validateProbe(tag, targetUrl, timeoutMs)
+        // Verify the listener before the secret is even read (Fail-Closed).
+        val request = buildRequest(endpoint.verifiedBaseUrl(), tag, targetUrl, timeoutMs)
         val timeout = timeoutMs.toLong() + 2_000L
         val client = baseClient.newBuilder()
             .readTimeout(timeout, TimeUnit.MILLISECONDS)
@@ -68,14 +71,17 @@ internal class ThinControllerDelayClient(
         }
     }
 
-    internal fun buildRequest(tag: String, targetUrl: String, timeoutMs: Int): Request {
+    private fun validateProbe(tag: String, targetUrl: String, timeoutMs: Int) {
         require(tag.isNotBlank() && tag.length <= 256)
         require(timeoutMs in 1_000..60_000)
         require(targetUrl.length in 1..2_048)
         val target = targetUrl.toHttpUrlOrNull() ?: throw IllegalArgumentException("invalid_probe_url")
         require(target.scheme == "http" || target.scheme == "https")
         require(target.username.isEmpty() && target.password.isEmpty())
+    }
 
+    internal fun buildRequest(controllerBaseUrl: String, tag: String, targetUrl: String, timeoutMs: Int): Request {
+        validateProbe(tag, targetUrl, timeoutMs)
         val base = controllerBaseUrl.toHttpUrlOrNull() ?: throw IllegalArgumentException("invalid_controller_url")
         require(base.scheme == "http" && base.host == "127.0.0.1")
         require(base.username.isEmpty() && base.password.isEmpty())
