@@ -71,14 +71,21 @@ class PruneTests(unittest.TestCase):
         draft = release(8, draft=True)
         draft['tag_name'] = 'v3.0.11-preview.8'
         tags = [
-            'v3.0.10-preview.24', 'v3.0.10-preview.29', 'v3.0.10-preview.31',
-            'v3.0.11-preview.2', 'v3.0.11-preview.8', 'v3.0.11-alpha.1',
+            'v3.0.10-preview.4', 'v3.0.10-preview.7', 'v3.0.10-preview.9',
+            'v3.0.10-preview.24', 'v3.0.11-preview.2', 'v3.0.11-preview.8', 'v3.0.11-alpha.1',
             'v3.0.11-beta.1', 'v3.0.11',
         ]
         self.assertEqual(
             prune.orphan_preview_tags(tags, 'v3.0.11-preview.1', [draft]),
-            ['v3.0.10-preview.24', 'v3.0.10-preview.29', 'v3.0.10-preview.31'],
+            ['v3.0.10-preview.4', 'v3.0.10-preview.7', 'v3.0.10-preview.9'],
         )
+
+    def test_preview_tag_matches_rule_range_1_to_9(self):
+        # 与 tools/version_code.py 的预览序号规则一致：只认 preview.1..9。
+        for tag in ['v3.0.21-preview.1', 'v3.0.21-preview.9']:
+            self.assertIsNotNone(prune.preview_version(tag), tag)
+        for tag in ['v3.0.21-preview.0', 'v3.0.21-preview.10', 'v3.0.10-preview.24']:
+            self.assertIsNone(prune.preview_version(tag), tag)
 
     def test_orphan_tag_deletion_checks_release_and_reference(self):
         calls = []
@@ -87,19 +94,19 @@ class PruneTests(unittest.TestCase):
             return type('Result', (), {'returncode': 1, 'stdout': '', 'stderr': 'HTTP 404'})()
         def fake_gh(*args):
             calls.append(args)
-            if args[-1].endswith('/git/ref/tags/v3.0.10-preview.24'):
-                return '{"ref": "refs/tags/v3.0.10-preview.24"}'
+            if args[-1].endswith('/git/ref/tags/v3.0.10-preview.4'):
+                return '{"ref": "refs/tags/v3.0.10-preview.4"}'
             return ''
         with patch.object(prune.subprocess, 'run', side_effect=fake_run), patch.object(prune, 'gh', side_effect=fake_gh):
             self.assertTrue(prune.delete_orphan_preview_tag(
-                'v3.0.10-preview.24', 'Wuwan94/wanBoxForAndroid', 'v3.0.11-preview.1'))
-        self.assertIn(('gh', 'api', 'repos/Wuwan94/wanBoxForAndroid/releases/tags/v3.0.10-preview.24'), calls)
-        self.assertIn(('api', '--method', 'DELETE', 'repos/Wuwan94/wanBoxForAndroid/git/refs/tags/v3.0.10-preview.24'), calls)
+                'v3.0.10-preview.4', 'Wuwan94/wanBoxForAndroid', 'v3.0.11-preview.1'))
+        self.assertIn(('gh', 'api', 'repos/Wuwan94/wanBoxForAndroid/releases/tags/v3.0.10-preview.4'), calls)
+        self.assertIn(('api', '--method', 'DELETE', 'repos/Wuwan94/wanBoxForAndroid/git/refs/tags/v3.0.10-preview.4'), calls)
 
     def test_orphan_tag_with_any_release_is_preserved(self):
         with patch.object(prune, 'release_exists', return_value=True), patch.object(prune, 'gh') as call:
             self.assertFalse(prune.delete_orphan_preview_tag(
-                'v3.0.10-preview.24', 'Wuwan94/wanBoxForAndroid', 'v3.0.11-preview.1'))
+                'v3.0.10-preview.4', 'Wuwan94/wanBoxForAndroid', 'v3.0.11-preview.1'))
             call.assert_not_called()
 
     def test_refuses_newer_or_non_preview_orphan_tag(self):
@@ -123,6 +130,33 @@ class PruneTests(unittest.TestCase):
                 with self.assertRaises(ValueError): prune.validate_assets(dict(keep, **{key: val}), root)
             (root / 'manager.apk').write_bytes(b'changed')
             with self.assertRaises(ValueError): prune.validate_assets(keep, root)
+    def _release_dir(self, root, payloads, listed):
+        for name in payloads: (root / name).write_bytes(b'payload')
+        sums = ''.join(f'{hashlib.sha256(b"payload").hexdigest()}  {name}\n' for name in sorted(listed))
+        (root / 'SHA256SUMS').write_text(sums)
+        keep = release(2)
+        keep['assets'] = [dict(name=n, size=(root / n).stat().st_size, state='uploaded') for n in payloads | {'SHA256SUMS'}]
+        return keep
+
+    def test_version_json_is_whitelisted_when_listed_in_checksums(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            payloads = prune.MODULES | {'manager.apk', 'version.json'}
+            prune.validate_assets(self._release_dir(root, payloads, payloads), root)
+
+    def test_version_json_missing_from_checksums_is_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            payloads = prune.MODULES | {'manager.apk', 'version.json'}
+            keep = self._release_dir(root, payloads, payloads - {'version.json'})
+            with self.assertRaises(ValueError): prune.validate_assets(keep, root)
+
+    def test_unknown_extra_asset_is_still_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            payloads = prune.MODULES | {'manager.apk', 'notes.txt'}
+            with self.assertRaises(ValueError): prune.validate_assets(self._release_dir(root, payloads, payloads), root)
+
     def test_incomplete_assets_fail(self):
         keep = release(1); keep['assets'] = []
         with self.assertRaises(ValueError): prune.validate_assets(keep, Path('/unused'))

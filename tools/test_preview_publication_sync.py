@@ -73,6 +73,31 @@ class VerifyPublicationTest(unittest.TestCase):
         self.assertEqual("verified", verdict.state, verdict.reasons)
         self.assertEqual((), verdict.reasons)
 
+    def _with_version_json(self, in_sums=True) -> dict:
+        record = copy.deepcopy(base_record())
+        body = b'{"tag": "v9.9.1-preview.2", "apk_version_code": 9902}'
+        digest = hashlib.sha256(body).hexdigest()
+        record["release"]["assets"].append(
+            {"name": "version.json", "size": len(body), "state": "uploaded", "digest": "sha256:" + digest})
+        record["readback"]["version.json"] = {"size": len(body), "sha256": digest}
+        if record.get("candidate") is not None:
+            record["candidate"]["version.json"] = {"size": len(body), "sha256": digest}
+        if in_sums:
+            record["sha256sums"] += f"{digest}  version.json\n"
+        sums_bytes = record["sha256sums"].encode("utf-8")
+        sums_digest = hashlib.sha256(sums_bytes).hexdigest()
+        record["readback"]["SHA256SUMS"] = {"size": len(sums_bytes), "sha256": sums_digest}
+        asset(record, "SHA256SUMS").update(size=len(sums_bytes), digest="sha256:" + sums_digest)
+        return record
+
+    def test_release_with_listed_version_json_is_verified(self):
+        verdict = sync.verify_publication(self._with_version_json())
+        self.assertEqual("verified", verdict.state, verdict.reasons)
+
+    def test_version_json_missing_from_sums_is_rejected(self):
+        verdict = sync.verify_publication(self._with_version_json(in_sums=False))
+        self.assertEqual("asset_mismatch", verdict.state)
+
     def test_unpublished_or_draft_release_is_not_a_basis(self):
         missing = base_record()
         missing["release"] = None

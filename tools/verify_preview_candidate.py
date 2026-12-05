@@ -9,7 +9,7 @@ import sys
 import zipfile
 
 from verify_apk_abi import verify as verify_apk_abi
-from version_code import check_upgrade, parse_properties, resolve
+from version_code import VERSION_JSON_NAME, check_upgrade, parse_properties, resolve, version_info
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "rootmodule"))
@@ -93,9 +93,17 @@ def validate(directory, properties, evidence, *, aapt, apksigner):
         channels[channel] = current
     folder = Path(directory)
     apk = f"wanBoxForAndroid-{channels['preview']['version_name']}-arm64-v8a-release.apk"
-    names = [apk, "wanbox-root-module-arm64-v8a.zip", "wanbox-root-module-with-manager-arm64-v8a.zip"]
+    names = [apk, "wanbox-root-module-arm64-v8a.zip", "wanbox-root-module-with-manager-arm64-v8a.zip",
+             VERSION_JSON_NAME]
     if {p.name for p in folder.iterdir()} != set(names):
-        raise ValueError("Candidate must contain exactly one ARM64 APK and the two module variants")
+        raise ValueError(
+            "Candidate must contain exactly one ARM64 APK, the two module variants and version.json")
+    try:
+        published_info = json.loads((folder / VERSION_JSON_NAME).read_text(encoding="utf-8"))
+    except ValueError as exc:
+        raise ValueError(f"Invalid version.json: {exc}") from exc
+    if published_info != version_info(channels["preview"]):
+        raise ValueError("version.json does not match the preview channel metadata")
     actual_apk = probe_apk(folder / apk, aapt=aapt, apksigner=apksigner)
     expected_apk = {
         "package_name": release_evidence["package_name"],
@@ -112,7 +120,7 @@ def validate(directory, properties, evidence, *, aapt, apksigner):
         (ROOT / "rootmodule/package/module.prop").read_bytes(),
         property_text, channel="preview",
     )
-    for name in names:
+    for name in names[:3]:
         with zipfile.ZipFile(folder / name) as archive:
             if archive.testzip() is not None:
                 raise ValueError(f"Corrupt archive: {name}")

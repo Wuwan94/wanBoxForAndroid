@@ -24,7 +24,7 @@ private lateinit var localProperties: Properties
 private val PREVIEW_VERSION_SUFFIX = Regex("-preview\\.([1-9])$")
 
 fun apkVersionCode(code: Int, versionName: String): Int {
-    // 与 version_code.py 的 parse_code 一致：正整数，且 ×5 + 4 仍在 Android int 范围内。
+    // 与 version_code.py 的 parse_code 一致：正整数，且 ×5 + 预览序号 1..9 仍在 Android int 范围内。
     require(code > 0) { "Metadata version code must be a positive integer: $code" }
     require(code.toLong() * 5 + 9 <= Int.MAX_VALUE) { "Metadata version code overflows versionCode: $code" }
     val preview = PREVIEW_VERSION_SUFFIX.find(versionName)
