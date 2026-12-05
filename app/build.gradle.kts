@@ -149,7 +149,7 @@ dependencies {
     implementation("com.google.android.material:material:1.12.0")
     // phase2: lets sideloaded APKs install the baseline profile (app/src/main/baseline-prof.txt)
     implementation("androidx.profileinstaller:profileinstaller:1.3.1")
-    implementation("com.google.code.gson:gson:2.9.0")
+    implementation("com.google.code.gson:gson:2.10.1")
     // @author 雾晚 (B 路线): 瘦管理器没有内嵌核心，.xz 资源解压改由纯 Java 实现（约 120KB dex）。
     implementation("org.tukaani:xz:1.10")
 
