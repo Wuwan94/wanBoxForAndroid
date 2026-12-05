@@ -57,6 +57,20 @@ class ClashControllerEndpointTest {
     }
 
     @Test
+    fun oldModuleUnknownCommandIsReportedAsAnUpgradeRequirement() {
+        // R3: a module that predates `clash endpoint` answers arguments_invalid /
+        // unknown_command. The app must not fold that into a generic verification
+        // failure, otherwise the user never learns that the module needs updating.
+        for (code in listOf("arguments_invalid", "unknown_command")) {
+            val endpoint = RootVerifiedClashEndpoint(
+                verify = { throw IOException(code) }, ttlMs = 1, nowMs = { 0L },
+            )
+            val error = assertThrows(IOException::class.java) { runBlocking { endpoint.verifiedBaseUrl() } }
+            assertEquals("module_update_required", error.message)
+        }
+    }
+
+    @Test
     fun parsesOnlyAVerifiedClashApiPort() {
         fun parse(clash: String) = RootModuleClient.parseResponse(
             """{"schemaVersion":1,"ok":true,"state":{"phase":"connected","clashApi":$clash}}""",

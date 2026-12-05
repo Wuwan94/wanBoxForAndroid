@@ -21,7 +21,8 @@ class NodeHotSwitchPolicyTest {
     @Test fun moduleConfigAlwaysExposesClashApiOnLoopback() {
         val source = File("src/main/java/io/nekohasekai/sagernet/fmt/ConfigBuilder.kt").readText()
         assertTrue(source.contains("if (!forExport || DataStore.enableClashAPI || DataStore.allowAccess)"))
-        assertTrue(source.contains("external_controller = \"127.0.0.1:9090\""))
+        // P1-10(b): the controller port is persisted per install, not hardcoded.
+        assertTrue(source.contains("external_controller = \"127.0.0.1:\${ClashControllerPort.current()}\""))
         // The secret must be stable or every snapshot would differ and defeat
         // identicalSnapshotContent.
         assertTrue(source.contains("secret = DataStore.clashApiSecret"))

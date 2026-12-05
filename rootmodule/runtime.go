@@ -607,36 +607,46 @@ func (r *Runtime) coreReadyDuration(core ProcessIdentity, revision string) int64
 	return int64(d.Seconds())
 }
 
-// @author 雾晚：从运行中配置读取 Clash API secret，仅本地鉴权。
+// @author 雾晚：从运行中配置读取 Clash API 端点与 secret。
 // 真实路径：generations/<runningRevision>/run/config.json
-// 绑定 revision，有上限流式读取，禁止先全量再检查。
-func (r *Runtime) clashAPISecret(revision string) string {
+// 绑定 revision，有上限流式读取，禁止先全量再检查。端口不再写死 9090：
+// 只接受 127.0.0.1:<1..65535>，否则本轮统计按不可用处理（不发送 secret）。
+func (r *Runtime) clashAPIEndpoint(revision string) (string, string) {
 	if revision == "" || !revisionName.MatchString(revision) {
-		return ""
+		return "", ""
 	}
 	path := r.path("generations", revision, "run", "config.json")
 	f, err := os.Open(path)
 	if err != nil {
-		return ""
+		return "", ""
 	}
 	defer f.Close()
 	// 有上限读取：MaxConfigBytes+1，超限明确拒绝
 	limited := io.LimitReader(f, MaxConfigBytes+1)
 	data, err := io.ReadAll(limited)
 	if err != nil || len(data) > MaxConfigBytes {
-		return ""
+		return "", ""
 	}
 	var config struct {
 		Experimental struct {
-			ClashAPI struct {
-				Secret string `json:"secret"`
+			ClashAPI *struct {
+				ExternalController *string `json:"external_controller"`
+				Secret             *string `json:"secret"`
 			} `json:"clash_api"`
 		} `json:"experimental"`
 	}
 	if err := json.Unmarshal(data, &config); err != nil {
-		return ""
+		return "", ""
 	}
-	return config.Experimental.ClashAPI.Secret
+	api := config.Experimental.ClashAPI
+	if api == nil || api.ExternalController == nil || api.Secret == nil || *api.Secret == "" {
+		return "", ""
+	}
+	endpoint, err := parseLoopbackController(*api.ExternalController)
+	if err != nil {
+		return "", ""
+	}
+	return endpoint, *api.Secret
 }
 
 // @author 雾晚：共享受限 loopback 客户端，避免每轮新建遗留 idle socket。
@@ -654,16 +664,16 @@ var loopbackClient = &http.Client{
 }
 
 // @author 雾晚：通过受限 loopback API 获取连接数与累计流量。
-// 仅访问 127.0.0.1:9090，复用受限客户端，总 ctx 超时 5s，
+// 仅访问配置声明的 127.0.0.1:<port>，复用受限客户端，总 ctx 超时 5s，
 // 响应读 max+1 明确拒绝超限。请求后由调用方验证代次。
 func (r *Runtime) queryClashStats(revision string, core ProcessIdentity) (tx, rx *int64, connCount *int) {
-	secret := r.clashAPISecret(revision)
+	endpoint, secret := r.clashAPIEndpoint(revision)
 	if secret == "" {
 		return nil, nil, nil
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, "GET", "http://127.0.0.1:9090/connections", nil)
+	req, err := http.NewRequestWithContext(ctx, "GET", endpoint+"/connections", nil)
 	if err != nil {
 		return nil, nil, nil
 	}
@@ -710,13 +720,13 @@ func (r *Runtime) queryClashStats(revision string, core ProcessIdentity) (tx, rx
 // poll establishes baselines; the recorder counts only later deltas, so bytes
 // transferred before polling starts are not attributed to an app.
 func (r *Runtime) queryClashConnections(ctx context.Context, revision string) []connectionSample {
-	secret := r.clashAPISecret(revision)
+	endpoint, secret := r.clashAPIEndpoint(revision)
 	if secret == "" || ctx == nil {
 		return nil
 	}
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, "GET", "http://127.0.0.1:9090/connections", nil)
+	req, err := http.NewRequestWithContext(ctx, "GET", endpoint+"/connections", nil)
 	if err != nil {
 		return nil
 	}

@@ -1401,6 +1401,7 @@
     <string name="policy_selected">当前选中</string>
     <string name="policy_switch_success">切换成功，已回读校验</string>
     <string name="policy_switch_failed">切换失败，正在重新读取实际选中状态。</string>
+    <string name="module_update_required">请更新 Root 模块：当前模块版本过旧，不支持此功能。</string>
     <string name="policy_latency">%1$d 毫秒</string>
     <string name="policy_failed">失败</string>
     <string name="policy_direct">直连</string>

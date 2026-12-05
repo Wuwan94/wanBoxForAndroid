@@ -1516,6 +1516,7 @@
     <string name="policy_selected">Selected</string>
     <string name="policy_switch_success">Selection verified</string>
     <string name="policy_switch_failed">Switch failed. Reloading the actual selection.</string>
+    <string name="module_update_required">Please update the Root module: this version is too old for the app.</string>
     <string name="policy_latency">%1$d ms</string>
     <string name="policy_failed">Failed</string>
     <string name="policy_direct">Direct</string>

@@ -25,6 +25,7 @@ import io.nekohasekai.sagernet.SagerNet
 import io.nekohasekai.sagernet.aidl.ISagerNetService
 import io.nekohasekai.sagernet.bg.BaseService
 import io.nekohasekai.sagernet.bg.SagerConnection
+import io.nekohasekai.sagernet.bg.proto.RootVerifiedClashEndpoint
 import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.databinding.ActivityLanSharingBinding
 import io.nekohasekai.sagernet.ktx.getColorAttr
@@ -516,10 +517,16 @@ class LanSharingActivity : ThemedActivity(), SagerConnection.Callback {
         return ips
     }
 
-    private fun fetchActiveClientsFromClash(): Map<String, ClientDevice> {
+    private suspend fun fetchActiveClientsFromClash(): Map<String, ClientDevice> {
         val result = mutableMapOf<String, ClientDevice>()
         try {
-            val req = Request.Builder().url("http://127.0.0.1:9090/connections").build()
+            // R3: the controller port is no longer fixed at 9090. Ask root which
+            // listener belongs to the running core (Fail-Closed) and use the same
+            // secret the generated config carries.
+            val base = RootVerifiedClashEndpoint.shared.verifiedBaseUrl()
+            val req = Request.Builder().url("${base}connections")
+                .header("Authorization", "Bearer ${DataStore.clashApiSecret}")
+                .build()
             httpClient.newCall(req).execute().use { resp ->
                 if (!resp.isSuccessful) return emptyMap()
                 val bodyStr = resp.body?.string() ?: return emptyMap()

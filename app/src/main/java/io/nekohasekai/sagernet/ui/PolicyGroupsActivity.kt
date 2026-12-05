@@ -204,10 +204,14 @@ class PolicyGroupsActivity : ThemedActivity(R.layout.layout_policy_groups) {
             busy = false
             render()
         } catch (error: CancellationException) { throw error }
-        catch (_: Exception) {
+        catch (error: Exception) {
             groups = emptyList()
             busy = false
-            showMessage(R.string.policy_unavailable)
+            if (error.message == "module_update_required") {
+                showMessage(R.string.module_update_required, retry = false)
+            } else {
+                showMessage(R.string.policy_unavailable)
+            }
         }
     }
 
@@ -363,8 +367,13 @@ class PolicyGroupsActivity : ThemedActivity(R.layout.layout_policy_groups) {
                 withContext(Dispatchers.IO) { controller.select(group, member) }
                 Toast.makeText(this@PolicyGroupsActivity, R.string.policy_switch_success, Toast.LENGTH_SHORT).show()
             } catch (error: CancellationException) { throw error }
-            catch (_: Exception) {
-                Toast.makeText(this@PolicyGroupsActivity, R.string.policy_switch_failed, Toast.LENGTH_LONG).show()
+            catch (error: Exception) {
+                Toast.makeText(
+                    this@PolicyGroupsActivity,
+                    if (error.message == "module_update_required") R.string.module_update_required
+                    else R.string.policy_switch_failed,
+                    Toast.LENGTH_LONG,
+                ).show()
             }
             // Both outcomes reload server truth; no optimistic local selection.
             results.clear()
