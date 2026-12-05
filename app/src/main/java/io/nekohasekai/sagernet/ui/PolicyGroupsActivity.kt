@@ -4,6 +4,7 @@ import android.os.Bundle
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import androidx.annotation.Keep
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.appbar.MaterialToolbar
@@ -47,6 +48,7 @@ class PolicyGroupsActivity : ThemedActivity(R.layout.layout_policy_groups) {
     private var busy = false
     // Instrumentation uses the actual positive button view when API 35 omits the dialog
     // accessibility subtree. This is not application state and is cleared on dismiss.
+    @Keep
     internal var activeAbandonDialog: androidx.appcompat.app.AlertDialog? = null
     private val expanded = mutableSetOf<String>()
     private val results = mutableMapOf<Pair<String, String>, String>()
