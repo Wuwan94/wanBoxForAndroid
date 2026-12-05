@@ -130,6 +130,33 @@ class PruneTests(unittest.TestCase):
                 with self.assertRaises(ValueError): prune.validate_assets(dict(keep, **{key: val}), root)
             (root / 'manager.apk').write_bytes(b'changed')
             with self.assertRaises(ValueError): prune.validate_assets(keep, root)
+    def _release_dir(self, root, payloads, listed):
+        for name in payloads: (root / name).write_bytes(b'payload')
+        sums = ''.join(f'{hashlib.sha256(b"payload").hexdigest()}  {name}\n' for name in sorted(listed))
+        (root / 'SHA256SUMS').write_text(sums)
+        keep = release(2)
+        keep['assets'] = [dict(name=n, size=(root / n).stat().st_size, state='uploaded') for n in payloads | {'SHA256SUMS'}]
+        return keep
+
+    def test_version_json_is_whitelisted_when_listed_in_checksums(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            payloads = prune.MODULES | {'manager.apk', 'version.json'}
+            prune.validate_assets(self._release_dir(root, payloads, payloads), root)
+
+    def test_version_json_missing_from_checksums_is_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            payloads = prune.MODULES | {'manager.apk', 'version.json'}
+            keep = self._release_dir(root, payloads, payloads - {'version.json'})
+            with self.assertRaises(ValueError): prune.validate_assets(keep, root)
+
+    def test_unknown_extra_asset_is_still_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            payloads = prune.MODULES | {'manager.apk', 'notes.txt'}
+            with self.assertRaises(ValueError): prune.validate_assets(self._release_dir(root, payloads, payloads), root)
+
     def test_incomplete_assets_fail(self):
         keep = release(1); keep['assets'] = []
         with self.assertRaises(ValueError): prune.validate_assets(keep, Path('/unused'))

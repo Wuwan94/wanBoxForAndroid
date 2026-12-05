@@ -158,6 +158,21 @@ def resolve(properties: Mapping[str, str], channel: str) -> dict[str, object]:
     }
 
 
+VERSION_JSON_NAME = "version.json"
+
+
+def version_info(resolved: Mapping[str, object]) -> dict[str, object]:
+    """Release 资产 version.json 的内容：App 更新检查用它比较已安装码与候选码。"""
+    return {
+        "schema_version": 1,
+        "tag": f"v{resolved['version_name']}",
+        "channel": resolved["channel"],
+        "version_name": resolved["version_name"],
+        "apk_version_code": int(resolved["apk_version_code"]),
+        "module_version_code": int(resolved["module_version_code"]),
+    }
+
+
 def check_upgrade(
     formal_apk_code: int,
     formal_module_code: int,
@@ -246,6 +261,11 @@ def main(argv: list[str] | None = None) -> int:
         metavar="FLOOR_JSON",
         help="已发布版本码地板（tools/published_version_floor.json）；候选不严格高于时非零退出",
     )
+    parser.add_argument(
+        "--version-json",
+        metavar="OUT",
+        help="把该渠道的 version.json（tag / APK 码 / 模块码）写到 OUT，供 Release 上传",
+    )
     parser.add_argument("--json", action="store_true", help="只输出 JSON")
     parser.add_argument(
         "--check-kotlin",
@@ -301,6 +321,11 @@ def main(argv: list[str] | None = None) -> int:
                 args.baseline_module_code,
             )
             resolved["upgrade"] = verdict
+        if args.version_json is not None:
+            Path(args.version_json).write_text(
+                json.dumps(version_info(resolved), ensure_ascii=False, indent=2) + "\n",
+                encoding="utf-8",
+            )
         if args.published_floor is not None:
             resolved["published_floor"] = check_published_floor(
                 resolved, load_published_floor(args.published_floor)

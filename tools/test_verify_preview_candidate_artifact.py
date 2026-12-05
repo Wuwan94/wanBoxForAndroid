@@ -24,6 +24,10 @@ class CandidateArtifactTests(unittest.TestCase):
             "wanBoxForAndroid-3.0.11-preview.3-arm64-v8a-release.apk": b"apk-byte-payload",
             "wanbox-root-module-arm64-v8a.zip": b"module-byte-payload",
             "wanbox-root-module-with-manager-arm64-v8a.zip": b"combined-byte-payload",
+            "version.json": json.dumps({
+                "schema_version": 1, "tag": self.tag, "channel": "preview",
+                "version_name": "3.0.11-preview.3", "apk_version_code": 10083, "module_version_code": 2016,
+            }).encode(),
         }
         for name, payload in self.assets.items():
             (self.folder / name).write_bytes(payload)
@@ -58,7 +62,7 @@ class CandidateArtifactTests(unittest.TestCase):
             self.folder, self.source_sha, self.run_id, self.tag
         )
         self.assertEqual(report["candidate_tag"], self.tag)
-        self.assertEqual(len(report["assets"]), 3)
+        self.assertEqual(len(report["assets"]), 4)
 
     def test_rejects_wrong_source_sha_run_id_or_tag(self):
         with self.assertRaisesRegex(ValueError, "source SHA"):
@@ -111,6 +115,32 @@ class CandidateArtifactTests(unittest.TestCase):
         actual = verify_artifact.verify(self.folder, self.source_sha, self.run_id, self.tag)
         self.assertEqual({asset["name"] for asset in report["assets"]},
                          {asset["name"] for asset in actual["assets"]})
+
+    def _rewrite(self, name, payload):
+        self.assets[name] = payload
+        (self.folder / name).write_bytes(payload)
+        asset_report = [
+            {"name": n, "sha256": hashlib.sha256(p).hexdigest(), "size": len(p)}
+            for n, p in self.assets.items()
+        ]
+        report = json.loads((self.folder / "candidate-validation.json").read_text(encoding="utf-8"))
+        report["assets"] = asset_report
+        (self.folder / "candidate-validation.json").write_text(json.dumps(report), encoding="utf-8")
+        (self.folder / "SHA256SUMS").write_text(
+            "".join(f"{a['sha256']}  {a['name']}\n" for a in asset_report), encoding="ascii")
+
+    def test_version_json_is_a_required_listed_asset(self):
+        report = verify_artifact.verify(self.folder, self.source_sha, self.run_id, self.tag)
+        self.assertIn("version.json", {a["name"] for a in report["assets"]})
+
+    def test_rejects_version_json_for_another_tag_or_code(self):
+        for change in ({"tag": "v3.0.11-preview.4"}, {"apk_version_code": 10084}):
+            with self.subTest(change=change):
+                data = json.loads(self.assets["version.json"])
+                data.update(change)
+                self._rewrite("version.json", json.dumps(data).encode())
+                with self.assertRaisesRegex(ValueError, "version.json"):
+                    verify_artifact.verify(self.folder, self.source_sha, self.run_id, self.tag)
 
     def test_rejects_extra_file(self):
         (self.folder / "unexpected.zip").write_bytes(b"extra")

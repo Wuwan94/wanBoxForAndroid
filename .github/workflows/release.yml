@@ -425,6 +425,8 @@ jobs:
           find artifacts -name "*.apk" -exec cp {} apks/ \;
           cp module-artifacts/wanbox-root-module-arm64-v8a.zip apks/
           cp module-artifacts/wanbox-root-module-with-manager-arm64-v8a.zip apks/
+          # @author 雾晚: version.json 让 App 更新检查比较已安装码与候选码（只比版本名会提示装不上的同码包）。
+          python3 tools/version_code.py --properties nb4a.properties --channel formal --version-json apks/version.json
           VERSION_NAME=$(python3 tools/version_code.py --properties nb4a.properties --channel formal --json | python3 -c 'import json,sys; print(json.load(sys.stdin)["version_name"])')
           python3 - "$VERSION_NAME" <<'PY'
           import os, sys
@@ -435,15 +437,16 @@ jobs:
               f'wanBoxForAndroid-{version}-arm64-v8a.apk',
               'wanbox-root-module-arm64-v8a.zip',
               'wanbox-root-module-with-manager-arm64-v8a.zip',
+              'version.json',
           }
           actual = {n for n in os.listdir('apks') if n != 'SHA256SUMS'}
           print('expected:', sorted(expected))
           print('actual  :', sorted(actual))
           assert actual == expected, f'asset whitelist mismatch: extra={actual - expected}, missing={expected - actual}'
-          assert len(actual) == 3
+          assert len(actual) == 4
           print('Asset whitelist OK')
           PY
-          (cd apks && sha256sum *.apk *.zip > SHA256SUMS && sha256sum --check SHA256SUMS)
+          (cd apks && sha256sum *.apk *.zip version.json > SHA256SUMS && sha256sum --check SHA256SUMS)
           cat apks/SHA256SUMS
       - name: Upload Release Candidate Assets
         uses: actions/upload-artifact@v5

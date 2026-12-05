@@ -23,6 +23,9 @@ import tempfile
 from dataclasses import dataclass, field
 
 MODULES = {'wanbox-root-module-arm64-v8a.zip', 'wanbox-root-module-with-manager-arm64-v8a.zip'}
+# version.json（候选 APK / 模块版本码）从本次修复起随 Release 上传；已发布的老预览没有它，
+# 因此白名单里它是可选项，但只要出现就必须写进 SHA256SUMS。
+VERSION_JSON = 'version.json'
 PREVIEW_TAG = re.compile(r'v[0-9]+\.[0-9]+\.[0-9]+-preview\.[1-9]')  # 与 tools/version_code.py 预览序号 1..9 一致
 
 
@@ -44,7 +47,7 @@ def validate_assets(release, directory):
     apks = [n for n in names if n.endswith('.apk')]
     if len(names) != len(set(names)) or len(apks) != 1:
         raise ValueError('expected one unique public APK')
-    expected = MODULES | {'SHA256SUMS', apks[0]}
+    expected = MODULES | {'SHA256SUMS', apks[0]} | ({VERSION_JSON} & set(names))
     if set(names) != expected or any(a.get('state') != 'uploaded' or a.get('size', 0) <= 0 for a in assets):
         raise ValueError('release assets incomplete')
     checksums = {}

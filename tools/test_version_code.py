@@ -387,6 +387,56 @@ class StaleValueTest(unittest.TestCase):
         self.assertIn("+ 预览序号 1..9", helpers)
 
 
+class VersionJsonTest(unittest.TestCase):
+    """Release 资产 version.json：App 更新检查据此比较已安装码与候选码。"""
+
+    def test_version_json_for_each_channel(self):
+        text = (
+            "VERSION_NAME=3.0.21\nVERSION_CODE=2052\n"
+            "PRE_VERSION_NAME=3.0.22-preview.1\nPRE_VERSION_CODE=2053\n"
+        )
+        expected = {
+            "formal": {
+                "schema_version": 1, "tag": "v3.0.21", "channel": "formal",
+                "version_name": "3.0.21", "apk_version_code": 10260, "module_version_code": 2052,
+            },
+            "preview": {
+                "schema_version": 1, "tag": "v3.0.22-preview.1", "channel": "preview",
+                "version_name": "3.0.22-preview.1", "apk_version_code": 10266, "module_version_code": 2053,
+            },
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            props = Path(tmp) / "nb4a.properties"
+            props.write_text(text, encoding="utf-8")
+            for channel, want in expected.items():
+                with self.subTest(channel=channel):
+                    out = Path(tmp) / f"{channel}.json"
+                    self.assertEqual(0, main([
+                        "--properties", str(props), "--channel", channel, "--version-json", str(out),
+                    ]))
+                    self.assertEqual(want, json.loads(out.read_text(encoding="utf-8")))
+
+
+class VersionJsonWorkflowTest(unittest.TestCase):
+    """两条发布流程都必须生成、校验并上传 version.json，且让它进入 SHA256SUMS。"""
+
+    ROOT = Path(__file__).resolve().parents[1]
+
+    def test_release_workflow_uploads_version_json_in_checksums(self):
+        release = (self.ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
+        self.assertIn("--channel formal --version-json apks/version.json", release)
+        self.assertIn("'version.json',", release)
+        self.assertIn("sha256sum *.apk *.zip version.json > SHA256SUMS", release)
+        self.assertNotIn("assert len(actual) == 3", release)
+
+    def test_preview_workflow_generates_and_publishes_version_json(self):
+        preview = (self.ROOT / ".github/workflows/preview.yml").read_text(encoding="utf-8")
+        generate = preview.index("--channel preview --version-json candidate/version.json")
+        validate = preview.index("python3 tools/verify_preview_candidate.py")
+        self.assertLess(generate, validate, "version.json 必须在候选校验（生成 SHA256SUMS）之前写入")
+        self.assertIn("            candidate/version.json\n", preview)
+
+
 class SharedVectorTest(unittest.TestCase):
     """Python 规则与 Gradle 实际执行的 Kotlin 复刻共用 tools/version_code_vectors.txt。
 

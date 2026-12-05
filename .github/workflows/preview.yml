@@ -261,6 +261,8 @@ jobs:
           python3 tools/size_budget.py --module module-artifacts/wanbox-root-module-arm64-v8a.zip --apk public-apks/*arm64-v8a*.apk --bundle module-artifacts/wanbox-root-module-with-manager-arm64-v8a.zip --webui-source rootmodule/package/webroot --enforce-limit --json candidate-size-budget.json
           mkdir candidate
           cp public-apks/*.apk module-artifacts/*.zip candidate/
+          # @author 雾晚: version.json 在候选校验前写入，由 verify_preview_candidate.py 核对内容并写进 SHA256SUMS。
+          python3 tools/version_code.py --properties nb4a.properties --channel preview --version-json candidate/version.json
           AAPT=$(find "${ANDROID_HOME}/build-tools" -name aapt | sort -V | tail -n 1)
           APKSIGNER=$(find "${ANDROID_HOME}/build-tools" -name apksigner | sort -V | tail -n 1)
           python3 tools/verify_preview_candidate.py --directory candidate --report candidate-validation.json --aapt "$AAPT" --apksigner "$APKSIGNER"
@@ -484,6 +486,7 @@ jobs:
           files: |
             candidate/*.apk
             candidate/*.zip
+            candidate/version.json
             candidate/SHA256SUMS
           draft: false
           prerelease: true
