@@ -33,7 +33,6 @@ import io.nekohasekai.sagernet.core.contracts.SubscriptionUpdateRecord
 import io.nekohasekai.sagernet.ktx.Logs
 import io.nekohasekai.sagernet.ktx.applyDefaultValues
 import io.nekohasekai.sagernet.ktx.onMainDispatcher
-import io.nekohasekai.sagernet.ktx.runOnDefaultDispatcher
 import io.nekohasekai.sagernet.widget.OutboundPreference
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.CancellationException
@@ -358,7 +357,7 @@ class GroupSettingsActivity(
         override fun AlertDialog.Builder.prepare(listener: DialogInterface.OnClickListener) {
             setTitle(R.string.unsaved_changes_prompt)
             setPositiveButton(R.string.yes) { _, _ ->
-                runOnDefaultDispatcher {
+                SagerNet.application.applicationScope.launch(Dispatchers.Default) {
                     (requireActivity() as GroupSettingsActivity).saveAndExit()
                 }
             }
@@ -376,13 +375,13 @@ class GroupSettingsActivity(
             setTitle(R.string.delete_group_prompt)
             setPositiveButton(R.string.yes) { _, _ ->
                 val activity = requireActivity()
-                runOnDefaultDispatcher {
+                SagerNet.application.applicationScope.launch(Dispatchers.Default) {
                     try {
                         GroupManager.deleteGroup(arg.groupId)
                     } catch (blocked: GroupManager.GroupReferencedByRoutesException) {
                         // N6：阻断时不关闭设置页，对话框定位到该组并可跳转到引用规则。
                         val groupName = SagerDatabase.groupDao.getById(blocked.groupId)?.displayName()
-                            ?: return@runOnDefaultDispatcher
+                            ?: return@launch
                         onMainDispatcher {
                             MaterialAlertDialogBuilder(activity)
                                 .setTitle(groupName)
@@ -396,7 +395,7 @@ class GroupSettingsActivity(
                                 .setNegativeButton(android.R.string.cancel, null)
                                 .show()
                         }
-                        return@runOnDefaultDispatcher
+                        return@launch
                     }
                     onMainDispatcher { activity.finish() }
                 }
@@ -435,7 +434,7 @@ class GroupSettingsActivity(
             isFromClipboard = intent.getBooleanExtra(EXTRA_FROM_CLIPBOARD, false)
             val subscriptionLink = intent.getStringExtra(EXTRA_GROUP_SUBSCRIPTION_LINK)
             DataStore.editingId = editingId
-            runOnDefaultDispatcher {
+            lifecycleScope.launch(Dispatchers.Default) {
                 if (editingId == 0L) {
                     val group = ProxyGroup()
                     group.init()
@@ -456,7 +455,7 @@ class GroupSettingsActivity(
                         onMainDispatcher {
                             finish()
                         }
-                        return@runOnDefaultDispatcher
+                        return@launch
                     }
                     entity.init()
                 }
@@ -589,7 +588,7 @@ class GroupSettingsActivity(
             }
 
             R.id.action_apply -> {
-                runOnDefaultDispatcher {
+                SagerNet.application.applicationScope.launch(Dispatchers.Default) {
                     activity?.saveAndExit()
                 }
                 true
@@ -616,10 +615,10 @@ class GroupSettingsActivity(
     val selectProfileForAddFront = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) {
-        if (it.resultCode == Activity.RESULT_OK) runOnDefaultDispatcher {
+        if (it.resultCode == Activity.RESULT_OK) lifecycleScope.launch(Dispatchers.Default) {
             val profile = ProfileManager.getProfile(
                 it.data!!.getLongExtra(ProfileSelectActivity.EXTRA_PROFILE_ID, 0)
-            ) ?: return@runOnDefaultDispatcher
+            ) ?: return@launch
             DataStore.frontProxy = profile.id
             onMainDispatcher {
                 frontProxyPreference.value = OutboundPreference.VALUE_SELECT_PROFILE
@@ -630,10 +629,10 @@ class GroupSettingsActivity(
     val selectProfileForAddLanding = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) {
-        if (it.resultCode == Activity.RESULT_OK) runOnDefaultDispatcher {
+        if (it.resultCode == Activity.RESULT_OK) lifecycleScope.launch(Dispatchers.Default) {
             val profile = ProfileManager.getProfile(
                 it.data!!.getLongExtra(ProfileSelectActivity.EXTRA_PROFILE_ID, 0)
-            ) ?: return@runOnDefaultDispatcher
+            ) ?: return@launch
             DataStore.landingProxy = profile.id
             onMainDispatcher {
                 landingProxyPreference.value = OutboundPreference.VALUE_SELECT_PROFILE

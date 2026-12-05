@@ -13,6 +13,7 @@ import androidx.activity.result.component1
 import androidx.activity.result.component2
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.isVisible
+import androidx.lifecycle.lifecycleScope
 import androidx.preference.PreferenceFragmentCompat
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -28,6 +29,8 @@ import io.nekohasekai.sagernet.fmt.internal.ChainBean
 import io.nekohasekai.sagernet.ktx.*
 import io.nekohasekai.sagernet.ui.ProfileSelectActivity
 import moe.matsuri.nb4a.Protocols.getProtocolColor
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 class ChainSettingsActivity : ProfileSettingsActivity<ChainBean>(R.layout.layout_chain_settings) {
 
@@ -113,7 +116,7 @@ class ChainSettingsActivity : ProfileSettingsActivity<ChainBean>(R.layout.layout
             }
         }
 
-        runOnDefaultDispatcher {
+        lifecycleScope.launch(Dispatchers.Default) {
             configurationAdapter.reload()
         }
     }
@@ -207,7 +210,7 @@ class ChainSettingsActivity : ProfileSettingsActivity<ChainBean>(R.layout.layout
 
     val selectProfileForAdd =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { (resultCode, data) ->
-            if (resultCode == Activity.RESULT_OK) runOnDefaultDispatcher {
+            if (resultCode == Activity.RESULT_OK) lifecycleScope.launch(Dispatchers.Default) {
                 DataStore.dirty = true
 
                 val profile = ProfileManager.getProfile(

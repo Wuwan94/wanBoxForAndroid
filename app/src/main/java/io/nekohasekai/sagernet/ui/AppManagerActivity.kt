@@ -32,11 +32,11 @@ import io.nekohasekai.sagernet.ktx.Logs
 import io.nekohasekai.sagernet.ktx.app
 import io.nekohasekai.sagernet.ktx.crossFadeFrom
 import io.nekohasekai.sagernet.ktx.onMainDispatcher
-import io.nekohasekai.sagernet.ktx.runOnDefaultDispatcher
 import io.nekohasekai.sagernet.utils.PackageCache
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import moe.matsuri.nb4a.utils.NGUtil
 import kotlin.coroutines.coroutineContext
@@ -304,7 +304,7 @@ class AppManagerActivity : ThemedActivity() {
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         when (item.itemId) {
             R.id.action_invert_selections -> {
-                runOnDefaultDispatcher {
+                SagerNet.application.applicationScope.launch(Dispatchers.Default) {
                     for (app in apps) {
                         if (proxiedRefs.contains(app.ref)) proxiedRefs.remove(app.ref) else proxiedRefs.add(app.ref)
                     }
@@ -319,7 +319,7 @@ class AppManagerActivity : ThemedActivity() {
             }
 
             R.id.action_clear_selections -> {
-                runOnDefaultDispatcher {
+                SagerNet.application.applicationScope.launch(Dispatchers.Default) {
                     proxiedRefs.clear()
                     DataStore.individualPerUser = ""
                     apps = apps.sortedWith(compareBy({ !isProxiedApp(it) }, { it.name.toString() }, { it.userId }))

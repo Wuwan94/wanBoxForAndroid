@@ -1,5 +1,8 @@
 package io.nekohasekai.sagernet
 
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import io.nekohasekai.sagernet.SagerNet
 import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
@@ -7,7 +10,6 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import io.nekohasekai.sagernet.bg.SubscriptionUpdater
 import io.nekohasekai.sagernet.ktx.app
-import io.nekohasekai.sagernet.ktx.runOnDefaultDispatcher
 
 class BootReceiver : BroadcastReceiver() {
     companion object {
@@ -23,7 +25,7 @@ class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         // @author 雾晚: ignore explicit broadcasts outside the registered boot/update actions.
         if (intent.action !in setOf(Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_LOCKED_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED)) return
-        runOnDefaultDispatcher {
+        SagerNet.application.applicationScope.launch(Dispatchers.Default) {
             SubscriptionUpdater.reconfigureUpdater()
         }
 

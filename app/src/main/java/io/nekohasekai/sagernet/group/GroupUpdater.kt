@@ -1,6 +1,7 @@
 // @author 雾晚
 package io.nekohasekai.sagernet.group
 
+import io.nekohasekai.sagernet.SagerNet
 import io.nekohasekai.sagernet.*
 import io.nekohasekai.sagernet.core.contracts.SubscriptionUpdateAttempt
 import io.nekohasekai.sagernet.database.DataStore
@@ -117,7 +118,7 @@ abstract class GroupUpdater {
         val progress = Collections.synchronizedMap<Long, Progress>(mutableMapOf())
 
         fun startUpdate(proxyGroup: ProxyGroup, byUser: Boolean) {
-            runOnDefaultDispatcher {
+            SagerNet.application.applicationScope.launch(Dispatchers.Default) {
                 executeUpdate(proxyGroup, byUser)
             }
         }

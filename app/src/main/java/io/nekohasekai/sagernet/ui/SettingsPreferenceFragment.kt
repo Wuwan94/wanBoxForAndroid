@@ -37,6 +37,7 @@ import android.os.Looper
 import android.widget.Toast
 import java.io.File
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -251,7 +252,8 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat(), OnPreferenceDataS
             key == Key.SHARED_INTERCEPTION_DEFAULT_INTERFACE
         ) {
             SagerNet.reloadService { error ->
-                runOnMainDispatcher {
+                // P2-13: the alert targets the activity, which may outlive this fragment (app scope).
+                SagerNet.application.applicationScope.launch(Dispatchers.Main.immediate) {
                     val activity = activity
                     if (activity != null && !activity.isFinishing && !activity.isDestroyed) {
                         activity.alert(io.nekohasekai.sagernet.bg.SmartAutoStopApplyErrors.message(activity, error)).tryToShow()
@@ -260,7 +262,7 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat(), OnPreferenceDataS
             }
         }
         if (key == Key.PROFILE_CARD_STYLE) {
-            runOnMainDispatcher {
+            lifecycleScope.launch(Dispatchers.Main.immediate) {
                 listView?.adapter?.notifyDataSetChanged()
             }
         }
@@ -842,7 +844,7 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat(), OnPreferenceDataS
             order = 101
             setOnPreferenceClickListener {
                 val activity = requireActivity()
-                runOnDefaultDispatcher {
+                SagerNet.application.applicationScope.launch(Dispatchers.Default) {
                     val error = try {
                         io.nekohasekai.sagernet.bg.RootModuleClient.call("node failover"); null
                     } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { e }
@@ -954,7 +956,7 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat(), OnPreferenceDataS
                     setPositiveButton(R.string.restart_core_title) { _, _ ->
                         val activity = requireActivity()
                         val doneText = getString(R.string.restart_core_done)
-                        runOnDefaultDispatcher {
+                        SagerNet.application.applicationScope.launch(Dispatchers.Default) {
                             val error = try {
                                 io.nekohasekai.sagernet.bg.RootModuleClient.call("restart"); null
                             } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { e }
@@ -980,7 +982,7 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat(), OnPreferenceDataS
                     setPositiveButton(R.string.config_rollback_title) { _, _ ->
                         val activity = requireActivity()
                         val doneText = getString(R.string.config_rollback_done)
-                        runOnDefaultDispatcher {
+                        SagerNet.application.applicationScope.launch(Dispatchers.Default) {
                             val error = try {
                                 io.nekohasekai.sagernet.bg.RootModuleClient.call("config rollback"); null
                             } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { e }

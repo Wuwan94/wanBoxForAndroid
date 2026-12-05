@@ -113,7 +113,7 @@ class LogcatFragment : ToolbarFragment(R.layout.layout_logcat),
     override fun onMenuItemClick(item: MenuItem): Boolean {
         when (item.itemId) {
             R.id.action_clear_logcat -> {
-                runOnDefaultDispatcher {
+                lifecycleScope.launch(Dispatchers.Default) {
                     try {
                         CoreRuntime.clearLog()
                         Runtime.getRuntime().exec("/system/bin/logcat -c")
@@ -121,7 +121,7 @@ class LogcatFragment : ToolbarFragment(R.layout.layout_logcat),
                         onMainDispatcher {
                             snackbar(e.readableMessage).show()
                         }
-                        return@runOnDefaultDispatcher
+                        return@launch
                     }
                     onMainDispatcher {
                         binding.textview.text = ""
@@ -132,7 +132,7 @@ class LogcatFragment : ToolbarFragment(R.layout.layout_logcat),
 
             R.id.action_send_logcat -> {
                 val context = requireContext()
-                runOnDefaultDispatcher {
+                lifecycleScope.launch(Dispatchers.Default) {
                     SendLog.sendLog(context, "OWN")
                 }
             }

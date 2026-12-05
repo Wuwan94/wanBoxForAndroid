@@ -14,7 +14,9 @@ class SmartAutoStopSettingsContractTest {
         val apply = source.substringAfter("if (key == Key.SMART_AUTO_STOP_ENABLED || key == Key.NETWORK_RULES) {")
             .substringBefore("if (key == Key.PROFILE_CARD_STYLE)")
         assertTrue(apply.contains("SagerNet.reloadService { error ->"))
-        assertTrue(apply.contains("runOnMainDispatcher"))
+        // P2-13: the GlobalScope wrapper became an explicit app-scope launch on the main dispatcher.
+        assertTrue(apply.contains("SagerNet.application.applicationScope.launch(Dispatchers.Main.immediate)"))
+        assertFalse(apply.contains("runOnMainDispatcher"))
         assertTrue(apply.contains("val activity = activity"))
         assertTrue(apply.contains("activity != null && !activity.isFinishing && !activity.isDestroyed"))
         assertTrue(apply.contains("activity.alert(io.nekohasekai.sagernet.bg.SmartAutoStopApplyErrors.message(activity, error)).tryToShow()"))
