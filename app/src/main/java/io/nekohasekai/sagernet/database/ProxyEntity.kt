@@ -492,6 +492,7 @@ data class ProxyEntity(
         chainBean = null
         configBean = null
         nekoBean = null
+        snellBean = null
         balancerBean = null
 
         when (bean) {
