@@ -368,6 +368,25 @@ class PublishedFloorTest(unittest.TestCase):
         self.assertNotIn("> 2013", release)
 
 
+class StaleValueTest(unittest.TestCase):
+    """发布入口与注释里的陈旧值必须跟随当前规则与已发布状态。"""
+
+    ROOT = Path(__file__).resolve().parents[1]
+
+    def test_release_default_tag_is_latest_published_formal(self):
+        import re
+        floor = json.loads((self.ROOT / "tools/published_version_floor.json").read_text(encoding="utf-8"))
+        release = (self.ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
+        default = re.search(r'tag:\n(?:\s+[a-z]+:.*\n)*?\s+default: "([^"]+)"', release)
+        self.assertIsNotNone(default)
+        self.assertEqual(floor["published"]["formal"]["tag"], default.group(1))
+
+    def test_helpers_comment_describes_preview_range_1_to_9(self):
+        helpers = (self.ROOT / "buildSrc/src/main/kotlin/Helpers.kt").read_text(encoding="utf-8")
+        self.assertNotIn("×5 + 4", helpers)
+        self.assertIn("+ 预览序号 1..9", helpers)
+
+
 class SharedVectorTest(unittest.TestCase):
     """Python 规则与 Gradle 实际执行的 Kotlin 复刻共用 tools/version_code_vectors.txt。
 

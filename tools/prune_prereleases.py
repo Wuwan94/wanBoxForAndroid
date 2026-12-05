@@ -23,7 +23,7 @@ import tempfile
 from dataclasses import dataclass, field
 
 MODULES = {'wanbox-root-module-arm64-v8a.zip', 'wanbox-root-module-with-manager-arm64-v8a.zip'}
-PREVIEW_TAG = re.compile(r'v[0-9]+\.[0-9]+\.[0-9]+-preview\.[0-9]+')
+PREVIEW_TAG = re.compile(r'v[0-9]+\.[0-9]+\.[0-9]+-preview\.[1-9]')  # 与 tools/version_code.py 预览序号 1..9 一致
 
 
 def preview_version(tag):
