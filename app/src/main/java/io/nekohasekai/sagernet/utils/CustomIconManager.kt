@@ -10,8 +10,6 @@ import java.io.ByteArrayInputStream
 import java.io.DataInputStream
 import java.io.File
 import java.io.InputStream
-import java.util.zip.ZipEntry
-import java.util.zip.ZipInputStream
 
 object CustomIconManager {
 
@@ -75,6 +73,8 @@ object CustomIconManager {
         return success
     }
 
+    private class UnsafeEntry(val entryName: String) : java.io.IOException(entryName)
+
     /**
      * 校验并解压安装 ZIP 图标包
      */
@@ -85,29 +85,26 @@ object CustomIconManager {
         }
 
         try {
-            val extractedFiles = mutableSetOf<String>()
-            ZipInputStream(inputStream).use { zis ->
-                var entry: ZipEntry? = zis.nextEntry
-                while (entry != null) {
-                    val entryName = entry.name
+            // 先在 BoundedInput 限额（单项/总量/条目数）内读入内存，整个压缩包读完且未超限才落盘到临时目录。
+            val extracted = linkedMapOf<String, ByteArray>()
+            try {
+                BoundedInput.zip(inputStream, validateName = { entryName ->
                     // 安全校验：防止 Zip 路径穿越漏洞
                     if (entryName.contains("..") || entryName.startsWith("/") || entryName.startsWith("\\")) {
-                        return ImportResult.SecurityError("压缩包包含不安全的路径: $entryName")
+                        throw UnsafeEntry(entryName)
                     }
-
+                }) { entryName, bytes ->
                     // 规范化文件名，只接受根目录或单级文件中的 icon.png 与 tile.png
                     val fileName = File(entryName).name.lowercase()
-                    if (fileName == FILE_ICON || fileName == FILE_TILE) {
-                        val targetFile = File(tempDir, fileName)
-                        targetFile.outputStream().use { os ->
-                            zis.copyTo(os)
-                        }
-                        extractedFiles.add(fileName)
-                    }
-                    zis.closeEntry()
-                    entry = zis.nextEntry
+                    if (fileName == FILE_ICON || fileName == FILE_TILE) extracted[fileName] = bytes
                 }
+            } catch (e: UnsafeEntry) {
+                return ImportResult.SecurityError("压缩包包含不安全的路径: ${e.entryName}")
+            } catch (e: BoundedInput.LimitExceeded) {
+                return ImportResult.SecurityError(e.message ?: "压缩包超过安全大小限制")
             }
+            for ((fileName, bytes) in extracted) File(tempDir, fileName).writeBytes(bytes)
+            val extractedFiles = extracted.keys
 
             if (!extractedFiles.contains(FILE_ICON)) {
                 return ImportResult.MissingFile(FILE_ICON)
