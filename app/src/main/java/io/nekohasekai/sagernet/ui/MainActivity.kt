@@ -75,8 +75,6 @@ import io.nekohasekai.sagernet.ktx.parseProxies
 import io.nekohasekai.sagernet.ktx.deduplicateProxies
 import io.nekohasekai.sagernet.ktx.readableMessage
 import io.nekohasekai.sagernet.ktx.deduplicateProxies
-import io.nekohasekai.sagernet.ktx.runOnDefaultDispatcher
-import io.nekohasekai.sagernet.ktx.runOnMainDispatcher
 import io.nekohasekai.sagernet.ui.MessageStore
 import io.nekohasekai.sagernet.ktx.deduplicateProxies
 import io.nekohasekai.sagernet.ktx.Logs
@@ -495,7 +493,8 @@ class MainActivity : ThemedActivity(),
 
         val uri = intent.data ?: return
 
-        runOnDefaultDispatcher {
+        // P2-13: import parsing + confirmation dialog belong to this screen.
+        lifecycleScope.launch(Dispatchers.Default) {
             if (uri.scheme == "sn" && uri.host == "subscription" || uri.scheme == "clash") {
                 importSubscription(uri)
             } else {
@@ -558,7 +557,8 @@ class MainActivity : ThemedActivity(),
             MaterialAlertDialogBuilder(this@MainActivity).setTitle(R.string.subscription_import)
                 .setMessage(getString(R.string.subscription_import_message, name))
                 .setPositiveButton(R.string.yes) { _, _ ->
-                    runOnDefaultDispatcher {
+                    // P2-13: the DB write + update must outlive the screen (rotation, back).
+                    SagerNet.application.applicationScope.launch(Dispatchers.Default) {
                         finishImportSubscription(group)
                     }
                 }
@@ -588,7 +588,8 @@ class MainActivity : ThemedActivity(),
             MaterialAlertDialogBuilder(this@MainActivity).setTitle(R.string.profile_import)
                 .setMessage(getString(R.string.profile_import_message, profile.displayName()))
                 .setPositiveButton(R.string.yes) { _, _ ->
-                    runOnDefaultDispatcher {
+                    // P2-13: the DB write must outlive the screen (rotation, back).
+                    SagerNet.application.applicationScope.launch(Dispatchers.Default) {
                         finishImportProfile(profile)
                     }
                 }
@@ -809,7 +810,7 @@ class MainActivity : ThemedActivity(),
         if (DataStore.serviceMode != Key.MODE_ROOT) DataStore.selectedProxy = id
         DataStore.currentProfile = id
         refreshConfigurationProfileState()
-        runOnDefaultDispatcher {
+        SagerNet.application.applicationScope.launch(Dispatchers.Default) {
             ProfileManager.postUpdate(old, true)
             ProfileManager.postUpdate(id, true)
         }
@@ -820,8 +821,8 @@ class MainActivity : ThemedActivity(),
     }
 
     override fun onPreferenceDataStoreChanged(store: PreferenceDataStore, key: String) {
-        runOnMainDispatcher {
-            if (isDestroyed || isFinishing) return@runOnMainDispatcher
+        lifecycleScope.launch(Dispatchers.Main.immediate) {
+            if (isDestroyed || isFinishing) return@launch
             when (key) {
                 Key.SERVICE_MODE -> {
                     connection.rebindIfServiceChanged(this@MainActivity)

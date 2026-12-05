@@ -1,6 +1,8 @@
 // @author 雾晚
 package io.nekohasekai.sagernet.bg
 
+import kotlinx.coroutines.launch
+import io.nekohasekai.sagernet.SagerNet
 import android.content.Context
 import androidx.work.Data
 import androidx.work.ExistingPeriodicWorkPolicy.UPDATE
@@ -22,7 +24,6 @@ import io.nekohasekai.sagernet.group.GroupUpdater
 import io.nekohasekai.sagernet.group.SubscriptionUpdateHistory
 import io.nekohasekai.sagernet.ktx.Logs
 import io.nekohasekai.sagernet.ktx.app
-import io.nekohasekai.sagernet.ktx.runOnDefaultDispatcher
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -184,7 +185,7 @@ object SubscriptionUpdater {
      * Runs on the default dispatcher; failures are logged, never thrown.
      */
     fun checkPendingUpdates(onlyIfConnected: Boolean = false) {
-        runOnDefaultDispatcher {
+        SagerNet.application.applicationScope.launch(Dispatchers.Default) {
             // @author 雾晚: cancellation propagates; only real failures are logged (by class only).
             try {
                 val now = System.currentTimeMillis() / 1000L

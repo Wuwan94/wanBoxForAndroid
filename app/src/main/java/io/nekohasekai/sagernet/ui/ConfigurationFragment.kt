@@ -2775,7 +2775,7 @@ class ConfigurationFragment @JvmOverloads constructor(
 
         override suspend fun onRemoved(groupId: Long, profileId: Long) {
             val group = groupList.find { it.id == groupId } ?: return
-            if (group.ungrouped && SagerDatabase.proxyDao.countByGroup(groupId) == 0L) {
+            if (group.ungrouped && kotlinx.coroutines.withContext(Dispatchers.IO) { SagerDatabase.proxyDao.countByGroup(groupId) } == 0L) {
                 reload()
             }
         }
@@ -3122,7 +3122,7 @@ class ConfigurationFragment @JvmOverloads constructor(
                 return
             }
 
-            val currentGroup = SagerDatabase.groupDao.getById(proxyGroup.id) ?: proxyGroup
+            val currentGroup = io.nekohasekai.sagernet.database.DatabaseThreads.blockingOffMain { SagerDatabase.groupDao.getById(proxyGroup.id) } ?: proxyGroup
             proxyGroup = currentGroup
 
             val tvTitle = root.findViewById<TextView>(R.id.tv_subscription_title)
@@ -3188,7 +3188,7 @@ class ConfigurationFragment @JvmOverloads constructor(
                 val expireRegex = Regex(".*(?:套餐到期|到期时间|过期时间|到期)[：:]\\s*([0-9]{4}[-/][0-9]{2}[-/][0-9]{2})", RegexOption.IGNORE_CASE)
                 val trafficRegex = Regex(".*(?:剩余流量|可用流量|剩余)[：:]\\s*([0-9.]+\\s*[KMGT]?B|无限|不限|不限量)", RegexOption.IGNORE_CASE)
                 val usedRegex = Regex(".*(?:已用流量|已用|已使用)[：:]\\s*([0-9.]+\\s*[KMGT]?B)", RegexOption.IGNORE_CASE)
-                val allGroupProfiles = SagerDatabase.proxyDao.getByGroup(currentGroup.id)
+                val allGroupProfiles = io.nekohasekai.sagernet.database.DatabaseThreads.blockingOffMain { SagerDatabase.proxyDao.getByGroup(currentGroup.id) }
                 for (p in allGroupProfiles) {
                     val name = p.displayName()
                     if (expireMillis <= 0L && fallbackExpireStr == null) {

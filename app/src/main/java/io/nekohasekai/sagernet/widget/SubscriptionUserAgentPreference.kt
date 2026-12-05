@@ -15,8 +15,11 @@ import androidx.preference.Preference
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import io.nekohasekai.sagernet.Key
 import io.nekohasekai.sagernet.R
+import io.nekohasekai.sagernet.SagerNet
 import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.ktx.Logs
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 class SubscriptionUserAgentPreference @JvmOverloads constructor(
     context: Context,
@@ -104,7 +107,10 @@ class SubscriptionUserAgentPreference @JvmOverloads constructor(
                 DataStore.defaultSubscriptionUserAgent = newUa
                 summary = newUa
                 if (cbUpdateAll?.isChecked == true) {
-                    DataStore.migrateSubscriptionUserAgents(targetUa = newUa, forceAll = true)
+                    // P2-12: Room work off the main thread; app scope so it finishes after the dialog closes.
+                    SagerNet.application.applicationScope.launch(Dispatchers.IO) {
+                        DataStore.migrateSubscriptionUserAgents(targetUa = newUa, forceAll = true)
+                    }
                 }
                 Toast.makeText(dialogContext, R.string.ua_updated_toast, Toast.LENGTH_SHORT).show()
             }
@@ -114,7 +120,9 @@ class SubscriptionUserAgentPreference @JvmOverloads constructor(
                 DataStore.defaultSubscriptionUserAgent = defaultUa
                 summary = defaultUa
                 if (cbUpdateAll?.isChecked == true) {
-                    DataStore.migrateSubscriptionUserAgents(targetUa = defaultUa, forceAll = true)
+                    SagerNet.application.applicationScope.launch(Dispatchers.IO) {
+                        DataStore.migrateSubscriptionUserAgents(targetUa = defaultUa, forceAll = true)
+                    }
                 }
                 Toast.makeText(dialogContext, R.string.ua_updated_toast, Toast.LENGTH_SHORT).show()
             }

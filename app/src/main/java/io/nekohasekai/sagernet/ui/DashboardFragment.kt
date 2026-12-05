@@ -35,7 +35,6 @@ import io.nekohasekai.sagernet.fmt.internal.BalancerBean
 import io.nekohasekai.sagernet.fmt.resolveBalancerMembers
 import io.nekohasekai.sagernet.fmt.snapshotTagForMember
 import io.nekohasekai.sagernet.ktx.onMainDispatcher
-import io.nekohasekai.sagernet.ktx.runOnDefaultDispatcher
 import io.nekohasekai.sagernet.ktx.Logs
 import io.nekohasekai.sagernet.ktx.readableMessage
 import io.nekohasekai.sagernet.utils.LandingIpInfo
@@ -139,14 +138,15 @@ class DashboardFragment : ToolbarFragment(R.layout.layout_dashboard) {
     private fun updateAllSubscriptions(button: View) {
         val host = activity as? MainActivity ?: return
         button.isEnabled = false
-        runOnDefaultDispatcher {
+        // P2-13: subscription updates / module commands finish even if Home is left (app scope).
+        SagerNet.application.applicationScope.launch(Dispatchers.Default) {
             val groups = SagerDatabase.groupDao.allGroups().filter { it.type == GroupType.SUBSCRIPTION }
             if (groups.isEmpty()) {
                 onMainDispatcher {
                     button.isEnabled = true
                     host.snackbar(host.getString(R.string.minimal_no_subscription)).show()
                 }
-                return@runOnDefaultDispatcher
+                return@launch
             }
             val results = supervisorScope {
                 groups.map { group ->
@@ -564,7 +564,8 @@ class DashboardFragment : ToolbarFragment(R.layout.layout_dashboard) {
     private fun failover(button: View) {
         val host = activity as? MainActivity ?: return
         button.isEnabled = false
-        runOnDefaultDispatcher {
+        // P2-13: subscription updates / module commands finish even if Home is left (app scope).
+        SagerNet.application.applicationScope.launch(Dispatchers.Default) {
             val error = try {
                 io.nekohasekai.sagernet.bg.RootModuleClient.call("node failover"); null
             } catch (e: CancellationException) { throw e } catch (e: Exception) { e }

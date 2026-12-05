@@ -45,7 +45,8 @@ import io.nekohasekai.sagernet.ui.MainActivity
 import io.nekohasekai.sagernet.ui.MessageStore
 import io.nekohasekai.sagernet.ui.ThemedActivity
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.GlobalScope
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -97,12 +98,17 @@ private val getInt by lazy {
 }
 val FileDescriptor.int get() = (getInt?.invoke(this) as? Int) ?: -1
 
+// P2-13: the blocking request runs detached from the suspended caller (cancellation
+// disconnects the socket), so it needs a process-lifetime scope; this named one
+// replaces GlobalScope with the same lifetime and failure behaviour.
+private val httpConnectionScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
 suspend fun <T> HttpURLConnection.useCancellable(block: suspend HttpURLConnection.() -> T): T {
     return suspendCancellableCoroutine { cont ->
         cont.invokeOnCancellation {
-            if (Build.VERSION.SDK_INT >= 26) disconnect() else GlobalScope.launch(Dispatchers.IO) { disconnect() }
+            if (Build.VERSION.SDK_INT >= 26) disconnect() else httpConnectionScope.launch { disconnect() }
         }
-        GlobalScope.launch(Dispatchers.IO) {
+        httpConnectionScope.launch {
             try {
                 cont.resume(block())
             } catch (e: Throwable) {
@@ -322,7 +328,8 @@ fun Fragment.needRestart() {
 }
 
 fun triggerFullRestart(ctx: Context) {
-    runOnDefaultDispatcher {
+    // P2-13: must outlive the screen that asked for the restart.
+    SagerNet.application.applicationScope.launch(Dispatchers.Default) {
         SagerNet.stopService()
         delay(500)
         SagerConnection.restartingApp = true

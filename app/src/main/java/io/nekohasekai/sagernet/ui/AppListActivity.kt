@@ -32,7 +32,6 @@ import io.nekohasekai.sagernet.databinding.LayoutAppListBinding
 import io.nekohasekai.sagernet.databinding.LayoutAppsItemBinding
 import io.nekohasekai.sagernet.ktx.crossFadeFrom
 import io.nekohasekai.sagernet.ktx.onMainDispatcher
-import io.nekohasekai.sagernet.ktx.runOnDefaultDispatcher
 import io.nekohasekai.sagernet.utils.PackageCache
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -289,7 +288,7 @@ class AppListActivity : ThemedActivity() {
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         when (item.itemId) {
             R.id.action_invert_selections -> {
-                runOnDefaultDispatcher {
+                lifecycleScope.launch(Dispatchers.Default) {
                     for (app in apps) {
                         if (proxiedUids.contains(app.uid)) {
                             proxiedUids.delete(app.uid)
@@ -309,7 +308,7 @@ class AppListActivity : ThemedActivity() {
             }
 
             R.id.action_preset_cn_apps -> {
-                runOnDefaultDispatcher {
+                lifecycleScope.launch(Dispatchers.Default) {
                     val cnPackages = setOf(
                         "com.tencent.mm", "com.tencent.mobileqq", "com.eg.android.AlipayGphone",
                         "com.taobao.taobao", "com.jingdong.app.mall", "tv.danmaku.bili",
@@ -333,7 +332,7 @@ class AppListActivity : ThemedActivity() {
             }
 
             R.id.action_preset_foreign_apps -> {
-                runOnDefaultDispatcher {
+                lifecycleScope.launch(Dispatchers.Default) {
                     val foreignPackages = setOf(
                         "org.telegram.messenger", "org.thunderdog.challegram", "com.google.android.youtube",
                         "com.twitter.android", "com.android.chrome", "com.google.android.gms",
@@ -357,7 +356,7 @@ class AppListActivity : ThemedActivity() {
             }
 
             R.id.action_clear_selections -> {
-                runOnDefaultDispatcher {
+                lifecycleScope.launch(Dispatchers.Default) {
                     proxiedUids.clear()
                     DataStore.routePackages = ""
                     apps = apps.sortedWith(compareBy({ !isProxiedApp(it) }, { it.name.toString() }))

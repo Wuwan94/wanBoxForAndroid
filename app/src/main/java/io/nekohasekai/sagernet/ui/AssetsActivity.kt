@@ -12,6 +12,9 @@ import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.snackbar.Snackbar
 import io.nekohasekai.sagernet.R
+import io.nekohasekai.sagernet.SagerNet
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.databinding.LayoutAssetItemBinding
 import io.nekohasekai.sagernet.databinding.LayoutAssetsBinding
@@ -111,7 +114,7 @@ class AssetsActivity : ThemedActivity() {
             }
             val filesDir = getExternalFilesDir(null) ?: filesDir
 
-            runOnDefaultDispatcher {
+            SagerNet.application.applicationScope.launch(Dispatchers.Default) {
                 val outFile = File(filesDir, fileName).apply {
                     parentFile?.mkdirs()
                 }
@@ -191,7 +194,7 @@ class AssetsActivity : ThemedActivity() {
 
         override fun commit(actions: List<Pair<Int, File>>) {
             val groups = actions.map { it.second }.toTypedArray()
-            runOnDefaultDispatcher {
+            SagerNet.application.applicationScope.launch(Dispatchers.Default) {
                 groups.forEach { it.deleteRecursively() }
             }
         }
@@ -234,7 +237,7 @@ class AssetsActivity : ThemedActivity() {
                 binding.subscriptionUpdateProgress.isInvisible = false
                 binding.rulesUpdate.isInvisible = true
                 android.widget.Toast.makeText(this@AssetsActivity, "正在检查并更新 ${file.name}...", android.widget.Toast.LENGTH_SHORT).show()
-                runOnDefaultDispatcher {
+                SagerNet.application.applicationScope.launch(Dispatchers.Default) {
                     runCatching {
                         updateAsset(file, versionFile, localVersion)
                     }.onSuccess { updated ->

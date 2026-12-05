@@ -23,9 +23,9 @@ import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.ktx.Logs
 import io.nekohasekai.sagernet.ktx.isOss
 import io.nekohasekai.sagernet.ktx.isPreview
-import io.nekohasekai.sagernet.ktx.runOnDefaultDispatcher
 import io.nekohasekai.sagernet.ui.MainActivity
 import io.nekohasekai.sagernet.utils.*
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.DEBUG_PROPERTY_NAME
 import kotlinx.coroutines.DEBUG_PROPERTY_VALUE_ON
@@ -76,6 +76,9 @@ class SagerNet : Application(),
                 Logs.e(error)
                 return
             }
+            // P2-12: Room no longer allows main-thread queries; fill the cached
+            // clashApiSecret off the main thread before anyone needs it.
+            applicationScope.launch(Dispatchers.IO) { DataStore.warmDatabaseCaches() }
         }
 
         if (isMainProcess) {
@@ -123,7 +126,7 @@ class SagerNet : Application(),
             // phase2: XZ-extracting geoip/geosite (several MB on first launch / after an update)
             // no longer blocks Application.onCreate (cold start). ensure() is @Synchronized and
             // idempotent; RootModuleClient snapshot build calls it again and waits if still running.
-            runOnDefaultDispatcher { CoreAssets.ensure(this@SagerNet) }
+            applicationScope.launch(Dispatchers.Default) { CoreAssets.ensure(this@SagerNet) }
             if (CoreRuntime.available) Libcore.initCore(
                 process,
                 cacheDir.absolutePath + "/",
@@ -134,12 +137,12 @@ class SagerNet : Application(),
                 nativeInterface, nativeInterface, LocalResolverImpl
             )
 
-            if (isBgProcess) runOnDefaultDispatcher { clearLegacyNotifications() }
+            if (isBgProcess) applicationScope.launch(Dispatchers.Default) { clearLegacyNotifications() }
 
             // fix multi process issue in Android 9+
             JavaUtil.handleWebviewDir(this)
 
-            runOnDefaultDispatcher {
+            applicationScope.launch(Dispatchers.Default) {
                 PackageCache.register()
                 cleanWebview()
             }
@@ -156,15 +159,25 @@ class SagerNet : Application(),
             Theme.applyNightTheme()
             AppLocale.apply()
             AppIconManager.init(this)
-            DataStore.migrateSubscriptionUserAgents()
+            // P2-12: reads/updates groups in Room, so it runs off the main thread.
+            applicationScope.launch(Dispatchers.IO) { DataStore.migrateSubscriptionUserAgents() }
             // @author 雾晚: only persisted app-policy changes request a passive apply.
             // Register after startup/migrations; opening a screen cannot restart the core.
             DataStore.configurationStore.registerChangeListener(appRoutingListener)
-            runOnDefaultDispatcher { clearLegacyNotifications() }
+            applicationScope.launch(Dispatchers.Default) { clearLegacyNotifications() }
         }
 
         if (BuildConfig.DEBUG) {
             System.setProperty(DEBUG_PROPERTY_NAME, DEBUG_PROPERTY_VALUE_ON)
+            // P2-12: surface main-thread disk access and DatabaseThreads bridges in debug only.
+            StrictMode.setThreadPolicy(
+                StrictMode.ThreadPolicy.Builder()
+                    .detectDiskReads()
+                    .detectDiskWrites()
+                    .detectCustomSlowCalls()
+                    .penaltyLog()
+                    .build()
+            )
             StrictMode.setVmPolicy(
                 StrictMode.VmPolicy.Builder()
                     .detectLeakedSqlLiteObjects()

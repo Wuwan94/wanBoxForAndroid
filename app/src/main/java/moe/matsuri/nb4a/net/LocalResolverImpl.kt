@@ -1,5 +1,6 @@
 package moe.matsuri.nb4a.net
 
+import kotlinx.coroutines.launch
 import android.net.DnsResolver
 import android.os.Build
 import android.os.CancellationSignal
@@ -7,7 +8,6 @@ import android.system.ErrnoException
 import androidx.annotation.RequiresApi
 import io.nekohasekai.sagernet.SagerNet
 import io.nekohasekai.sagernet.ktx.Logs
-import io.nekohasekai.sagernet.ktx.runOnIoDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.asExecutor
 import libcore.ExchangeContext
@@ -134,7 +134,7 @@ object LocalResolverImpl : LocalDNSTransport {
                 )
             }
         } else {
-            runOnIoDispatcher {
+            SagerNet.application.applicationScope.launch(Dispatchers.IO) {
                 // 老版本系统，继续用阻塞的 InetAddress
                 try {
                     val u = SagerNet.underlyingNetwork
