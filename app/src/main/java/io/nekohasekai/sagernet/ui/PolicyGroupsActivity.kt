@@ -48,7 +48,8 @@ class PolicyGroupsActivity : ThemedActivity(R.layout.layout_policy_groups) {
     private var busy = false
     // Instrumentation uses the actual positive button view when API 35 omits the dialog
     // accessibility subtree. This is not application state and is cleared on dismiss.
-    @Keep
+    @get:Keep
+    @set:Keep
     internal var activeAbandonDialog: androidx.appcompat.app.AlertDialog? = null
     private val expanded = mutableSetOf<String>()
     private val results = mutableMapOf<Pair<String, String>, String>()
