@@ -150,6 +150,9 @@ class GroupDraftAbandonPersistenceTest {
             RootModuleClient.commandProcess = { command ->
                 when (command) {
                     "channel" -> throw IOException("channel_unavailable")
+                    // Opening the page probes the Clash controller through root. The fixture has
+                    // no running core, so the read-only probe fails closed and is not a mutation.
+                    "clash endpoint" -> throw IOException("controller_unverified")
                     "status" -> {
                         if (applied) {
                             confirmationSawJournal = GroupLocalPreparation.pending()
