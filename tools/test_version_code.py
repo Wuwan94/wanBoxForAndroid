@@ -221,6 +221,59 @@ class AppTagRuleConsistencyTest(unittest.TestCase):
             self.assertEqual(1, main(["--check-app-tag", str(drifted)]))
 
 
+class CombinedChecksTest(unittest.TestCase):
+    """--check-kotlin 与 --check-app-tag 同时给出时两个检查都必须执行，退出码取汇总。"""
+
+    ROOT = Path(__file__).resolve().parents[1]
+    HELPERS = ROOT / "buildSrc/src/main/kotlin/Helpers.kt"
+    UPDATE_RELEASE = ROOT / "app/src/main/java/io/nekohasekai/sagernet/utils/UpdateRelease.kt"
+
+    def test_bad_update_release_with_both_switches_fails(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            drifted = Path(tmp) / "UpdateRelease.kt"
+            drifted.write_text(
+                self.UPDATE_RELEASE.read_text(encoding="utf-8").replace("([1-9])", "([0-9])"),
+                encoding="utf-8",
+            )
+            self.assertEqual(
+                1,
+                main(["--check-kotlin", str(self.HELPERS), "--check-app-tag", str(drifted)]),
+            )
+
+    def test_bad_helpers_with_both_switches_fails(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            drifted = Path(tmp) / "Helpers.kt"
+            drifted.write_text(
+                self.HELPERS.read_text(encoding="utf-8").replace("code * 5", "code * 6"),
+                encoding="utf-8",
+            )
+            self.assertEqual(
+                1,
+                main(["--check-kotlin", str(drifted), "--check-app-tag", str(self.UPDATE_RELEASE)]),
+            )
+
+    def test_missing_file_wins_over_success(self):
+        self.assertEqual(
+            2,
+            main(["--check-kotlin", str(self.HELPERS), "--check-app-tag", "/nonexistent/UpdateRelease.kt"]),
+        )
+
+    def test_both_good_files_pass(self):
+        self.assertEqual(
+            0,
+            main(["--check-kotlin", str(self.HELPERS), "--check-app-tag", str(self.UPDATE_RELEASE)]),
+        )
+
+    def test_default_paths_with_both_switches_pass(self):
+        import os
+        cwd = os.getcwd()
+        os.chdir(self.ROOT)
+        try:
+            self.assertEqual(0, main(["--check-kotlin", "--check-app-tag"]))
+        finally:
+            os.chdir(cwd)
+
+
 class SharedVectorTest(unittest.TestCase):
     """Python 规则与 Gradle 实际执行的 Kotlin 复刻共用 tools/version_code_vectors.txt。
 

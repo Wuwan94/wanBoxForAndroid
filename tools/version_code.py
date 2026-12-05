@@ -205,33 +205,30 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
 
+    # 两个漂移检查可同时给出：必须都执行，不能前一个通过就提前返回而跳过后一个。
+    # 退出码取最严重者：读文件失败 2 > 规则不一致 1 > 通过 0。
+    checks = []
     if args.check_kotlin is not None:
-        try:
-            helpers_text = Path(args.check_kotlin).read_text(encoding="utf-8")
-        except OSError as exc:
-            print(f"version_code: {exc}", file=sys.stderr)
-            return 2
-        reasons = check_kotlin_rule(helpers_text)
-        if reasons:
-            for reason in reasons:
-                print(f"version_code: {reason}", file=sys.stderr)
-            return 1
-        print("Kotlin apkVersionCode 与本规则一致")
-        return 0
-
+        checks.append((args.check_kotlin, check_kotlin_rule, "Kotlin apkVersionCode 与本规则一致"))
     if args.check_app_tag is not None:
-        try:
-            update_release_text = Path(args.check_app_tag).read_text(encoding="utf-8")
-        except OSError as exc:
-            print(f"version_code: {exc}", file=sys.stderr)
-            return 2
-        reasons = check_app_tag_rule(update_release_text)
-        if reasons:
-            for reason in reasons:
-                print(f"version_code: {reason}", file=sys.stderr)
-            return 1
-        print("UpdateRelease TAG_REGEX 与本规则一致")
-        return 0
+        checks.append((args.check_app_tag, check_app_tag_rule, "UpdateRelease TAG_REGEX 与本规则一致"))
+    if checks:
+        status = 0
+        for path, rule, ok_message in checks:
+            try:
+                text = Path(path).read_text(encoding="utf-8")
+            except OSError as exc:
+                print(f"version_code: {exc}", file=sys.stderr)
+                status = max(status, 2)
+                continue
+            reasons = rule(text)
+            if reasons:
+                for reason in reasons:
+                    print(f"version_code: {reason}", file=sys.stderr)
+                status = max(status, 1)
+            else:
+                print(ok_message)
+        return status
 
     try:
         text = Path(args.properties).read_text(encoding="utf-8")
