@@ -238,12 +238,15 @@ class GroupDraftAbandonPersistenceTest {
                     // falling back to coordinates; the confirmation dialog remains a real UI path.
                     var menuInvoked = false
                     instrumentation.runOnMainSync {
-                        val menu = activity!!.findViewById<MaterialToolbar>(R.id.policy_toolbar).menu
+                        val toolbar = activity!!.findViewById<MaterialToolbar>(R.id.policy_toolbar)
+                        toolbar.dismissPopupMenus()
+                        val menu = toolbar.menu
                         val item = (0 until menu.size()).map { menu.getItem(it) }
                             .first { it.title == abandonLabel && it.isVisible }
                         menuInvoked = menu.performIdentifierAction(item.itemId, 0)
                     }
                     assertTrue("The abandon menu action must be dispatched", menuInvoked)
+                    instrumentation.waitForIdleSync()
                     // Confirm the real dialog, rather than bypassing the user's retry path.
                     clickVisibleText(abandonLabel, "confirmation button", resourceId = "android:id/button1")
                     awaitCondition("journal cleared") { !GroupLocalPreparation.pending() }
