@@ -68,11 +68,12 @@ class PolicyGroupsActivity : ThemedActivity(R.layout.layout_policy_groups) {
         toolbar.setTitle(R.string.policy_groups)
         toolbar.setNavigationIcon(androidx.appcompat.R.drawable.abc_ic_ab_back_material)
         toolbar.setNavigationOnClickListener { finish() }
-        toolbar.menu.add(R.string.policy_refresh).setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_ALWAYS)
-        val editItem = toolbar.menu.add(R.string.group_editor_local)
-        val recoveryItem = toolbar.menu.add(R.string.group_editor_recover)
+        toolbar.menu.add(0, 1, 0, R.string.policy_refresh)
+            .setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_ALWAYS)
+        val editItem = toolbar.menu.add(0, 2, 0, R.string.group_editor_local)
+        val recoveryItem = toolbar.menu.add(0, 3, 0, R.string.group_editor_recover)
         // P1-7: secondary escape hatch so a stale baseline can never lock editing forever.
-        val abandonItem = toolbar.menu.add(R.string.group_editor_abandon)
+        val abandonItem = toolbar.menu.add(0, 4, 0, R.string.group_editor_abandon)
         fun syncRecoveryItems() {
             val pending = io.nekohasekai.sagernet.group.editor.GroupLocalPreparation.pending()
             recoveryItem.isVisible = pending
