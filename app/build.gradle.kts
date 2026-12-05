@@ -163,7 +163,7 @@ dependencies {
     implementation("com.github.daniel-stoneuk:material-about-library:3.2.0-rc01")
     implementation("com.jakewharton:process-phoenix:2.1.2")
     implementation("com.esotericsoftware:kryo:5.7.1")
-    implementation("com.google.guava:guava:31.0.1-android")
+    implementation("com.google.guava:guava:33.8.0-android")
     implementation("org.ini4j:ini4j:0.5.4")
 
     testImplementation("junit:junit:4.13.2")
