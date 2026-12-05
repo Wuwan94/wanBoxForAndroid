@@ -195,8 +195,10 @@ jobs:
           PREVIEW_VERSION=$(grep '^PRE_VERSION_NAME=' nb4a.properties | cut -d= -f2 | tr -d '\r')
           FORMAL_APK_CODE=$(python3 tools/version_code.py --properties nb4a.properties --channel formal --json | python3 -c 'import json,sys; print(json.load(sys.stdin)["apk_version_code"])')
           PREVIEW_APK_CODE=$(python3 tools/version_code.py --properties nb4a.properties --channel preview --json | python3 -c 'import json,sys; print(json.load(sys.stdin)["apk_version_code"])')
-          python3 tools/version_code.py --channel formal --enforce --baseline-apk-code 10065 --baseline-module-code 2013
-          python3 tools/version_code.py --channel preview --enforce --baseline-apk-code 10077 --baseline-module-code 2015
+          # @author 雾晚: 预览候选必须严格大于已发布最高 APK 码；正式线元数据在预览构建里不升版，只要求不低于已发布正式版。
+          python3 tools/version_code.py --channel preview --published-floor tools/published_version_floor.json
+          FORMAL_FLOOR_APK=$(python3 -c 'import json; print(json.load(open("tools/published_version_floor.json"))["published"]["formal"]["apk_version_code"])')
+          test "$FORMAL_APK_CODE" -ge "$FORMAL_FLOOR_APK"
           test "$PREVIEW_APK_CODE" -gt "$FORMAL_APK_CODE"
           test "$(find "$APK_DIR" -maxdepth 1 -name '*.apk' | wc -l)" -eq 1
           test "$(grep -c 'android:targetPackage="com.lit008834.pixel.wanboxforandroid"' app/src/main/res/xml/shortcuts.xml)" -eq 4

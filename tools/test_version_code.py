@@ -16,7 +16,9 @@ from version_code import (
     apk_version_code,
     check_app_tag_rule,
     check_kotlin_rule,
+    check_published_floor,
     check_upgrade,
+    load_published_floor,
     main,
     parse_code,
     parse_properties,
@@ -272,6 +274,98 @@ class CombinedChecksTest(unittest.TestCase):
             self.assertEqual(0, main(["--check-kotlin", "--check-app-tag"]))
         finally:
             os.chdir(cwd)
+
+
+class PublishedFloorTest(unittest.TestCase):
+    """候选版本码必须严格大于已发布的最高 APK 码（正式与预览两条线合并取最高）。
+
+    地板数值来自 GitHub Release 页实测：v3.0.19 = 10220 / 2044，
+    v3.0.21-preview.5 = 10255 / 2050（preview.5 的 APK 码与 2051 × 5 相等）。
+    """
+
+    ROOT = Path(__file__).resolve().parents[1]
+    FLOOR = ROOT / "tools/published_version_floor.json"
+
+    def _props(self, formal_code, pre_code=2052, pre_name="3.0.22-preview.1", formal_name="3.0.21"):
+        return parse_properties(
+            f"VERSION_NAME={formal_name}\nVERSION_CODE={formal_code}\n"
+            f"PRE_VERSION_NAME={pre_name}\nPRE_VERSION_CODE={pre_code}\n"
+        )
+
+    def _cli(self, props_text, channel):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "nb4a.properties"
+            path.write_text(props_text, encoding="utf-8")
+            return main([
+                "--properties", str(path), "--channel", channel,
+                "--published-floor", str(self.FLOOR),
+            ])
+
+    def test_floor_file_records_published_releases(self):
+        floor = json.loads(self.FLOOR.read_text(encoding="utf-8"))
+        published = floor["published"]
+        self.assertEqual("v3.0.19", published["formal"]["tag"])
+        self.assertEqual(10220, published["formal"]["apk_version_code"])
+        self.assertEqual(2044, published["formal"]["module_version_code"])
+        self.assertEqual("v3.0.21-preview.5", published["preview"]["tag"])
+        self.assertEqual(10255, published["preview"]["apk_version_code"])
+        self.assertEqual(2050, published["preview"]["module_version_code"])
+
+    def test_loaded_floor_is_highest_published(self):
+        floor = load_published_floor(self.FLOOR)
+        self.assertEqual(10255, floor["apk_version_code"])
+        self.assertEqual(2050, floor["module_version_code"])
+
+    def test_floor_entry_inconsistent_with_rule_is_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            bad = Path(tmp) / "floor.json"
+            data = json.loads(self.FLOOR.read_text(encoding="utf-8"))
+            data["published"]["preview"]["apk_version_code"] = 10254
+            bad.write_text(json.dumps(data), encoding="utf-8")
+            with self.assertRaises(VersionError):
+                load_published_floor(bad)
+
+    def test_formal_2051_is_rejected(self):
+        formal = resolve(self._props(2051), "formal")
+        self.assertEqual(10255, formal["apk_version_code"])
+        verdict = check_published_floor(formal, load_published_floor(self.FLOOR))
+        self.assertFalse(verdict["ok"], verdict)
+
+    def test_formal_2052_passes(self):
+        formal = resolve(self._props(2052), "formal")
+        self.assertEqual(10260, formal["apk_version_code"])
+        verdict = check_published_floor(formal, load_published_floor(self.FLOOR))
+        self.assertTrue(verdict["ok"], verdict["reasons"])
+
+    def test_cli_formal_2051_exits_1_and_2052_exits_0(self):
+        base = "VERSION_NAME=3.0.21\nPRE_VERSION_NAME=3.0.22-preview.1\nPRE_VERSION_CODE=2053\n"
+        self.assertEqual(1, self._cli(base + "VERSION_CODE=2051\n", "formal"))
+        self.assertEqual(0, self._cli(base + "VERSION_CODE=2052\n", "formal"))
+
+    def test_cli_preview_equal_to_published_preview_is_rejected(self):
+        # 当前已发布 preview.5（2050 / preview.5 = 10255）不能再次作为候选。
+        same = "VERSION_NAME=3.0.19\nVERSION_CODE=2044\nPRE_VERSION_NAME=3.0.21-preview.5\nPRE_VERSION_CODE=2050\n"
+        self.assertEqual(1, self._cli(same, "preview"))
+        nxt = "VERSION_NAME=3.0.19\nVERSION_CODE=2044\nPRE_VERSION_NAME=3.0.21-preview.6\nPRE_VERSION_CODE=2050\n"
+        self.assertEqual(0, self._cli(nxt, "preview"))
+
+    def test_preview_candidate_stays_above_formal_candidate(self):
+        props = self._props(2052, pre_code=2052, pre_name="3.0.22-preview.1")
+        formal = resolve(props, "formal")
+        preview = resolve(props, "preview")
+        self.assertGreater(formal["apk_version_code"], 10255)
+        self.assertGreater(preview["apk_version_code"], formal["apk_version_code"])
+
+    def test_workflows_read_the_floor_file_not_literals(self):
+        release = (self.ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
+        preview = (self.ROOT / ".github/workflows/preview.yml").read_text(encoding="utf-8")
+        for name, text in (("release.yml", release), ("preview.yml", preview)):
+            with self.subTest(workflow=name):
+                self.assertIn("--published-floor tools/published_version_floor.json", text)
+        self.assertNotIn("--baseline-apk-code 10065", preview)
+        self.assertNotIn("--baseline-apk-code 10077", preview)
+        self.assertNotIn('--baseline-apk-code "${{ env.WANBOX_BASELINE_VERSION_CODE }}"', release)
+        self.assertNotIn("> 2013", release)
 
 
 class SharedVectorTest(unittest.TestCase):

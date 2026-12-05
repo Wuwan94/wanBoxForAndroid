@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "note": "已发布版本码地板：version_code.py --published-floor 要求候选 APK 码严格大于这里的最高 APK 码。每次正式版或预览版上架后由发布回填 PR 同步更新；数值以 GitHub Release 页与该 tag 下 nb4a.properties 为准。",
+  "published": {
+    "formal": {
+      "tag": "v3.0.19",
+      "commit": "40a493b04110c3b604add0d989484c5328107d1c",
+      "version_name": "3.0.19",
+      "apk_version_code": 10220,
+      "module_version_code": 2044
+    },
+    "preview": {
+      "tag": "v3.0.21-preview.5",
+      "commit": "aceb57c6600c739c3a990797691f0e1543b3f3b9",
+      "version_name": "3.0.21-preview.5",
+      "apk_version_code": 10255,
+      "module_version_code": 2050
+    }
+  }
+}
