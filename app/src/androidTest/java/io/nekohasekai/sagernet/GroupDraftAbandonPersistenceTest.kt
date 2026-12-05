@@ -87,7 +87,11 @@ class GroupDraftAbandonPersistenceTest {
                     roots.flatMap { root ->
                         try {
                             val nodes = if (resourceId == null) root.findAccessibilityNodeInfosByText(text)
-                            else findNodesById(root, resourceId)
+                            else findNodesById(root, resourceId).ifEmpty {
+                                // Some API 35 dialog roots omit view IDs even when
+                                // FLAG_REPORT_VIEW_IDS is enabled; retain a text fallback.
+                                root.findAccessibilityNodeInfosByText(text)
+                            }
                             nodes.orEmpty().filter { node ->
                                 val matches = node.isVisibleToUser && node.isEnabled &&
                                     node.packageName?.toString() == context.packageName &&
@@ -101,11 +105,6 @@ class GroupDraftAbandonPersistenceTest {
                 } catch (_: RuntimeException) { emptyList() }
                 try {
                     candidates.any { node ->
-                        if (resourceId != null) {
-                            // The title has the same text. Never tap by text or coordinates when
-                            // the positive button has not entered the accessibility tree yet.
-                            return@any node.isClickable && node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
-                        }
                         var current: AccessibilityNodeInfo? = node
                         var depth = 0
                         var clicked = false

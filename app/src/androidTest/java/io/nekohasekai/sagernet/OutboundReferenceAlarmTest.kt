@@ -783,11 +783,22 @@ class OutboundReferenceAlarmTest {
             assertTrue("Removal must publish current rules/errors", publications.isNotEmpty())
             assertTrue("A queued reload must not resurrect a removed row", publications.all { 910001L !in it })
             publications.clear()
+            val clearMainEntered = java.util.concurrent.CountDownLatch(1)
+            val releaseClearMain = java.util.concurrent.CountDownLatch(1)
+            val clearMainBlock = Thread {
+                instrumentation.runOnMainSync {
+                    clearMainEntered.countDown()
+                    releaseClearMain.await(5, java.util.concurrent.TimeUnit.SECONDS)
+                }
+            }.also { it.start() }
+            assertTrue("UI clear publication gate did not open", clearMainEntered.await(5, java.util.concurrent.TimeUnit.SECONDS))
             runBlocking(Dispatchers.IO) {
                 adapter.reload()
                 SagerDatabase.rulesDao.reset()
                 adapter.onCleared()
             }
+            releaseClearMain.countDown()
+            clearMainBlock.join(5000)
             instrumentation.waitForIdleSync()
             assertTrue("Clear must publish a fresh empty rules/errors pair", publications.isNotEmpty())
             assertTrue("A queued reload must not resurrect cleared rows", publications.all { it.isEmpty() })
