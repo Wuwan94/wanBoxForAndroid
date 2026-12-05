@@ -80,7 +80,7 @@ class PolicyGroupsActivity : ThemedActivity(R.layout.layout_policy_groups) {
         }
         syncRecoveryItems()
         toolbar.setOnMenuItemClickListener {
-            if (it === recoveryItem) lifecycleScope.launch {
+            if (it.itemId == recoveryItem.itemId) lifecycleScope.launch {
                 try {
                     RootModuleClient.recoverGroupDraft()
                     syncRecoveryItems()
@@ -93,8 +93,8 @@ class PolicyGroupsActivity : ThemedActivity(R.layout.layout_policy_groups) {
                         .setPositiveButton(R.string.group_editor_abandon) { _, _ -> confirmAbandon { syncRecoveryItems() } }
                         .setNegativeButton(android.R.string.cancel, null).show()
                 }
-            } else if (it === abandonItem) confirmAbandon { syncRecoveryItems() }
-            else if (it === editItem) openLocalEditor() else refresh()
+            } else if (it.itemId == abandonItem.itemId) confirmAbandon { syncRecoveryItems() }
+            else if (it.itemId == editItem.itemId) openLocalEditor() else refresh()
             true
         }
     }
