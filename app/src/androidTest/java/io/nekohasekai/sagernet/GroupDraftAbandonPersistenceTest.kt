@@ -214,7 +214,17 @@ class GroupDraftAbandonPersistenceTest {
                         overflowShown = activity!!.findViewById<MaterialToolbar>(R.id.policy_toolbar).showOverflowMenu()
                     }
                     assertTrue("The abandon action must be available in the overflow menu", overflowShown)
-                    clickVisibleText(abandonLabel, "overflow item")
+                    // PopupWindow accessibility roots are not reliably exposed by API 35's
+                    // emulator. Dispatch the same Toolbar menu item through MenuHost instead of
+                    // falling back to coordinates; the confirmation dialog remains a real UI path.
+                    var menuInvoked = false
+                    instrumentation.runOnMainSync {
+                        val menu = activity!!.findViewById<MaterialToolbar>(R.id.policy_toolbar).menu
+                        val item = (0 until menu.size()).map { menu.getItem(it) }
+                            .first { it.title == abandonLabel && it.isVisible }
+                        menuInvoked = menu.performIdentifierAction(item.itemId, 0)
+                    }
+                    assertTrue("The abandon menu action must be dispatched", menuInvoked)
                     // Confirm the real dialog, rather than bypassing the user's retry path.
                     clickVisibleText(abandonLabel, "confirmation button", resourceId = "android:id/button1")
                     awaitCondition("journal cleared") { !GroupLocalPreparation.pending() }

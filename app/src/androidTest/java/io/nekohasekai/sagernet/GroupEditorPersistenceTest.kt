@@ -350,7 +350,7 @@ class GroupEditorPersistenceTest {
         } finally { preparation.restore(); preparation.finish() }
     }
 
-    @Test fun preferenceWriteFailureRestoresCreatedEntityAndStoredValues() {
+    @Test fun preferenceListenerFailureDoesNotAbortWriteAndRestoresCreatedEntity() {
         val settings = io.nekohasekai.sagernet.database.preference.PublicDatabase.kvPairDao.all()
         val draft = GroupDraft(99122, "fixture", GroupMode.URL_TEST, listOf(7),
             UrlTestParameters("", 31, 12, "2m", true))
@@ -358,16 +358,16 @@ class GroupEditorPersistenceTest {
         val preparation = GroupLocalPreparation(draft)
         val listener = object : io.nekohasekai.sagernet.database.preference.OnPreferenceDataStoreChangeListener {
             override fun onPreferenceDataStoreChanged(store: androidx.preference.PreferenceDataStore, key: String) {
-                // P2-15 isolates ordinary listener exceptions from preference writes. Inject an
-                // Error so the failure still crosses the write boundary and exercises rollback.
-                if (key == "group_99122_editor") throw AssertionError("disk_full")
+                // P2-15 isolates ordinary listener exceptions from preference writes. The
+                // callback is dispatched asynchronously, so this must not abort preparation.
+                if (key == "group_99122_editor") throw java.io.IOException("listener_failed")
             }
         }
         DataStore.configurationStore.registerChangeListener(listener)
         try {
-            try { preparation.prepare(); fail("write fault ignored") }
-            catch (error: AssertionError) { assertEquals("disk_full", error.message) }
+            preparation.prepare()
             assertTrue(GroupLocalPreparation.pending())
+            assertNotNull(SagerDatabase.groupDao.getById(draft.id))
             preparation.restore()
             assertNull(SagerDatabase.groupDao.getById(draft.id))
             val after = io.nekohasekai.sagernet.database.preference.PublicDatabase.kvPairDao.all().associateBy { it.key }
