@@ -45,6 +45,9 @@ class PolicyGroupsActivity : ThemedActivity(R.layout.layout_policy_groups) {
     private var groups = emptyList<PolicyGroup>()
     private var skipped = 0
     private var busy = false
+    // Instrumentation uses the actual positive button view when API 35 omits the dialog
+    // accessibility subtree. This is not application state and is cleared on dismiss.
+    internal var activeAbandonDialog: androidx.appcompat.app.AlertDialog? = null
     private val expanded = mutableSetOf<String>()
     private val results = mutableMapOf<Pair<String, String>, String>()
     private val resultViews = mutableMapOf<Pair<String, String>, MutableList<TextView>>()
@@ -97,7 +100,7 @@ class PolicyGroupsActivity : ThemedActivity(R.layout.layout_policy_groups) {
     }
 
     private fun confirmAbandon(after: () -> Unit) {
-        androidx.appcompat.app.AlertDialog.Builder(this)
+        val dialog = androidx.appcompat.app.AlertDialog.Builder(this)
             .setTitle(R.string.group_editor_abandon)
             .setMessage(R.string.group_editor_abandon_confirm)
             .setPositiveButton(R.string.group_editor_abandon) { _, _ ->
@@ -113,6 +116,8 @@ class PolicyGroupsActivity : ThemedActivity(R.layout.layout_policy_groups) {
                     } finally { after() }
                 }
             }.setNegativeButton(android.R.string.cancel, null).show()
+        activeAbandonDialog = dialog
+        dialog.setOnDismissListener { if (activeAbandonDialog === dialog) activeAbandonDialog = null }
     }
 
     private fun openLocalEditor() {

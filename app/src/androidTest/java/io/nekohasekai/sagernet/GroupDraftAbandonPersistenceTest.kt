@@ -247,8 +247,15 @@ class GroupDraftAbandonPersistenceTest {
                     }
                     assertTrue("The abandon menu action must be dispatched", menuInvoked)
                     instrumentation.waitForIdleSync()
-                    // Confirm the real dialog, rather than bypassing the user's retry path.
-                    clickVisibleText(abandonLabel, "confirmation button", resourceId = "android:id/button1")
+                    // Confirm the real dialog button, rather than bypassing the user's retry path.
+                    // API 35 may expose the dialog window without exposing its accessibility
+                    // subtree; the activity retains this actual Button view for instrumentation.
+                    awaitCondition("confirmation dialog") { activity!!.activeAbandonDialog != null }
+                    instrumentation.runOnMainSync {
+                        checkNotNull(activity!!.activeAbandonDialog)
+                            .getButton(android.content.DialogInterface.BUTTON_POSITIVE)
+                            .performClick()
+                    }
                     awaitCondition("journal cleared") { !GroupLocalPreparation.pending() }
                     instrumentation.waitForIdleSync()
                     instrumentation.runOnMainSync { assertFalse(recoveryVisible()) }
