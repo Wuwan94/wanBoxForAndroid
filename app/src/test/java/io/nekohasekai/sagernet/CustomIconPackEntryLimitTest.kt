@@ -60,6 +60,9 @@ class CustomIconPackEntryLimitTest {
         }
         assertTrue("expected EntryLimitExceeded, got $error",
             error is io.nekohasekai.sagernet.utils.BoundedInput.EntryLimitExceeded)
+        // Existing zip() callers (backup import) only catch IOException; the new
+        // type must stay compatible so they keep failing safely.
+        assertTrue("must remain an IOException, got $error", error is java.io.IOException)
         assertTrue(error!!.message.orEmpty().contains("${CustomIconManager.MAX_ICON_ENTRIES}"))
     }
 
