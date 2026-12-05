@@ -13,7 +13,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-CHECKER_PATH = ROOT / "tools" / "check_current_version_docs.py"
+CHECKER_PATH = ROOT / "tools" / "diagnostics" / "check_current_version_docs.py"
 
 spec = importlib.util.spec_from_file_location("check_current_version_docs", CHECKER_PATH)
 assert spec and spec.loader
@@ -30,6 +30,26 @@ def make_tree() -> tuple[Path, tempfile.TemporaryDirectory]:
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(source, target)
     return root, tmp
+
+
+class CheckerEntryPointTest(unittest.TestCase):
+    """tools/check_current_version_docs.py 是文档与 CI 引用的入口，不能是符号链接
+    （core.symlinks=false 的检出或 Windows 下会变成一行路径文本）。"""
+
+    ENTRY = ROOT / "tools" / "check_current_version_docs.py"
+
+    def test_entry_is_a_regular_file(self):
+        self.assertFalse(self.ENTRY.is_symlink(), "入口必须是真实文件或 shim，不能是符号链接")
+        self.assertTrue(self.ENTRY.is_file())
+
+    def test_entry_runs_from_any_cwd(self):
+        import subprocess
+        import sys
+        with tempfile.TemporaryDirectory() as tmp:
+            result = subprocess.run(
+                [sys.executable, str(self.ENTRY)], cwd=tmp, capture_output=True, text=True
+            )
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
 
 
 class CurrentVersionDocsTest(unittest.TestCase):

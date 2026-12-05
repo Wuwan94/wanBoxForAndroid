@@ -185,6 +185,10 @@ class FailureTest(StoreCase):
         assert_whole_set(self, read_consumer_view(self.store), 'b')
         self.assertEqual([], self.staging())
 
+    # root 绕过目录权限位，chmod 0555 拦不住写入，PermissionError 永远不会发生；
+    # 在 root 下显式 skip，而不是报假失败或假通过。
+    @unittest.skipIf(hasattr(os, 'geteuid') and os.geteuid() == 0,
+                     'root 不受目录权限位约束，无法用 chmod 模拟 PermissionError')
     def test_permission_denied_on_store_keeps_old_generation(self):
         old = self.publish_old()
         os.chmod(self.store / 'staging', 0o555)
