@@ -4,6 +4,7 @@ import android.os.Bundle
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import androidx.annotation.Keep
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.appbar.MaterialToolbar
@@ -45,6 +46,11 @@ class PolicyGroupsActivity : ThemedActivity(R.layout.layout_policy_groups) {
     private var groups = emptyList<PolicyGroup>()
     private var skipped = 0
     private var busy = false
+    // Instrumentation uses the actual positive button view when API 35 omits the dialog
+    // accessibility subtree. This is not application state and is cleared on dismiss.
+    @get:Keep
+    @set:Keep
+    internal var activeAbandonDialog: androidx.appcompat.app.AlertDialog? = null
     private val expanded = mutableSetOf<String>()
     private val results = mutableMapOf<Pair<String, String>, String>()
     private val resultViews = mutableMapOf<Pair<String, String>, MutableList<TextView>>()
@@ -65,11 +71,12 @@ class PolicyGroupsActivity : ThemedActivity(R.layout.layout_policy_groups) {
         toolbar.setTitle(R.string.policy_groups)
         toolbar.setNavigationIcon(androidx.appcompat.R.drawable.abc_ic_ab_back_material)
         toolbar.setNavigationOnClickListener { finish() }
-        toolbar.menu.add(R.string.policy_refresh).setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_ALWAYS)
-        val editItem = toolbar.menu.add(R.string.group_editor_local)
-        val recoveryItem = toolbar.menu.add(R.string.group_editor_recover)
+        toolbar.menu.add(0, 1, 0, R.string.policy_refresh)
+            .setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_ALWAYS)
+        val editItem = toolbar.menu.add(0, 2, 0, R.string.group_editor_local)
+        val recoveryItem = toolbar.menu.add(0, 3, 0, R.string.group_editor_recover)
         // P1-7: secondary escape hatch so a stale baseline can never lock editing forever.
-        val abandonItem = toolbar.menu.add(R.string.group_editor_abandon)
+        val abandonItem = toolbar.menu.add(0, 4, 0, R.string.group_editor_abandon)
         fun syncRecoveryItems() {
             val pending = io.nekohasekai.sagernet.group.editor.GroupLocalPreparation.pending()
             recoveryItem.isVisible = pending
@@ -77,7 +84,7 @@ class PolicyGroupsActivity : ThemedActivity(R.layout.layout_policy_groups) {
         }
         syncRecoveryItems()
         toolbar.setOnMenuItemClickListener {
-            if (it === recoveryItem) lifecycleScope.launch {
+            if (it.itemId == recoveryItem.itemId) lifecycleScope.launch {
                 try {
                     RootModuleClient.recoverGroupDraft()
                     syncRecoveryItems()
@@ -90,14 +97,14 @@ class PolicyGroupsActivity : ThemedActivity(R.layout.layout_policy_groups) {
                         .setPositiveButton(R.string.group_editor_abandon) { _, _ -> confirmAbandon { syncRecoveryItems() } }
                         .setNegativeButton(android.R.string.cancel, null).show()
                 }
-            } else if (it === abandonItem) confirmAbandon { syncRecoveryItems() }
-            else if (it === editItem) openLocalEditor() else refresh()
+            } else if (it.itemId == abandonItem.itemId) confirmAbandon { syncRecoveryItems() }
+            else if (it.itemId == editItem.itemId) openLocalEditor() else refresh()
             true
         }
     }
 
     private fun confirmAbandon(after: () -> Unit) {
-        androidx.appcompat.app.AlertDialog.Builder(this)
+        val dialog = androidx.appcompat.app.AlertDialog.Builder(this)
             .setTitle(R.string.group_editor_abandon)
             .setMessage(R.string.group_editor_abandon_confirm)
             .setPositiveButton(R.string.group_editor_abandon) { _, _ ->
@@ -113,6 +120,8 @@ class PolicyGroupsActivity : ThemedActivity(R.layout.layout_policy_groups) {
                     } finally { after() }
                 }
             }.setNegativeButton(android.R.string.cancel, null).show()
+        activeAbandonDialog = dialog
+        dialog.setOnDismissListener { if (activeAbandonDialog === dialog) activeAbandonDialog = null }
     }
 
     private fun openLocalEditor() {
@@ -204,10 +213,14 @@ class PolicyGroupsActivity : ThemedActivity(R.layout.layout_policy_groups) {
             busy = false
             render()
         } catch (error: CancellationException) { throw error }
-        catch (_: Exception) {
+        catch (error: Exception) {
             groups = emptyList()
             busy = false
-            showMessage(R.string.policy_unavailable)
+            if (error.message == "module_update_required") {
+                showMessage(R.string.module_update_required, retry = false)
+            } else {
+                showMessage(R.string.policy_unavailable)
+            }
         }
     }
 
@@ -363,8 +376,13 @@ class PolicyGroupsActivity : ThemedActivity(R.layout.layout_policy_groups) {
                 withContext(Dispatchers.IO) { controller.select(group, member) }
                 Toast.makeText(this@PolicyGroupsActivity, R.string.policy_switch_success, Toast.LENGTH_SHORT).show()
             } catch (error: CancellationException) { throw error }
-            catch (_: Exception) {
-                Toast.makeText(this@PolicyGroupsActivity, R.string.policy_switch_failed, Toast.LENGTH_LONG).show()
+            catch (error: Exception) {
+                Toast.makeText(
+                    this@PolicyGroupsActivity,
+                    if (error.message == "module_update_required") R.string.module_update_required
+                    else R.string.policy_switch_failed,
+                    Toast.LENGTH_LONG,
+                ).show()
             }
             // Both outcomes reload server truth; no optimistic local selection.
             results.clear()

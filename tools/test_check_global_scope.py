@@ -3,8 +3,12 @@
 公共接缝：scan()（扫描源码树）、compare()（与基线比较）、main()（仓库门禁）。
 """
 from pathlib import Path
+import sys
 import tempfile
 import unittest
+
+# Allow `python3 -m unittest tools/test_check_global_scope.py` from the repo root.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import check_global_scope as gate
 
@@ -56,6 +60,21 @@ class GlobalScopeGateTest(unittest.TestCase):
         self.assertEqual([], gate.compare(counts, {rel: {"runOnDefaultDispatcher": 3}}))
         self.assertEqual(1, len(gate.compare(counts, {rel: {"runOnDefaultDispatcher": 1}})))
         self.assertEqual(1, len(gate.compare(counts, {})))
+
+    def test_compare_reports_file_and_line(self):
+        tmp, root = tree({
+            "app/src/main/java/a/Foo.kt":
+                "package a\n"
+                "fun f() {\n"
+                "    runOnMainDispatcher { }\n"
+                "}\n",
+        })
+        rel = "app/src/main/java/a/Foo.kt"
+        with tmp:
+            _, counts = gate.scan(root / "app/src/main", root)
+            errors = gate.compare(counts, {}, root)
+        self.assertEqual(1, len(errors))
+        self.assertIn(f"{rel}:3:", errors[0])
 
     def test_file_with_its_own_scoped_helper_is_not_counted(self):
         tmp, root = tree({

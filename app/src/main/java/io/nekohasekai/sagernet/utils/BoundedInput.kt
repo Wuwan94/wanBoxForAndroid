@@ -17,6 +17,14 @@ object BoundedInput {
 
     class LimitExceeded(val limit: Int) : IOException("文件超过安全大小限制（${limit / 1024} KiB）")
 
+    /**
+     * 条目数超限与大小超限是两种不同的安全限制，独立成类以便调用方区分文案；
+     * 它仍是 IOException，所有既有 zip() 调用方（备份导入等）无需改动即可继续
+     * 按 IOException 失败，只是错误提示更明确。
+     */
+    class EntryLimitExceeded(val limit: Int) :
+        IOException("压缩包文件数量超过安全限制（最多 $limit 个）")
+
     fun counting(input: InputStream, limit: Int): InputStream = object : FilterInputStream(input) {
         private var count = 0L
         private fun add(size: Int): Int {
@@ -65,7 +73,7 @@ object BoundedInput {
             while (true) {
                 val entry = zip.nextEntry ?: break
                 validateName(entry.name)
-                if (++entries > ZIP_ENTRIES) throw IOException("压缩包文件数量超过安全限制")
+                if (++entries > ZIP_ENTRIES) throw EntryLimitExceeded(ZIP_ENTRIES)
                 val bytes = read(zip, minOf(ZIP_ENTRY_BYTES, ZIP_TOTAL_BYTES - total))
                 total += bytes.size
                 if (!entry.isDirectory) consume(entry.name, bytes)

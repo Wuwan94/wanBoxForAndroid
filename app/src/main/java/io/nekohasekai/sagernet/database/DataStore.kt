@@ -81,6 +81,9 @@ object DataStore : OnPreferenceDataStoreChangeListener {
     }
     var appTLSVersion by configurationStore.string(Key.APP_TLS_VERSION)
     var enableClashAPI by configurationStore.boolean(Key.ENABLE_CLASH_API) { true }
+    // R3: loopback Clash controller port. 0 = not chosen yet (upgrade/new install);
+    // a stored 1..65535 value is kept across restarts so the config stays stable.
+    var clashApiControllerPort by configurationStore.int("clash_api_controller_port") { 0 }
     var showBottomBar by configurationStore.boolean(Key.SHOW_BOTTOM_BAR)
     var confirmProfileDelete by configurationStore.boolean(Key.CONFIRM_PROFILE_DELETE) { true }
     var groupLayoutMode by configurationStore.stringToInt(Key.GROUP_LAYOUT_MODE) { 1 }

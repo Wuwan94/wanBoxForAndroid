@@ -18,6 +18,7 @@ import io.nekohasekai.sagernet.route.OutboundReferenceValidator
 import io.nekohasekai.sagernet.ui.MainActivity
 import io.nekohasekai.sagernet.ui.OutboundReferenceWarningDialog
 import io.nekohasekai.sagernet.ui.RouteFragment
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Test
@@ -751,37 +752,53 @@ class OutboundReferenceAlarmTest {
                 assertEquals(host.getColor(R.color.color_route_proxy), outbound.currentTextColor)
                 assertNotEquals(host.getColor(R.color.color_route_block), name.currentTextColor)
             }
-            // Queue a reload on the UI thread, mutate before its posted publication can run,
-            // and observe every publication (not just the eventual final list).
+            // Hold the UI thread while reloads fetch and post their snapshots. This makes the
+            // publication race deterministic: the stale reload must be discarded by generation,
+            // rather than being allowed to publish merely because the emulator scheduled it early.
             val publications = mutableListOf<List<Long>>()
+            val fragment = host.supportFragmentManager.findFragmentById(R.id.fragment_holder) as RouteFragment
+            val adapter = fragment.ruleAdapter
             instrumentation.runOnMainSync {
-                val fragment = host.supportFragmentManager.findFragmentById(R.id.fragment_holder) as RouteFragment
-                val adapter = fragment.ruleAdapter
                 adapter.registerAdapterDataObserver(object : androidx.recyclerview.widget.RecyclerView.AdapterDataObserver() {
                     override fun onChanged() { publications += adapter.ruleList.map { it.id } }
                 })
-                runBlocking {
-                    adapter.reload()
-                    // P2-12: Room forbids main-thread queries; mutate on IO while the posted reload waits.
-                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                        replaceRules(fixtures().filterNot { it.id == 910001L })
-                    }
-                    adapter.onRemoved(910001L)
-                }
             }
+            val mainEntered = java.util.concurrent.CountDownLatch(1)
+            val releaseMain = java.util.concurrent.CountDownLatch(1)
+            val mainBlock = Thread {
+                instrumentation.runOnMainSync {
+                    mainEntered.countDown()
+                    releaseMain.await(5, java.util.concurrent.TimeUnit.SECONDS)
+                }
+            }.also { it.start() }
+            assertTrue("UI publication gate did not open", mainEntered.await(5, java.util.concurrent.TimeUnit.SECONDS))
+            runBlocking(Dispatchers.IO) {
+                adapter.reload()
+                replaceRules(fixtures().filterNot { it.id == 910001L })
+                adapter.onRemoved(910001L)
+            }
+            releaseMain.countDown()
+            mainBlock.join(5000)
             instrumentation.waitForIdleSync()
             assertTrue("Removal must publish current rules/errors", publications.isNotEmpty())
             assertTrue("A queued reload must not resurrect a removed row", publications.all { 910001L !in it })
             publications.clear()
-            instrumentation.runOnMainSync {
-                val fragment = host.supportFragmentManager.findFragmentById(R.id.fragment_holder) as RouteFragment
-                val adapter = fragment.ruleAdapter
-                runBlocking {
-                    adapter.reload()
-                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { SagerDatabase.rulesDao.reset() }
-                    adapter.onCleared()
+            val clearMainEntered = java.util.concurrent.CountDownLatch(1)
+            val releaseClearMain = java.util.concurrent.CountDownLatch(1)
+            val clearMainBlock = Thread {
+                instrumentation.runOnMainSync {
+                    clearMainEntered.countDown()
+                    releaseClearMain.await(5, java.util.concurrent.TimeUnit.SECONDS)
                 }
+            }.also { it.start() }
+            assertTrue("UI clear publication gate did not open", clearMainEntered.await(5, java.util.concurrent.TimeUnit.SECONDS))
+            runBlocking(Dispatchers.IO) {
+                adapter.reload()
+                SagerDatabase.rulesDao.reset()
+                adapter.onCleared()
             }
+            releaseClearMain.countDown()
+            clearMainBlock.join(5000)
             instrumentation.waitForIdleSync()
             assertTrue("Clear must publish a fresh empty rules/errors pair", publications.isNotEmpty())
             assertTrue("A queued reload must not resurrect cleared rows", publications.all { it.isEmpty() })

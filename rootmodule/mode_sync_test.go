@@ -234,7 +234,7 @@ func TestAlignClashModeNetworkEdgeCases(t *testing.T) {
 	passGuard := func() error { return nil }
 
 	// 1. 成功对齐与确认流程
-	err := r.alignClashModeInternal(context.Background(), validRev, testClient, "http://127.0.0.1:9090/configs", passGuard)
+	err := r.alignClashModeInternal(context.Background(), validRev, testClient, passGuard)
 	if err != nil {
 		t.Fatalf("expected success, got: %v", err)
 	}
@@ -250,7 +250,7 @@ func TestAlignClashModeNetworkEdgeCases(t *testing.T) {
 	callCount = 0
 	mu.Unlock()
 	rMissing := setupTestRuntime(t, validRev, `{"experimental":{"clash_api":{"external_controller":"127.0.0.1:9090","secret":"secret-val"}}}`)
-	err = rMissing.alignClashModeInternal(context.Background(), validRev, testClient, "http://127.0.0.1:9090/configs", passGuard)
+	err = rMissing.alignClashModeInternal(context.Background(), validRev, testClient, passGuard)
 	if err != nil {
 		t.Fatalf("expected nil on missing mode, got: %v", err)
 	}
@@ -263,7 +263,7 @@ func TestAlignClashModeNetworkEdgeCases(t *testing.T) {
 	}
 
 	rEmpty := setupTestRuntime(t, validRev, `{"experimental":{"clash_api":{"external_controller":"127.0.0.1:9090","secret":"secret-val","default_mode":""}}}`)
-	err = rEmpty.alignClashModeInternal(context.Background(), validRev, testClient, "http://127.0.0.1:9090/configs", passGuard)
+	err = rEmpty.alignClashModeInternal(context.Background(), validRev, testClient, passGuard)
 	if err != nil {
 		t.Fatalf("expected nil on empty string mode, got: %v", err)
 	}
@@ -278,7 +278,7 @@ func TestAlignClashModeNetworkEdgeCases(t *testing.T) {
 	mu.Lock()
 	forcedGetMode = "rule"
 	mu.Unlock()
-	err = r.alignClashModeInternal(context.Background(), validRev, testClient, "http://127.0.0.1:9090/configs", passGuard)
+	err = r.alignClashModeInternal(context.Background(), validRev, testClient, passGuard)
 	mu.Lock()
 	forcedGetMode = ""
 	mu.Unlock()
@@ -290,7 +290,7 @@ func TestAlignClashModeNetworkEdgeCases(t *testing.T) {
 	mu.Lock()
 	getValidTrailingWhitespace = true
 	mu.Unlock()
-	err = r.alignClashModeInternal(context.Background(), validRev, testClient, "http://127.0.0.1:9090/configs", passGuard)
+	err = r.alignClashModeInternal(context.Background(), validRev, testClient, passGuard)
 	mu.Lock()
 	getValidTrailingWhitespace = false
 	mu.Unlock()
@@ -302,7 +302,7 @@ func TestAlignClashModeNetworkEdgeCases(t *testing.T) {
 	mu.Lock()
 	getTrailingJunk = true
 	mu.Unlock()
-	err = r.alignClashModeInternal(context.Background(), validRev, testClient, "http://127.0.0.1:9090/configs", passGuard)
+	err = r.alignClashModeInternal(context.Background(), validRev, testClient, passGuard)
 	mu.Lock()
 	getTrailingJunk = false
 	mu.Unlock()
@@ -314,7 +314,7 @@ func TestAlignClashModeNetworkEdgeCases(t *testing.T) {
 	mu.Lock()
 	getSecondJSON = true
 	mu.Unlock()
-	err = r.alignClashModeInternal(context.Background(), validRev, testClient, "http://127.0.0.1:9090/configs", passGuard)
+	err = r.alignClashModeInternal(context.Background(), validRev, testClient, passGuard)
 	mu.Lock()
 	getSecondJSON = false
 	mu.Unlock()
@@ -326,7 +326,7 @@ func TestAlignClashModeNetworkEdgeCases(t *testing.T) {
 	mu.Lock()
 	getOverflow = true
 	mu.Unlock()
-	err = r.alignClashModeInternal(context.Background(), validRev, testClient, "http://127.0.0.1:9090/configs", passGuard)
+	err = r.alignClashModeInternal(context.Background(), validRev, testClient, passGuard)
 	mu.Lock()
 	getOverflow = false
 	mu.Unlock()
@@ -338,7 +338,7 @@ func TestAlignClashModeNetworkEdgeCases(t *testing.T) {
 	mu.Lock()
 	patchOverflow = true
 	mu.Unlock()
-	err = r.alignClashModeInternal(context.Background(), validRev, testClient, "http://127.0.0.1:9090/configs", passGuard)
+	err = r.alignClashModeInternal(context.Background(), validRev, testClient, passGuard)
 	mu.Lock()
 	patchOverflow = false
 	mu.Unlock()
@@ -363,7 +363,7 @@ func TestAlignClashModeNetworkEdgeCases(t *testing.T) {
 		}
 		return nil
 	}
-	err = r.alignClashModeInternal(context.Background(), validRev, testClient, "http://127.0.0.1:9090/configs", dynamicGuard)
+	err = r.alignClashModeInternal(context.Background(), validRev, testClient, dynamicGuard)
 	mu.Lock()
 	onGetHook = func() {}
 	mu.Unlock()
@@ -374,7 +374,7 @@ func TestAlignClashModeNetworkEdgeCases(t *testing.T) {
 	// 10. 已取消上下文立即断开
 	cancelCtx, cancel := context.WithCancel(context.Background())
 	cancel()
-	err = r.alignClashModeInternal(cancelCtx, validRev, testClient, "http://127.0.0.1:9090/configs", passGuard)
+	err = r.alignClashModeInternal(cancelCtx, validRev, testClient, passGuard)
 	if err == nil || !strings.Contains(err.Error(), "patch_network_failed") {
 		t.Fatalf("expected patch_network_failed on canceled context, got: %v", err)
 	}
@@ -386,7 +386,7 @@ func TestAlignClashModeNetworkEdgeCases(t *testing.T) {
 	shortTimeoutCtx, shortCancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
 	defer shortCancel()
 	start := time.Now()
-	err = r.alignClashModeInternal(shortTimeoutCtx, validRev, testClient, "http://127.0.0.1:9090/configs", passGuard)
+	err = r.alignClashModeInternal(shortTimeoutCtx, validRev, testClient, passGuard)
 	elapsed := time.Since(start)
 	mu.Lock()
 	patchDelay = 0
@@ -420,7 +420,7 @@ func TestAlignClashModeNetworkEdgeCases(t *testing.T) {
 			return errors.New("redirect_forbidden")
 		},
 	}
-	err = r.alignClashModeInternal(context.Background(), validRev, redirectClient, "http://127.0.0.1:9090/configs", passGuard)
+	err = r.alignClashModeInternal(context.Background(), validRev, redirectClient, passGuard)
 	if err == nil || !strings.Contains(err.Error(), "patch_network_failed") {
 		t.Fatalf("expected patch_network_failed on redirect, got: %v", err)
 	}

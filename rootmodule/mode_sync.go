@@ -8,8 +8,10 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"net"
 	"net/http"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -17,9 +19,25 @@ import (
 const maxClashAPIResponseBytes = 4096
 
 type clashModeTarget struct {
-	Skip   bool
-	Mode   string
-	Secret string
+	Skip     bool
+	Mode     string
+	Secret   string
+	Endpoint string
+}
+
+// parseLoopbackController accepts exactly 127.0.0.1:<1..65535> and returns the
+// canonical HTTP base URL. Anything else (wildcard, IPv6, hostname, port 0 or
+// 65536, non-canonical digits) is invalid and must never receive the secret.
+func parseLoopbackController(raw string) (string, error) {
+	host, rawPort, err := net.SplitHostPort(raw)
+	if err != nil || host != "127.0.0.1" {
+		return "", errors.New("invalid_controller")
+	}
+	port, err := strconv.Atoi(rawPort)
+	if err != nil || port < 1 || port > 65535 || strconv.Itoa(port) != rawPort {
+		return "", errors.New("invalid_controller")
+	}
+	return "http://127.0.0.1:" + rawPort, nil
 }
 
 func (r *Runtime) readClashModeTarget(revision string) (clashModeTarget, error) {
@@ -82,17 +100,22 @@ func (r *Runtime) readClashModeTarget(revision string) (clashModeTarget, error) 
 		return clashModeTarget{}, errors.New("invalid_default_mode")
 	}
 
-	if api.ExternalController == nil || *api.ExternalController != "127.0.0.1:9090" {
+	if api.ExternalController == nil {
 		return clashModeTarget{}, errors.New("invalid_controller")
+	}
+	endpoint, err := parseLoopbackController(*api.ExternalController)
+	if err != nil {
+		return clashModeTarget{}, err
 	}
 	if api.Secret == nil || *api.Secret == "" {
 		return clashModeTarget{}, errors.New("secret_missing")
 	}
 
 	return clashModeTarget{
-		Skip:   false,
-		Mode:   normalized,
-		Secret: *api.Secret,
+		Skip:     false,
+		Mode:     normalized,
+		Secret:   *api.Secret,
+		Endpoint: endpoint,
 	}, nil
 }
 
@@ -141,7 +164,7 @@ func (r *Runtime) SetRuntimeMode(ctx context.Context, revision string, core Proc
 	guard := func() error {
 		return r.checkGenerationMatch(revision, core)
 	}
-	return r.patchAndConfirmMode(ctx, revision, loopbackClient, "http://127.0.0.1:9090/configs", guard, mode, target.Secret)
+	return r.patchAndConfirmMode(ctx, revision, loopbackClient, target.Endpoint+"/configs", guard, mode, target.Secret)
 }
 
 // patchAndConfirmMode PATCHes the Clash API mode and GETs it back; the
@@ -224,14 +247,13 @@ func (r *Runtime) AlignClashMode(ctx context.Context, revision string, core Proc
 	guard := func() error {
 		return r.checkGenerationMatch(revision, core)
 	}
-	return r.alignClashModeInternal(ctx, revision, loopbackClient, "http://127.0.0.1:9090/configs", guard)
+	return r.alignClashModeInternal(ctx, revision, loopbackClient, guard)
 }
 
 func (r *Runtime) alignClashModeInternal(
 	ctx context.Context,
 	revision string,
 	client *http.Client,
-	endpoint string,
 	guard func() error,
 ) error {
 	target, err := r.readClashModeTarget(revision)
@@ -242,5 +264,5 @@ func (r *Runtime) alignClashModeInternal(
 		return nil
 	}
 
-	return r.patchAndConfirmMode(ctx, revision, client, endpoint, guard, target.Mode, target.Secret)
+	return r.patchAndConfirmMode(ctx, revision, client, target.Endpoint+"/configs", guard, target.Mode, target.Secret)
 }

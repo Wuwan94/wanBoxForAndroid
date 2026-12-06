@@ -15,7 +15,7 @@
                                  规则做硬校验，缺了直接 config_resource_missing。
     · core/CoreAssets.kt       —— 瘦管理器没有 gojni，InitCore→extractAssets 不执行，
                                   规则库落地必须由它补上。
-    · ConfigBuilder 的 external_controller = 127.0.0.1:9090（遥测入口）
+    · ConfigBuilder 的 external_controller = 127.0.0.1:<port>（遥测入口；端口可持久化选择）
     · TUN stack = "system"     —— 因为 with_gvisor 已裁。
 
   必须消失（防止被"顺手加回来"）
@@ -96,7 +96,13 @@ def check_yacd_removed() -> None:
 
 def check_config_wiring() -> None:
     builder = read("app/src/main/java/io/nekohasekai/sagernet/fmt/ConfigBuilder.kt")
-    if 'external_controller = "127.0.0.1:9090"' not in builder:
+    # R3 persists a free loopback port instead of hardcoding 9090. Keep this
+    # guard semantic: verify that ConfigBuilder still emits a loopback
+    # external_controller and that the port is selected by ClashControllerPort.
+    if not re.search(
+        r'external_controller\s*=\s*"127\.0\.0\.1:\$\{ClashControllerPort\.current\(\)\}"',
+        builder,
+    ) and 'external_controller = "127.0.0.1:9090"' not in builder:
         fail("ConfigBuilder.kt: 缺少 external_controller 监听，首页仪表拿不到遥测")
     if 'TUN_STACK' not in builder:
         fail("ConfigBuilder.kt: TUN 栈未使用 TUN_STACK 常量")

@@ -6,6 +6,7 @@ import io.nekohasekai.sagernet.*
 import io.nekohasekai.sagernet.bg.PerUserApps
 import io.nekohasekai.sagernet.bg.SharedInterception
 import io.nekohasekai.sagernet.bg.TunAddresses
+import io.nekohasekai.sagernet.bg.proto.ClashControllerPort
 import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.database.ProxyEntity
 import io.nekohasekai.sagernet.database.ProxyEntity.Companion.TYPE_CONFIG
@@ -40,7 +41,6 @@ import io.nekohasekai.sagernet.ktx.isIpAddress
 import io.nekohasekai.sagernet.ktx.isIpAddressV6
 import io.nekohasekai.sagernet.ktx.unwrapIPV6Host
 import io.nekohasekai.sagernet.ktx.mkPort
-import io.nekohasekai.sagernet.ktx.runOnMainDispatcher
 import io.nekohasekai.sagernet.utils.PackageCache
 import io.nekohasekai.sagernet.route.AppRouteIdentity
 import io.nekohasekai.sagernet.route.InputMethodRouteMigration
@@ -56,6 +56,8 @@ import moe.matsuri.nb4a.utils.JavaUtil.gson
 import moe.matsuri.nb4a.utils.Util
 import moe.matsuri.nb4a.utils.listByLineOrComma
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 // @author 雾晚
 import io.nekohasekai.sagernet.route.RouteRuleEditor
 import io.nekohasekai.sagernet.route.RouteRulePriority
@@ -80,6 +82,13 @@ const val TAG_FRAGMENT = "fragment"
 const val TAG_DNS_HOSTS = "dns-hosts"
 
 const val LOCALHOST = "127.0.0.1"
+
+/** Config building runs on IO coroutines; Toast must be posted on the main looper. */
+private fun showToastOnMain(message: CharSequence, duration: Int) {
+    SagerNet.application.applicationScope.launch(Dispatchers.Main.immediate) {
+        Toast.makeText(SagerNet.application, message, duration).show()
+    }
+}
 
 // Only types backed by the target sing-box endpoint registry belong here. Keeping this
 // whitelist explicit prevents a user-supplied legacy/custom outbound from being silently
@@ -549,13 +558,10 @@ fun buildConfig(
     fun normalizeRemoteDnsAddress(address: String): String {
         return when (address) {
             "hosts", "local", "localhost", "fakeip" -> {
-                runOnMainDispatcher {
-                    Toast.makeText(
-                        SagerNet.application,
-                        "Warning: \"$address\" is not supported as remote DNS and has been replaced with https://8.8.8.8/dns-query. Please update your remote DNS setting.",
-                        Toast.LENGTH_LONG
-                    ).show()
-                }
+                showToastOnMain(
+                    "Warning: \"$address\" is not supported as remote DNS and has been replaced with https://8.8.8.8/dns-query. Please update your remote DNS setting.",
+                    Toast.LENGTH_LONG
+                )
                 "https://8.8.8.8/dns-query"
             }
 
@@ -800,7 +806,7 @@ fun buildConfig(
                 // identical when nothing changed.
                 if (!forExport || DataStore.enableClashAPI || DataStore.allowAccess) {
                     clash_api = ClashAPIOptions().apply {
-                        external_controller = "127.0.0.1:9090"
+                external_controller = "127.0.0.1:${ClashControllerPort.current()}"
                         secret = DataStore.clashApiSecret
                         // @author 雾晚 (size-budget): 不再下发 external_ui。yacd 网页面板已从
                         // APK 移除（省 0.73MiB assets），Clash API 本身保留——首页仪表盘的
@@ -1742,11 +1748,10 @@ fun buildConfig(
                 val uidList = rule.packages.flatMap { pkg ->
                     if (!useTun) {
                         // @author 雾晚: config building runs on IO coroutines, so show it on main.
-                        runOnMainDispatcher {
-                            Toast.makeText(SagerNet.application,
-                                SagerNet.application.getString(R.string.route_need_vpn, rule.displayName()),
-                                Toast.LENGTH_SHORT).show()
-                        }
+                        showToastOnMain(
+                            SagerNet.application.getString(R.string.route_need_vpn, rule.displayName()),
+                            Toast.LENGTH_SHORT
+                        )
                     }
                     // @author 雾晚: match the package on all users (cloned/dual apps).
                     PackageCache.uidsForPackage(pkg).filter { uid -> uid >= 1000 }
@@ -1990,11 +1995,10 @@ fun buildConfig(
                     if (subRule.action !in setOf("reject", "sniff", "resolve", "hijack-dns", "route-options") && subRule.outbound.isNullOrBlank()) {
                         // @author 雾晚: connect and the locked discard rebuild build on IO; a toast
                         // created off the main looper throws and used to fail the whole rebuild.
-                        runOnMainDispatcher {
-                            Toast.makeText(SagerNet.application,
-                                "Warning: " + rule.displayName() + ": A non-existent outbound was specified.",
-                                Toast.LENGTH_LONG).show()
-                        }
+                        showToastOnMain(
+                            "Warning: " + rule.displayName() + ": A non-existent outbound was specified.",
+                            Toast.LENGTH_LONG
+                        )
                     } else {
                         route.rules.add(subRule)
                         route.rule_set.addAll(ruleSets)
