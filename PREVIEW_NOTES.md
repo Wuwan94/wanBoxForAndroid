@@ -1,6 +1,6 @@
-# v3.0.21-preview.6 发行说明（候选）
+# v3.0.21-preview.6 发行说明
 
-**状态：未发布的稳定性预览版候选。** 正式版为 [v3.0.19](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.19)，最近已发布预览为 [v3.0.21-preview.5](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.21-preview.5)。
+**状态：已发布的稳定性预览版。** 正式版为 [v3.0.19](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.19)，最近已发布预览为 [v3.0.21-preview.5](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.21-preview.5)。
 
 本版在 preview.5 基础上合入 PR #171 的 R1–R5 复审收尾修复，并完成 release instrumentation 与发布门禁复核；内核不变（`SINGBOX_VERSION=v1.15.0-alpha.16`）。
 

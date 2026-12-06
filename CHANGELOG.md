@@ -7,7 +7,7 @@
 ### v3.0.21-preview.6（已发布预览）
 
 <!-- wanbox:published-preview-changelog:v3.0.21-preview.6:begin -->
-- 发布证据由 Preview Build run `47606700950` 生成，资产与 SHA-256 由发布回填工具核验。
+- 发布：[GitHub Release v3.0.21-preview.6](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.21-preview.6) 由 `Preview Build` [run `47606700950`](https://github.com/Wuwan94/wanBoxForAndroid/actions/runs/47606700950) 于 Sun 2026-12-06 12:08 PM CST (UTC+08:00) 发布；tag 与 `APPROVED_SHA` 同为 `4446efdb6ce81320e440973496443ac8fcff85b7`。四件套：APK `6615082` B / `1c30ab1a…eabffe09`、普通 Root ZIP `18771314` B / `2c893904…e9d72f2e`、合一 ZIP `24648500` B / `00b2c4a1…b5a602e4`、`SHA256SUMS` `412` B / `8098af75…09f457db`。APK + 普通模块合计 `25386396` B（24.21 MiB），低于 26 MiB 上限 `27262976` B。
 <!-- wanbox:published-preview-changelog:v3.0.21-preview.6:end -->
 - 内容：在 preview.5 基础上合入 PR #171 的 R1–R5 复审收尾修复。
 - 元数据：`PRE_VERSION_NAME=3.0.21-preview.6` / `PRE_VERSION_CODE=2050`，派生 APK `10256` / Root 模块 `2050`；正式线 `3.0.19 / 2044` 不变。
