@@ -7,12 +7,12 @@
 | 已发布正式版 | [v3.0.19](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.19)，非 prerelease（Latest）；升版 PR #122 合并提交 `40a493b0`，`release.yml` 两阶段发布（候选 run `46145795043` → 正式 run `46147428482`），2026-11-28 上架 | APK / Root 模块 `10220 / 2044` |
 | 已发布预览版 | [v3.0.21-preview.5](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.21-preview.5)，prerelease，tag 与批准提交同为 `aceb57c6600c739c3a990797691f0e1543b3f3b9`；`Preview Build` run `47388208207` 于 Sat 2026-12-05 1:33 AM CST (UTC+08:00) 发布 | APK `versionCode=10255` / Root 模块码 `2050`；四件套字节与 SHA-256 见下文 |
 | 上一正式版（回退目标） | [v3.0.17](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.17)、[v3.0.14](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.14)、[v3.0.11](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.11) 均保留 | `10175 / 2035`、`10130 / 2026`、`10065 / 2013` |
-| 源码预览线 | `3.0.21-preview.5`（与已发布预览版为同一版本；下一候选升版时再改本行） | `PRE_VERSION_NAME=3.0.21-preview.5`、`PRE_VERSION_CODE=2050`；APK `versionCode=10255`、Root 模块码 `2050` |
+| 源码预览线 | `3.0.21-preview.6`（未发布候选；最近已发布预览仍为 preview.5） | `PRE_VERSION_NAME=3.0.21-preview.6`、`PRE_VERSION_CODE=2050`；APK `versionCode=10256`、Root 模块码 `2050` |
 
 内核：正式版 `v3.0.19` 为 `SINGBOX_VERSION=v1.15.0-alpha.13-reF1nd`；最近已发布预览 `v3.0.21-preview.5` 与主线 `main` 为 `SINGBOX_VERSION=v1.15.0-alpha.16`（官方 Tag + 仓库内可复核兼容补丁）。两条渠道各自成套安装，禁止跨版本混用。
 
 <!-- wanbox:published-preview-status:begin -->
-预览渠道当前指向已发布预览 [v3.0.21-preview.5](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.21-preview.5)（tag `aceb57c6`，`Preview Build` run `47388208207`，Sat 2026-12-05 1:33 AM CST (UTC+08:00) 发布）；上一已发布预览 `v3.0.21-preview.4` 已被取代，其说明与资产快照只留在下文历史区。取证时 `v3.0.21-preview.4` 的 Release 仍在，只在本回填生效后由发布流程的清理门控处理。源码预览线与之相同（`3.0.21-preview.5 / 2050`），逐项内容见 `PREVIEW_NOTES.md` 当前区段。
+预览渠道当前指向已发布预览 [v3.0.21-preview.5](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.21-preview.5)（tag `aceb57c6`，`Preview Build` run `47388208207`，Sat 2026-12-05 1:33 AM CST (UTC+08:00) 发布）；上一已发布预览 `v3.0.21-preview.4` 已被取代，其说明与资产快照只留在下文历史区。源码预览线为未发布候选 `3.0.21-preview.6 / 2050`，逐项内容见 `PREVIEW_NOTES.md` 当前区段。
 <!-- wanbox:published-preview-status:end -->
 
 ## v3.0.19 正式版四件套（发布回读）
@@ -48,6 +48,7 @@ APK `6529134` B / `fbd9e898…7043b4b6`、普通 Root ZIP `18767632` B / `ae9a80
 此前各版只留一行索引；Release 已被单预览策略清理的版本不再提供下载入口，完整资产与 SHA-256 快照见本文件 git 历史与对应 [CHANGELOG](../CHANGELOG.md) 条目。
 
 - `v3.0.21-preview.4`（2026-12-04，APK `10249` / 模块 `2049`）：已由 preview.5 取代，Release 已清理（原链接现为 404）。
+- `v3.0.21-preview.5`（2026-12-05，APK `10255` / 模块 `2050`）：已由 preview.6 候选取代，发布资产与 SHA-256 快照保留在上方已发布预览区。
 - `v3.0.21-preview.3`（2026-12-03，APK `10248` / 模块 `2049`）：已由 preview.4 取代，Release 已清理（原链接现为 404）。
 - `v3.0.21-preview.2`（2026-12-03，APK `10247` / 模块 `2049`）：Release 已清理（原链接现为 404）。
 - `v3.0.21-preview.1`（2026-12-02，APK `10246` / 模块 `2049`）：首个 alpha.16 内核预览，Release 已清理（原链接现为 404）。

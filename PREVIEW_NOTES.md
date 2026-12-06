@@ -1,8 +1,15 @@
-# v3.0.21-preview.5 发行说明
+# v3.0.21-preview.6 发行说明（候选）
 
-**状态：已发布的稳定性预览版。** 正式版为 [v3.0.19](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.19)，最近已发布预览即本版 [v3.0.21-preview.5](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.21-preview.5)；上一版 preview.4 已被取代，说明与资产快照保留在历史归档。
+**状态：未发布的稳定性预览版候选。** 正式版为 [v3.0.19](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.19)，最近已发布预览为 [v3.0.21-preview.5](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.21-preview.5)。
 
-本版收录 `v3.0.21-preview.4` 之后合入 `main` 的六组修复（PR #160–#165），内核不变（`SINGBOX_VERSION=v1.15.0-alpha.16`）。
+本版在 preview.5 基础上合入 PR #171 的 R1–R5 复审收尾修复，并完成 release instrumentation 与发布门禁复核；内核不变（`SINGBOX_VERSION=v1.15.0-alpha.16`）。
+
+- **配置读取边界更安全**：限制 Kryo 非严格读取只在当前记录剩余字节内进行；图标包条目超限统一映射为 `SecurityError`。
+- **Clash 控制端口更可靠**：持久化并校验实际控制端口，旧模块或未经验证的监听者 fail-closed，不发送控制密钥。
+- **UI 与异步稳定性修复**：配置构建器提示切到 application scope；Room 查询移出主线程；偏好监听器异常隔离；策略组放弃草稿路径和 RouteAdapter 发布竞态得到覆盖。
+- **CI 门禁增强**：全局 scope 检查报告 `path:line`，并补齐 Android release/R8 下的 instrumentation 兼容性验证。
+
+- **订阅更新更安全**：拉订阅时用临时随机端口和高强度随机密码，凭据只留在本机，不进日志、诊断包和备份；拉取前先核对对端确实是你的订阅服务，核对不过就中止，绝不退回直连。
 
 - **订阅更新更安全**：拉订阅时用临时随机端口和高强度随机密码，凭据只留在本机，不进日志、诊断包和备份；拉取前先核对对端确实是你的订阅服务，核对不过就中止，绝不退回直连。
 - **换节点、换网络不再莫名断线**：线路健康检查重新挂在真实出站链上，切组、切网络不会认错对象；换 IP 时只断开已失效的连接，正在用的连接保留。
@@ -12,7 +19,7 @@
 
 ### 升级与边界
 
-- 版本码 `3.0.21-preview.5 / 2050`：APK `versionCode=10255`，高于 preview.4 的 `10249` 与正式版 `3.0.19` 的 `10220`，可直接覆盖升级；模块码 `2050`。
+- 版本码 `3.0.21-preview.6 / 2050`：APK `versionCode=10256`，版本名与 APK 码均高于已发布 preview.5；模块码沿用 `2050`，可与 preview.5 同模块协议成套升级。
 - 管理器 APK 与 Root 模块须取自同一 Release 成套安装；回退到更早版本时 APK 版本码更低，请先备份再卸载重装。
 - 验证边界：六 PR 的 `Verify Android Build` 在各自 head 上全绿；本机未做 Root 真机验证，订阅预检真实路由、看门狗链归属、本地时区分日、扫码并发释放等场景未真机验收，Root 真机矩阵与真实 mTLS 端到端联网仍未实测。
 - 逐项技术细节见 [CHANGELOG](https://github.com/Wuwan94/wanBoxForAndroid/blob/main/CHANGELOG.md)，资产与 SHA-256 见[版本对照](https://github.com/Wuwan94/wanBoxForAndroid/blob/main/docs/current-version.zh-CN.md)。
@@ -20,6 +27,10 @@
 ---
 
 ## 历史归档
+
+### v3.0.21-preview.5 已发布说明
+
+`3.0.21` 预览线第五版（2026-12-05，APK `10255` / 模块 `2050`）：收录 preview.4 之后的订阅安全、看门狗链归属、节点身份合并、流量统计与扫码导入修复。发布资产与 SHA-256 见上方版本对照；现由 preview.6 候选取代。
 
 ### v3.0.21-preview.4 已发布说明
 

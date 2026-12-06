@@ -35,7 +35,7 @@ ARCHIVED_PREVIEW = "v3.0.21-preview.4"
 # wanbox:published-preview:end
 # 源码预览线（nb4a.properties 的 PRE_VERSION_NAME / PRE_VERSION_CODE），由升版 PR 维护：与 PUBLISHED_PREVIEW
 # 相同表示该预览已发布；不同表示未发布候选，发行说明当前区段必须明确标为「未发布候选」。
-SOURCE_PREVIEW = "v3.0.21-preview.5"
+SOURCE_PREVIEW = "v3.0.21-preview.6"
 SOURCE_PREVIEW_CODE = "2050"
 HISTORY_MARKER = "历史归档"
 
