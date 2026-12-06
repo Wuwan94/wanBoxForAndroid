@@ -7,7 +7,7 @@
 - Android 12+ / minSdk 31 / arm64-v8a / targetSdk 35 / JDK 17 / Build Tools 35.0.1；Gradle 8.13 / AGP 8.11.1 / Kotlin 2.2.21 / KSP 2.2.21-2.0.4 / compileSdk 36 / Room 2.7.2。
 - 内核：正式版 `v3.0.19` 为 `reF1nd/sing-box v1.15.0-alpha.13-reF1nd`；主线 `main` 自 PR #139 起为官方 `v1.15.0-alpha.16` 加仓库内可复核兼容补丁，已随预览 `v3.0.21-preview.1` 首次发布。
 - 模块拥有代理生命周期；管理器为瘦 APK，不引入多内核、不恢复 VPN、不重做 UI。不删除或改名设置键、不改默认值；TLS 默认证书验证；日志不得含备份内容、节点凭据、订阅原文。
-- 本版元数据：正式线 `3.0.19 / 2044`（APK `10220`、模块 `2044`）；最近已发布预览 `3.0.21-preview.5 / 2050`，当前源码候选为 `3.0.21-preview.6 / 2050`（APK `10256`、模块 `2050`）；正式线 `SINGBOX_VERSION` 口径不变。
+- 本版元数据：正式线 `3.0.19 / 2044`（APK `10220`、模块 `2044`）；最近已发布预览 `3.0.21-preview.6 / 2050`（APK `10256`、模块 `2050`），源码预览线与之一致；正式线 `SINGBOX_VERSION` 口径不变。
 
 ## 版本规则（`nb4a.properties`）
 
@@ -15,7 +15,7 @@
 |---|---|---|
 | `VERSION_NAME` | `3.0.19` | tag 必须严格等于 `v$VERSION_NAME` → `v3.0.19` |
 | `VERSION_CODE` | `2044` | APK `versionCode = 2044 × 5 = 10220`；Root 模块码 `2044` |
-| `PRE_VERSION_NAME` | `3.0.21-preview.6` | 未发布候选源码预览线；派生预览 APK `versionCode=10255` |
+| `PRE_VERSION_NAME` | `3.0.21-preview.6` | 已发布预览源码线；派生预览 APK `versionCode=10256` |
 | `PRE_VERSION_CODE` | `2050` | 必须 `> VERSION_CODE`（`preview.yml` 硬断言）；模块码 `2050` |
 | `SINGBOX_VERSION` | `v1.15.0-alpha.13-reF1nd`（正式版 `v3.0.19`） | 与 v3.0.14 一致；主线自 PR #139 起为 `v1.15.0-alpha.16` |
 
@@ -62,19 +62,20 @@ S6 收尾 PR：把 run ID、实测字节与 SHA-256 回填到本清单与版本�
 - 阶段一候选 run `46145795043` 四作业全 success（`Publish Release` skipped）；候选 `SHA256SUMS` 自身 SHA-256 `0d9a403d…6fe0c0`（315 B），APK `6384919` B + 模块 `18333487` B = 23.57 MiB < 26 MiB。
 - 阶段二 run `46147428482`（带 `candidate_run_id` 与 `expected_checksums_sha256`），2026-11-28T13:25:53Z 上架；回读 `prerelease=false`、四处同源 `40a493b`、`v3.0.17 / v3.0.14 / v3.0.11` 保留。真机矩阵仍未执行。
 
-## 预览线（v3.0.21-preview.6 候选）
+## 已发布预览线（v3.0.21-preview.6）
 
-- 内容：在已发布 preview.5 基础上合入 PR #171 的 R1–R5 复审收尾修复；配置读取边界、Clash 控制端口校验、UI/异步稳定性与全局 scope CI 门禁均已补齐，release instrumentation 通过。
-- 候选来源：PR #171 合并提交 `d0a73edbe0b1da4f680c01ea649cddcd5583c466`；合并前 `Verify Android Build` run `47601508043` 全绿。候选发布须以 main 上本次版本元数据提交的精确 SHA 触发 Preview Build。
-- 版本：`3.0.21-preview.6 / 2050`，预览 APK `versionCode=10256`；正式版与模块升级方向保持不变。
+- 内容：preview.5 之后合入 `main` 的复审批 PR #170（配置与备份读取边界、图标包解压限额、数据库与偏好回调线程化、Clash 监听者校验、`version.json` 资产）与 #171 的 R1–R5 收尾（记录剩余字节边界、图标包条目上限、Clash 控制端口持久化、提示作用域、全局 scope 门禁）。
+- 发布：升级提交 `4446efdb6ce81320e440973496443ac8fcff85b7`（tag 与 `APPROVED_SHA` 同为 `4446efd`）；发布 run `47606700950`，Sun 2026-12-06 12:08 PM CST (UTC+08:00) 上架。该 run 的「Prepare reviewable docs backfill」因当时 CHANGELOG 缺本版锚点而失败，文档回填改由 `dd4dbfa` / `71d1a4b` 补上。
+- 资产回读：APK `6615082` B、普通 Root ZIP `18771314` B、合一 ZIP `24648500` B、`SHA256SUMS` `412` B、`version.json` `178` B；APK + 普通模块 `25386396` B（24.21 MiB）< 26 MiB；APK `versionCode=10256`、模块 `3.0.21-preview.6 / 2050`。
+- 清理门控：文档回填合入后的 run `47606882315`（head `71d1a4b`）删除了 `v3.0.21-preview.5` 的 Release 与 tag，预览渠道只留 `v3.0.21-preview.6`。
 - 未验收边界：Root 真机矩阵、真实 mTLS 联网、订阅预检真实路由、看门狗链归属、本地时区分日、扫码并发释放均未真机验收。
 
-## 已发布预览线（v3.0.21-preview.5）
+## 上一已发布预览线（v3.0.21-preview.5，已被 preview.6 取代）
 
 - 内容：preview.4 之后合入 `main` 的六组修复（PR #160–#165）——订阅拉取入站安全加固、看门狗改挂连接接缝、节点身份磁盘合并、流量本地时区分日、扫码与 ZIP 导入报告修复。
 - 发布：升版提交 `1d00de2` + 门禁修复 `aceb57c6`（`apksigner` 显式 `--min-sdk-version 23`）即 `APPROVED_SHA`；候选 run `47383205060`（`publish_release=false`，三作业全 success）→ 发布 run `47388208207`，Sat 2026-12-05 1:33 AM CST (UTC+08:00) 上架；tag 与 APK 内 `version-control-info` 同为 `aceb57c6`。
 - 资产回读（`sha256sum -c` 三件 OK，asset digest 与候选一致）：APK `6529134` B、普通 Root ZIP `18767632` B、合一 ZIP `24557531` B、`SHA256SUMS` `333` B；APK + 普通模块 `25296766` B（24.12 MiB）< 26 MiB；APK `versionCode=10255`、模块 `3.0.21-preview.5 / 2050`。
-- 文档回填 PR #167 合入后执行清理门控（先 dry-run 再实跑，run `47405522835`），`v3.0.21-preview.3` 与 `v3.0.21-preview.4` 的 Release 与 tag 已删除，预览渠道只留 `v3.0.21-preview.5`。
+- 文档回填 PR #167 合入后执行清理门控（先 dry-run 再实跑，run `47405522835`），`v3.0.21-preview.3` 与 `v3.0.21-preview.4` 的 Release 与 tag 已删除，预览渠道只留 `v3.0.21-preview.5`；该 Release 随后在 preview.6 回填后被清理门控删除（原链接现为 404）。
 - 未验收边界：Root 真机矩阵、真实 mTLS 联网、订阅预检真实路由、看门狗链归属、本地时区分日、扫码并发释放均未真机验收。
 
 ## 真机待签核矩阵（不能用模拟器代替）
