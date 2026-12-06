@@ -4,6 +4,14 @@
 
 ## wanBox 3.0.x 发布记录
 
+### v3.0.21-preview.6（已发布预览）
+
+<!-- wanbox:published-preview-changelog:v3.0.21-preview.6:begin -->
+- 发布证据由 Preview Build run `47606700950` 生成，资产与 SHA-256 由发布回填工具核验。
+<!-- wanbox:published-preview-changelog:v3.0.21-preview.6:end -->
+- 内容：在 preview.5 基础上合入 PR #171 的 R1–R5 复审收尾修复。
+- 元数据：`PRE_VERSION_NAME=3.0.21-preview.6` / `PRE_VERSION_CODE=2050`，派生 APK `10256` / Root 模块 `2050`；正式线 `3.0.19 / 2044` 不变。
+
 ### v3.0.21-preview.5（已发布预览）
 
 <!-- wanbox:published-preview-changelog:v3.0.21-preview.5:begin -->
