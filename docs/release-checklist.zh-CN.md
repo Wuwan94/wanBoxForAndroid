@@ -7,7 +7,7 @@
 - Android 12+ / minSdk 31 / arm64-v8a / targetSdk 35 / JDK 17 / Build Tools 35.0.1；Gradle 8.13 / AGP 8.11.1 / Kotlin 2.2.21 / KSP 2.2.21-2.0.4 / compileSdk 36 / Room 2.7.2。
 - 内核：正式版 `v3.0.19` 为 `reF1nd/sing-box v1.15.0-alpha.13-reF1nd`；已发布预览 `v3.0.21-preview.6` 仍为官方 `v1.15.0-alpha.16` 加仓库内可复核兼容补丁；主线 `main` 已升级至官方 `v1.15.0-alpha.17`（`fcb5e9cd`），沿用仓库内兼容补丁机制。
 - 模块拥有代理生命周期；管理器为瘦 APK，不引入多内核、不恢复 VPN、不重做 UI。不删除或改名设置键、不改默认值；TLS 默认证书验证；日志不得含备份内容、节点凭据、订阅原文。
-- 本版元数据：正式线 `3.0.19 / 2044`（APK `10220`、模块 `2044`）；最近已发布预览 `3.0.21-preview.6 / 2050`（APK `10256`、模块 `2050`），源码预览线与之一致；正式线 `SINGBOX_VERSION` 口径不变。
+- 本版元数据：正式线 `3.0.19 / 2044`（APK `10220`、模块 `2044`）；最近已发布预览 `3.0.21-preview.6 / 2050`（APK `10256`、模块 `2050`）；当前源码预览线 `3.0.21-preview.7 / 2050`（未发布候选，派生 APK `10257`、模块 `2050`）；正式线 `SINGBOX_VERSION` 口径不变。
 
 ## 版本规则（`nb4a.properties`）
 
@@ -15,7 +15,7 @@
 |---|---|---|
 | `VERSION_NAME` | `3.0.19` | tag 必须严格等于 `v$VERSION_NAME` → `v3.0.19` |
 | `VERSION_CODE` | `2044` | APK `versionCode = 2044 × 5 = 10220`；Root 模块码 `2044` |
-| `PRE_VERSION_NAME` | `3.0.21-preview.6` | 已发布预览源码线；派生预览 APK `versionCode=10256` |
+| `PRE_VERSION_NAME` | `3.0.21-preview.7` | 未发布候选源码线；派生预览 APK `versionCode=10257` |
 | `PRE_VERSION_CODE` | `2050` | 必须 `> VERSION_CODE`（`preview.yml` 硬断言）；模块码 `2050` |
 | `SINGBOX_VERSION` | `v1.15.0-alpha.13-reF1nd`（正式版 `v3.0.19`） | 与 v3.0.14 一致；主线为 `v1.15.0-alpha.17`，已发布预览仍为 `v1.15.0-alpha.16` |
 
