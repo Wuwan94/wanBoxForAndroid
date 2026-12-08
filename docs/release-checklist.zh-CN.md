@@ -5,7 +5,7 @@
 ## 当前基线与不可变约束
 
 - Android 12+ / minSdk 31 / arm64-v8a / targetSdk 35 / JDK 17 / Build Tools 35.0.1；Gradle 8.13 / AGP 8.11.1 / Kotlin 2.2.21 / KSP 2.2.21-2.0.4 / compileSdk 36 / Room 2.7.2。
-- 内核：正式版 `v3.0.19` 为 `reF1nd/sing-box v1.15.0-alpha.13-reF1nd`；主线 `main` 自 PR #139 起为官方 `v1.15.0-alpha.16` 加仓库内可复核兼容补丁，已随预览 `v3.0.21-preview.1` 首次发布。
+- 内核：正式版 `v3.0.19` 为 `reF1nd/sing-box v1.15.0-alpha.13-reF1nd`；已发布预览 `v3.0.21-preview.6` 仍为官方 `v1.15.0-alpha.16` 加仓库内可复核兼容补丁；主线 `main` 已升级至官方 `v1.15.0-alpha.17`（`fcb5e9cd`），沿用仓库内兼容补丁机制。
 - 模块拥有代理生命周期；管理器为瘦 APK，不引入多内核、不恢复 VPN、不重做 UI。不删除或改名设置键、不改默认值；TLS 默认证书验证；日志不得含备份内容、节点凭据、订阅原文。
 - 本版元数据：正式线 `3.0.19 / 2044`（APK `10220`、模块 `2044`）；最近已发布预览 `3.0.21-preview.6 / 2050`（APK `10256`、模块 `2050`），源码预览线与之一致；正式线 `SINGBOX_VERSION` 口径不变。
 
@@ -17,7 +17,7 @@
 | `VERSION_CODE` | `2044` | APK `versionCode = 2044 × 5 = 10220`；Root 模块码 `2044` |
 | `PRE_VERSION_NAME` | `3.0.21-preview.6` | 已发布预览源码线；派生预览 APK `versionCode=10256` |
 | `PRE_VERSION_CODE` | `2050` | 必须 `> VERSION_CODE`（`preview.yml` 硬断言）；模块码 `2050` |
-| `SINGBOX_VERSION` | `v1.15.0-alpha.13-reF1nd`（正式版 `v3.0.19`） | 与 v3.0.14 一致；主线自 PR #139 起为 `v1.15.0-alpha.16` |
+| `SINGBOX_VERSION` | `v1.15.0-alpha.13-reF1nd`（正式版 `v3.0.19`） | 与 v3.0.14 一致；主线为 `v1.15.0-alpha.17`，已发布预览仍为 `v1.15.0-alpha.16` |
 
 `×5` 换算与渠道判定由 `tools/version_code.py` 统一实现，两条渠道不得各自用 shell 算术推断。升级方向硬门禁：APK `10220` 高于 `v3.0.17`（`10175`）、`v3.0.14`（`10130`）、`v3.0.11`（`10065`）；模块 `2044` 高于 `2035 / 2026 / 2013`。
 
