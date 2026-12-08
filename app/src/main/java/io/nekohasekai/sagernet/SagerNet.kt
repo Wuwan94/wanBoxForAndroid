@@ -111,13 +111,10 @@ class SagerNet : Application(),
                     ?.forEach { it.delete() }
             }
             // @author 雾晚 (B 路线): 瘦管理器没有 gojni，静态初始化会 UnsatisfiedLinkError。
-            if (CoreRuntime.available) Seq.setContext(this)
-            // Write performance mode flag so Go's InitCore can read it and apply correct GC settings.
-            // Using a flag file avoids needing a new JNI binding for SetMemoryProfile.
-            runCatching {
-                File(noBackupFilesDir, "perf_mode").apply {
-                    if (DataStore.performancePriorityMode) writeText("1") else delete()
-                }
+            if (CoreRuntime.available) {
+                // Upgraded diagnostic builds may still have the retired high-memory marker.
+                runCatching { File(noBackupFilesDir, "perf_mode").delete() }
+                Seq.setContext(this)
             }
             // @author 雾晚 (B 路线): 瘦管理器没有 gojni，libcore.InitCore 里的
             // extractAssets() 不会执行。geoip/geosite 规则库必须由纯 Kotlin 补上——
@@ -396,17 +393,6 @@ class SagerNet : Application(),
         // @author 雾晚: restart from newly generated App rules/settings, not the old module snapshot.
         fun restartService() { configurationReload.request() }
         fun stopService() = moduleCommand { io.nekohasekai.sagernet.bg.RootModuleClient.stop() }
-
-        fun updatePerformancePriorityMode(enabled: Boolean) {
-            DataStore.performancePriorityMode = enabled
-            runCatching {
-                val file = File(application.noBackupFilesDir, "perf_mode")
-                if (enabled) file.writeText("1") else file.delete()
-            }
-            application.sendBroadcast(
-                Intent(Action.SWITCH_PERFORMANCE_MODE).setPackage(application.packageName)
-            )
-        }
 
         var underlyingNetwork: Network? = null
 

@@ -66,8 +66,8 @@ class NoCheckSemanticsTest(unittest.TestCase):
         """B3：跳过选项是设置项中的显式动作，不是默认值或异常兜底。"""
         prefs = read("app/src/main/res/xml/global_preferences.xml")
         self.assertIn("GLOBAL_ALLOW_INSECURE", prefs.upper())
-        settings = read("app/src/main/java/io/nekohasekai/sagernet/ui/SettingsPreferenceFragment.kt")
-        self.assertIn("globalAllowInsecure", settings)
+        sections = read("app/src/main/java/io/nekohasekai/sagernet/ui/SettingsSections.kt")
+        self.assertRegex(sections, r'"appTLSVersion",\s*"globalAllowInsecure",\s*"allowInsecureOnRequest"')
 
 
 class BehaviourObservationTest(unittest.TestCase):

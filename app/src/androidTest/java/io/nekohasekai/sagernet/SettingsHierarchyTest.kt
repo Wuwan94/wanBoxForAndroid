@@ -30,10 +30,7 @@ class SettingsHierarchyTest {
             core.setExpanded(false); assertFalse(fragment.isVisible)
             core.setExpanded(true); assertTrue(fragment.isVisible)
             assertFalse(screen.findPreference<androidx.preference.Preference>(Key.ENABLE_TLS_FRAGMENT)!!.isVisible)
-            // 运行组中仍保留的可见控件必须在 categoryRuntime 下。
-            listOf(Key.PERFORMANCE_PRIORITY_MODE, Key.STRICT_ROUTE).forEach {
-                assertEquals("categoryRuntime", screen.findPreference<androidx.preference.Preference>(it)!!.parent!!.key)
-            }
+            assertEquals("categoryRuntime", screen.findPreference<androidx.preference.Preference>(Key.STRICT_ROUTE)!!.parent!!.key)
             // 分应用代理已由独立分应用页管理；TUN 实现是固定值，不应伪装成可设置项。
             assertNull(screen.findPreference<androidx.preference.Preference>(Key.PROXY_APPS))
             assertNull(screen.findPreference<androidx.preference.Preference>(Key.TUN_IMPLEMENTATION))

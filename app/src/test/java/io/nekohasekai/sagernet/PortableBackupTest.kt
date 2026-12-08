@@ -19,6 +19,17 @@ import java.io.ByteArrayOutputStream
 
 /** Portable backup contracts with fictional data only. @author 雾晚 */
 class PortableBackupTest {
+    @Test fun historicalPortableBackupDropsTheRetiredSettingButRestoresOthers() {
+        val retiredKey = "performancePriorityMode"
+        val source = BackupRestore.Plan(null, null, null, listOf(KeyValuePair(Key.MTU).put("1450")))
+        val document = PortableBackup.document(PortableBackup.encode(source))
+        document.getJSONArray("settings").put(JSONObject()
+            .put("key", retiredKey).put("valueType", 1).put("valueBase64", "AQ=="))
+        val settings = BackupRestore.parse(document).settings!!.associateBy { it.key }
+        assertFalse(settings.containsKey(retiredKey))
+        assertEquals("1450", settings[Key.MTU]?.string)
+    }
+
     private fun sample(): BackupRestore.Plan {
         val p = ProxyEntity(id=92, groupId=91, tx=123, speedTestMode="download").putBean(SOCKSBean().apply {
             initializeDefaultValues(); serverAddress="192.0.2.1"; serverPort=1080; name="虚构节点"; username="fake"; password="fictional"

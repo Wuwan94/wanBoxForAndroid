@@ -344,7 +344,7 @@ class TrafficLooper
 
             // Retain existing foreground/user and background sampling intervals; let runtimes manage GC.
             delay(TrafficPollPolicy.intervalMs(isForegroundUI, isInteractive,
-                data.notification?.listenPostSpeed == true, DataStore.performancePriorityMode, baseDelayMs))
+                data.notification?.listenPostSpeed == true, baseDelayMs))
         }
     }
 }

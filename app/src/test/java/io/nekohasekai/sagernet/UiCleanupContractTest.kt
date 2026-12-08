@@ -11,8 +11,8 @@ class UiCleanupContractTest {
     private fun source(path: String) = File("src/main/$path").readText()
 
     @Test fun everySettingsSectionKeyExistsInPreferenceXml() {
-        val fragment = source("java/io/nekohasekai/sagernet/ui/SettingsPreferenceFragment.kt")
-        val block = fragment.substringAfter("private val sectionKeys").substringBefore("class ListSummaryProvider")
+        val fragment = source("java/io/nekohasekai/sagernet/ui/SettingsSections.kt")
+        val block = fragment.substringAfter("val sectionKeys").substringBefore("// Old restored navigation")
         val xmlKeys = Regex("app:key=\"([^\"]+)\"").findAll(source("res/xml/global_preferences.xml"))
             .map { it.groupValues[1] }.toSet()
         val sectionNames = setOf("appearance", "root", "dns", "network")

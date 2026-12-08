@@ -63,9 +63,10 @@ object PortableBackup {
     internal fun defaultedCoreSettingKeys(explicitKeys: Set<String>): List<String> =
         coreSettingDefaults.keys.filter { it !in explicitKeys }
     internal fun withCoreSettingDefaults(settings: List<KeyValuePair>): List<KeyValuePair> {
-        require(settings.map { it.key }.distinct().size == settings.size) { "设置键重复" }
-        val merged = LinkedHashMap<String, KeyValuePair>(settings.size + coreSettingDefaults.size)
-        settings.forEach { merged[it.key] = it }
+        val retained = settings.filterNot { it.key in PortableBackupRetirement.keys }
+        require(retained.map { it.key }.distinct().size == retained.size) { "设置键重复" }
+        val merged = LinkedHashMap<String, KeyValuePair>(retained.size + coreSettingDefaults.size)
+        retained.forEach { merged[it.key] = it }
         for ((key, value) in coreSettingDefaults) {
             if (key !in merged) {
                 merged[key] = KeyValuePair(key).apply {

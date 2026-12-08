@@ -98,11 +98,6 @@ class BaseService {
                     }
                 }
 
-                Action.SWITCH_PERFORMANCE_MODE -> {
-                    val enabled = DataStore.performancePriorityMode
-                    Logs.i("BaseService: SWITCH_PERFORMANCE_MODE received, enabled=$enabled")
-                }
-
                 // @author 雾晚: handle explicitly so screen-off never falls through to stopRunner().
                 Intent.ACTION_SCREEN_OFF -> Unit
 
@@ -649,7 +644,6 @@ class BaseService {
                             }
                             addAction(Action.REFRESH_NOTIFICATION)
                             addAction(Action.RESET_UPSTREAM_CONNECTIONS)
-                            addAction(Action.SWITCH_PERFORMANCE_MODE)
                             addAction(Intent.ACTION_SCREEN_ON)
                             addAction(Intent.ACTION_SCREEN_OFF)
                             addAction(Intent.ACTION_USER_PRESENT)

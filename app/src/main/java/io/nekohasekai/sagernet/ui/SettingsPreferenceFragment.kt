@@ -588,14 +588,6 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat(), OnPreferenceDataS
         // preview.17: TUN 实现固定为 Sing-Tun，移除选择器
         // Root-inapplicable controls are absent from XML; their historical
         // persisted keys remain available to backup/restore without mutation.
-        val performancePriorityMode = findPreference<SwitchPreference>(Key.PERFORMANCE_PRIORITY_MODE)
-        performancePriorityMode?.setOnPreferenceChangeListener { _, newValue ->
-            val enabled = newValue as Boolean
-            SagerNet.updatePerformancePriorityMode(enabled)
-            needReload()
-            true
-        }
-
         enableTLSFragment.onPreferenceChangeListener = reloadListener
 
         // 恢复默认设置功能
@@ -662,9 +654,8 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat(), OnPreferenceDataS
             startActivity(Intent(requireContext(), LanSharingActivity::class.java))
             true
         }
-        // @author 雾晚：所有绑定保持不变，再按入口把对应的设置项平铺到本页。
-        // 旧实现按已不存在的分组 key 过滤，导致 外观/Root/DNS/网络 子页几乎是空白。
-        val section = arguments?.getString("section")
+        // Keep the original bindings; the explicit ownership table only moves the controls.
+        val section = SettingsSections.resolve(arguments?.getString("section"))
         applySection(section)
         updateRulesUrlVisibility()
         if (section == "appearance") {
@@ -1002,44 +993,28 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat(), OnPreferenceDataS
         }
     }
 
-    /** @author 雾晚：按入口平铺设置项；未归入任何入口的项进入“高级”。 */
-    private fun applySection(section: String?) {
-        val hidden = mutableSetOf<String>()
-        if (!CoreRuntime.available) {
-            // 测速依赖内嵌核心，瘦管理器无法使用
-            hidden += setOf(Key.SPEED_TEST_MODE, Key.SPEED_TEST_TIMEOUT_MS, Key.SIMPLE_DOWNLOAD_URL)
-        }
+    private fun applySection(section: String) {
         val leaves = mutableListOf<Preference>().also { collectLeaves(preferenceScreen, it) }
-        val byKey = leaves.filter { it.key != null }.associateBy { it.key }
+        val byKey = leaves.associateBy { it.key }
         leaves.forEach { it.parent?.removePreference(it) }
         preferenceScreen.removeAll()
         var order = 0
-        fun place(group: PreferenceGroup, keys: List<String>) {
-            for (key in keys) {
-                if (key in hidden) continue
-                val preference = byKey[key] ?: continue
+        for (group in SettingsSections.sectionKeys.getValue(section)) {
+            if (group.requiresCore && !CoreRuntime.available) continue
+            val parent = group.title?.let { title ->
+                val categoryOrder = if (section == "root") Int.MAX_VALUE - 1 else order++
+                PreferenceCategory(requireContext()).apply {
+                    setTitle(title)
+                    this.order = categoryOrder
+                    isIconSpaceReserved = false
+                }.also { preferenceScreen.addPreference(it) }
+            } ?: preferenceScreen
+            for (key in group.keys) {
+                val preference = byKey.getValue(key)
                 preference.order = order++
                 preference.isVisible = true
-                group.addPreference(preference)
+                parent.addPreference(preference)
             }
-        }
-        val flat = section?.let { sectionKeys[it] }
-        if (flat != null) {
-            place(preferenceScreen, flat)
-            return
-        }
-        // 「高级设置」：下沉项按分组展示；未归入任何入口的项进入「其他」，保证不丢设置。默认值均不变。
-        val assigned = (sectionKeys.values.flatten() + advancedGroups.flatMap { it.second }).toSet()
-        val others = leaves.mapNotNull { it.key }.filter { it !in assigned }
-        for ((title, keys) in advancedGroups + (R.string.minimal_advanced_others to others)) {
-            if (keys.none { it in byKey && it !in hidden }) continue
-            val category = PreferenceCategory(requireContext()).apply {
-                setTitle(title)
-                this.order = order++
-                isIconSpaceReserved = false
-            }
-            preferenceScreen.addPreference(category)
-            place(category, keys)
         }
     }
 
@@ -1122,42 +1097,6 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat(), OnPreferenceDataS
             return true
         }
         return false
-    }
-
-    companion object {
-        /** @author 雾晚：设置首页各入口对应的设置项（顺序即显示顺序）。 */
-        private val sectionKeys: Map<String, List<String>> = mapOf(
-            "appearance" to listOf(
-                "nightTheme", "appLanguage", "profileCardStyle", "profileTrafficStatistics",
-                "showLandingIp", "alwaysShowAddress", "show_subscription_info_card",
-                "hapticFeedback",
-            ),
-            // 设置首页「连接与核心」：首屏项，其余下沉到「高级设置」
-            "root" to listOf("connectionTestURL", "udpProbeServer", "ipv6Mode", "isAutoConnect"),
-        )
-
-        /** 「高级设置」分组（标题 to 键）。仅重新分组，键与默认值均不变。 */
-        private val advancedGroups: List<Pair<Int, List<String>>> = listOf(
-            R.string.minimal_advanced_inbound to listOf(
-                "bypassLan", "bypassLanInCore", "strictRoute",
-                "mtu", "performancePriorityMode",
-                "disableMixedInbound", "mixedPort", "mixedAuthConfig", "lanSharing",
-            ),
-            R.string.minimal_dns to listOf(
-                "remoteDns", "domain_strategy_for_remote", "directDns", "domain_strategy_for_direct",
-                "domain_strategy_for_server", "enableDnsRouting", "enableFakeDns", "dnsHosts",
-            ),
-            R.string.minimal_network to listOf(
-                "trafficSniffing", "resolveDestination", "dualNetworkAcceleration",
-                "concurrentDial", "enableTLSFragment", "fragmentLength", "fragmentInterval",
-                "speedTestMode", "speedTestTimeoutMs", "simpleDownloadURL",
-            ),
-            R.string.minimal_advanced_security to listOf(
-                "defaultSubscriptionUserAgent", "subscriptionConnectionPolicy", "appTLSVersion", "globalAllowInsecure",
-                "allowInsecureOnRequest",
-            ),
-            R.string.minimal_advanced_ui to listOf("confirmProfileDelete"),
-        )
     }
 
     class ListSummaryProvider(

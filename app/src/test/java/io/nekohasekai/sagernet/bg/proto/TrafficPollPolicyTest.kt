@@ -8,16 +8,12 @@ import org.junit.Test
 /** Exercise the production suspension/cancellation and interval policy. @author 雾晚 */
 class TrafficPollPolicyTest {
     @Test fun configuredForegroundAndExistingBackgroundIntervalsArePreserved() {
-        for (priority in listOf(false, true)) {
-            for (interval in listOf(500L, 1000L, 2000L)) assertEquals(interval,
-                TrafficPollPolicy.intervalMs(true, true, true, priority, interval))
-            assertEquals(if (priority) 10000L else 30000L,
-                TrafficPollPolicy.intervalMs(false, false, true, priority, 1000))
-            assertEquals(if (priority) 3000L else 6000L,
-                TrafficPollPolicy.intervalMs(false, true, true, priority, 1000))
-            assertEquals(if (priority) 5000L else 15000L,
-                TrafficPollPolicy.intervalMs(false, true, false, priority, 1000))
+        for (interval in listOf(500L, 1000L, 2000L)) {
+            assertEquals(interval, TrafficPollPolicy.intervalMs(true, true, true, interval))
         }
+        assertEquals(30000L, TrafficPollPolicy.intervalMs(false, false, true, 1000))
+        assertEquals(6000L, TrafficPollPolicy.intervalMs(false, true, true, 1000))
+        assertEquals(15000L, TrafficPollPolicy.intervalMs(false, true, false, 1000))
     }
 
     @Test fun unreadyCoreSuspendsWithoutBlockingAndCancellationReleasesJob() = runBlocking {
@@ -38,6 +34,6 @@ class TrafficPollPolicyTest {
         assertFalse(poll.isCompleted)
         withTimeout(1000) { poll.cancelAndJoin() }
         assertTrue(poll.isCancelled)
-        assertEquals(1L, TrafficPollPolicy.intervalMs(true, true, false, false, -1))
+        assertEquals(1L, TrafficPollPolicy.intervalMs(true, true, false, -1))
     }
 }

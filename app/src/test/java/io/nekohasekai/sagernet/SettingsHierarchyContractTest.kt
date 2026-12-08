@@ -2,6 +2,7 @@
 package io.nekohasekai.sagernet
 
 
+import io.nekohasekai.sagernet.database.PortableBackupRetirement
 import java.io.File
 import javax.xml.parsers.DocumentBuilderFactory
 import org.json.JSONObject
@@ -12,6 +13,42 @@ import org.w3c.dom.Element
 
 /** Snapshot covers every legacy key/type/default/dependency, independently of UI ordering. @author 雾晚 */
 class SettingsHierarchyContractTest {
+    @Test fun settingsHomeLinksDirectlyToFocusedPages() {
+        val factory = DocumentBuilderFactory.newInstance().apply { isNamespaceAware = true }
+        val home = factory.newDocumentBuilder().parse(File("src/main/res/layout/layout_settings_home.xml"))
+        val ids = home.getElementsByTagName("*").let { elements ->
+            (0 until elements.length).map {
+                (elements.item(it) as Element).getAttributeNS("http://schemas.android.com/apk/res/android", "id")
+            }.filter { it.startsWith("@+id/settings_") }.map { it.substringAfter('/') }
+        }
+        assertEquals(listOf("settings_apps", "settings_root", "settings_dns", "settings_network", "settings_route",
+            "settings_appearance", "settings_logs", "settings_backup", "settings_about", "settings_version"), ids)
+    }
+
+    @Test fun everyXmlLeafHasExactlyOneExplicitOwner() {
+        val namespace = "http://schemas.android.com/apk/res-auto"
+        val factory = DocumentBuilderFactory.newInstance().apply { isNamespaceAware = true }
+        val root = factory.newDocumentBuilder().parse(File("src/main/res/xml/global_preferences.xml")).documentElement
+        fun leafKeys(element: Element): List<String> {
+            val children = element.childNodes.let { nodes ->
+                (0 until nodes.length).mapNotNull { nodes.item(it) as? Element }
+            }
+            return when {
+                children.isNotEmpty() -> children.flatMap(::leafKeys)
+                else -> listOf(element.getAttributeNS(namespace, "key").also {
+                    assertTrue("Missing leaf key: ${element.tagName}", it.isNotBlank())
+                })
+            }
+        }
+        val xml = leafKeys(root)
+        val owners = io.nekohasekai.sagernet.ui.SettingsSections.sectionKeys.values.flatten().flatMap { it.keys }
+        val retired = PortableBackupRetirement.keys
+        assertEquals("Repeated XML leaf", xml.size, xml.toSet().size)
+        assertEquals("Multiple section owners", owners.size, owners.toSet().size)
+        assertTrue("Retired keys still declared", xml.none { it in retired })
+        assertEquals("Settings table and XML must match in both directions", xml.toSet(), owners.toSet())
+    }
+
     private val moduleInapplicable = setOf("showGroupInNotification", "httpProxyBypass", "meteredNetwork",
         "acquireWakeLock", "wakeResetConnections", "networkChangeResetConnections", "showDirectSpeed", "speedInterval",
         "appTheme", "showBottomBar", "showAllGroupsTab")
@@ -33,13 +70,13 @@ class SettingsHierarchyContractTest {
         }
         // @author 雾晚: input-method routing is an ordinary rule, not a separate preference.
         // @author 雾晚：四组重组，分组 key（category*）是 UI 容器，不参与契约对比；允许新增 key（如 About 项）
-        val oldPrefs = old.keys().asSequence().toSet() - moduleInapplicable - authorizedUiRemovals - old.keys().asSequence().toSet().filter { it.startsWith("category") }.toSet()
+        val oldPrefs = old.keys().asSequence().toSet() - moduleInapplicable - authorizedUiRemovals - PortableBackupRetirement.keys - old.keys().asSequence().toSet().filter { it.startsWith("category") }.toSet()
         val actualPrefs = actual.keys - actual.keys.filter { it.startsWith("category") }.toSet()
         assertTrue("Missing keys: ${oldPrefs - actualPrefs}", actualPrefs.containsAll(oldPrefs))
         assertFalse(actual.containsKey("rootModuleUpdateData"))
         old.keys().forEach { key ->
             if (key in moduleInapplicable) return@forEach
-            if (key in authorizedUiRemovals) return@forEach
+            if (key in authorizedUiRemovals || key in PortableBackupRetirement.keys) return@forEach
             // @author 雾晚：跳过旧分组容器 key，它们已被新分组替代
             if (key.startsWith("category")) return@forEach
             val before = old.getJSONObject(key); val node = actual.getValue(key)

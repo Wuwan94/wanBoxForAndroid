@@ -126,6 +126,92 @@
                         android:layout_marginEnd="@dimen/ui_form_padding"
                         android:background="@color/minimal_line" />
                     <LinearLayout
+                        android:id="@+id/settings_dns"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:minHeight="@dimen/ui_list_row_min_height"
+                        android:orientation="horizontal"
+                        android:gravity="center_vertical"
+                        android:paddingHorizontal="@dimen/ui_form_padding"
+                        android:paddingVertical="@dimen/ui_space_medium"
+                        android:background="?attr/selectableItemBackground"
+                        android:clickable="true"
+                        android:focusable="true">
+                        <ImageView
+                            android:layout_width="24dp"
+                            android:layout_height="24dp"
+                            android:layout_marginEnd="@dimen/ui_form_padding"
+                            android:src="@drawable/ic_minimal_globe"
+                            android:contentDescription="@null" />
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+                            <TextView
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:text="@string/minimal_dns"
+                                android:textColor="@color/minimal_text"
+                                android:textSize="16sp" />
+                        </LinearLayout>
+                        <ImageView
+                            android:layout_width="20dp"
+                            android:layout_height="20dp"
+                            android:layout_marginStart="@dimen/ui_space_medium"
+                            android:src="@drawable/ic_minimal_chevron"
+                            android:contentDescription="@null" />
+                    </LinearLayout>
+                    <View
+                        android:layout_width="match_parent"
+                        android:layout_height="1dp"
+                        android:layout_marginStart="56dp"
+                        android:layout_marginEnd="@dimen/ui_form_padding"
+                        android:background="@color/minimal_line" />
+                    <LinearLayout
+                        android:id="@+id/settings_network"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:minHeight="@dimen/ui_list_row_min_height"
+                        android:orientation="horizontal"
+                        android:gravity="center_vertical"
+                        android:paddingHorizontal="@dimen/ui_form_padding"
+                        android:paddingVertical="@dimen/ui_space_medium"
+                        android:background="?attr/selectableItemBackground"
+                        android:clickable="true"
+                        android:focusable="true">
+                        <ImageView
+                            android:layout_width="24dp"
+                            android:layout_height="24dp"
+                            android:layout_marginEnd="@dimen/ui_form_padding"
+                            android:src="@drawable/ic_minimal_wifi"
+                            android:contentDescription="@null" />
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+                            <TextView
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:text="@string/minimal_network"
+                                android:textColor="@color/minimal_text"
+                                android:textSize="16sp" />
+                        </LinearLayout>
+                        <ImageView
+                            android:layout_width="20dp"
+                            android:layout_height="20dp"
+                            android:layout_marginStart="@dimen/ui_space_medium"
+                            android:src="@drawable/ic_minimal_chevron"
+                            android:contentDescription="@null" />
+                    </LinearLayout>
+                    <View
+                        android:layout_width="match_parent"
+                        android:layout_height="1dp"
+                        android:layout_marginStart="56dp"
+                        android:layout_marginEnd="@dimen/ui_form_padding"
+                        android:background="@color/minimal_line" />
+                    <LinearLayout
                         android:id="@+id/settings_route"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
@@ -331,61 +417,6 @@
                                 android:text="@string/minimal_about"
                                 android:textColor="@color/minimal_text"
                                 android:textSize="16sp" />
-                        </LinearLayout>
-                        <ImageView
-                            android:layout_width="20dp"
-                            android:layout_height="20dp"
-                            android:layout_marginStart="@dimen/ui_space_medium"
-                            android:src="@drawable/ic_minimal_chevron"
-                            android:contentDescription="@null" />
-                    </LinearLayout>
-                </LinearLayout>
-            </com.google.android.material.card.MaterialCardView>
-            <com.google.android.material.card.MaterialCardView
-                style="@style/Widget.WanBox.Minimal.GroupedCard"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="@dimen/ui_card_spacing">
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical">
-                    <LinearLayout
-                        android:id="@+id/settings_advanced_row"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:minHeight="@dimen/ui_list_row_min_height"
-                        android:orientation="horizontal"
-                        android:gravity="center_vertical"
-                        android:paddingHorizontal="@dimen/ui_form_padding"
-                        android:paddingVertical="@dimen/ui_space_medium"
-                        android:background="?attr/selectableItemBackground"
-                        android:clickable="true"
-                        android:focusable="true">
-                        <ImageView
-                            android:layout_width="24dp"
-                            android:layout_height="24dp"
-                            android:layout_marginEnd="@dimen/ui_form_padding"
-                            android:src="@drawable/ic_minimal_sliders"
-                            android:contentDescription="@null" />
-                        <LinearLayout
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:orientation="vertical">
-                            <TextView
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:text="@string/minimal_advanced"
-                                android:textColor="@color/minimal_text"
-                                android:textSize="16sp" android:textStyle="bold" />
-                            <TextView
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="@dimen/ui_space_small"
-                                android:text="@string/minimal_advanced_summary"
-                                android:textColor="@color/minimal_secondary"
-                                android:textSize="@dimen/ui_text_caption" />
                         </LinearLayout>
                         <ImageView
                             android:layout_width="20dp"
