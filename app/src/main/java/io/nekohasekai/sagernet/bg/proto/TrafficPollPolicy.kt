@@ -13,10 +13,10 @@ internal object TrafficPollPolicy {
     }
 
     fun intervalMs(foreground: Boolean, interactive: Boolean, notification: Boolean,
-                   priority: Boolean, foregroundIntervalMs: Long): Long = when {
+                   foregroundIntervalMs: Long): Long = when {
         foreground -> foregroundIntervalMs.coerceAtLeast(1L)
-        !interactive -> if (priority) 10000L else 30000L
-        notification -> if (priority) 3000L else 6000L
-        else -> if (priority) 5000L else 15000L
+        !interactive -> 30000L
+        notification -> 6000L
+        else -> 15000L
     }
 }

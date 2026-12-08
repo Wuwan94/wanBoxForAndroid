@@ -11,8 +11,11 @@ class SubscriptionConnectionSettingsTest(unittest.TestCase):
         matching = [e for e in root.iter() if e.get(ns + "key") == "subscriptionConnectionPolicy"]
         self.assertEqual(len(matching), 1)
         self.assertEqual(matching[0].get(ns + "persistent"), "false")
-        fragment = (main / "java/io/nekohasekai/sagernet/ui/SettingsPreferenceFragment.kt").read_text()
-        self.assertIn('"defaultSubscriptionUserAgent", "subscriptionConnectionPolicy"', fragment)
+        ui = main / "java/io/nekohasekai/sagernet/ui"
+        sections = (ui / "SettingsSections.kt").read_text()
+        self.assertIn('"defaultSubscriptionUserAgent", "subscriptionConnectionPolicy"', sections)
+        fragment = (ui / "SettingsPreferenceFragment.kt").read_text()
+        self.assertIn("findPreference<Preference>(Key.SUBSCRIPTION_CONNECTION_POLICY)", fragment)
 
 
 class SubscriptionProxyRoutingTest(unittest.TestCase):

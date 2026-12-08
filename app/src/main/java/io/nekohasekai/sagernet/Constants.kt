@@ -100,7 +100,6 @@ object Key {
     const val ALL_GROUPS_ORDER = "allGroupsOrder"
     const val ALLOW_INSECURE_ON_REQUEST = "allowInsecureOnRequest"
     // Memory & performance mode: false = extreme low memory (default); true = high perf / high RAM
-    const val PERFORMANCE_PRIORITY_MODE = "performancePriorityMode"
     const val TUN_IMPLEMENTATION = "tunImplementation"
     const val PROFILE_TRAFFIC_STATISTICS = "profileTrafficStatistics"
     const val PROFILE_DIRTY = "profileDirty"
@@ -236,7 +235,6 @@ object Action {
     const val RESTART = "io.nekohasekai.sagernet.RESTART"
     // const val SWITCH_WAKE_LOCK = "io.nekohasekai.sagernet.SWITCH_WAKELOCK"
     val RESET_UPSTREAM_CONNECTIONS = "${BuildConfig.APPLICATION_ID}.RESET_UPSTREAM_CONNECTIONS"
-    val SWITCH_PERFORMANCE_MODE = "${BuildConfig.APPLICATION_ID}.SWITCH_PERFORMANCE_MODE"
     // @author 雾晚: package-scoped preferences refresh, not a service restart.
     val REFRESH_NOTIFICATION = "${BuildConfig.APPLICATION_ID}.REFRESH_NOTIFICATION"
     val SERVICE_MODE_CHANGED = "${BuildConfig.APPLICATION_ID}.SERVICE_MODE_CHANGED"

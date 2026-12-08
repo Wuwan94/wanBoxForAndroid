@@ -1234,7 +1234,6 @@
     <string name="security_allow_insecure_warning">允许代理节点跳过证书验证。仅在了解安全风险时开启。</string>
     <string name="advanced_json_warning">覆盖核心生成配置；无效内容可能导致无法连接。</string>
     <string name="reset_settings_warning">需确认后重置设置，不删除节点和路由规则。</string>
-    <string name="performance_priority_mode_summary">调整内存整理与刷新频率，可能增加内存占用和耗电；默认关闭。</string>
     <!-- @author 雾晚 -->
     <string name="input_method_direct">当前输入法直连</string>
     <!-- @author 雾晚 -->
@@ -1517,4 +1516,11 @@
     <string name="subscription_reason_deletion_skipped">消失的节点过多，已保留现有节点</string>
     <string name="subscription_reason_unknown">未知错误</string>
     <string name="scan_import_already_done">本次已扫码导入过，所选图片未再导入。</string>
+    <string name="minimal_dns">DNS 设置</string>
+    <string name="minimal_network">网络设置</string>
+    <string name="settings_section_network_rules">网络规则</string>
+    <string name="settings_section_shared_interception">共享拦截</string>
+    <string name="settings_section_rule_sets">规则集</string>
+    <string name="settings_section_security_subscription">安全与订阅</string>
+    <string name="settings_section_maintenance">维护</string>
 </resources>

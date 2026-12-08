@@ -1094,7 +1094,7 @@ internal class RootModuleSnapshot(private val instance: ProxyInstance, private v
         val encoded = JsonObject(); files.forEach { (name, bytes) -> encoded.addProperty(name, Base64.getEncoder().encodeToString(bytes)) }
         return JsonObject().apply {
             addProperty("schemaVersion", 1); addProperty("expectedRevision", revision); add("config", config); add("files", encoded); add("plugins", plugins)
-            addProperty("autoStart", DataStore.persistAcrossReboot); addProperty("performancePriority", DataStore.performancePriorityMode); addProperty("profileId", instance.profile.id); addProperty("profileName", instance.displayProfileName)
+            addProperty("autoStart", DataStore.persistAcrossReboot); addProperty("profileId", instance.profile.id); addProperty("profileName", instance.displayProfileName)
         }
     }
 }

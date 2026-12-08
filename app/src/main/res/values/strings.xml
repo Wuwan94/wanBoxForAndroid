@@ -685,8 +685,6 @@
     <string name="acquire_wake_lock">Acquire WakeLock</string>
     <string name="release_wake_lock">Release WakeLock</string>
     <string name="acquire_wake_lock_summary">Keep the CPU awake while the service runs; VPN may also hold a WiFi lock. Increases battery use; disabled by default.</string>
-    <string name="performance_priority_mode">性能优先模式</string>
-    <string name="performance_priority_mode_summary">Changes memory reclamation and refresh frequency. May increase memory use and battery consumption; disabled by default.</string>
     <string name="hide_from_recent_apps">Hide from recent tasks</string>
     <string name="hide_from_recent_apps_summary">Hide the app from recent tasks when running in background</string>
     <string name="action_switch">Switch</string>
@@ -1632,4 +1630,11 @@
     <string name="subscription_reason_deletion_skipped">Too many nodes disappeared; existing nodes were kept</string>
     <string name="subscription_reason_unknown">Unknown error</string>
     <string name="scan_import_already_done">A scan was already imported. The selected images were not imported.</string>
+    <string name="minimal_dns">DNS settings</string>
+    <string name="minimal_network">Network settings</string>
+    <string name="settings_section_network_rules">Network rules</string>
+    <string name="settings_section_shared_interception">Shared interception</string>
+    <string name="settings_section_rule_sets">Rule sets</string>
+    <string name="settings_section_security_subscription">Security &amp; subscriptions</string>
+    <string name="settings_section_maintenance">Maintenance</string>
 </resources>

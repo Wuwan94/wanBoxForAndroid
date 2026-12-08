@@ -262,23 +262,12 @@ class MinimalUiTest {
             instrumentation.runOnMainSync { host.binding.bottomNav.selectedItemId = R.id.nav_settings }
             awaitReady("settings") {
                 val fragment = host.supportFragmentManager.findFragmentById(R.id.fragment_holder) as? SettingsFragment
-                val advancedView = host.findViewById<View>(R.id.settings_advanced_row)
                 fragment?.toolbar?.title?.toString() == context.getString(R.string.settings) &&
-                    advancedView?.isShown == true
+                    host.findViewById<View>(R.id.settings_dns)?.isShown == true &&
+                    host.findViewById<View>(R.id.settings_network)?.isShown == true
             }
             captureScreen("04-settings")
 
-            instrumentation.runOnMainSync { host.findViewById<View>(R.id.settings_advanced_row).performClick() }
-            awaitReady("advanced-open") {
-                val fragment = host.supportFragmentManager.findFragmentById(R.id.fragment_holder) as? SettingsFragment
-                fragment?.childFragmentManager?.findFragmentById(R.id.settings) is SettingsPreferenceFragment
-            }
-            instrumentation.runOnMainSync {
-                val fragment = host.supportFragmentManager.findFragmentById(R.id.fragment_holder) as SettingsFragment
-                assertEquals(context.getString(R.string.minimal_advanced), fragment.toolbar.title.toString())
-                assertTrue(fragment.onBackPressed())
-            }
-            awaitReady("advanced-close") { host.findViewById<View>(R.id.settings_advanced_row) != null }
             instrumentation.runOnMainSync {
                 assertTrue(host.binding.bottomNav.menu.findItem(R.id.nav_settings).isChecked)
                 assertTrue(host.binding.fragmentHolder.bottom <= host.binding.bottomNav.top)

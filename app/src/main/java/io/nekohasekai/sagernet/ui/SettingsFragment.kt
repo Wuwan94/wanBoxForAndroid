@@ -13,7 +13,9 @@ import io.nekohasekai.sagernet.R
 
 /** Settings landing page; existing preference handlers live in focused subpages. */
 class SettingsFragment : ToolbarFragment() {
-    private val section get() = arguments?.getString("section")
+    private val section get() = arguments?.getString("section")?.let {
+        if (it == "backup") it else SettingsSections.resolve(it)
+    }
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View =
         inflater.inflate(if (section == null) R.layout.layout_settings_home else R.layout.layout_config_settings, container, false)
 
@@ -33,8 +35,10 @@ class SettingsFragment : ToolbarFragment() {
             }
             view.findViewById<TextView>(R.id.settings_version).text = BuildConfig.VERSION_NAME
             view.findViewById<View>(R.id.settings_apps).setOnClickListener { startActivity(Intent(requireContext(), AppManagerActivity::class.java)) }
-            // 「高级设置」：DNS / 网络 / 入站 / 安全等下沉项集中在一个分组页
-            mapOf(R.id.settings_root to "root", R.id.settings_advanced_row to "advanced", R.id.settings_appearance to "appearance", R.id.settings_backup to "backup").forEach { (id, destination) ->
+            mapOf(
+                R.id.settings_root to "root", R.id.settings_dns to "dns", R.id.settings_network to "network",
+                R.id.settings_appearance to "appearance", R.id.settings_backup to "backup",
+            ).forEach { (id, destination) ->
                 view.findViewById<View>(id).setOnClickListener { host.displayFragment(forSection(destination)) }
             }
             view.findViewById<View>(R.id.settings_route).setOnClickListener { host.displayFragment(RouteFragment()) }
@@ -47,7 +51,7 @@ class SettingsFragment : ToolbarFragment() {
                 "network" -> R.string.minimal_network
                 "appearance" -> R.string.minimal_appearance
                 "backup" -> R.string.minimal_backup
-                else -> R.string.minimal_advanced
+                else -> R.string.minimal_root
             })
             toolbar.setNavigationIcon(R.drawable.baseline_arrow_back_24)
             toolbar.setNavigationOnClickListener { host.displayFragmentWithId(R.id.nav_settings) }

@@ -96,6 +96,21 @@ class PortableBackupCompatibilityTest {
         assertEquals("download", migrated.profiles!!.single().speedTestMode)
         assertEquals("test-only", migrated.profiles.single().socksBean!!.password)
     }
+    @Test fun legacyParcelRestoreIgnoresRetiredSettingWithoutLosingOtherValues() {
+        val retiredKey = "performancePriorityMode"
+        val original = snapshot()
+        try {
+            val legacy = JSONObject().put("version", 1).put("settings", JSONArray()
+                .put(parcel(KeyValuePair(retiredKey).put(true)))
+                .put(parcel(KeyValuePair(Key.MTU).put("1450"))))
+            BackupRestore.apply(BackupRestore.parse(legacy), false, false, true)
+            assertNull(PublicDatabase.kvPairDao[retiredKey])
+            assertEquals(1450, DataStore.mtu)
+        } finally {
+            BackupRestore.apply(original, false, false, true)
+        }
+    }
+
     @Test fun historicalSettingsImportCompletesMissingCoreDefaults() {
         val root = JSONObject().put("version", 1)
             .put("settings", JSONArray().put(parcel(KeyValuePair(Key.MTU).put("1450"))))
