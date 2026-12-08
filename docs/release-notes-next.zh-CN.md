@@ -1,6 +1,8 @@
 # v3.0.21-preview.6 发行说明
 
-**状态：已发布的稳定性预览版。** 正式版为 [v3.0.19](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.19)；本版在 preview.5 之上只做稳定性与安全收尾，没有新功能，内核不变（`SINGBOX_VERSION=v1.15.0-alpha.16`）。
+**状态：已发布的稳定性预览版。** 正式版为 [v3.0.19](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.19)；本版在 preview.5 之上只做稳定性与安全收尾，没有新功能，已发布资产仍使用 `SINGBOX_VERSION=v1.15.0-alpha.16`。
+
+- **下一预览版的内核升级（尚未发布）**：主线升级至官方 sing-box `v1.15.0-alpha.17`（`fcb5e9cd`），并迁移仓库内的 wanBox 兼容补丁。
 
 - **配置与备份更抗损坏数据**：读到被截断、长度异常或被改过的配置与备份时直接失败，不再越界读取，也不会留下半截数据；正常备份与恢复不受影响。
 - **图标包解压更安全**：异常压缩包（条目超大或条目过多）在写盘前就被拦下，不会把图标库写坏。

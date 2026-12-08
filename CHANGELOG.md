@@ -4,6 +4,8 @@
 
 ## wanBox 3.0.x 发布记录
 
+- 主线（尚未发布）：升级官方 sing-box 内核至 `v1.15.0-alpha.17`（`fcb5e9cd`），重新适配 wanBox 兼容补丁；已发布 preview.6 不变。
+
 ### v3.0.21-preview.6（已发布预览）
 
 <!-- wanbox:published-preview-changelog:v3.0.21-preview.6:begin -->
