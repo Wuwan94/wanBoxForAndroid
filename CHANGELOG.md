@@ -4,7 +4,11 @@
 
 ## wanBox 3.0.x 发布记录
 
-- 主线（尚未发布）：升级官方 sing-box 内核至 `v1.15.0-alpha.17`（`fcb5e9cd`），重新适配 wanBox 兼容补丁；已发布 preview.6 不变。
+### v3.0.21-preview.7（候选，未发布）
+
+- 候选未发布：`3.0.21` 预览线第七版，收录 preview.6 发布后合入 `main` 的 PR #173（合并提交 `91e0d88e`，官方 sing-box 升级至 `v1.15.0-alpha.17`（`fcb5e9cd`），重新适配 wanBox 兼容补丁）与 PR #174（合并提交 `55471a4`，精简「高级设置」并拆入各设置页）。
+- 元数据：`PRE_VERSION_NAME=3.0.21-preview.7` / `PRE_VERSION_CODE=2050`，派生 APK `10257` / Root 模块 `2050`；APK 高于已发布 preview.6 的 `10256`，模块码与 preview.6 同为 `2050`。正式线 `3.0.19 / 2044` 不变。
+- 验证边界：PR #173、#174 在各自 head 上的 `Verify Android Build` 全绿（#174 run `48055803496` attempt 2）；Muse 尚未复审，Root 真机未测，真机点击/落盘、配置快照、旧备份真机恢复与截图均未实测；候选 OSS Release 产物合计 25,328,880 B（24.16 MiB），低于 26 MiB 上限。
 
 ### v3.0.21-preview.6（已发布预览）
 
