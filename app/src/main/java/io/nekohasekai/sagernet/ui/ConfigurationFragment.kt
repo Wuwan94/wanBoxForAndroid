@@ -863,6 +863,7 @@ class ConfigurationFragment @JvmOverloads constructor(
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
+        if (!select) toolbar.setPopupTheme(R.style.ThemeOverlay_SagerNet_NodeToolbarPopup)
         toolbar.inflateMenu(R.menu.add_profile_menu)
         // feat(nodes): 恢复统一「+」：手动添加 / 扫码 / 从剪贴板导入 / 从文件导入（节点选择模式下不显示）
         toolbar.menu.findItem(R.id.action_add)?.isVisible = !select

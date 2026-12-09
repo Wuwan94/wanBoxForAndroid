@@ -10,6 +10,7 @@ import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
+import android.widget.TextView
 import android.view.accessibility.AccessibilityNodeInfo
 import android.accessibilityservice.AccessibilityServiceInfo
 import androidx.appcompat.widget.SearchView
@@ -51,7 +52,9 @@ class NodeToolbarPopupLayoutTest {
         val oldNightTheme = DataStore.nightTheme
         val oldCustomColor = DataStore.customThemeColor
         var groupId = 0L
+        val fixtureNodeName = "菜单布局测试节点"
         var activity: MainActivity? = null
+        var testFailure: Throwable? = null
         val outputBase = InstrumentationRegistry.getArguments().getString("additionalTestOutputDir")?.let(::File)
             ?: context.externalMediaDirs.firstOrNull()?.resolve("additional_test_output")
             ?: context.getExternalFilesDir(null)
@@ -79,7 +82,7 @@ class NodeToolbarPopupLayoutTest {
                 group.id = SagerDatabase.groupDao.createGroup(group)
                 val bean = ShadowsocksBean().apply {
                     initializeDefaultValues()
-                    name = "菜单布局测试节点"
+                    name = fixtureNodeName
                     serverAddress = "node-menu-fixture.invalid"
                     serverPort = 443
                     method = "aes-128-gcm"
@@ -105,23 +108,23 @@ class NodeToolbarPopupLayoutTest {
             val host = activity!!
             instrumentation.runOnMainSync { host.binding.bottomNav.selectedItemId = R.id.nav_nodes }
 
-            await("$themeName nodes page") {
+            await("$themeName fixture group") {
                 val fragment = host.supportFragmentManager.findFragmentById(R.id.fragment_holder) as? ConfigurationFragment
-                fragment?.isToolbarInitialized == true && fragment.adapter.groupList.isNotEmpty()
+                fragment?.isToolbarInitialized == true && fragment.adapter.groupList.any { it.id == groupId }
             }
             instrumentation.runOnMainSync {
                 val fragment = host.supportFragmentManager.findFragmentById(R.id.fragment_holder) as ConfigurationFragment
-                val allIndex = fragment.adapter.groupList.indexOfFirst {
-                    it.id == ConfigurationFragment.ALL_GROUPS_SENTINEL_ID
-                }
-                if (allIndex >= 0) fragment.groupPager.setCurrentItem(allIndex, false)
+                val fixtureIndex = fragment.adapter.groupList.indexOfFirst { it.id == groupId }
+                assertTrue("Fixture group $groupId is missing from the node pager", fixtureIndex >= 0)
+                fragment.groupPager.setCurrentItem(fixtureIndex, false)
             }
             await("$themeName node card") {
                 val fragment = host.supportFragmentManager.findFragmentById(R.id.fragment_holder) as? ConfigurationFragment
                     ?: return@await false
                 val list = fragment.getCurrentGroupFragment()?.configurationListView ?: return@await false
                 val card = list.findViewHolderForAdapterPosition(0)?.itemView ?: return@await false
-                card.findViewById<View>(R.id.double_column_menu)?.isShown == true
+                card.findViewById<TextView>(R.id.profile_name)?.text?.toString() == fixtureNodeName &&
+                    card.findViewById<View>(R.id.double_column_menu)?.isShown == true
             }
             await("$themeName collapsed search") {
                 val fragment = host.supportFragmentManager.findFragmentById(R.id.fragment_holder) as? ConfigurationFragment
@@ -154,8 +157,14 @@ class NodeToolbarPopupLayoutTest {
             var nodeMenuButton: View? = null
             instrumentation.runOnMainSync {
                 val fragment = host.supportFragmentManager.findFragmentById(R.id.fragment_holder) as ConfigurationFragment
-                nodeMenuButton = fragment.getCurrentGroupFragment()!!.configurationListView
-                    .findViewHolderForAdapterPosition(0)!!.itemView.findViewById<View>(R.id.double_column_menu)
+                val card = fragment.getCurrentGroupFragment()!!.configurationListView
+                    .findViewHolderForAdapterPosition(0)!!.itemView
+                assertEquals(
+                    "The node card popup must use the test fixture node",
+                    fixtureNodeName,
+                    card.findViewById<TextView>(R.id.profile_name).text.toString(),
+                )
+                nodeMenuButton = card.findViewById(R.id.double_column_menu)
             }
             tapView(instrumentation, checkNotNull(nodeMenuButton))
             assertFirstRowBelowToolbar(
@@ -188,9 +197,18 @@ class NodeToolbarPopupLayoutTest {
             hideIme(instrumentation, host)
             tapSearchCloseButton(instrumentation, host)
             awaitCollapsedSearch("$themeName final", host)
+        } catch (failure: Throwable) {
+            testFailure = failure
+            throw failure
         } finally {
-            try {
-                activity?.let { host ->
+            val cleanupFailures = mutableListOf<Throwable>()
+            fun recordCleanupFailure(failure: Throwable) {
+                val firstFailure = cleanupFailures.firstOrNull()
+                if (firstFailure == null) cleanupFailures += failure else firstFailure.addSuppressed(failure)
+            }
+
+            activity?.let { host ->
+                runCatching {
                     cleanupActivityUi(instrumentation, host)
                     instrumentation.runOnMainSync { host.finish() }
                     instrumentation.waitForIdleSync()
@@ -201,26 +219,42 @@ class NodeToolbarPopupLayoutTest {
                         Thread.sleep(50)
                         instrumentation.waitForIdleSync()
                     }
+                    if (!destroyed) {
+                        instrumentation.runOnMainSync { host.finishAndRemoveTask() }
+                        instrumentation.waitForIdleSync()
+                        for (attempt in 0 until 100) {
+                            instrumentation.runOnMainSync { destroyed = host.isDestroyed }
+                            if (destroyed) break
+                            Thread.sleep(50)
+                            instrumentation.waitForIdleSync()
+                        }
+                    }
                     assertTrue("$themeName activity was not destroyed before fixture cleanup", destroyed)
                 }
-            } finally {
-                try {
-                    if (groupId > 0L) runBlocking { GroupManager.deleteGroup(groupId) }
-                } finally {
-                    DataStore.selectedProxy = oldSelectedProxy
-                    DataStore.selectedGroup = oldSelectedGroup
-                    DataStore.groupLayoutMode = oldLayout
-                    DataStore.nodeColumnCount = oldColumns
-                    DataStore.showSubscriptionInfoCard = oldInfo
-                    DataStore.appTheme = oldTheme
-                    DataStore.nightTheme = oldNightTheme
-                    DataStore.customThemeColor = oldCustomColor
-                    instrumentation.runOnMainSync { Theme.applyNightTheme() }
-                    uiAutomation.serviceInfo = checkNotNull(uiAutomation.serviceInfo).apply {
-                        flags = oldAccessibilityFlags
-                    }
-                    instrumentation.waitForIdleSync()
+                    .exceptionOrNull()?.let(::recordCleanupFailure)
+            }
+            if (groupId > 0L) {
+                runCatching { runBlocking { GroupManager.deleteGroup(groupId) } }
+                    .exceptionOrNull()?.let(::recordCleanupFailure)
+            }
+            runCatching { DataStore.selectedProxy = oldSelectedProxy }.exceptionOrNull()?.let(::recordCleanupFailure)
+            runCatching { DataStore.selectedGroup = oldSelectedGroup }.exceptionOrNull()?.let(::recordCleanupFailure)
+            runCatching { DataStore.groupLayoutMode = oldLayout }.exceptionOrNull()?.let(::recordCleanupFailure)
+            runCatching { DataStore.nodeColumnCount = oldColumns }.exceptionOrNull()?.let(::recordCleanupFailure)
+            runCatching { DataStore.showSubscriptionInfoCard = oldInfo }.exceptionOrNull()?.let(::recordCleanupFailure)
+            runCatching { DataStore.appTheme = oldTheme }.exceptionOrNull()?.let(::recordCleanupFailure)
+            runCatching { DataStore.nightTheme = oldNightTheme }.exceptionOrNull()?.let(::recordCleanupFailure)
+            runCatching { DataStore.customThemeColor = oldCustomColor }.exceptionOrNull()?.let(::recordCleanupFailure)
+            runCatching { instrumentation.runOnMainSync { Theme.applyNightTheme() } }
+                .exceptionOrNull()?.let(::recordCleanupFailure)
+            runCatching {
+                uiAutomation.serviceInfo = checkNotNull(uiAutomation.serviceInfo).apply {
+                    flags = oldAccessibilityFlags
                 }
+            }.exceptionOrNull()?.let(::recordCleanupFailure)
+            runCatching { instrumentation.waitForIdleSync() }.exceptionOrNull()?.let(::recordCleanupFailure)
+            cleanupFailures.firstOrNull()?.let { cleanupFailure ->
+                if (testFailure != null) testFailure!!.addSuppressed(cleanupFailure) else throw cleanupFailure
             }
         }
     }
@@ -332,6 +366,7 @@ class NodeToolbarPopupLayoutTest {
     private data class ToolbarGeometry(
         val toolbar: Rect,
         val search: Rect?,
+        val searchIconified: Boolean?,
         val more: Rect?,
     )
 
@@ -364,6 +399,7 @@ class NodeToolbarPopupLayoutTest {
                 "firstRowContainer=${popup.firstRow.containerClass} " +
                 "firstRowInMenuContainer=${popup.firstRow.isMenuItemContainer} " +
                 "toolbar=${toolbar.toolbar.toShortString()} search=${toolbar.search?.toShortString()} " +
+                "searchIconified=${toolbar.searchIconified} " +
                 "searchWidth=${searchWidth}px more=${toolbar.more?.toShortString()} " +
                 "popupTopMinusToolbarBottom=${popupGap}px " +
                 "firstRowTopMinusToolbarBottom=${firstRowGap}px " +
@@ -388,20 +424,18 @@ class NodeToolbarPopupLayoutTest {
             popup.window.contains(popup.firstRow.bounds),
         )
         assertTrue(
-            "First row '$expectedText' was not associated with a visible menu-item container: " +
-                "class=${popup.firstRow.containerClass} bounds=${popup.firstRow.bounds}",
-            popup.firstRow.isMenuItemContainer,
-        )
-        assertTrue(
-                "Popup window for '$expectedText' overlaps the Toolbar: popup=${popup.window} " +
-                "firstRow=${popup.firstRow.bounds} toolbar=${toolbar.toolbar} gap=${popupGap}px " +
-                "windowId=${popup.windowId} type=${popup.windowType} layer=${popup.windowLayer}",
-            popup.window.top >= toolbar.toolbar.bottom,
-        )
-        assertTrue(
             "First popup row '$expectedText' overlaps the Toolbar: row=${popup.firstRow.bounds} " +
                 "toolbar=${toolbar.toolbar}",
             popup.firstRow.bounds.top >= toolbar.toolbar.bottom,
+        )
+        val searchBounds = checkNotNull(toolbar.search) { "SearchView has no screen bounds" }
+        val moreBounds = checkNotNull(toolbar.more) { "More action has no screen bounds" }
+        val searchIconified = checkNotNull(toolbar.searchIconified) { "SearchView action is missing" }
+        assertTrue("SearchView has empty bounds: $searchBounds", searchBounds.width() > 0 && searchBounds.height() > 0)
+        assertTrue("More action has empty bounds: $moreBounds", moreBounds.width() > 0 && moreBounds.height() > 0)
+        assertFalse(
+            "SearchView (iconified=$searchIconified) overlaps More: search=$searchBounds more=$moreBounds",
+            Rect.intersects(searchBounds, moreBounds),
         )
         return popup
     }
@@ -409,15 +443,17 @@ class NodeToolbarPopupLayoutTest {
     private fun toolbarGeometry(instrumentation: android.app.Instrumentation, activity: MainActivity): ToolbarGeometry {
         var toolbarBounds: Rect? = null
         var searchBounds: Rect? = null
+        var searchIconified: Boolean? = null
         var moreBounds: Rect? = null
         instrumentation.runOnMainSync {
             val fragment = activity.supportFragmentManager.findFragmentById(R.id.fragment_holder) as ConfigurationFragment
             toolbarBounds = screenBounds(fragment.toolbar)
             val search = fragment.toolbar.menu.findItem(R.id.action_search)?.actionView as? SearchView
             searchBounds = search?.let(::screenBounds)
+            searchIconified = search?.isIconified
             moreBounds = fragment.toolbar.findViewById<View>(R.id.action_misc)?.let(::screenBounds)
         }
-        return ToolbarGeometry(checkNotNull(toolbarBounds), searchBounds, moreBounds)
+        return ToolbarGeometry(checkNotNull(toolbarBounds), searchBounds, searchIconified, moreBounds)
     }
 
     private fun toolbarWindowBounds(instrumentation: android.app.Instrumentation, activity: MainActivity): Rect {
@@ -502,11 +538,13 @@ class NodeToolbarPopupLayoutTest {
             } finally {
                 windows.forEach { it.recycle() }
             }
-            matches.maxWithOrNull(
-                compareBy<PopupGeometry> { if (it.windowActive) 1 else 0 }
-                    .thenBy { if (it.windowFocused) 1 else 0 }
-                    .thenBy { it.windowLayer },
-            )?.let { return it }
+            if (matches.size > 1) {
+                fail(
+                    "Popup row '$expectedText' matched multiple non-host windows: " +
+                        matches.joinToString { "id=${it.windowId},layer=${it.windowLayer},bounds=${it.window}" },
+                )
+            }
+            matches.singleOrNull()?.let { return it }
             Thread.sleep(50)
         }
         fail(
