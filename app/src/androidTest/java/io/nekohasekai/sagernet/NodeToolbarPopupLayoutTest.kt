@@ -32,6 +32,8 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Test
 import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 class NodeToolbarPopupLayoutTest {
     @Test
@@ -188,10 +190,10 @@ class NodeToolbarPopupLayoutTest {
 
             tapToolbarItem(instrumentation, host, R.id.action_search)
             awaitExpandedSearch(themeName, host)
-            hideIme(instrumentation, host)
+            val hideImeStability = hideIme(instrumentation, host)
             var expandedMorePreOpenState = ""
             tapToolbarItem(instrumentation, host, R.id.action_misc) {
-                expandedMorePreOpenState = windowStateOnMain(host)
+                expandedMorePreOpenState = windowStateOnMain(host) + "\n" + hideImeStability
             }
             val expandedPopup = assertFirstRowBelowToolbar(
                 instrumentation,
@@ -395,6 +397,34 @@ class NodeToolbarPopupLayoutTest {
     private data class PopupTimelineResult(
         val samples: String,
         val initialMechanism: PopupMechanismSnapshot,
+    )
+
+    private data class ImeLayoutSnapshot(
+        val imeVisible: Boolean?,
+        val imeBottomInset: Int?,
+        val systemBarsBottomInset: Int?,
+        val systemBarsBaselineBottom: Int?,
+        val visibleFrame: Rect,
+        val decor: Rect,
+        val toolbar: Rect,
+        val search: Rect?,
+        val searchIconified: Boolean?,
+        val more: Rect?,
+        val moreShown: Boolean,
+    ) {
+        fun describe(): String =
+            "imeVisible=$imeVisible imeBottomInset=$imeBottomInset " +
+                "systemBarsBottomInset=$systemBarsBottomInset " +
+                "systemBarsBaselineBottom=$systemBarsBaselineBottom " +
+                "visibleFrame=${visibleFrame.toShortString()} decor=${decor.toShortString()} " +
+                "toolbar=${toolbar.toShortString()} search=${search?.toShortString()} " +
+                "searchIconified=$searchIconified more=${more?.toShortString()} moreShown=$moreShown"
+    }
+
+    private data class ImeStabilityProgress(
+        val stableFrames: Int = 0,
+        val failure: Throwable? = null,
+        val samples: List<String> = emptyList(),
     )
 
     private fun assertFirstRowBelowToolbar(
@@ -869,12 +899,101 @@ class NodeToolbarPopupLayoutTest {
         }
     }
 
-    private fun hideIme(instrumentation: android.app.Instrumentation, activity: MainActivity) {
+    private fun hideIme(instrumentation: android.app.Instrumentation, activity: MainActivity): String {
+        val requiredStableFrames = 3
+        val timeoutMs = 5_000L
+        val startedAt = SystemClock.uptimeMillis()
+        val deadline = startedAt + timeoutMs
+        val completed = java.util.concurrent.atomic.AtomicBoolean(false)
+        val frameObserved = CountDownLatch(1)
+        val progressLock = Any()
+        var progress = ImeStabilityProgress()
+        val samples = mutableListOf<String>()
+        var previous: ImeLayoutSnapshot? = null
+        var stableFrames = 0
+
+        fun publishProgress(update: ImeStabilityProgress) {
+            synchronized(progressLock) {
+                if (!completed.get()) progress = update
+            }
+        }
+
+        val sampleFrame = object : Runnable {
+            override fun run() {
+                if (completed.get()) return
+                val decorView = activity.window.decorView
+                val now = SystemClock.uptimeMillis()
+                try {
+                    val fragment = activity.supportFragmentManager
+                        .findFragmentById(R.id.fragment_holder) as? ConfigurationFragment
+                        ?: error("ConfigurationFragment is unavailable while waiting for IME stability")
+                    val insets = ViewCompat.getRootWindowInsets(decorView)
+                    val visibleFrame = Rect().also(decorView::getWindowVisibleDisplayFrame)
+                    val decor = screenBounds(decorView)
+                    val systemBarsBottomInset = insets
+                        ?.getInsetsIgnoringVisibility(WindowInsetsCompat.Type.systemBars())
+                        ?.bottom
+                    val systemBarsBaselineBottom = systemBarsBottomInset?.let { decor.bottom - it }
+                    val toolbar = fragment.toolbar
+                    val search = toolbar.menu.findItem(R.id.action_search)?.actionView as? SearchView
+                    val more = toolbar.findViewById<View>(R.id.action_misc)
+                    val snapshot = ImeLayoutSnapshot(
+                        imeVisible = insets?.isVisible(WindowInsetsCompat.Type.ime()),
+                        imeBottomInset = insets?.getInsets(WindowInsetsCompat.Type.ime())?.bottom,
+                        systemBarsBottomInset = systemBarsBottomInset,
+                        systemBarsBaselineBottom = systemBarsBaselineBottom,
+                        visibleFrame = visibleFrame,
+                        decor = decor,
+                        toolbar = screenBounds(toolbar),
+                        search = search?.let(::screenBounds),
+                        searchIconified = search?.isIconified,
+                        more = more?.let(::screenBounds),
+                        moreShown = more?.isShown == true,
+                    )
+                    val visibleFrameAtSystemBarsBaseline = systemBarsBaselineBottom != null &&
+                        visibleFrame.bottom >= systemBarsBaselineBottom
+                    val ready = snapshot.imeVisible == false && snapshot.imeBottomInset == 0 &&
+                        snapshot.searchIconified == false && snapshot.search != null && snapshot.moreShown
+                    stableFrames = if (ready && snapshot == previous) stableFrames + 1 else if (ready) 1 else 0
+                    previous = snapshot
+                    if (samples.size == 8) samples.removeAt(0)
+                    samples += "t=${now - startedAt}ms ${snapshot.describe()} " +
+                        "visibleFrameAtSystemBarsBaseline=$visibleFrameAtSystemBarsBaseline " +
+                        "consecutiveStable=$stableFrames"
+                    publishProgress(ImeStabilityProgress(stableFrames, samples = samples.toList()))
+
+                    if (stableFrames >= requiredStableFrames || now >= deadline) {
+                        completed.set(true)
+                        frameObserved.countDown()
+                        return
+                    }
+                } catch (failure: Throwable) {
+                    publishProgress(ImeStabilityProgress(stableFrames, failure, samples.toList()))
+                    completed.set(true)
+                    frameObserved.countDown()
+                    return
+                }
+                if (!completed.get()) decorView.postOnAnimation(this)
+            }
+        }
+
         instrumentation.runOnMainSync {
             WindowCompat.getInsetsController(activity.window, activity.window.decorView)
                 .hide(WindowInsetsCompat.Type.ime())
+            activity.window.decorView.postOnAnimation(sampleFrame)
         }
+        val signaled = frameObserved.await(timeoutMs + 1_000L, TimeUnit.MILLISECONDS)
+        if (!signaled) completed.set(true)
+        val finalProgress = synchronized(progressLock) { progress }
+        finalProgress.failure?.let { throw AssertionError("Failed to sample IME/layout stability", it) }
+        val trace = finalProgress.samples.joinToString(" | ")
+        assertTrue(
+            "IME/insets/window frame/Toolbar did not stabilize for $requiredStableFrames consecutive frames: $trace",
+            signaled && finalProgress.stableFrames >= requiredStableFrames,
+        )
         instrumentation.waitForIdleSync()
+        return "hideImeStability=consecutiveStableFrames=${finalProgress.stableFrames}/$requiredStableFrames " +
+            "sampleCount=${finalProgress.samples.size} samples=$trace"
     }
 
     private fun tapSearchCloseButton(instrumentation: android.app.Instrumentation, activity: MainActivity) {
