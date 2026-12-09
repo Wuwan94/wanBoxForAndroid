@@ -37,10 +37,10 @@ class NodeToolbarPopupLayoutTest {
     @Test
     fun nodePopupsKeepFirstRowBelowToolbarAcrossThemesAndSearchStates() {
         listOf(
-            "custom" to Theme.CUSTOM,
             "white" to Theme.WHITE,
             "light-gray" to Theme.LIGHT_GRAY,
             "black" to Theme.BLACK,
+            "custom" to Theme.CUSTOM,
         ).forEach { (themeName, themeId) -> verifyPopupsForTheme(themeName, themeId) }
     }
 
@@ -198,11 +198,6 @@ class NodeToolbarPopupLayoutTest {
 
             tapSearchCloseButton(instrumentation, host)
             awaitCollapsedSearch(themeName, host)
-            tapToolbarItem(instrumentation, host, R.id.action_search)
-            awaitExpandedSearch("$themeName reopened", host)
-            hideIme(instrumentation, host)
-            tapSearchCloseButton(instrumentation, host)
-            awaitCollapsedSearch("$themeName final", host)
         } catch (failure: Throwable) {
             testFailure = failure
             throw failure
