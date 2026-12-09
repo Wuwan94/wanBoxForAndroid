@@ -1,6 +1,7 @@
 package io.nekohasekai.sagernet
 
 import android.content.Intent
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Rect
@@ -10,6 +11,7 @@ import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
+import android.widget.PopupWindow
 import android.widget.TextView
 import android.view.accessibility.AccessibilityNodeInfo
 import android.accessibilityservice.AccessibilityServiceInfo
@@ -17,6 +19,10 @@ import androidx.appcompat.widget.SearchView
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.appcompat.widget.ActionMenuView
+import androidx.appcompat.widget.ListPopupWindow
+import androidx.core.widget.PopupWindowCompat
+import androidx.core.view.ViewCompat
 import io.nekohasekai.sagernet.database.*
 import io.nekohasekai.sagernet.fmt.shadowsocks.ShadowsocksBean
 import io.nekohasekai.sagernet.ui.ConfigurationFragment
@@ -384,6 +390,7 @@ class NodeToolbarPopupLayoutTest {
             captureScreenshot(instrumentation, output, screenshotName)
         }
         val toolbar = toolbarGeometry(instrumentation, activity)
+        val mechanism = inspectPopupMechanism(instrumentation, activity, popup.window)
         val popupGap = popup.window.top - toolbar.toolbar.bottom
         val firstRowGap = popup.firstRow.bounds.top - toolbar.toolbar.bottom
         val firstRowInset = popup.firstRow.bounds.top - popup.window.top
@@ -401,6 +408,7 @@ class NodeToolbarPopupLayoutTest {
                 "toolbar=${toolbar.toolbar.toShortString()} search=${toolbar.search?.toShortString()} " +
                 "searchIconified=${toolbar.searchIconified} " +
                 "searchWidth=${searchWidth}px more=${toolbar.more?.toShortString()} " +
+                "popupMechanism=$mechanism\n" +
                 "popupTopMinusToolbarBottom=${popupGap}px " +
                 "firstRowTopMinusToolbarBottom=${firstRowGap}px " +
                 "firstRowTopMinusPopupTop=${firstRowInset}px\n" +
@@ -438,6 +446,122 @@ class NodeToolbarPopupLayoutTest {
             Rect.intersects(searchBounds, moreBounds),
         )
         return popup
+    }
+
+    private fun inspectPopupMechanism(
+        instrumentation: android.app.Instrumentation,
+        activity: MainActivity,
+        observedWindow: Rect,
+    ): String {
+        var result = "unavailable"
+        instrumentation.runOnMainSync {
+            result = runCatching {
+                val fragment = activity.supportFragmentManager.findFragmentById(R.id.fragment_holder) as ConfigurationFragment
+                val toolbar = fragment.toolbar
+                val actionMenuView = (0 until toolbar.childCount)
+                    .map(toolbar::getChildAt)
+                    .filterIsInstance<ActionMenuView>()
+                    .single()
+                val presenter = reflectedField(actionMenuView, "mPresenter")
+                    ?: error("ActionMenuPresenter is unavailable")
+                val helper = reflectedField(presenter, "mActionButtonPopup")
+                    ?: error("ActionButtonSubmenu helper is unavailable")
+                val menuPopup = helper.javaClass.getMethod("getPopup").invoke(helper)
+                    ?: error("MenuPopupHelper returned no popup")
+                val moreView = toolbar.findViewById<View>(R.id.action_misc)
+                    ?: error("More action view is unavailable")
+                val listPopupCandidates = buildList {
+                    (reflectedField(menuPopup, "mPopup") as? ListPopupWindow)?.let(::add)
+                    (reflectedField(menuPopup, "mShowingMenus") as? List<*>)
+                        ?.mapNotNullTo(this) { info ->
+                            info?.let { reflectedField(it, "window") as? ListPopupWindow }
+                        }
+                }
+                val listPopup = listPopupCandidates.singleOrNull { candidate ->
+                    candidate.javaClass.getMethod("getAnchorView").invoke(candidate) === moreView
+                } ?: error(
+                    "No unique popup anchored to More; popup=${menuPopup.javaClass.name} " +
+                        "candidates=${listPopupCandidates.joinToString { candidate ->
+                            val candidateAnchor = candidate.javaClass.getMethod("getAnchorView").invoke(candidate)
+                            "${candidate.javaClass.name}@${candidateAnchor?.javaClass?.name}:" +
+                                (candidateAnchor as? View)?.let(::screenBounds)?.toShortString()
+                        }}",
+                )
+                val popupWindow = reflectedField(listPopup, "mPopup") as? PopupWindow
+                    ?: error("AppCompatPopupWindow is unavailable")
+                val anchor = listPopup.javaClass.getMethod("getAnchorView").invoke(listPopup) as? View
+                    ?: error("Popup anchor is unavailable")
+                val contentView = popupWindow.contentView
+                val contentBounds = contentView?.let(::screenBounds)
+                val popupContext = reflectedField(toolbar, "mPopupContext") as? Context
+                    ?: error("Toolbar popup context is unavailable")
+                val styleValue = android.util.TypedValue()
+                val hasStyle = popupContext.theme.resolveAttribute(
+                    androidx.appcompat.R.attr.actionOverflowMenuStyle,
+                    styleValue,
+                    true,
+                )
+                val appCompatAttrs = popupContext.obtainStyledAttributes(
+                    null,
+                    androidx.appcompat.R.styleable.PopupWindow,
+                    androidx.appcompat.R.attr.actionOverflowMenuStyle,
+                    0,
+                )
+                val appCompatOverlap = appCompatAttrs.getBoolean(
+                    androidx.appcompat.R.styleable.PopupWindow_overlapAnchor,
+                    false,
+                )
+                val hasAppCompatOverlap = appCompatAttrs.hasValue(
+                    androidx.appcompat.R.styleable.PopupWindow_overlapAnchor,
+                )
+                appCompatAttrs.recycle()
+                val platformAttrs = popupContext.obtainStyledAttributes(
+                    null,
+                    intArrayOf(android.R.attr.overlapAnchor),
+                    androidx.appcompat.R.attr.actionOverflowMenuStyle,
+                    0,
+                )
+                val platformOverlap = platformAttrs.getBoolean(0, false)
+                val hasPlatformOverlap = platformAttrs.hasValue(0)
+                platformAttrs.recycle()
+                val visibleFrame = Rect()
+                activity.window.decorView.getWindowVisibleDisplayFrame(visibleFrame)
+                val imeVisible = ViewCompat.getRootWindowInsets(activity.window.decorView)
+                    ?.isVisible(WindowInsetsCompat.Type.ime())
+                "presenter=${presenter.javaClass.name} helper=${helper.javaClass.name} " +
+                    "menuPopup=${menuPopup.javaClass.name} listPopup=${listPopup.javaClass.name} " +
+                    "popupWindow=${popupWindow.javaClass.name} popupContext=${popupContext.javaClass.name} " +
+                    "popupTheme=${toolbar.popupTheme} " +
+                    "actionOverflowStyle=${if (hasStyle) styleValue.resourceId else 0} " +
+                    "appCompatOverlap=$appCompatOverlap(set=$hasAppCompatOverlap) " +
+                    "platformOverlap=$platformOverlap(set=$hasPlatformOverlap) " +
+                    "actualOverlap=${PopupWindowCompat.getOverlapAnchor(popupWindow)} " +
+                    "aboveAnchor=${popupWindow.isAboveAnchor} " +
+                    "anchor=${anchor.javaClass.name}@${screenBounds(anchor).toShortString()} " +
+                    "popupContent=${contentView?.javaClass?.name}@${contentBounds?.toShortString()} " +
+                    "observedWindow=${observedWindow.toShortString()} " +
+                    "contentInsideObservedWindow=${contentBounds?.let(observedWindow::contains)} " +
+                    "maxAvailableHeight=${popupWindow.getMaxAvailableHeight(anchor)} " +
+                    "imeVisible=$imeVisible visibleFrame=${visibleFrame.toShortString()}"
+            }.getOrElse { failure ->
+                "diagnosticError=${failure.javaClass.simpleName}:${failure.message}"
+            }
+        }
+        return result.replace('\n', ' ')
+    }
+
+    private fun reflectedField(instance: Any, name: String): Any? {
+        var type: Class<*>? = instance.javaClass
+        while (type != null) {
+            try {
+                val field = type.getDeclaredField(name)
+                field.isAccessible = true
+                return field.get(instance)
+            } catch (_: NoSuchFieldException) {
+                type = type.superclass
+            }
+        }
+        return null
     }
 
     private fun toolbarGeometry(instrumentation: android.app.Instrumentation, activity: MainActivity): ToolbarGeometry {
