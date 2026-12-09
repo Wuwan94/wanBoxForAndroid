@@ -139,13 +139,17 @@ class NodeToolbarPopupLayoutTest {
                 search?.isIconified == true
             }
 
-            tapToolbarItem(instrumentation, host, R.id.action_misc)
+            var collapsedMorePreOpenState = ""
+            tapToolbarItem(instrumentation, host, R.id.action_misc) {
+                collapsedMorePreOpenState = windowStateOnMain(host)
+            }
             val collapsedPopup = assertFirstRowBelowToolbar(
                 instrumentation,
                 host,
                 host.getString(R.string.resource_update_current_subscription),
                 output,
                 "$themeName-more-search-collapsed",
+                preOpenWindowState = collapsedMorePreOpenState,
             )
             assertMenuGroupSamples(host, collapsedPopup)
             dismissPopup(instrumentation)
@@ -185,13 +189,17 @@ class NodeToolbarPopupLayoutTest {
             tapToolbarItem(instrumentation, host, R.id.action_search)
             awaitExpandedSearch(themeName, host)
             hideIme(instrumentation, host)
-            tapToolbarItem(instrumentation, host, R.id.action_misc)
+            var expandedMorePreOpenState = ""
+            tapToolbarItem(instrumentation, host, R.id.action_misc) {
+                expandedMorePreOpenState = windowStateOnMain(host)
+            }
             val expandedPopup = assertFirstRowBelowToolbar(
                 instrumentation,
                 host,
                 host.getString(R.string.resource_update_current_subscription),
                 output,
                 "$themeName-more-search-expanded",
+                preOpenWindowState = expandedMorePreOpenState,
             )
             assertMenuGroupSamples(host, expandedPopup)
             dismissPopup(instrumentation)
@@ -295,7 +303,12 @@ class NodeToolbarPopupLayoutTest {
         }
     }
 
-    private fun tapToolbarItem(instrumentation: android.app.Instrumentation, activity: MainActivity, itemId: Int) {
+    private fun tapToolbarItem(
+        instrumentation: android.app.Instrumentation,
+        activity: MainActivity,
+        itemId: Int,
+        beforeTap: (() -> Unit)? = null,
+    ) {
         var bounds: Rect? = null
         instrumentation.runOnMainSync {
             val fragment = activity.supportFragmentManager.findFragmentById(R.id.fragment_holder) as ConfigurationFragment
@@ -303,6 +316,7 @@ class NodeToolbarPopupLayoutTest {
             assertNotNull("Toolbar action $itemId is not laid out", itemView)
             assertTrue("Toolbar action $itemId is not visible", checkNotNull(itemView).isShown)
             bounds = screenBounds(checkNotNull(itemView))
+            beforeTap?.invoke()
         }
         tapBoundsCenter(instrumentation, checkNotNull(bounds))
     }
@@ -362,6 +376,7 @@ class NodeToolbarPopupLayoutTest {
         val windowFocused: Boolean,
         val windowAccessibilityFocused: Boolean,
         val displayId: Int,
+        val capturedAtUptime: Long,
     )
 
     private data class ToolbarGeometry(
@@ -369,6 +384,17 @@ class NodeToolbarPopupLayoutTest {
         val search: Rect?,
         val searchIconified: Boolean?,
         val more: Rect?,
+        val capturedAtUptime: Long,
+    )
+
+    private data class PopupMechanismSnapshot(
+        val details: String,
+        val capturedAtUptime: Long,
+    )
+
+    private data class PopupTimelineResult(
+        val samples: String,
+        val initialMechanism: PopupMechanismSnapshot,
     )
 
     private fun assertFirstRowBelowToolbar(
@@ -377,19 +403,35 @@ class NodeToolbarPopupLayoutTest {
         expectedText: String,
         output: File,
         screenshotName: String,
+        preOpenWindowState: String? = null,
     ): PopupGeometry {
         instrumentation.waitForIdleSync()
         val popup = try {
             awaitVisiblePopup(instrumentation, activity, expectedText)
-        } finally {
-            captureScreenshot(instrumentation, output, screenshotName)
+        } catch (failure: Throwable) {
+            runCatching { captureScreenshot(instrumentation, output, screenshotName) }
+                .exceptionOrNull()?.let(failure::addSuppressed)
+            throw failure
         }
         val toolbar = toolbarGeometry(instrumentation, activity)
-        val mechanism = if (expectedText == activity.getString(R.string.resource_update_current_subscription)) {
-            inspectPopupMechanism(instrumentation, activity, popup.window)
+        val timelineResult = if (expectedText == activity.getString(R.string.resource_update_current_subscription)) {
+            try {
+                samplePopupTimeline(
+                    instrumentation,
+                    activity,
+                    expectedText,
+                    popup,
+                    toolbar,
+                )
+            } finally {
+                captureScreenshot(instrumentation, output, screenshotName)
+            }
         } else {
-            "not-action_misc-submenu"
+            captureScreenshot(instrumentation, output, screenshotName)
+            null
         }
+        val mechanism = timelineResult?.initialMechanism?.details ?: "not-action_misc-submenu"
+        val timeline = timelineResult?.samples ?: "not-action_misc-submenu"
         val popupGap = popup.window.top - toolbar.toolbar.bottom
         val firstRowGap = popup.firstRow.bounds.top - toolbar.toolbar.bottom
         val firstRowInset = popup.firstRow.bounds.top - popup.window.top
@@ -408,6 +450,8 @@ class NodeToolbarPopupLayoutTest {
                 "searchIconified=${toolbar.searchIconified} " +
                 "searchWidth=${searchWidth}px more=${toolbar.more?.toShortString()} " +
                 "popupMechanism=$mechanism\n" +
+                "preOpenWindowState=${preOpenWindowState ?: "not-captured"}\n" +
+                "popupTimeline:\n$timeline\n" +
                 "popupTopMinusToolbarBottom=${popupGap}px " +
                 "firstRowTopMinusToolbarBottom=${firstRowGap}px " +
                 "firstRowTopMinusPopupTop=${firstRowInset}px\n" +
@@ -447,13 +491,59 @@ class NodeToolbarPopupLayoutTest {
         return popup
     }
 
-    // Temporary, read-only AppCompat 1.6.1 probe for the custom-expanded overlap failure.
+    private fun samplePopupTimeline(
+        instrumentation: android.app.Instrumentation,
+        activity: MainActivity,
+        expectedText: String,
+        initialPopup: PopupGeometry,
+        initialToolbar: ToolbarGeometry,
+    ): PopupTimelineResult {
+        val popupDetectedAt = initialPopup.capturedAtUptime
+        val initialMechanism = inspectPopupMechanism(instrumentation, activity, initialPopup.window)
+        val samples = mutableListOf<String>()
+
+        fun rowFingerprint(popup: PopupGeometry) = popup.rows.joinToString("|") {
+            "${it.text}@${it.bounds.toShortString()}#${it.containerClass}"
+        }
+
+        fun appendSample(label: String, popup: PopupGeometry, toolbar: ToolbarGeometry, mechanism: PopupMechanismSnapshot) {
+            val windowElapsedMs = popup.capturedAtUptime - popupDetectedAt
+            val toolbarElapsedMs = toolbar.capturedAtUptime - popupDetectedAt
+            val mechanismElapsedMs = mechanism.capturedAtUptime - popupDetectedAt
+            samples += "[DEBUG-POPUP-TIMELINE] $label " +
+                "windowElapsed=${windowElapsedMs}ms toolbarElapsed=${toolbarElapsedMs}ms " +
+                "mechanismElapsed=${mechanismElapsedMs}ms " +
+                "sameWindow=${popup.windowId == initialPopup.windowId} " +
+                "sameBounds=${popup.window == initialPopup.window} " +
+                "sameFirstRowBounds=${popup.firstRow.bounds == initialPopup.firstRow.bounds} " +
+                "sameRows=${rowFingerprint(popup) == rowFingerprint(initialPopup)} " +
+                "windowId=${popup.windowId} popup=${popup.window.toShortString()} " +
+                "firstRow=${popup.firstRow.bounds.toShortString()} visibleRows=${popup.rows.size} " +
+                "toolbar=${toolbar.toolbar.toShortString()} search=${toolbar.search?.toShortString()} " +
+                "searchIconified=${toolbar.searchIconified} more=${toolbar.more?.toShortString()} " +
+                "mechanism=${mechanism.details}"
+        }
+
+        appendSample("requestedAfter=0ms:first-accessibility-match", initialPopup, initialToolbar, initialMechanism)
+        listOf(50L, 100L, 200L, 300L).forEach { targetMs ->
+            val remainingMs = targetMs - (SystemClock.uptimeMillis() - popupDetectedAt)
+            if (remainingMs > 0) Thread.sleep(remainingMs)
+            val popup = awaitVisiblePopup(instrumentation, activity, expectedText)
+            val toolbar = toolbarGeometry(instrumentation, activity)
+            val mechanism = inspectPopupMechanism(instrumentation, activity, popup.window)
+            appendSample("requestedAfter=${targetMs}ms", popup, toolbar, mechanism)
+        }
+        return PopupTimelineResult(samples.joinToString("\n"), initialMechanism)
+    }
+
+    // Temporary, read-only AppCompat 1.6.1 probe for node More-popup positioning.
     private fun inspectPopupMechanism(
         instrumentation: android.app.Instrumentation,
         activity: MainActivity,
         observedWindow: Rect,
-    ): String {
+    ): PopupMechanismSnapshot {
         var result = "unavailable"
+        var capturedAtUptime = 0L
         instrumentation.runOnMainSync {
             result = runCatching {
                 val fragment = activity.supportFragmentManager.findFragmentById(R.id.fragment_holder) as ConfigurationFragment
@@ -526,8 +616,27 @@ class NodeToolbarPopupLayoutTest {
                 platformAttrs.recycle()
                 val visibleFrame = Rect()
                 activity.window.decorView.getWindowVisibleDisplayFrame(visibleFrame)
-                val imeVisible = ViewCompat.getRootWindowInsets(activity.window.decorView)
-                    ?.isVisible(WindowInsetsCompat.Type.ime())
+                val decorView = activity.window.decorView
+                val rootInsets = ViewCompat.getRootWindowInsets(decorView)
+                val imeVisible = rootInsets?.isVisible(WindowInsetsCompat.Type.ime())
+                val imeBottomInset = rootInsets?.getInsets(WindowInsetsCompat.Type.ime())?.bottom
+                val verticalOffset = listPopup.verticalOffset
+                val listPopupHeight = listPopup.height
+                val inputMethodMode = listPopup.inputMethodMode
+                val listView = listPopup.listView
+                val listViewSize = listView?.let { "${it.width}x${it.height}" } ?: "unavailable"
+                val listViewChildren = listView?.childCount ?: -1
+                val firstChildBounds = listView?.getChildAt(0)?.let(::screenBounds)
+                val maxHeightRespectingDecorations = if (Build.VERSION.SDK_INT >= 24) {
+                    popupWindow.getMaxAvailableHeight(anchor, verticalOffset, false)
+                } else {
+                    popupWindow.getMaxAvailableHeight(anchor, verticalOffset)
+                }
+                val maxHeightIgnoringBottomDecorations = if (Build.VERSION.SDK_INT >= 24) {
+                    popupWindow.getMaxAvailableHeight(anchor, verticalOffset, true)
+                } else {
+                    -1
+                }
                 "presenter=${presenter.javaClass.name} helper=${helper.javaClass.name} " +
                     "menuPopup=${menuPopup.javaClass.name} listPopup=${listPopup.javaClass.name} " +
                     "popupWindow=${popupWindow.javaClass.name} popupContext=${popupContext.javaClass.name} " +
@@ -539,15 +648,22 @@ class NodeToolbarPopupLayoutTest {
                     "aboveAnchor=${popupWindow.isAboveAnchor} " +
                     "anchor=${anchor.javaClass.name}@${screenBounds(anchor).toShortString()} " +
                     "popupContent=${contentView?.javaClass?.name}@${contentBounds?.toShortString()} " +
+                    "popupWindowSize=${popupWindow.width}x${popupWindow.height} " +
+                    "listPopupConfiguredHeight=$listPopupHeight verticalOffset=$verticalOffset " +
+                    "inputMethodMode=$inputMethodMode listViewSize=$listViewSize " +
+                    "listViewChildren=$listViewChildren firstChild=${firstChildBounds?.toShortString()} " +
                     "observedWindow=${observedWindow.toShortString()} " +
                     "contentInsideObservedWindow=${contentBounds?.let(observedWindow::contains)} " +
-                    "maxAvailableHeight=${popupWindow.getMaxAvailableHeight(anchor)} " +
-                    "imeVisible=$imeVisible visibleFrame=${visibleFrame.toShortString()}"
+                    "maxAvailableHeightRespectingDecorations=$maxHeightRespectingDecorations " +
+                    "maxAvailableHeightIgnoringBottomDecorations=$maxHeightIgnoringBottomDecorations " +
+                    "imeVisible=$imeVisible imeBottomInset=$imeBottomInset " +
+                    "decor=${screenBounds(decorView).toShortString()} visibleFrame=${visibleFrame.toShortString()}"
             }.getOrElse { failure ->
                 "diagnosticError=${failure.javaClass.simpleName}:${failure.message}"
             }
+            capturedAtUptime = SystemClock.uptimeMillis()
         }
-        return result.replace('\n', ' ')
+        return PopupMechanismSnapshot(result.replace('\n', ' '), capturedAtUptime)
     }
 
     private fun reflectedField(instance: Any, name: String): Any? {
@@ -564,11 +680,32 @@ class NodeToolbarPopupLayoutTest {
         return null
     }
 
+    // Must be called on the main thread; this snapshot is taken immediately before the real touch.
+    private fun windowStateOnMain(activity: MainActivity): String {
+        val decorView = activity.window.decorView
+        val insets = ViewCompat.getRootWindowInsets(decorView)
+        val visibleFrame = Rect()
+        decorView.getWindowVisibleDisplayFrame(visibleFrame)
+        val fragment = activity.supportFragmentManager.findFragmentById(R.id.fragment_holder) as ConfigurationFragment
+        val toolbar = fragment.toolbar
+        val search = toolbar.menu.findItem(R.id.action_search)?.actionView as? SearchView
+        val more = toolbar.findViewById<View>(R.id.action_misc)
+        val imeBottomInset = insets?.getInsets(WindowInsetsCompat.Type.ime())?.bottom
+        return "capturedAtUptime=${SystemClock.uptimeMillis()} " +
+            "imeVisible=${insets?.isVisible(WindowInsetsCompat.Type.ime())} " +
+            "imeBottomInset=$imeBottomInset visibleFrame=${visibleFrame.toShortString()} " +
+            "decor=${screenBounds(decorView).toShortString()} " +
+            "toolbar=${screenBounds(toolbar).toShortString()} " +
+            "search=${search?.let(::screenBounds)?.toShortString()} searchIconified=${search?.isIconified} " +
+            "more=${more?.let(::screenBounds)?.toShortString()}"
+    }
+
     private fun toolbarGeometry(instrumentation: android.app.Instrumentation, activity: MainActivity): ToolbarGeometry {
         var toolbarBounds: Rect? = null
         var searchBounds: Rect? = null
         var searchIconified: Boolean? = null
         var moreBounds: Rect? = null
+        var capturedAtUptime = 0L
         instrumentation.runOnMainSync {
             val fragment = activity.supportFragmentManager.findFragmentById(R.id.fragment_holder) as ConfigurationFragment
             toolbarBounds = screenBounds(fragment.toolbar)
@@ -576,8 +713,9 @@ class NodeToolbarPopupLayoutTest {
             searchBounds = search?.let(::screenBounds)
             searchIconified = search?.isIconified
             moreBounds = fragment.toolbar.findViewById<View>(R.id.action_misc)?.let(::screenBounds)
+            capturedAtUptime = SystemClock.uptimeMillis()
         }
-        return ToolbarGeometry(checkNotNull(toolbarBounds), searchBounds, searchIconified, moreBounds)
+        return ToolbarGeometry(checkNotNull(toolbarBounds), searchBounds, searchIconified, moreBounds, capturedAtUptime)
     }
 
     private fun toolbarWindowBounds(instrumentation: android.app.Instrumentation, activity: MainActivity): Rect {
@@ -654,6 +792,7 @@ class NodeToolbarPopupLayoutTest {
                             windowFocused = window.isFocused,
                             windowAccessibilityFocused = window.isAccessibilityFocused,
                             displayId = window.displayId,
+                            capturedAtUptime = SystemClock.uptimeMillis(),
                         )
                     } finally {
                         root.recycle()
