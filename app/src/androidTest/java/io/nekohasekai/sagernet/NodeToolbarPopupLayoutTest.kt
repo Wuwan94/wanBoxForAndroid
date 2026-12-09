@@ -281,7 +281,7 @@ class NodeToolbarPopupLayoutTest {
         val visibleTexts = popup.rows.map { it.text }.toSet()
         listOf(
             R.string.resource_update_current_subscription to "subscriptions",
-            R.string.action_export to "operations",
+            R.string.menu_export_group to "operations",
             R.string.connection_test_url_test to "tests",
             R.string.node_display_settings to "settings",
         ).forEach { (stringId, groupName) ->
