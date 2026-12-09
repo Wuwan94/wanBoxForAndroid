@@ -37,10 +37,10 @@ class NodeToolbarPopupLayoutTest {
     @Test
     fun nodePopupsKeepFirstRowBelowToolbarAcrossThemesAndSearchStates() {
         listOf(
+            "custom" to Theme.CUSTOM,
             "white" to Theme.WHITE,
             "light-gray" to Theme.LIGHT_GRAY,
             "black" to Theme.BLACK,
-            "custom" to Theme.CUSTOM,
         ).forEach { (themeName, themeId) -> verifyPopupsForTheme(themeName, themeId) }
     }
 
@@ -390,7 +390,11 @@ class NodeToolbarPopupLayoutTest {
             captureScreenshot(instrumentation, output, screenshotName)
         }
         val toolbar = toolbarGeometry(instrumentation, activity)
-        val mechanism = inspectPopupMechanism(instrumentation, activity, popup.window)
+        val mechanism = if (expectedText == activity.getString(R.string.resource_update_current_subscription)) {
+            inspectPopupMechanism(instrumentation, activity, popup.window)
+        } else {
+            "not-action_misc-submenu"
+        }
         val popupGap = popup.window.top - toolbar.toolbar.bottom
         val firstRowGap = popup.firstRow.bounds.top - toolbar.toolbar.bottom
         val firstRowInset = popup.firstRow.bounds.top - popup.window.top
@@ -448,6 +452,7 @@ class NodeToolbarPopupLayoutTest {
         return popup
     }
 
+    // Temporary, read-only AppCompat 1.6.1 probe for the custom-expanded overlap failure.
     private fun inspectPopupMechanism(
         instrumentation: android.app.Instrumentation,
         activity: MainActivity,
