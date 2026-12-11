@@ -47,6 +47,16 @@ class NodeToolbarPopupLayoutTest {
     }
 
     @Test
+    fun nodePopupsKeepFirstRowBelowToolbarWithCustomThemeFirst() {
+        listOf(
+            "custom" to Theme.CUSTOM,
+            "white" to Theme.WHITE,
+            "light-gray" to Theme.LIGHT_GRAY,
+            "black" to Theme.BLACK,
+        ).forEach { (themeName, themeId) -> verifyPopupsForTheme(themeName, themeId) }
+    }
+
+    @Test
     fun nodePopupsKeepFirstRowBelowToolbarForCustomThemeOnly() {
         verifyPopupsForTheme("custom", Theme.CUSTOM)
     }

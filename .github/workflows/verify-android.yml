@@ -350,7 +350,7 @@ jobs:
           } | tee -a "$GITHUB_STEP_SUMMARY"
 
   popup-r8-diagnostic:
-    name: Popup Release R8 comparison (temporary)
+    name: Popup Release R8 and Debug order diagnostic (temporary)
     if: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.skip_app == 'true' && github.ref == 'refs/heads/diag/preview8-popup-r8-compare-20261212' }}
     needs: libcore
     runs-on: ubuntu-24.04
@@ -388,7 +388,7 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - name: Prepare focused popup comparison script
         run: |
-          mkdir -p popup-r8-diagnostic/r8 popup-r8-diagnostic/no-r8 popup-r8-diagnostic/debug-custom
+          mkdir -p popup-r8-diagnostic/r8 popup-r8-diagnostic/no-r8 popup-r8-diagnostic/debug-custom popup-r8-diagnostic/debug-original popup-r8-diagnostic/debug-custom-first
           cat > popup-r8-diagnostic/run.sh <<'BASH'
           #!/usr/bin/env bash
           set +e
@@ -422,6 +422,12 @@ jobs:
 
           ./gradlew app:clean --stacktrace 2>&1 | tee popup-r8-diagnostic/debug-custom/clean.log
           debug_clean_status=${PIPESTATUS[0]}
+          ./gradlew app:installOssDebug --stacktrace 2>&1 | tee popup-r8-diagnostic/debug-custom/install.log
+          debug_install_status=${PIPESTATUS[0]}
+          adb shell pm clear com.lit008834.pixel.wanboxforandroid.debug 2>&1 | tee popup-r8-diagnostic/debug-custom/clear-data.log
+          debug_clear_status=${PIPESTATUS[0]}
+          adb shell am force-stop com.lit008834.pixel.wanboxforandroid.debug 2>&1 | tee popup-r8-diagnostic/debug-custom/force-stop.log
+          debug_force_stop_status=${PIPESTATUS[0]}
           ./gradlew app:connectedOssDebugAndroidTest \
             -PwanboxInternalTestAbi=x86_64 \
             '-Pandroid.testInstrumentationRunnerArguments.class=io.nekohasekai.sagernet.NodeToolbarPopupLayoutTest#nodePopupsKeepFirstRowBelowToolbarForCustomThemeOnly' \
@@ -432,10 +438,45 @@ jobs:
           if [ -d app/build/reports/androidTests ]; then cp -a app/build/reports/androidTests popup-r8-diagnostic/debug-custom/; fi
           if [ -d app/build/outputs/apk/oss/debug ]; then cp -a app/build/outputs/apk/oss/debug popup-r8-diagnostic/debug-custom/apk; fi
 
-          printf 'release_r8_exit=%s\nno_r8_clean_exit=%s\nrelease_no_r8_exit=%s\ndebug_clean_exit=%s\ndebug_custom_only_exit=%s\n' "$r8_status" "$no_r8_clean_status" "$no_r8_status" "$debug_clean_status" "$debug_status" | tee popup-r8-diagnostic/result.txt
-          if [ "$r8_status" -ne 0 ] || [ "$no_r8_clean_status" -ne 0 ] || [ "$no_r8_status" -ne 0 ] || [ "$debug_clean_status" -ne 0 ] || [ "$debug_status" -ne 0 ]; then exit 1; fi
+          ./gradlew app:clean --stacktrace 2>&1 | tee popup-r8-diagnostic/debug-original/clean.log
+          debug_original_clean_status=${PIPESTATUS[0]}
+          adb shell pm clear com.lit008834.pixel.wanboxforandroid.debug 2>&1 | tee popup-r8-diagnostic/debug-original/clear-data.log
+          debug_original_clear_status=${PIPESTATUS[0]}
+          adb shell am force-stop com.lit008834.pixel.wanboxforandroid.debug 2>&1 | tee popup-r8-diagnostic/debug-original/force-stop.log
+          debug_original_force_stop_status=${PIPESTATUS[0]}
+          ./gradlew app:connectedOssDebugAndroidTest \
+            -PwanboxInternalTestAbi=x86_64 \
+            '-Pandroid.testInstrumentationRunnerArguments.class=io.nekohasekai.sagernet.NodeToolbarPopupLayoutTest#nodePopupsKeepFirstRowBelowToolbarAcrossThemesAndSearchStates' \
+            --stacktrace 2>&1 | tee popup-r8-diagnostic/debug-original/gradle.log
+          debug_original_status=${PIPESTATUS[0]}
+          if [ -d app/build/outputs/connected_android_test_additional_output ]; then cp -a app/build/outputs/connected_android_test_additional_output popup-r8-diagnostic/debug-original/; fi
+          if [ -d app/build/outputs/androidTest-results ]; then cp -a app/build/outputs/androidTest-results popup-r8-diagnostic/debug-original/; fi
+          if [ -d app/build/reports/androidTests ]; then cp -a app/build/reports/androidTests popup-r8-diagnostic/debug-original/; fi
+          if [ -d app/build/outputs/apk/oss/debug ]; then cp -a app/build/outputs/apk/oss/debug popup-r8-diagnostic/debug-original/apk; fi
+
+          ./gradlew app:clean --stacktrace 2>&1 | tee popup-r8-diagnostic/debug-custom-first/clean.log
+          debug_custom_first_clean_status=${PIPESTATUS[0]}
+          adb shell pm clear com.lit008834.pixel.wanboxforandroid.debug 2>&1 | tee popup-r8-diagnostic/debug-custom-first/clear-data.log
+          debug_custom_first_clear_status=${PIPESTATUS[0]}
+          adb shell am force-stop com.lit008834.pixel.wanboxforandroid.debug 2>&1 | tee popup-r8-diagnostic/debug-custom-first/force-stop.log
+          debug_custom_first_force_stop_status=${PIPESTATUS[0]}
+          ./gradlew app:connectedOssDebugAndroidTest \
+            -PwanboxInternalTestAbi=x86_64 \
+            '-Pandroid.testInstrumentationRunnerArguments.class=io.nekohasekai.sagernet.NodeToolbarPopupLayoutTest#nodePopupsKeepFirstRowBelowToolbarWithCustomThemeFirst' \
+            --stacktrace 2>&1 | tee popup-r8-diagnostic/debug-custom-first/gradle.log
+          debug_custom_first_status=${PIPESTATUS[0]}
+          if [ -d app/build/outputs/connected_android_test_additional_output ]; then cp -a app/build/outputs/connected_android_test_additional_output popup-r8-diagnostic/debug-custom-first/; fi
+          if [ -d app/build/outputs/androidTest-results ]; then cp -a app/build/outputs/androidTest-results popup-r8-diagnostic/debug-custom-first/; fi
+          if [ -d app/build/reports/androidTests ]; then cp -a app/build/reports/androidTests popup-r8-diagnostic/debug-custom-first/; fi
+          if [ -d app/build/outputs/apk/oss/debug ]; then cp -a app/build/outputs/apk/oss/debug popup-r8-diagnostic/debug-custom-first/apk; fi
+
+          debug_original_expected_overlap_failure=0
+          if [ "$debug_original_status" -ne 0 ] && { grep -q 'overlaps the Toolbar' popup-r8-diagnostic/debug-original/gradle.log || grep -R -q 'overlaps the Toolbar' popup-r8-diagnostic/debug-original/androidTest-results popup-r8-diagnostic/debug-original/androidTests 2>/dev/null; }; then debug_original_expected_overlap_failure=1; fi
+          printf 'release_r8_exit=%s\nno_r8_clean_exit=%s\nrelease_no_r8_exit=%s\ndebug_clean_exit=%s\ndebug_install_exit=%s\ndebug_clear_data_exit=%s\ndebug_custom_only_exit=%s\ndebug_original_clean_exit=%s\ndebug_original_clear_data_exit=%s\ndebug_original_force_stop_exit=%s\ndebug_original_exit=%s\ndebug_original_expected_overlap_failure=%s\ndebug_custom_first_clean_exit=%s\ndebug_custom_first_clear_data_exit=%s\ndebug_custom_first_force_stop_exit=%s\ndebug_custom_first_exit=%s\n' "$r8_status" "$no_r8_clean_status" "$no_r8_status" "$debug_clean_status" "$debug_install_status" "$debug_clear_status" "$debug_status" "$debug_original_clean_status" "$debug_original_clear_status" "$debug_original_force_stop_status" "$debug_original_status" "$debug_original_expected_overlap_failure" "$debug_custom_first_clean_status" "$debug_custom_first_clear_status" "$debug_custom_first_force_stop_status" "$debug_custom_first_status" | tee popup-r8-diagnostic/result.txt
+          printf 'debug_custom_force_stop_exit=%s\n' "$debug_force_stop_status" | tee -a popup-r8-diagnostic/result.txt
+          if [ "$r8_status" -ne 0 ] || [ "$no_r8_clean_status" -ne 0 ] || [ "$no_r8_status" -ne 0 ] || [ "$debug_clean_status" -ne 0 ] || [ "$debug_install_status" -ne 0 ] || [ "$debug_clear_status" -ne 0 ] || [ "$debug_force_stop_status" -ne 0 ] || [ "$debug_status" -ne 0 ] || [ "$debug_original_clean_status" -ne 0 ] || [ "$debug_original_clear_status" -ne 0 ] || [ "$debug_original_force_stop_status" -ne 0 ] || [ "$debug_original_expected_overlap_failure" -ne 1 ] || [ "$debug_custom_first_clean_status" -ne 0 ] || [ "$debug_custom_first_clear_status" -ne 0 ] || [ "$debug_custom_first_force_stop_status" -ne 0 ] || [ "$debug_custom_first_status" -ne 0 ]; then exit 1; fi
           BASH
-      - name: Run focused Release instrumentation with R8 on and off
+      - name: Run focused Release and Debug popup order diagnostic
         uses: reactivecircus/android-emulator-runner@v2
         env:
           WANBOX_INTERNAL_TEST: '1'
@@ -447,7 +488,7 @@ jobs:
           arch: x86_64
           profile: pixel_7_pro
           script: bash popup-r8-diagnostic/run.sh
-      - name: Upload popup Release comparison evidence
+      - name: Upload popup Release/Debug order diagnostic evidence
         if: always()
         uses: actions/upload-artifact@v5
         with:
