@@ -67,7 +67,7 @@ S6 收尾 PR：把 run ID、实测字节与 SHA-256 回填到本清单与版本�
 - 来源：仅包含已合入 `main` 的 [PR #176](https://github.com/Wuwan94/wanBoxForAndroid/pull/176)，修复节点页常规浏览模式下「更多」菜单顶部遮挡 Toolbar；不升级 sing-box 内核，不改共享菜单行为。
 - 版本：`PRE_VERSION_NAME=3.0.21-preview.8` / `PRE_VERSION_CODE=2050`，APK `versionCode=10258`（严格高于 preview.7 的 `10257`），Root 模块码 `2050`；不得跨版本拼装 APK 与模块。
 - 验证：`Verify Android Build` [run `48310784951`](https://github.com/Wuwan94/wanBoxForAndroid/actions/runs/48310784951) 在 PR head `916d9764dcceea0efb0791b44ea63fbda2947ae8` 上通过，覆盖 API 35 四主题 UI 插桩及展开搜索。真实设备验证仍待完成。
-- 候选构建：本升版 PR 合入 `main` 后，才在此次合并产生的精确 `main` SHA 上运行 `Preview Build`（`publish_release=false`）；把完整 40 位 SHA 填入 `approved_sha`，并核对其与该次 workflow 的 `GITHUB_SHA` 完全相同。不得沿用 PR #176 的合并 SHA `9254215fd5ce151100e0cd2643b5be7703105631`，该 SHA 不含 preview.8 元数据。当前尚未生成 preview.8 候选资产。
+- 候选构建：本升版 PR 合入 `main` 后，在此次合并产生的精确 `main` SHA 上运行 `Preview Build`（`publish_release=false`）；把完整 40 位 SHA 填入 `approved_sha`，并核对其与该次 workflow 的 `GITHUB_SHA` 完全相同。不得沿用 PR #176 的合并 SHA `9254215fd5ce151100e0cd2643b5be7703105631`，该 SHA 不含 preview.8 元数据。run ID、SHA 与 `SHA256SUMS` 文件哈希记录在审批载荷中。
 - 资产核验：从同一候选 run 取得 APK、普通 Root ZIP、合一 ZIP、`version.json`、`SHA256SUMS`、`candidate-validation.json` 与 `candidate-size-budget.json`。逐项核对资产字节数与 SHA-256（含 `SHA256SUMS` 文件自身）、`sha256sum --check`、APK `apksigner verify --verbose --print-certs` 签名/证书、`module.prop` / `version.json` 版本及 ZIP 完整性；APK + 普通 Root ZIP 不超过 `27,262,976` B（26 MiB）。
 - 审批门禁：负责人审阅并批准上述准确候选载荷前，不创建 tag 或公开 Release。
 
