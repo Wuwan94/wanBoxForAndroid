@@ -23,7 +23,7 @@ docs/
 
 | 文档名称 | 主要内容与规约说明 | 状态 / 作用 |
 |---|---|---|
-| [**current-version.zh-CN.md**](./current-version.zh-CN.md) | **发布、源码与版本对照**：正式版（当前 v3.0.19）与当前已发布预览（v3.0.21-preview.6）的 Git 提交、版本码向量、四件套发布资产 SHA-256 镜像与核验记录。 | 核心维护 |
+| [**current-version.zh-CN.md**](./current-version.zh-CN.md) | **发布、源码与版本对照**：正式版（当前 v3.0.19）、当前已发布预览（v3.0.21-preview.7）与未发布源码候选（v3.0.21-preview.8）的 Git 提交、版本码向量、四件套发布资产 SHA-256 镜像与核验记录。 | 核心维护 |
 | [**release-checklist.zh-CN.md**](./release-checklist.zh-CN.md) | **分阶段发布检查清单**：预览分阶段门槛与 v3.0.19 正式版发布清单（G1–G13 门禁基线、候选构建→核对→正式上架两阶段流程）；不可动兼容性约束、Fail-Closed 本地代理策略、26 MiB 体积门禁与自动化实跑证据要求。 | 核心维护 |
 | [**release-notes-next.zh-CN.md**](./release-notes-next.zh-CN.md) | **当前预览发行说明**：与仓库根目录 [PREVIEW_NOTES.md](../PREVIEW_NOTES.md) 同源同步，链接换成本目录相对路径；只写当前版本，历史归档统一放 [版本对照](./current-version.zh-CN.md) 与 [CHANGELOG.md](../CHANGELOG.md)。 | 核心维护 |
 | [**release-evidence/v3.0.20-preview.1.json**](./release-evidence/v3.0.20-preview.1.json) | **发布证据快照**：发布流程回读的 tag、批准提交、四件套字节与 SHA-256 机器可读记录，供文档回填与事后核对。 | 发布证据 |
