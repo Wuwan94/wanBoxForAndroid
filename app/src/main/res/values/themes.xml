@@ -337,6 +337,13 @@
         <item name="android:popupAnimationStyle">@style/PopupMenuAnimation</item>
     </style>
 
+    <style name="ThemeOverlay.SagerNet.NodeToolbarPopup" parent="ThemeOverlay.SagerNet.Toolbar">
+        <item name="actionOverflowMenuStyle">@style/Widget.SagerNet.PopupMenu.Overflow.NodeToolbar</item>
+    </style>
+    <style name="Widget.SagerNet.PopupMenu.Overflow.NodeToolbar" parent="Widget.SagerNet.PopupMenu.Overflow">
+        <item name="overlapAnchor">false</item>
+    </style>
+
     <style name="ShapeAppearanceOverlay.SagerNet.BottomSheet" parent="">
         <item name="cornerFamily">rounded</item>
         <item name="cornerSizeTopLeft">@dimen/dialog_corner_radius</item>

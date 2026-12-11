@@ -861,6 +861,12 @@ class ConfigurationFragment @JvmOverloads constructor(
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        if (!select) {
+            // ToolbarFragment reads toolbar.overflowIcon in super.onViewCreated, which
+            // lazily initializes ActionMenuPresenter with the current popup context.
+            view.findViewById<Toolbar>(R.id.toolbar)
+                ?.setPopupTheme(R.style.ThemeOverlay_SagerNet_NodeToolbarPopup)
+        }
         super.onViewCreated(view, savedInstanceState)
 
         toolbar.inflateMenu(R.menu.add_profile_menu)

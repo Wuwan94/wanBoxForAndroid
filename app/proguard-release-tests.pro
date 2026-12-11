@@ -165,6 +165,39 @@
 -keep class androidx.tracing.Trace { *; }
 -keep,allowobfuscation class androidx.core.** { public *; }
 -keep,allowobfuscation class androidx.appcompat.** { public *; }
+# NodeToolbarPopupLayoutTest reads these AppCompat members only to diagnose the
+# showing popup's runtime anchor/offset/IME geometry in the internal release-test
+# build. Keep the names stable here; this file is not used by shipping APKs.
+-keepclassmembers,allowoptimization class androidx.appcompat.widget.ActionMenuView {
+    *** mPresenter;
+}
+-keepclassmembers,allowoptimization class androidx.appcompat.widget.ActionMenuPresenter {
+    *** mActionButtonPopup;
+}
+-keepclassmembers,allowoptimization class androidx.appcompat.view.menu.MenuPopupHelper {
+    *** mPopup;
+    *** getPopup(...);
+}
+-keepclassmembers,allowoptimization class androidx.appcompat.view.menu.StandardMenuPopup {
+    *** mPopup;
+}
+-keepclassmembers,allowoptimization class androidx.appcompat.view.menu.CascadingMenuPopup {
+    *** mShowingMenus;
+}
+-keepclassmembers,allowoptimization class androidx.appcompat.view.menu.CascadingMenuPopup$CascadingMenuInfo {
+    *** window;
+}
+-keepclassmembers,allowoptimization class androidx.appcompat.widget.ListPopupWindow {
+    *** mPopup;
+    android.view.View getAnchorView();
+    int getVerticalOffset();
+    int getHeight();
+    int getInputMethodMode();
+    android.widget.ListView getListView();
+}
+-keepclassmembers,allowoptimization class androidx.appcompat.widget.Toolbar {
+    *** mPopupContext;
+}
 -keep,allowobfuscation class androidx.preference.** { public *; }
 -keep,allowobfuscation class androidx.room.** { public *; }
 -keep,allowobfuscation class androidx.arch.core.** { public *; protected *; }
