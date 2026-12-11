@@ -64,10 +64,10 @@ S6 收尾 PR：把 run ID、实测字节与 SHA-256 回填到本清单与版本�
 
 ## 当前源码预览候选（v3.0.21-preview.8）
 
-- 来源：仅包含已合入 `main` 的 [PR #176](https://github.com/Wuwan94/wanBoxForAndroid/pull/176)，修复节点页常规浏览模式下「更多」菜单顶部遮挡 Toolbar；不升级 sing-box 内核，不改共享菜单行为。
+- 来源：preview.7 之后的节点页菜单修复由 [PR #176](https://github.com/Wuwan94/wanBoxForAndroid/pull/176) 与后续 [PR #179](https://github.com/Wuwan94/wanBoxForAndroid/pull/179) 完成；PR #179 合并提交 `5564ee2ba94a12a823132c07d55496b3122ea592` 在 AppCompat 设置之外补齐平台层 `android:overlapAnchor=false`。仅影响节点页常规浏览菜单，不升级 sing-box 内核、不改共享 Toolbar 或菜单项。
 - 版本：`PRE_VERSION_NAME=3.0.21-preview.8` / `PRE_VERSION_CODE=2050`，APK `versionCode=10258`（严格高于 preview.7 的 `10257`），Root 模块码 `2050`；不得跨版本拼装 APK 与模块。
-- 验证：`Verify Android Build` [run `48310784951`](https://github.com/Wuwan94/wanBoxForAndroid/actions/runs/48310784951) 在 PR head `916d9764dcceea0efb0791b44ea63fbda2947ae8` 上通过，覆盖 API 35 四主题 UI 插桩及展开搜索。真实设备验证仍待完成。
-- 候选构建：本升版 PR 合入 `main` 后，在此次合并产生的精确 `main` SHA 上运行 `Preview Build`（`publish_release=false`）；把完整 40 位 SHA 填入 `approved_sha`，并核对其与该次 workflow 的 `GITHUB_SHA` 完全相同。不得沿用 PR #176 的合并 SHA `9254215fd5ce151100e0cd2643b5be7703105631`，该 SHA 不含 preview.8 元数据。run ID、SHA 与 `SHA256SUMS` 文件哈希记录在审批载荷中。
+- 验证：`Verify Android Build` [run `48814694294`](https://github.com/Wuwan94/wanBoxForAndroid/actions/runs/48814694294) 在 PR #179 head `38d67e6f876278db2604abb3145733323e646466` 上通过（4 项成功、2 项按条件跳过）；Release 插桩 JUnit 90 项、0 失败/0 错误/2 跳过。PR #178 旧 CI [run `48786628290`](https://github.com/Wuwan94/wanBoxForAndroid/actions/runs/48786628290) 曾在自定义主题+展开搜索场景失败，该场景经 PR #179 修复后首行 y=387、Toolbar 底边 y=368（净空 19px），平台与 AppCompat `overlapAnchor=false`，且 0–300 ms 几何稳定。run `48814694294` 不是候选构建；真机验证与真实 mTLS 端到端联网仍未完成。
+- 候选构建：候选准备 PR #178 合入 `main` 后，构建前重新确认 GitHub 远端 `main` 最新 SHA；以 `main` 为 ref 运行 `Preview Build`（`publish_release=false`），把该 SHA 的完整 40 位值填入 `approved_sha`，并核对与该次 workflow 的 `GITHUB_SHA` 完全一致。候选资产与校验报告必须来自同一 run；提交候选审批前再次确认 `main` 仍以该 SHA 为 HEAD，否则用更新后的 `main` 重新构建。不得复用旧候选 run `48780813057`，也不得沿用 PR #176 的合并 SHA `9254215fd5ce151100e0cd2643b5be7703105631`（其不含 preview.8 元数据）。
 - 资产核验：从同一候选 run 取得 APK、普通 Root ZIP、合一 ZIP、`version.json`、`SHA256SUMS`、`candidate-validation.json` 与 `candidate-size-budget.json`。逐项核对资产字节数与 SHA-256（含 `SHA256SUMS` 文件自身）、`sha256sum --check`、APK `apksigner verify --verbose --print-certs` 签名/证书、`module.prop` / `version.json` 版本及 ZIP 完整性；APK + 普通 Root ZIP 不超过 `27,262,976` B（26 MiB）。
 - 审批门禁：负责人审阅并批准上述准确候选载荷前，不创建 tag 或公开 Release。
 
