@@ -239,6 +239,25 @@ class CurrentVersionDocsTest(unittest.TestCase):
         for forbidden in ("urllib", "requests.", "http.client", "socket.", "urlopen"):
             self.assertNotIn(forbidden, source)
 
+    def test_checker_flags_cleaned_release_link_even_with_404_note(self):
+        root, tmp = make_tree()
+        try:
+            changelog = root / checker.FILES["changelog"]
+            text = changelog.read_text(encoding="utf-8")
+            text += (
+                "\n历史归档：GitHub Release "
+                "[v3.0.21-preview.6](https://github.com/Wuwan94/wanBoxForAndroid/"
+                f"releases/tag/v3.0.21-preview.6)（{checker.CLEANED_NOTE}）\n"
+            )
+            changelog.write_text(text, encoding="utf-8")
+            errors = checker.failures(root)
+            self.assertTrue(
+                any("CHANGELOG.md" in error and "v3.0.21-preview.6" in error for error in errors),
+                errors,
+            )
+        finally:
+            tmp.cleanup()
+
 
 if __name__ == "__main__":
     unittest.main()
