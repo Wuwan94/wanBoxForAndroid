@@ -349,152 +349,149 @@ jobs:
             echo '```'
           } | tee -a "$GITHUB_STEP_SUMMARY"
 
-  popup-r8-diagnostic:
-    name: Popup Release R8 and Debug order diagnostic (temporary)
-    if: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.skip_app == 'true' && github.ref == 'refs/heads/diag/preview8-popup-r8-compare-20261212' }}
+  popup-debug-diagnostic:
+    name: Popup Debug order diagnostic in isolated emulators (temporary)
+    if: ${{ always() && !cancelled() && github.event_name == 'workflow_dispatch' && github.event.inputs.skip_app == 'true' && github.ref == 'refs/heads/diag/preview8-popup-r8-compare-20261212' }}
     needs: libcore
     runs-on: ubuntu-24.04
     timeout-minutes: 80
     env:
       BUILD_PLUGIN: none
     steps:
+      - name: Initialize popup diagnostic evidence
+        run: |
+          mkdir -p popup-debug-diagnostic
+          printf 'workflow=started\n' > popup-debug-diagnostic/workflow-outcomes.txt
       - uses: actions/checkout@v5
+        if: ${{ needs.libcore.result == 'success' }}
       - uses: actions/setup-java@v5
+        if: ${{ needs.libcore.result == 'success' }}
         with:
           distribution: temurin
           java-version: '17'
           cache: gradle
       - uses: actions/download-artifact@v5
+        if: ${{ needs.libcore.result == 'success' }}
         with:
           name: libcore-aar
           path: app/libs
       - uses: actions/download-artifact@v5
+        if: ${{ needs.libcore.result == 'success' }}
         with:
           name: root-tun-executables
           path: app/executableSo
-      - name: Prepare SDK and release signing key
+      - name: Prepare SDK and emulator
+        id: prepare_sdk
+        if: ${{ needs.libcore.result == 'success' }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          WANBOX_KEYSTORE_BASE64: ${{ secrets.WANBOX_KEYSTORE_BASE64 }}
         run: |
           test -s app/libs/libcore.aar
           echo "sdk.dir=${ANDROID_HOME}" > local.properties
           echo "ndk.dir=${ANDROID_HOME}/ndk/25.0.8775105" >> local.properties
           ./run init action gradle
-          test -n "$WANBOX_KEYSTORE_BASE64"
-          printf '%s' "$WANBOX_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/wanbox-release.p12"
-          test -s "$RUNNER_TEMP/wanbox-release.p12"
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - name: Prepare focused popup comparison script
-        run: |
-          mkdir -p popup-r8-diagnostic/r8 popup-r8-diagnostic/no-r8 popup-r8-diagnostic/debug-custom popup-r8-diagnostic/debug-original popup-r8-diagnostic/debug-custom-first
-          cat > popup-r8-diagnostic/run.sh <<'BASH'
-          #!/usr/bin/env bash
-          set +e
-          set -o pipefail
-
-          ./gradlew app:connectedOssReleaseAndroidTest \
-            -PwanboxInternalTestAbi=x86_64 \
-            -PwanboxReleaseTests \
-            '-Pandroid.testInstrumentationRunnerArguments.class=io.nekohasekai.sagernet.NodeToolbarPopupLayoutTest#nodePopupsKeepFirstRowBelowToolbarAcrossThemesAndSearchStates' \
-            --stacktrace 2>&1 | tee popup-r8-diagnostic/r8/gradle.log
-          r8_status=${PIPESTATUS[0]}
-          if [ -d app/build/outputs/connected_android_test_additional_output ]; then cp -a app/build/outputs/connected_android_test_additional_output popup-r8-diagnostic/r8/; fi
-          if [ -d app/build/outputs/androidTest-results ]; then cp -a app/build/outputs/androidTest-results popup-r8-diagnostic/r8/; fi
-          if [ -d app/build/reports/androidTests ]; then cp -a app/build/reports/androidTests popup-r8-diagnostic/r8/; fi
-          if [ -d app/build/outputs/apk/oss/release ]; then cp -a app/build/outputs/apk/oss/release popup-r8-diagnostic/r8/apk; fi
-          if [ -d app/build/outputs/mapping/ossRelease ]; then cp -a app/build/outputs/mapping/ossRelease popup-r8-diagnostic/r8/mapping; fi
-
-          nkmr_minify=0 ./gradlew app:clean --stacktrace 2>&1 | tee popup-r8-diagnostic/no-r8/clean.log
-          no_r8_clean_status=${PIPESTATUS[0]}
-          nkmr_minify=0 ./gradlew app:connectedOssReleaseAndroidTest \
-            -PwanboxInternalTestAbi=x86_64 \
-            -PwanboxReleaseTests \
-            '-Pandroid.testInstrumentationRunnerArguments.class=io.nekohasekai.sagernet.NodeToolbarPopupLayoutTest#nodePopupsKeepFirstRowBelowToolbarAcrossThemesAndSearchStates' \
-            --stacktrace 2>&1 | tee popup-r8-diagnostic/no-r8/gradle.log
-          no_r8_status=${PIPESTATUS[0]}
-          if [ -d app/build/outputs/connected_android_test_additional_output ]; then cp -a app/build/outputs/connected_android_test_additional_output popup-r8-diagnostic/no-r8/; fi
-          if [ -d app/build/outputs/androidTest-results ]; then cp -a app/build/outputs/androidTest-results popup-r8-diagnostic/no-r8/; fi
-          if [ -d app/build/reports/androidTests ]; then cp -a app/build/reports/androidTests popup-r8-diagnostic/no-r8/; fi
-          if [ -d app/build/outputs/apk/oss/release ]; then cp -a app/build/outputs/apk/oss/release popup-r8-diagnostic/no-r8/apk; fi
-          if [ -d app/build/outputs/mapping/ossRelease ]; then cp -a app/build/outputs/mapping/ossRelease popup-r8-diagnostic/no-r8/mapping; fi
-
-          ./gradlew app:clean --stacktrace 2>&1 | tee popup-r8-diagnostic/debug-custom/clean.log
-          debug_clean_status=${PIPESTATUS[0]}
-          ./gradlew app:installOssDebug --stacktrace 2>&1 | tee popup-r8-diagnostic/debug-custom/install.log
-          debug_install_status=${PIPESTATUS[0]}
-          adb shell pm clear com.lit008834.pixel.wanboxforandroid.debug 2>&1 | tee popup-r8-diagnostic/debug-custom/clear-data.log
-          debug_clear_status=${PIPESTATUS[0]}
-          adb shell am force-stop com.lit008834.pixel.wanboxforandroid.debug 2>&1 | tee popup-r8-diagnostic/debug-custom/force-stop.log
-          debug_force_stop_status=${PIPESTATUS[0]}
-          ./gradlew app:connectedOssDebugAndroidTest \
-            -PwanboxInternalTestAbi=x86_64 \
-            '-Pandroid.testInstrumentationRunnerArguments.class=io.nekohasekai.sagernet.NodeToolbarPopupLayoutTest#nodePopupsKeepFirstRowBelowToolbarForCustomThemeOnly' \
-            --stacktrace 2>&1 | tee popup-r8-diagnostic/debug-custom/gradle.log
-          debug_status=${PIPESTATUS[0]}
-          if [ -d app/build/outputs/connected_android_test_additional_output ]; then cp -a app/build/outputs/connected_android_test_additional_output popup-r8-diagnostic/debug-custom/; fi
-          if [ -d app/build/outputs/androidTest-results ]; then cp -a app/build/outputs/androidTest-results popup-r8-diagnostic/debug-custom/; fi
-          if [ -d app/build/reports/androidTests ]; then cp -a app/build/reports/androidTests popup-r8-diagnostic/debug-custom/; fi
-          if [ -d app/build/outputs/apk/oss/debug ]; then cp -a app/build/outputs/apk/oss/debug popup-r8-diagnostic/debug-custom/apk; fi
-
-          ./gradlew app:clean --stacktrace 2>&1 | tee popup-r8-diagnostic/debug-original/clean.log
-          debug_original_clean_status=${PIPESTATUS[0]}
-          adb shell pm clear com.lit008834.pixel.wanboxforandroid.debug 2>&1 | tee popup-r8-diagnostic/debug-original/clear-data.log
-          debug_original_clear_status=${PIPESTATUS[0]}
-          adb shell am force-stop com.lit008834.pixel.wanboxforandroid.debug 2>&1 | tee popup-r8-diagnostic/debug-original/force-stop.log
-          debug_original_force_stop_status=${PIPESTATUS[0]}
-          ./gradlew app:connectedOssDebugAndroidTest \
-            -PwanboxInternalTestAbi=x86_64 \
-            '-Pandroid.testInstrumentationRunnerArguments.class=io.nekohasekai.sagernet.NodeToolbarPopupLayoutTest#nodePopupsKeepFirstRowBelowToolbarAcrossThemesAndSearchStates' \
-            --stacktrace 2>&1 | tee popup-r8-diagnostic/debug-original/gradle.log
-          debug_original_status=${PIPESTATUS[0]}
-          if [ -d app/build/outputs/connected_android_test_additional_output ]; then cp -a app/build/outputs/connected_android_test_additional_output popup-r8-diagnostic/debug-original/; fi
-          if [ -d app/build/outputs/androidTest-results ]; then cp -a app/build/outputs/androidTest-results popup-r8-diagnostic/debug-original/; fi
-          if [ -d app/build/reports/androidTests ]; then cp -a app/build/reports/androidTests popup-r8-diagnostic/debug-original/; fi
-          if [ -d app/build/outputs/apk/oss/debug ]; then cp -a app/build/outputs/apk/oss/debug popup-r8-diagnostic/debug-original/apk; fi
-
-          ./gradlew app:clean --stacktrace 2>&1 | tee popup-r8-diagnostic/debug-custom-first/clean.log
-          debug_custom_first_clean_status=${PIPESTATUS[0]}
-          adb shell pm clear com.lit008834.pixel.wanboxforandroid.debug 2>&1 | tee popup-r8-diagnostic/debug-custom-first/clear-data.log
-          debug_custom_first_clear_status=${PIPESTATUS[0]}
-          adb shell am force-stop com.lit008834.pixel.wanboxforandroid.debug 2>&1 | tee popup-r8-diagnostic/debug-custom-first/force-stop.log
-          debug_custom_first_force_stop_status=${PIPESTATUS[0]}
-          ./gradlew app:connectedOssDebugAndroidTest \
-            -PwanboxInternalTestAbi=x86_64 \
-            '-Pandroid.testInstrumentationRunnerArguments.class=io.nekohasekai.sagernet.NodeToolbarPopupLayoutTest#nodePopupsKeepFirstRowBelowToolbarWithCustomThemeFirst' \
-            --stacktrace 2>&1 | tee popup-r8-diagnostic/debug-custom-first/gradle.log
-          debug_custom_first_status=${PIPESTATUS[0]}
-          if [ -d app/build/outputs/connected_android_test_additional_output ]; then cp -a app/build/outputs/connected_android_test_additional_output popup-r8-diagnostic/debug-custom-first/; fi
-          if [ -d app/build/outputs/androidTest-results ]; then cp -a app/build/outputs/androidTest-results popup-r8-diagnostic/debug-custom-first/; fi
-          if [ -d app/build/reports/androidTests ]; then cp -a app/build/reports/androidTests popup-r8-diagnostic/debug-custom-first/; fi
-          if [ -d app/build/outputs/apk/oss/debug ]; then cp -a app/build/outputs/apk/oss/debug popup-r8-diagnostic/debug-custom-first/apk; fi
-
-          debug_original_expected_overlap_failure=0
-          if [ "$debug_original_status" -ne 0 ] && { grep -q 'overlaps the Toolbar' popup-r8-diagnostic/debug-original/gradle.log || grep -R -q 'overlaps the Toolbar' popup-r8-diagnostic/debug-original/androidTest-results popup-r8-diagnostic/debug-original/androidTests 2>/dev/null; }; then debug_original_expected_overlap_failure=1; fi
-          printf 'release_r8_exit=%s\nno_r8_clean_exit=%s\nrelease_no_r8_exit=%s\ndebug_clean_exit=%s\ndebug_install_exit=%s\ndebug_clear_data_exit=%s\ndebug_custom_only_exit=%s\ndebug_original_clean_exit=%s\ndebug_original_clear_data_exit=%s\ndebug_original_force_stop_exit=%s\ndebug_original_exit=%s\ndebug_original_expected_overlap_failure=%s\ndebug_custom_first_clean_exit=%s\ndebug_custom_first_clear_data_exit=%s\ndebug_custom_first_force_stop_exit=%s\ndebug_custom_first_exit=%s\n' "$r8_status" "$no_r8_clean_status" "$no_r8_status" "$debug_clean_status" "$debug_install_status" "$debug_clear_status" "$debug_status" "$debug_original_clean_status" "$debug_original_clear_status" "$debug_original_force_stop_status" "$debug_original_status" "$debug_original_expected_overlap_failure" "$debug_custom_first_clean_status" "$debug_custom_first_clear_status" "$debug_custom_first_force_stop_status" "$debug_custom_first_status" | tee popup-r8-diagnostic/result.txt
-          printf 'debug_custom_force_stop_exit=%s\n' "$debug_force_stop_status" | tee -a popup-r8-diagnostic/result.txt
-          if [ "$r8_status" -ne 0 ] || [ "$no_r8_clean_status" -ne 0 ] || [ "$no_r8_status" -ne 0 ] || [ "$debug_clean_status" -ne 0 ] || [ "$debug_install_status" -ne 0 ] || [ "$debug_clear_status" -ne 0 ] || [ "$debug_force_stop_status" -ne 0 ] || [ "$debug_status" -ne 0 ] || [ "$debug_original_clean_status" -ne 0 ] || [ "$debug_original_clear_status" -ne 0 ] || [ "$debug_original_force_stop_status" -ne 0 ] || [ "$debug_original_expected_overlap_failure" -ne 1 ] || [ "$debug_custom_first_clean_status" -ne 0 ] || [ "$debug_custom_first_clear_status" -ne 0 ] || [ "$debug_custom_first_force_stop_status" -ne 0 ] || [ "$debug_custom_first_status" -ne 0 ]; then exit 1; fi
-          BASH
-      - name: Run focused Release and Debug popup order diagnostic
+      - name: Run Debug white-only case in a fresh emulator
+        id: white_first
+        if: ${{ needs.libcore.result == 'success' && steps.prepare_sdk.outcome == 'success' }}
         uses: reactivecircus/android-emulator-runner@v2
         env:
           WANBOX_INTERNAL_TEST: '1'
-          WANBOX_KEYSTORE_FILE: ${{ runner.temp }}/wanbox-release.p12
-          WANBOX_KEYSTORE_PASSWORD: ${{ secrets.WANBOX_KEYSTORE_PASSWORD }}
         with:
           api-level: 35
           target: google_apis
           arch: x86_64
           profile: pixel_7_pro
-          script: bash popup-r8-diagnostic/run.sh
-      - name: Upload popup Release/Debug order diagnostic evidence
+          script: bash tools/preview8_debug_popup_order_test.sh debug-white-only
+      - name: Run Debug custom-first order in a fresh emulator
+        id: custom_first
+        if: ${{ always() && !cancelled() && needs.libcore.result == 'success' && steps.prepare_sdk.outcome == 'success' }}
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          WANBOX_INTERNAL_TEST: '1'
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7_pro
+          script: bash tools/preview8_debug_popup_order_test.sh debug-custom-first
+      - name: Record popup diagnostic step outcomes
+        if: always()
+        env:
+          LIBCORE_OUTCOME: ${{ needs.libcore.result }}
+          PREPARE_SDK_OUTCOME: ${{ steps.prepare_sdk.outcome }}
+          WHITE_FIRST_OUTCOME: ${{ steps.white_first.outcome }}
+          CUSTOM_FIRST_OUTCOME: ${{ steps.custom_first.outcome }}
+        run: |
+          pretest_failure=
+          if [ "$LIBCORE_OUTCOME" != success ]; then
+            pretest_failure="libcore_${LIBCORE_OUTCOME}"
+          elif [ "$PREPARE_SDK_OUTCOME" != success ]; then
+            pretest_failure="android_sdk_${PREPARE_SDK_OUTCOME}"
+          fi
+          if [ -n "$pretest_failure" ]; then
+            for case_dir in popup-debug-diagnostic/debug-white-only popup-debug-diagnostic/debug-custom-first; do
+              mkdir -p "$case_dir"
+              case_name=${case_dir##*/}
+              if [ "$case_name" = debug-white-only ]; then
+                test_method=nodePopupsKeepFirstRowBelowToolbarForWhiteThemeOnly
+              else
+                test_method=nodePopupsKeepFirstRowBelowToolbarWithCustomThemeFirst
+              fi
+              printf 'case=%s\ntest_method=%s\ninvocation_id=not_run\nclean_exit=not_run\nlogcat_clear_exit=not_run\ntest_exit=not_run\nevidence_collection_failure=1\npretest_failure=%s\nresult=evidence_collection_failure\n' \
+                "$case_name" "$test_method" "$pretest_failure" > "$case_dir/result.txt"
+            done
+          fi
+          result_for_case() {
+            case_dir="$1"
+            step_outcome="$2"
+            result_file="$case_dir/result.txt"
+            if [ -s "$result_file" ]; then
+              result=$(awk -F= '$1 == "result" { print $2; exit }' "$result_file")
+              if [ -n "$result" ]; then printf '%s' "$result"; return; fi
+            fi
+            if [ "$step_outcome" = failure ]; then
+              printf 'emulator_step_failed_without_helper_result'
+            elif [ "$step_outcome" = cancelled ]; then
+              printf 'emulator_step_cancelled_without_helper_result'
+            elif [ "$step_outcome" = success ]; then
+              printf 'emulator_step_succeeded_without_helper_result'
+            else
+              printf 'helper_not_run'
+            fi
+          }
+          field_for_case() {
+            result_file="$1/result.txt"
+            field="$2"
+            if [ -s "$result_file" ]; then
+              value=$(awk -F= -v wanted="$field" '$1 == wanted { print $2; exit }' "$result_file")
+              if [ -n "$value" ]; then printf '%s' "$value"; return; fi
+            fi
+            printf 'not_reported'
+          }
+          mkdir -p popup-debug-diagnostic
+          white_case=popup-debug-diagnostic/debug-white-only
+          custom_case=popup-debug-diagnostic/debug-custom-first
+          white_result=$(result_for_case "$white_case" "$WHITE_FIRST_OUTCOME")
+          custom_result=$(result_for_case "$custom_case" "$CUSTOM_FIRST_OUTCOME")
+          printf 'prepare_sdk=%s\nwhite_first_step=%s\nwhite_first_result=%s\nwhite_first_test_exit=%s\nwhite_first_evidence_collection_failure=%s\ncustom_first_step=%s\ncustom_first_result=%s\ncustom_first_test_exit=%s\ncustom_first_evidence_collection_failure=%s\n' \
+            "$PREPARE_SDK_OUTCOME" "$WHITE_FIRST_OUTCOME" "$white_result" \
+            "$(field_for_case "$white_case" test_exit)" \
+            "$(field_for_case "$white_case" evidence_collection_failure)" \
+            "$CUSTOM_FIRST_OUTCOME" "$custom_result" \
+            "$(field_for_case "$custom_case" test_exit)" \
+            "$(field_for_case "$custom_case" evidence_collection_failure)" \
+            > popup-debug-diagnostic/workflow-outcomes.txt
+          printf 'libcore_result=%s\n' "$LIBCORE_OUTCOME" >> popup-debug-diagnostic/workflow-outcomes.txt
+          cat popup-debug-diagnostic/workflow-outcomes.txt >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload popup Debug order diagnostic evidence
         if: always()
         uses: actions/upload-artifact@v5
         with:
-          name: popup-r8-release-debug-diagnostic
-          path: popup-r8-diagnostic
+          name: popup-debug-order-diagnostic
+          path: popup-debug-diagnostic
           if-no-files-found: error
           retention-days: 7
 

@@ -7,6 +7,7 @@ import android.graphics.Color
 import android.graphics.Rect
 import android.os.Build
 import android.os.SystemClock
+import android.util.Log
 import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -32,6 +33,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Test
 import java.io.File
+import java.security.MessageDigest
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
@@ -47,7 +49,16 @@ class NodeToolbarPopupLayoutTest {
     }
 
     @Test
-    fun nodePopupsKeepFirstRowBelowToolbarWithCustomThemeFirst() {
+    fun nodePopupsKeepFirstRowBelowToolbarForWhiteThemeOnly() = runDiagnosticInvocation(
+        "nodePopupsKeepFirstRowBelowToolbarForWhiteThemeOnly",
+    ) {
+        verifyPopupsForTheme("white", Theme.WHITE)
+    }
+
+    @Test
+    fun nodePopupsKeepFirstRowBelowToolbarWithCustomThemeFirst() = runDiagnosticInvocation(
+        "nodePopupsKeepFirstRowBelowToolbarWithCustomThemeFirst",
+    ) {
         listOf(
             "custom" to Theme.CUSTOM,
             "white" to Theme.WHITE,
@@ -78,6 +89,7 @@ class NodeToolbarPopupLayoutTest {
         val fixtureNodeName = "菜单布局测试节点"
         var activity: MainActivity? = null
         var testFailure: Throwable? = null
+        var failureScreenshotName: String? = null
         val outputBase = InstrumentationRegistry.getArguments().getString("additionalTestOutputDir")?.let(::File)
             ?: context.externalMediaDirs.firstOrNull()?.resolve("additional_test_output")
             ?: context.getExternalFilesDir(null)
@@ -157,6 +169,7 @@ class NodeToolbarPopupLayoutTest {
             }
 
             var collapsedMorePreOpenState = ""
+            failureScreenshotName = "$themeName-more-search-collapsed"
             tapToolbarItem(instrumentation, host, R.id.action_misc) {
                 collapsedMorePreOpenState = windowStateOnMain(host)
             }
@@ -170,7 +183,9 @@ class NodeToolbarPopupLayoutTest {
             )
             assertMenuGroupSamples(host, collapsedPopup)
             dismissPopup(instrumentation)
+            failureScreenshotName = null
 
+            failureScreenshotName = "$themeName-plus-submenu"
             tapToolbarItem(instrumentation, host, R.id.action_add)
             assertFirstRowBelowToolbar(
                 instrumentation,
@@ -180,7 +195,9 @@ class NodeToolbarPopupLayoutTest {
                 "$themeName-plus-submenu",
             )
             dismissPopup(instrumentation)
+            failureScreenshotName = null
 
+            failureScreenshotName = "$themeName-node-card-popup"
             var nodeMenuButton: View? = null
             instrumentation.runOnMainSync {
                 val fragment = host.supportFragmentManager.findFragmentById(R.id.fragment_holder) as ConfigurationFragment
@@ -202,7 +219,9 @@ class NodeToolbarPopupLayoutTest {
                 "$themeName-node-card-popup",
             )
             dismissPopup(instrumentation)
+            failureScreenshotName = null
 
+            failureScreenshotName = "$themeName-more-search-expanded"
             tapToolbarItem(instrumentation, host, R.id.action_search)
             awaitExpandedSearch(themeName, host)
             val hideImeStability = hideIme(instrumentation, host)
@@ -220,11 +239,21 @@ class NodeToolbarPopupLayoutTest {
             )
             assertMenuGroupSamples(host, expandedPopup)
             dismissPopup(instrumentation)
+            failureScreenshotName = null
 
             tapSearchCloseButton(instrumentation, host)
             awaitCollapsedSearch(themeName, host)
         } catch (failure: Throwable) {
             testFailure = failure
+            failureScreenshotName?.let { screenshotName ->
+                if (!File(output, "$screenshotName.failure.txt").isFile) {
+                    if (!File(output, "$screenshotName.webp").isFile) {
+                        runCatching { captureScreenshot(instrumentation, output, screenshotName) }
+                            .exceptionOrNull()?.let(failure::addSuppressed)
+                    }
+                    writeFailureSidecar(output, screenshotName, failure)
+                }
+            }
             throw failure
         } finally {
             val cleanupFailures = mutableListOf<Throwable>()
@@ -456,9 +485,12 @@ class NodeToolbarPopupLayoutTest {
         } catch (failure: Throwable) {
             runCatching { captureScreenshot(instrumentation, output, screenshotName) }
                 .exceptionOrNull()?.let(failure::addSuppressed)
+            writeFailureSidecar(output, screenshotName, failure)
             throw failure
         }
         val toolbar = toolbarGeometry(instrumentation, activity)
+        val geometryCapturedAtEpochMillis = System.currentTimeMillis()
+        var screenshotCapturedAtEpochMillis = 0L
         val timelineResult = if (expectedText == activity.getString(R.string.resource_update_current_subscription)) {
             try {
                 samplePopupTimeline(
@@ -469,10 +501,10 @@ class NodeToolbarPopupLayoutTest {
                     toolbar,
                 )
             } finally {
-                captureScreenshot(instrumentation, output, screenshotName)
+                screenshotCapturedAtEpochMillis = captureScreenshot(instrumentation, output, screenshotName)
             }
         } else {
-            captureScreenshot(instrumentation, output, screenshotName)
+            screenshotCapturedAtEpochMillis = captureScreenshot(instrumentation, output, screenshotName)
             null
         }
         val mechanism = timelineResult?.initialMechanism?.details ?: "not-action_misc-submenu"
@@ -482,7 +514,10 @@ class NodeToolbarPopupLayoutTest {
         val firstRowInset = popup.firstRow.bounds.top - popup.window.top
         val searchWidth = toolbar.search?.width() ?: -1
         File(output, "$screenshotName.bounds.txt").writeText(
-            "api=${Build.VERSION.SDK_INT} locale=${activity.resources.configuration.locales.toLanguageTags()} " +
+            "invocationId=${diagnosticInvocationId()}\n" +
+                "geometryCapturedAtEpochMillis=$geometryCapturedAtEpochMillis\n" +
+                "screenshotCapturedAtEpochMillis=$screenshotCapturedAtEpochMillis\n" +
+                "api=${Build.VERSION.SDK_INT} locale=${activity.resources.configuration.locales.toLanguageTags()} " +
                 "expectedFirstRow=${expectedText.replace('\n', ' ')} " +
                 "windowId=${popup.windowId} windowType=${popup.windowType} windowLayer=${popup.windowLayer} " +
                 "windowTitle=${popup.windowTitle.replace('\n', ' ')} package=${popup.packageName} " +
@@ -519,11 +554,13 @@ class NodeToolbarPopupLayoutTest {
                 "firstRow=${popup.firstRow.bounds}",
             popup.window.contains(popup.firstRow.bounds),
         )
-        assertTrue(
-            "First popup row '$expectedText' overlaps the Toolbar: row=${popup.firstRow.bounds} " +
-                "toolbar=${toolbar.toolbar}",
-            popup.firstRow.bounds.top >= toolbar.toolbar.bottom,
-        )
+        val overlapMessage = "First popup row '$expectedText' overlaps the Toolbar: " +
+            "row=${popup.firstRow.bounds} toolbar=${toolbar.toolbar}"
+        if (popup.firstRow.bounds.top < toolbar.toolbar.bottom) {
+            val failure = AssertionError(overlapMessage)
+            writeFailureSidecar(output, screenshotName, failure)
+            throw failure
+        }
         val searchBounds = checkNotNull(toolbar.search) { "SearchView has no screen bounds" }
         val moreBounds = checkNotNull(toolbar.more) { "More action has no screen bounds" }
         val searchIconified = checkNotNull(toolbar.searchIconified) { "SearchView action is missing" }
@@ -534,6 +571,34 @@ class NodeToolbarPopupLayoutTest {
             Rect.intersects(searchBounds, moreBounds),
         )
         return popup
+    }
+
+    private fun writeFailureSidecar(output: File, screenshotName: String, failure: Throwable) {
+        val capturedAtEpochMillis = System.currentTimeMillis()
+        runCatching {
+            File(output, "$screenshotName.failure.txt").writeText(
+                "invocationId=${diagnosticInvocationId()}\nscreenshotName=$screenshotName\n" +
+                    "capturedAtEpochMillis=$capturedAtEpochMillis\n" +
+                    "failureType=${failure::class.java.name}\nfailureMessage=${failure.message.orEmpty()}\n",
+            )
+        }.exceptionOrNull()?.let(failure::addSuppressed)
+    }
+
+    private fun diagnosticInvocationId(): String =
+        InstrumentationRegistry.getArguments().getString("preview8DebugInvocationId").orEmpty()
+
+    private fun runDiagnosticInvocation(methodName: String, block: () -> Unit) {
+        val invocationId = diagnosticInvocationId()
+        if (invocationId.isBlank()) {
+            block()
+            return
+        }
+        Log.i("Preview8PopupDiag", "PREVIEW8_DIAG_START invocationId=$invocationId method=$methodName")
+        try {
+            block()
+        } finally {
+            Log.i("Preview8PopupDiag", "PREVIEW8_DIAG_END invocationId=$invocationId method=$methodName")
+        }
     }
 
     private fun samplePopupTimeline(
@@ -903,14 +968,51 @@ class NodeToolbarPopupLayoutTest {
         }
     }
 
-    private fun captureScreenshot(instrumentation: android.app.Instrumentation, output: File, name: String) {
-        val bitmap = checkNotNull(instrumentation.uiAutomation.takeScreenshot()) { "takeScreenshot returned null for $name" }
+    private fun captureScreenshot(instrumentation: android.app.Instrumentation, output: File, name: String): Long {
+        val screenshotFile = File(output, "$name.webp")
+        val captureStartedAtEpochMillis = System.currentTimeMillis()
+        var bitmap: Bitmap? = null
+        var capturedAtEpochMillis = 0L
+        var captureStatus = "failure"
         try {
-            File(output, "$name.webp").outputStream().use { stream ->
-                assertTrue(bitmap.compress(Bitmap.CompressFormat.WEBP_LOSSLESS, 100, stream))
+            val screenshotBitmap = checkNotNull(instrumentation.uiAutomation.takeScreenshot()) {
+                "takeScreenshot returned null for $name"
             }
+            bitmap = screenshotBitmap
+            capturedAtEpochMillis = System.currentTimeMillis()
+            screenshotFile.outputStream().use { stream ->
+                assertTrue(screenshotBitmap.compress(Bitmap.CompressFormat.WEBP_LOSSLESS, 100, stream))
+            }
+            captureStatus = "success"
+            return capturedAtEpochMillis
         } finally {
-            bitmap.recycle()
+            bitmap?.recycle()
+            val sha256 = if (screenshotFile.isFile) sha256(screenshotFile) else "missing"
+            val captureFinishedAtEpochMillis = System.currentTimeMillis()
+            File(output, "$name.capture.txt").writeText(
+                "invocationId=${diagnosticInvocationId()}\n" +
+                    "sourceMethod=android.app.UiAutomation.takeScreenshot\n" +
+                    "captureStartedAtEpochMillis=$captureStartedAtEpochMillis\n" +
+                    "capturedAtEpochMillis=$capturedAtEpochMillis\n" +
+                    "captureFinishedAtEpochMillis=$captureFinishedAtEpochMillis\n" +
+                    "captureStatus=$captureStatus\nsha256=$sha256\n",
+            )
+        }
+    }
+
+    private fun sha256(file: File): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buffer = ByteArray(8192)
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                digest.update(buffer, 0, count)
+            }
+        }
+        return digest.digest().joinToString("") { byte ->
+            val value = byte.toInt() and 0xff
+            "0123456789abcdef"[value ushr 4].toString() + "0123456789abcdef"[value and 0x0f]
         }
     }
 

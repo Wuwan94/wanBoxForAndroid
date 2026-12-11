@@ -36,6 +36,9 @@ MODULE_UPLOAD = "Upload actual module ZIP WebUI evidence"
 SIGNED_STEP = "Build and test signed release variants"
 MEASURE = "Measure download budget"
 SUMMARY_STEP = "Summarize WebUI source probe and actual module ZIP evidence"
+POPUP_JOB = "popup-debug-diagnostic"
+POPUP_RECORD = "Record popup diagnostic step outcomes"
+POPUP_UPLOAD = "Upload popup Debug order diagnostic evidence"
 
 
 def load():
@@ -195,6 +198,41 @@ class WorkflowScenarioTest(unittest.TestCase):
         self.assertEqual("failure", result["libcore"].result)
         self.assertEqual("skipped", result["app"].result)
         self.assert_webui_evidence_runs(result)
+
+    def test_libcore_failure_still_runs_popup_diagnostic_summary_and_upload(self):
+        result = self.run_scenario(
+            "workflow_dispatch",
+            ref="refs/heads/diag/preview8-popup-r8-compare-20261212",
+            inputs={"skip_app": True},
+            failing_steps={("libcore", "Build native core")},
+        )
+        popup = result[POPUP_JOB]
+        self.assertNotEqual("skipped", popup.result)
+        self.assertEqual("skipped", popup.steps["actions/checkout@v5"])
+        self.assertEqual("success", popup.steps[POPUP_RECORD])
+        self.assertEqual("success", popup.steps[POPUP_UPLOAD])
+        workflow = self.workflow["jobs"][POPUP_JOB]
+        self.assertIn("always()", workflow["if"])
+        self.assertEqual("libcore", workflow["needs"])
+        record = steps_of(self.workflow, POPUP_JOB)[POPUP_RECORD]
+        self.assertIn("LIBCORE_OUTCOME", record.get("env", {}))
+        self.assertIn("evidence_collection_failure", record["run"])
+
+    def test_sdk_preparation_failure_records_unrun_test_as_evidence_failure(self):
+        result = self.run_scenario(
+            "workflow_dispatch",
+            ref="refs/heads/diag/preview8-popup-r8-compare-20261212",
+            inputs={"skip_app": True},
+            failing_steps={(POPUP_JOB, "Prepare SDK and emulator")},
+        )
+        popup = result[POPUP_JOB]
+        self.assertEqual("failure", popup.steps["Prepare SDK and emulator"])
+        self.assertEqual("success", popup.steps[POPUP_RECORD])
+        self.assertEqual("success", popup.steps[POPUP_UPLOAD])
+        record = steps_of(self.workflow, POPUP_JOB)[POPUP_RECORD]
+        self.assertIn("PREPARE_SDK_OUTCOME", record.get("env", {}))
+        self.assertIn('pretest_failure="android_sdk_${PREPARE_SDK_OUTCOME}"', record["run"])
+        self.assertIn("test_exit=not_run", record["run"])
 
     def test_webui_job_does_not_depend_on_libcore_or_app(self):
         self.assertFalse(self.workflow["jobs"][WEBUI_JOB].get("needs"))
