@@ -46,6 +46,11 @@ class NodeToolbarPopupLayoutTest {
         ).forEach { (themeName, themeId) -> verifyPopupsForTheme(themeName, themeId) }
     }
 
+    @Test
+    fun nodePopupsKeepFirstRowBelowToolbarForCustomThemeOnly() {
+        verifyPopupsForTheme("custom", Theme.CUSTOM)
+    }
+
     private fun verifyPopupsForTheme(themeName: String, themeId: Int) {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext

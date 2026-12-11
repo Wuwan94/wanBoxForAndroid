@@ -388,7 +388,7 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - name: Prepare focused popup comparison script
         run: |
-          mkdir -p popup-r8-diagnostic/r8 popup-r8-diagnostic/no-r8
+          mkdir -p popup-r8-diagnostic/r8 popup-r8-diagnostic/no-r8 popup-r8-diagnostic/debug-custom
           cat > popup-r8-diagnostic/run.sh <<'BASH'
           #!/usr/bin/env bash
           set +e
@@ -397,7 +397,7 @@ jobs:
           ./gradlew app:connectedOssReleaseAndroidTest \
             -PwanboxInternalTestAbi=x86_64 \
             -PwanboxReleaseTests \
-            -Pandroid.testInstrumentationRunnerArguments.class=io.nekohasekai.sagernet.NodeToolbarPopupLayoutTest \
+            '-Pandroid.testInstrumentationRunnerArguments.class=io.nekohasekai.sagernet.NodeToolbarPopupLayoutTest#nodePopupsKeepFirstRowBelowToolbarAcrossThemesAndSearchStates' \
             --stacktrace 2>&1 | tee popup-r8-diagnostic/r8/gradle.log
           r8_status=${PIPESTATUS[0]}
           if [ -d app/build/outputs/connected_android_test_additional_output ]; then cp -a app/build/outputs/connected_android_test_additional_output popup-r8-diagnostic/r8/; fi
@@ -407,11 +407,11 @@ jobs:
           if [ -d app/build/outputs/mapping/ossRelease ]; then cp -a app/build/outputs/mapping/ossRelease popup-r8-diagnostic/r8/mapping; fi
 
           nkmr_minify=0 ./gradlew app:clean --stacktrace 2>&1 | tee popup-r8-diagnostic/no-r8/clean.log
-          clean_status=${PIPESTATUS[0]}
+          no_r8_clean_status=${PIPESTATUS[0]}
           nkmr_minify=0 ./gradlew app:connectedOssReleaseAndroidTest \
             -PwanboxInternalTestAbi=x86_64 \
             -PwanboxReleaseTests \
-            -Pandroid.testInstrumentationRunnerArguments.class=io.nekohasekai.sagernet.NodeToolbarPopupLayoutTest \
+            '-Pandroid.testInstrumentationRunnerArguments.class=io.nekohasekai.sagernet.NodeToolbarPopupLayoutTest#nodePopupsKeepFirstRowBelowToolbarAcrossThemesAndSearchStates' \
             --stacktrace 2>&1 | tee popup-r8-diagnostic/no-r8/gradle.log
           no_r8_status=${PIPESTATUS[0]}
           if [ -d app/build/outputs/connected_android_test_additional_output ]; then cp -a app/build/outputs/connected_android_test_additional_output popup-r8-diagnostic/no-r8/; fi
@@ -420,8 +420,20 @@ jobs:
           if [ -d app/build/outputs/apk/oss/release ]; then cp -a app/build/outputs/apk/oss/release popup-r8-diagnostic/no-r8/apk; fi
           if [ -d app/build/outputs/mapping/ossRelease ]; then cp -a app/build/outputs/mapping/ossRelease popup-r8-diagnostic/no-r8/mapping; fi
 
-          printf 'release_r8_exit=%s\napp_clean_exit=%s\nrelease_no_r8_exit=%s\n' "$r8_status" "$clean_status" "$no_r8_status" | tee popup-r8-diagnostic/result.txt
-          if [ "$r8_status" -ne 0 ] || [ "$clean_status" -ne 0 ] || [ "$no_r8_status" -ne 0 ]; then exit 1; fi
+          ./gradlew app:clean --stacktrace 2>&1 | tee popup-r8-diagnostic/debug-custom/clean.log
+          debug_clean_status=${PIPESTATUS[0]}
+          ./gradlew app:connectedOssDebugAndroidTest \
+            -PwanboxInternalTestAbi=x86_64 \
+            '-Pandroid.testInstrumentationRunnerArguments.class=io.nekohasekai.sagernet.NodeToolbarPopupLayoutTest#nodePopupsKeepFirstRowBelowToolbarForCustomThemeOnly' \
+            --stacktrace 2>&1 | tee popup-r8-diagnostic/debug-custom/gradle.log
+          debug_status=${PIPESTATUS[0]}
+          if [ -d app/build/outputs/connected_android_test_additional_output ]; then cp -a app/build/outputs/connected_android_test_additional_output popup-r8-diagnostic/debug-custom/; fi
+          if [ -d app/build/outputs/androidTest-results ]; then cp -a app/build/outputs/androidTest-results popup-r8-diagnostic/debug-custom/; fi
+          if [ -d app/build/reports/androidTests ]; then cp -a app/build/reports/androidTests popup-r8-diagnostic/debug-custom/; fi
+          if [ -d app/build/outputs/apk/oss/debug ]; then cp -a app/build/outputs/apk/oss/debug popup-r8-diagnostic/debug-custom/apk; fi
+
+          printf 'release_r8_exit=%s\nno_r8_clean_exit=%s\nrelease_no_r8_exit=%s\ndebug_clean_exit=%s\ndebug_custom_only_exit=%s\n' "$r8_status" "$no_r8_clean_status" "$no_r8_status" "$debug_clean_status" "$debug_status" | tee popup-r8-diagnostic/result.txt
+          if [ "$r8_status" -ne 0 ] || [ "$no_r8_clean_status" -ne 0 ] || [ "$no_r8_status" -ne 0 ] || [ "$debug_clean_status" -ne 0 ] || [ "$debug_status" -ne 0 ]; then exit 1; fi
           BASH
       - name: Run focused Release instrumentation with R8 on and off
         uses: reactivecircus/android-emulator-runner@v2
@@ -439,7 +451,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v5
         with:
-          name: popup-release-r8-diagnostic
+          name: popup-r8-release-debug-diagnostic
           path: popup-r8-diagnostic
           if-no-files-found: error
           retention-days: 7
