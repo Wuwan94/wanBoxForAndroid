@@ -386,6 +386,43 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+      - name: Prepare focused popup comparison script
+        run: |
+          mkdir -p popup-r8-diagnostic/r8 popup-r8-diagnostic/no-r8
+          cat > popup-r8-diagnostic/run.sh <<'BASH'
+          #!/usr/bin/env bash
+          set +e
+          set -o pipefail
+
+          ./gradlew app:connectedOssReleaseAndroidTest \
+            -PwanboxInternalTestAbi=x86_64 \
+            -PwanboxReleaseTests \
+            -Pandroid.testInstrumentationRunnerArguments.class=io.nekohasekai.sagernet.NodeToolbarPopupLayoutTest \
+            --stacktrace 2>&1 | tee popup-r8-diagnostic/r8/gradle.log
+          r8_status=${PIPESTATUS[0]}
+          if [ -d app/build/outputs/connected_android_test_additional_output ]; then cp -a app/build/outputs/connected_android_test_additional_output popup-r8-diagnostic/r8/; fi
+          if [ -d app/build/outputs/androidTest-results ]; then cp -a app/build/outputs/androidTest-results popup-r8-diagnostic/r8/; fi
+          if [ -d app/build/reports/androidTests ]; then cp -a app/build/reports/androidTests popup-r8-diagnostic/r8/; fi
+          if [ -d app/build/outputs/apk/oss/release ]; then cp -a app/build/outputs/apk/oss/release popup-r8-diagnostic/r8/apk; fi
+          if [ -d app/build/outputs/mapping/ossRelease ]; then cp -a app/build/outputs/mapping/ossRelease popup-r8-diagnostic/r8/mapping; fi
+
+          nkmr_minify=0 ./gradlew app:clean --stacktrace 2>&1 | tee popup-r8-diagnostic/no-r8/clean.log
+          clean_status=${PIPESTATUS[0]}
+          nkmr_minify=0 ./gradlew app:connectedOssReleaseAndroidTest \
+            -PwanboxInternalTestAbi=x86_64 \
+            -PwanboxReleaseTests \
+            -Pandroid.testInstrumentationRunnerArguments.class=io.nekohasekai.sagernet.NodeToolbarPopupLayoutTest \
+            --stacktrace 2>&1 | tee popup-r8-diagnostic/no-r8/gradle.log
+          no_r8_status=${PIPESTATUS[0]}
+          if [ -d app/build/outputs/connected_android_test_additional_output ]; then cp -a app/build/outputs/connected_android_test_additional_output popup-r8-diagnostic/no-r8/; fi
+          if [ -d app/build/outputs/androidTest-results ]; then cp -a app/build/outputs/androidTest-results popup-r8-diagnostic/no-r8/; fi
+          if [ -d app/build/reports/androidTests ]; then cp -a app/build/reports/androidTests popup-r8-diagnostic/no-r8/; fi
+          if [ -d app/build/outputs/apk/oss/release ]; then cp -a app/build/outputs/apk/oss/release popup-r8-diagnostic/no-r8/apk; fi
+          if [ -d app/build/outputs/mapping/ossRelease ]; then cp -a app/build/outputs/mapping/ossRelease popup-r8-diagnostic/no-r8/mapping; fi
+
+          printf 'release_r8_exit=%s\napp_clean_exit=%s\nrelease_no_r8_exit=%s\n' "$r8_status" "$clean_status" "$no_r8_status" | tee popup-r8-diagnostic/result.txt
+          if [ "$r8_status" -ne 0 ] || [ "$clean_status" -ne 0 ] || [ "$no_r8_status" -ne 0 ]; then exit 1; fi
+          BASH
       - name: Run focused Release instrumentation with R8 on and off
         uses: reactivecircus/android-emulator-runner@v2
         env:
@@ -397,28 +434,7 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_7_pro
-          script: |
-            set +e
-            set -o pipefail
-            mkdir -p popup-r8-diagnostic/r8 popup-r8-diagnostic/no-r8
-            ./gradlew app:connectedOssReleaseAndroidTest -PwanboxInternalTestAbi=x86_64 -PwanboxReleaseTests -Pandroid.testInstrumentationRunnerArguments.class=io.nekohasekai.sagernet.NodeToolbarPopupLayoutTest --stacktrace 2>&1 | tee popup-r8-diagnostic/r8/gradle.log
-            r8_status=${PIPESTATUS[0]}
-            if [ -d app/build/outputs/connected_android_test_additional_output ]; then cp -a app/build/outputs/connected_android_test_additional_output popup-r8-diagnostic/r8/; fi
-            if [ -d app/build/outputs/androidTest-results ]; then cp -a app/build/outputs/androidTest-results popup-r8-diagnostic/r8/; fi
-            if [ -d app/build/reports/androidTests ]; then cp -a app/build/reports/androidTests popup-r8-diagnostic/r8/; fi
-            if [ -d app/build/outputs/apk/oss/release ]; then cp -a app/build/outputs/apk/oss/release popup-r8-diagnostic/r8/apk; fi
-            if [ -d app/build/outputs/mapping/ossRelease ]; then cp -a app/build/outputs/mapping/ossRelease popup-r8-diagnostic/r8/mapping; fi
-            nkmr_minify=0 ./gradlew app:clean --stacktrace 2>&1 | tee popup-r8-diagnostic/no-r8/clean.log
-            clean_status=${PIPESTATUS[0]}
-            nkmr_minify=0 ./gradlew app:connectedOssReleaseAndroidTest -PwanboxInternalTestAbi=x86_64 -PwanboxReleaseTests -Pandroid.testInstrumentationRunnerArguments.class=io.nekohasekai.sagernet.NodeToolbarPopupLayoutTest --stacktrace 2>&1 | tee popup-r8-diagnostic/no-r8/gradle.log
-            no_r8_status=${PIPESTATUS[0]}
-            if [ -d app/build/outputs/connected_android_test_additional_output ]; then cp -a app/build/outputs/connected_android_test_additional_output popup-r8-diagnostic/no-r8/; fi
-            if [ -d app/build/outputs/androidTest-results ]; then cp -a app/build/outputs/androidTest-results popup-r8-diagnostic/no-r8/; fi
-            if [ -d app/build/reports/androidTests ]; then cp -a app/build/reports/androidTests popup-r8-diagnostic/no-r8/; fi
-            if [ -d app/build/outputs/apk/oss/release ]; then cp -a app/build/outputs/apk/oss/release popup-r8-diagnostic/no-r8/apk; fi
-            if [ -d app/build/outputs/mapping/ossRelease ]; then cp -a app/build/outputs/mapping/ossRelease popup-r8-diagnostic/no-r8/mapping; fi
-            printf 'release_r8_exit=%s\napp_clean_exit=%s\nrelease_no_r8_exit=%s\n' "$r8_status" "$clean_status" "$no_r8_status" | tee popup-r8-diagnostic/result.txt
-            if [ "$r8_status" -ne 0 ] || [ "$clean_status" -ne 0 ] || [ "$no_r8_status" -ne 0 ]; then exit 1; fi
+          script: bash popup-r8-diagnostic/run.sh
       - name: Upload popup Release comparison evidence
         if: always()
         uses: actions/upload-artifact@v5
@@ -432,7 +448,8 @@ jobs:
     name: WebUI evidence summary
     # @author 雾晚: 汇总源/探针与真实普通模块 ZIP 两份证据；libcore 失败导致 app 被跳过时也要落一份
     # 「未测 + 原因」，完整运行缺实包或任一失败即红。skip_app=true 记为明确跳过，不是完整 CI。
-    if: ${{ always() }}
+    # 仅精确的临时弹窗诊断 dispatch 跳过完整模块汇总；其他事件和分支仍执行原门禁。
+    if: ${{ always() && !(github.event_name == 'workflow_dispatch' && github.event.inputs.skip_app == 'true' && github.ref == 'refs/heads/diag/preview8-popup-r8-compare-20261212') }}
     needs: [webui-budget, app]
     runs-on: ubuntu-24.04
     steps:
