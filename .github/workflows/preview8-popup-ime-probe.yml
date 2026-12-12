@@ -65,7 +65,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
           test -e /dev/kvm
-      - name: Run the exact full-theme regression after observing IME show
+      - name: Run the full-theme regression while IME remains visible
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
@@ -73,7 +73,7 @@ jobs:
           arch: x86_64
           profile: pixel_7_pro
           script: |
-            WANBOX_INTERNAL_TEST=1 ./gradlew app:connectedOssDebugAndroidTest -PwanboxInternalTestAbi=x86_64 -Pandroid.testInstrumentationRunnerArguments.class=io.nekohasekai.sagernet.NodeToolbarPopupLayoutTest#nodePopupsKeepFirstRowBelowToolbarAcrossThemesAndSearchStates -Pandroid.testInstrumentationRunnerArguments.awaitImeVisible=true --console=plain
+            WANBOX_INTERNAL_TEST=1 ./gradlew app:connectedOssDebugAndroidTest -PwanboxInternalTestAbi=x86_64 -Pandroid.testInstrumentationRunnerArguments.class=io.nekohasekai.sagernet.NodeToolbarPopupLayoutTest#nodePopupsKeepFirstRowBelowToolbarAcrossThemesAndSearchStates -Pandroid.testInstrumentationRunnerArguments.awaitImeVisible=true -Pandroid.testInstrumentationRunnerArguments.keepImeVisible=true --console=plain
       - name: Upload popup geometry and test reports
         if: ${{ always() }}
         uses: actions/upload-artifact@v5

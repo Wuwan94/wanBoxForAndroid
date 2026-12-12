@@ -197,7 +197,18 @@ class NodeToolbarPopupLayoutTest {
             } else {
                 "[DEBUG-IME-POPUP-PROBE] await-ime-visible=disabled"
             }
-            val hideImeStability = hideIme(instrumentation, host)
+            val keepImeVisible = InstrumentationRegistry.getArguments().getString("keepImeVisible") == "true"
+            if (keepImeVisible) {
+                assertTrue(
+                    "keepImeVisible probe requires an observed visible IME",
+                    imeShowObservation.contains("imeShowObserved=true"),
+                )
+            }
+            val hideImeStability = if (keepImeVisible) {
+                "hideImeStability=skipped-for-visible-ime-probe " + windowStateOnMain(host)
+            } else {
+                hideIme(instrumentation, host)
+            }
             var expandedMorePreOpenState = ""
             tapToolbarItem(instrumentation, host, R.id.action_misc) {
                 expandedMorePreOpenState = windowStateOnMain(host) + "\n" + imeShowObservation + "\n" + hideImeStability
