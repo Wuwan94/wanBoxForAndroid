@@ -88,7 +88,9 @@ flowchart TB
 |:--|:--|:--|
 | 管理器 | Kotlin · Material 3，APK 无原生库 | 只经回环读状态；所有变更走 `wanboxctl` |
 | 守护模块 | Magisk / KernelSU / APatch 脚本 + supervisor | 启停、Canary 看门狗、cgroup 治理、规则下发 |
-| 数据平面 | sing-box（主线与已发布预览 `v1.15.0-alpha.17`；正式版 `v3.0.19` 为 `v1.15.0-alpha.13-reF1nd`） | TUN + `auto_route` 策略路由，按分应用规则出站 |
+| 数据平面 | sing-box（已发布预览 `v1.15.0-alpha.17`；正式版 `v3.0.19` 为 `v1.15.0-alpha.13-reF1nd`） | TUN + `auto_route` 策略路由，按分应用规则出站 |
+
+下次内核同步计划为 `v1.15.0-beta.1`：以当前检出树的 `nb4a.properties` 为准；内核同步合入不代表已发布预览的内核或版本号随之变化。
 
 ## 运行要求
 
