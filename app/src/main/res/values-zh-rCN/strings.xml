@@ -1523,4 +1523,6 @@
     <string name="settings_section_rule_sets">规则集</string>
     <string name="settings_section_security_subscription">安全与订阅</string>
     <string name="settings_section_maintenance">维护</string>
+    <string name="hysteria_certificate_sha256">证书 SHA-256 指纹</string>
+    <string name="hysteria_certificate_sha256_summary">可用十六进制或 Base64，并非 uTLS 指纹。仅在未配置自定义证书且未跳过验证时使用。</string>
 </resources>

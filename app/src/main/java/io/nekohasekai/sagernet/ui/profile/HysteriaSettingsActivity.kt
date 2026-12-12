@@ -28,6 +28,7 @@ class HysteriaSettingsActivity : ProfileSettingsActivity<HysteriaBean>() {
         DataStore.serverSNI = sni
         DataStore.serverALPN = alpn
         DataStore.serverCertificates = caText
+        DataStore.serverHysteriaPinSha256 = pinSha256.orEmpty()
         DataStore.serverAllowInsecure = allowInsecure
         DataStore.serverUploadSpeed = uploadMbps
         DataStore.serverDownloadSpeed = downloadMbps
@@ -49,6 +50,7 @@ class HysteriaSettingsActivity : ProfileSettingsActivity<HysteriaBean>() {
         sni = DataStore.serverSNI
         alpn = DataStore.serverALPN
         caText = DataStore.serverCertificates
+        pinSha256 = DataStore.serverHysteriaPinSha256
         allowInsecure = DataStore.serverAllowInsecure
         uploadMbps = DataStore.serverUploadSpeed
         downloadMbps = DataStore.serverDownloadSpeed
@@ -76,6 +78,7 @@ class HysteriaSettingsActivity : ProfileSettingsActivity<HysteriaBean>() {
         val alpn = findPreference<EditTextPreference>(Key.SERVER_ALPN)!!
 
         fun updateVersion(v: Int) {
+            findPreference<EditTextPreference>(Key.SERVER_HYSTERIA_PIN_SHA256)?.isVisible = v == 2
             if (v == 2) {
                 authPayload.isVisible = true
                 //

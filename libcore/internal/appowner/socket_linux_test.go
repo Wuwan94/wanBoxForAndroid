@@ -43,7 +43,7 @@ func TestRootSocketOwner(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer conn.Close()
-			owner, err := searcher.FindProcessInfo(context.Background(), "tcp", M.AddrPortFromNet(conn.LocalAddr()), M.AddrPortFromNet(conn.RemoteAddr()))
+			owner, err := searcher.FindProcessInfo(context.Background(), "tcp", M.AddrPortFromNet(conn.LocalAddr()), M.AddrPortFromNet(conn.RemoteAddr()), process.FindLevelOwner)
 			if err != nil || owner == nil || owner.UserId != int32(os.Getuid()) {
 				t.Fatalf("TCP owner=%v error=%v", owner, err)
 			}

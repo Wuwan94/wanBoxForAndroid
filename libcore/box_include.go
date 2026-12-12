@@ -47,6 +47,7 @@ import (
 	h2http "libcore/protocol/http"
 	"libcore/protocol/juicity"
 	"libcore/protocol/loadbalance"
+	"libcore/protocol/shadowsocksr"
 	customUrltest "libcore/protocol/urltest"
 	customVless "libcore/protocol/vless"
 
@@ -103,6 +104,7 @@ func nekoboxAndroidOutboundRegistry() *outbound.Registry {
 	// 协商到 h2 时走 HTTP/2 CONNECT（兼容 h2-only HTTPS 代理节点）。
 	h2http.RegisterOutbound(registry)
 	shadowsocks.RegisterOutbound(registry)
+	shadowsocksr.RegisterOutbound(registry)
 	snell.RegisterOutbound(registry)
 	vmess.RegisterOutbound(registry)
 	trojan.RegisterOutbound(registry)

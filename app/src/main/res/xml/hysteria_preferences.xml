@@ -68,6 +68,11 @@
             app:key="serverCertificates"
             app:title="@string/certificates"
             app:useSimpleSummaryProvider="true" />
+        <EditTextPreference
+            app:icon="@drawable/ic_line_lock"
+            app:key="serverHysteriaPinSha256"
+            app:title="@string/hysteria_certificate_sha256"
+            app:summary="@string/hysteria_certificate_sha256_summary" />
         <SwitchPreference
             app:icon="@drawable/ic_line_shield"
             app:key="serverAllowInsecure"

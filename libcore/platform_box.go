@@ -136,6 +136,11 @@ func (w *boxPlatformInterfaceWrapper) UsePlatformInterface() bool {
 	return true
 }
 
+// wanBox Android builds are not distributed through the Apple App Store.
+func (w *boxPlatformInterfaceWrapper) UnderAppStore() bool {
+	return false
+}
+
 func (w *boxPlatformInterfaceWrapper) ProcessPlatformOptions(options option.TunPlatformOptions) error {
 	return nil
 }

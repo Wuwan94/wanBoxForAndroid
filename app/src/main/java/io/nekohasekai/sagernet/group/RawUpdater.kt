@@ -836,6 +836,10 @@ object RawUpdater : GroupUpdater() {
 
                                                 "short-id" -> bean.realityShortId =
                                                     realityOpt.value?.toString()
+
+                                                "support-x25519mlkem768", "support_x25519mlkem768" ->
+                                                    bean.realitySupportX25519MLKEM768 =
+                                                        io.nekohasekai.sagernet.fmt.v2ray.parseRealityPQFlag(realityOpt.value)
                                             }
                                         }
                                     }

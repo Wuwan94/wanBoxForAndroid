@@ -110,4 +110,24 @@ class HysteriaFmtTest {
         assertEquals(8443, hy2.server_port)
         assertNull(hy2.server_ports)
     }
+
+    @Test
+    fun hy2PinAcceptsColonHexAndIgnoresBrowserFingerprint() {
+        val hex = List(32) { "00" }.joinToString(":")
+        val pin = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+        val bean = parseHysteria2("hy2://auth@example.org:443/?pinSHA256=sha256:$hex")
+        val outbound = buildSingBoxOutboundHysteriaBean(bean) as SingBoxOptions.Outbound_Hysteria2Options
+        assertEquals(listOf(pin), outbound.tls.certificate_sha256)
+        assertEquals(false, outbound.tls.insecure)
+        assertEquals(listOf(pin), normalizeHysteriaPinSha256("sha256/$pin"))
+        assertTrue(normalizeHysteriaPinSha256(parseHysteria2("hy2://example.org/?fingerprint=chrome").pinSha256).isEmpty())
+        bean.allowInsecure = true
+        val insecure = buildSingBoxOutboundHysteriaBean(bean) as SingBoxOptions.Outbound_Hysteria2Options
+        assertNull(insecure.tls.certificate_sha256)
+        bean.allowInsecure = false
+        bean.caText = "custom certificate"
+        val custom = buildSingBoxOutboundHysteriaBean(bean) as SingBoxOptions.Outbound_Hysteria2Options
+        assertNull(custom.tls.certificate_sha256)
+        assertEquals("custom certificate", custom.tls.certificate)
+    }
 }

@@ -125,9 +125,11 @@ func RunRootBox(configPath, assetsPath, pidPath, readyPath, stopPath string, sup
 			}
 		}
 	}()
+	ipv6Policy := newRootDirectIPv6Policy()
+	outboundRegistry := &sniffOverrideOutboundRegistry{Registry: rootOutboundRegistry(ipv6Policy)}
 	ctx = box.Context(ctx,
-		nekoboxAndroidInboundRegistry(), nekoboxAndroidProviderRegistry(), nekoboxAndroidOutboundRegistry(), nekoboxAndroidEndpointRegistry(),
-		nekoboxAndroidDNSTransportRegistry(nil), nekoboxAndroidServiceRegistry(),
+		nekoboxAndroidInboundRegistry(), nekoboxAndroidProviderRegistry(), outboundRegistry, nekoboxAndroidEndpointRegistry(),
+		&rootDirectDNSRegistry{DNSTransportRegistry: nekoboxAndroidDNSTransportRegistry(nil), policy: ipv6Policy}, nekoboxAndroidServiceRegistry(),
 		nekoboxAndroidCertificateProviderRegistry(),
 	)
 	ctx = service.ContextWithDefaultRegistry(ctx)
@@ -150,6 +152,8 @@ func RunRootBox(configPath, assetsPath, pidPath, readyPath, stopPath string, sup
 			return err
 		}
 	}
+	ipv6Policy.loadOptions(&options)
+	outboundRegistry.enabled = configHasSniffRule(&options)
 	instance, err := box.New(box.Options{Options: options, Context: ctx})
 	if err != nil {
 		return err
@@ -177,6 +181,7 @@ func RunRootBox(configPath, assetsPath, pidPath, readyPath, stopPath string, sup
 		}),
 	))
 
+	defer ipv6Policy.monitor(instance.Network(), service.FromContext[adapter.DNSRouter](ctx))()
 	if err = instance.Start(); err != nil {
 		return err
 	}
@@ -201,7 +206,10 @@ func CheckRootConfig(configPath, assetsPath string) error {
 	}
 	externalAssetsPath = filepath.Clean(assetsPath) + string(os.PathSeparator)
 	resourcePaths = append(resourcePaths, externalAssetsPath)
-	ctx := box.Context(context.Background(), nekoboxAndroidInboundRegistry(), nekoboxAndroidProviderRegistry(), nekoboxAndroidOutboundRegistry(), nekoboxAndroidEndpointRegistry(), nekoboxAndroidDNSTransportRegistry(nil), nekoboxAndroidServiceRegistry(), nekoboxAndroidCertificateProviderRegistry())
+	ipv6Policy := newRootDirectIPv6Policy()
+	outboundRegistry := &sniffOverrideOutboundRegistry{Registry: rootOutboundRegistry(ipv6Policy)}
+	dnsRegistry := &rootDirectDNSRegistry{DNSTransportRegistry: nekoboxAndroidDNSTransportRegistry(nil), policy: ipv6Policy}
+	ctx := box.Context(context.Background(), nekoboxAndroidInboundRegistry(), nekoboxAndroidProviderRegistry(), outboundRegistry, nekoboxAndroidEndpointRegistry(), dnsRegistry, nekoboxAndroidServiceRegistry(), nekoboxAndroidCertificateProviderRegistry())
 	ctx = service.ContextWithDefaultRegistry(ctx)
 	raw, err := os.ReadFile(configPath)
 	if err != nil {
@@ -222,6 +230,8 @@ func CheckRootConfig(configPath, assetsPath string) error {
 			return err
 		}
 	}
+	ipv6Policy.loadOptions(&options)
+	outboundRegistry.enabled = configHasSniffRule(&options)
 	instance, err := box.New(box.Options{Options: options, Context: ctx})
 	if err != nil {
 		return err

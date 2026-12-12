@@ -2023,8 +2023,13 @@ fun buildConfig(
                     _hack_config_map["domain_strategy"] = "ipv4_only"
                 } else if (ipv6Mode == IPv6Mode.ONLY) {
                     _hack_config_map["domain_strategy"] = "ipv6_only"
-                } else if (ipv6Mode == IPv6Mode.PREFER) {
-                    _hack_config_map["domain_strategy"] = "prefer_ipv6"
+                } else {
+                    val directFamily = SingBoxOptionsUtil.domainStrategy("dns-direct")
+                    if (directFamily == "ipv4_only" || directFamily == "ipv6_only") {
+                        _hack_config_map["domain_strategy"] = directFamily
+                    } else if (ipv6Mode == IPv6Mode.PREFER) {
+                        _hack_config_map["domain_strategy"] = "prefer_ipv6"
+                    }
                 }
             })
         }
