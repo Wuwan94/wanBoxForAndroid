@@ -1,7 +1,6 @@
 package io.nekohasekai.sagernet
 
 import android.content.Intent
-import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Rect
@@ -11,7 +10,6 @@ import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
-import android.widget.PopupWindow
 import android.widget.TextView
 import android.view.accessibility.AccessibilityNodeInfo
 import android.accessibilityservice.AccessibilityServiceInfo
@@ -19,9 +17,6 @@ import androidx.appcompat.widget.SearchView
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.test.platform.app.InstrumentationRegistry
-import androidx.appcompat.widget.ActionMenuView
-import androidx.appcompat.widget.ListPopupWindow
-import androidx.core.widget.PopupWindowCompat
 import androidx.core.view.ViewCompat
 import io.nekohasekai.sagernet.database.*
 import io.nekohasekai.sagernet.fmt.shadowsocks.ShadowsocksBean
@@ -32,8 +27,6 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Test
 import java.io.File
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
 
 class NodeToolbarPopupLayoutTest {
     @Test
@@ -190,20 +183,37 @@ class NodeToolbarPopupLayoutTest {
 
             tapToolbarItem(instrumentation, host, R.id.action_search)
             awaitExpandedSearch(themeName, host)
-            val hideImeStability = hideIme(instrumentation, host)
+            val imeVisibleState = awaitImeVisible(themeName, host)
+            assertTrue("More must be requested while the IME is visible: $imeVisibleState", "imeVisible=true" in imeVisibleState)
             var expandedMorePreOpenState = ""
             tapToolbarItem(instrumentation, host, R.id.action_misc) {
-                expandedMorePreOpenState = windowStateOnMain(host) + "\n" + hideImeStability
+                expandedMorePreOpenState = windowStateOnMain(host) + "\n" + imeVisibleState
             }
             val expandedPopup = assertFirstRowBelowToolbar(
                 instrumentation,
                 host,
                 host.getString(R.string.resource_update_current_subscription),
                 output,
-                "$themeName-more-search-expanded",
+                "$themeName-more-search-expanded-ime-visible",
                 preOpenWindowState = expandedMorePreOpenState,
             )
             assertMenuGroupSamples(host, expandedPopup)
+            dismissPopup(instrumentation)
+            val imeHiddenState = awaitImeHiddenStable(themeName, host)
+            assertTrue("Second More must be requested after the IME is hidden: $imeHiddenState", "imeVisible=false" in imeHiddenState)
+            var hiddenImeMorePreOpenState = ""
+            tapToolbarItem(instrumentation, host, R.id.action_misc) {
+                hiddenImeMorePreOpenState = windowStateOnMain(host) + "\n" + imeHiddenState
+            }
+            val hiddenImeExpandedPopup = assertFirstRowBelowToolbar(
+                instrumentation,
+                host,
+                host.getString(R.string.resource_update_current_subscription),
+                output,
+                "$themeName-more-search-expanded-ime-hidden",
+                preOpenWindowState = hiddenImeMorePreOpenState,
+            )
+            assertMenuGroupSamples(host, hiddenImeExpandedPopup)
             dismissPopup(instrumentation)
 
             tapSearchCloseButton(instrumentation, host)
@@ -277,6 +287,25 @@ class NodeToolbarPopupLayoutTest {
             val search = fragment.toolbar.menu.findItem(R.id.action_search)?.actionView as? SearchView
             search != null && !search.isIconified && fragment.toolbar.findViewById<View>(R.id.action_misc)?.isShown == true
         }
+    }
+
+    private fun awaitImeVisible(label: String, activity: MainActivity): String {
+        val startedAt = SystemClock.uptimeMillis()
+        await("$label IME visible after Search expansion") {
+            ViewCompat.getRootWindowInsets(activity.window.decorView)
+                ?.isVisible(WindowInsetsCompat.Type.ime()) == true
+        }
+        var observed = ""
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val decorView = activity.window.decorView
+            val insets = ViewCompat.getRootWindowInsets(decorView)
+            val visibleFrame = Rect().also(decorView::getWindowVisibleDisplayFrame)
+            observed = "imeVisible=${insets?.isVisible(WindowInsetsCompat.Type.ime())} " +
+                "imeBottomInset=${insets?.getInsets(WindowInsetsCompat.Type.ime())?.bottom} " +
+                "visibleFrame=${visibleFrame.toShortString()} " +
+                "observedAfter=${SystemClock.uptimeMillis() - startedAt}ms"
+        }
+        return observed
     }
 
     private fun awaitCollapsedSearch(label: String, activity: MainActivity) {
@@ -386,45 +415,6 @@ class NodeToolbarPopupLayoutTest {
         val search: Rect?,
         val searchIconified: Boolean?,
         val more: Rect?,
-        val capturedAtUptime: Long,
-    )
-
-    private data class PopupMechanismSnapshot(
-        val details: String,
-        val capturedAtUptime: Long,
-    )
-
-    private data class PopupTimelineResult(
-        val samples: String,
-        val initialMechanism: PopupMechanismSnapshot,
-    )
-
-    private data class ImeLayoutSnapshot(
-        val imeVisible: Boolean?,
-        val imeBottomInset: Int?,
-        val systemBarsBottomInset: Int?,
-        val systemBarsBaselineBottom: Int?,
-        val visibleFrame: Rect,
-        val decor: Rect,
-        val toolbar: Rect,
-        val search: Rect?,
-        val searchIconified: Boolean?,
-        val more: Rect?,
-        val moreShown: Boolean,
-    ) {
-        fun describe(): String =
-            "imeVisible=$imeVisible imeBottomInset=$imeBottomInset " +
-                "systemBarsBottomInset=$systemBarsBottomInset " +
-                "systemBarsBaselineBottom=$systemBarsBaselineBottom " +
-                "visibleFrame=${visibleFrame.toShortString()} decor=${decor.toShortString()} " +
-                "toolbar=${toolbar.toShortString()} search=${search?.toShortString()} " +
-                "searchIconified=$searchIconified more=${more?.toShortString()} moreShown=$moreShown"
-    }
-
-    private data class ImeStabilityProgress(
-        val stableFrames: Int = 0,
-        val failure: Throwable? = null,
-        val samples: List<String> = emptyList(),
     )
 
     private fun assertFirstRowBelowToolbar(
@@ -444,29 +434,12 @@ class NodeToolbarPopupLayoutTest {
             throw failure
         }
         val toolbar = toolbarGeometry(instrumentation, activity)
-        val timelineResult = if (expectedText == activity.getString(R.string.resource_update_current_subscription)) {
-            try {
-                samplePopupTimeline(
-                    instrumentation,
-                    activity,
-                    expectedText,
-                    popup,
-                    toolbar,
-                )
-            } finally {
-                captureScreenshot(instrumentation, output, screenshotName)
-            }
-        } else {
-            captureScreenshot(instrumentation, output, screenshotName)
-            null
-        }
-        val mechanism = timelineResult?.initialMechanism?.details ?: "not-action_misc-submenu"
-        val timeline = timelineResult?.samples ?: "not-action_misc-submenu"
-        val popupGap = popup.window.top - toolbar.toolbar.bottom
+        captureScreenshot(instrumentation, output, screenshotName)
         val firstRowGap = popup.firstRow.bounds.top - toolbar.toolbar.bottom
-        val firstRowInset = popup.firstRow.bounds.top - popup.window.top
+        val popupGap = popup.window.top - toolbar.toolbar.bottom
         val searchWidth = toolbar.search?.width() ?: -1
-        File(output, "$screenshotName.bounds.txt").writeText(
+        val boundsFile = File(output, "$screenshotName.bounds.txt")
+        boundsFile.writeText(
             "api=${Build.VERSION.SDK_INT} locale=${activity.resources.configuration.locales.toLanguageTags()} " +
                 "expectedFirstRow=${expectedText.replace('\n', ' ')} " +
                 "windowId=${popup.windowId} windowType=${popup.windowType} windowLayer=${popup.windowLayer} " +
@@ -477,16 +450,13 @@ class NodeToolbarPopupLayoutTest {
                 "firstRowContainer=${popup.firstRow.containerClass} " +
                 "firstRowInMenuContainer=${popup.firstRow.isMenuItemContainer} " +
                 "toolbar=${toolbar.toolbar.toShortString()} search=${toolbar.search?.toShortString()} " +
-                "searchIconified=${toolbar.searchIconified} " +
-                "searchWidth=${searchWidth}px more=${toolbar.more?.toShortString()} " +
-                "popupMechanism=$mechanism\n" +
+                "searchIconified=${toolbar.searchIconified} searchWidth=${searchWidth}px " +
+                "more=${toolbar.more?.toShortString()}\n" +
                 "preOpenWindowState=${preOpenWindowState ?: "not-captured"}\n" +
-                "popupTimeline:\n$timeline\n" +
                 "popupTopMinusToolbarBottom=${popupGap}px " +
-                "firstRowTopMinusToolbarBottom=${firstRowGap}px " +
-                "firstRowTopMinusPopupTop=${firstRowInset}px\n" +
-                "visiblePopupRows=${popup.rows.joinToString(" | ") {
-                    "${it.text}@${it.bounds.toShortString()}[${it.containerClass};menuRow=${it.isMenuItemContainer}]"
+                "firstRowTopMinusToolbarBottom=${firstRowGap}px\n" +
+                "visiblePopupRows=${popup.rows.joinToString(" | ") { row ->
+                    "${row.text}@${row.bounds.toShortString()}[${row.containerClass};menuRow=${row.isMenuItemContainer}]"
                 }}\n",
         )
         assertEquals(
@@ -518,199 +488,41 @@ class NodeToolbarPopupLayoutTest {
             "SearchView (iconified=$searchIconified) overlaps More: search=$searchBounds more=$moreBounds",
             Rect.intersects(searchBounds, moreBounds),
         )
+        if (expectedText == activity.getString(R.string.resource_update_current_subscription)) {
+            val targetUptime = popup.capturedAtUptime + 300L
+            val remainingMs = targetUptime - SystemClock.uptimeMillis()
+            if (remainingMs > 0) Thread.sleep(remainingMs)
+            instrumentation.waitForIdleSync()
+            val after300msPopup = awaitVisiblePopup(instrumentation, activity, expectedText)
+            val after300msToolbar = toolbarGeometry(instrumentation, activity)
+            val after300msFirstRowGap = after300msPopup.firstRow.bounds.top - after300msToolbar.toolbar.bottom
+            boundsFile.appendText(
+                "\nafter300msObserved=${after300msPopup.capturedAtUptime - popup.capturedAtUptime}ms " +
+                    "popup=${after300msPopup.window.toShortString()} " +
+                    "firstRow=${after300msPopup.firstRow.bounds.toShortString()} " +
+                    "toolbar=${after300msToolbar.toolbar.toShortString()} " +
+                    "firstRowTopMinusToolbarBottom=${after300msFirstRowGap}px\n",
+            )
+            captureScreenshot(instrumentation, output, "$screenshotName-after-300ms")
+            assertEquals(
+                "More popup's first row changed after remaining open for 300ms",
+                expectedText,
+                after300msPopup.firstRow.text,
+            )
+            assertTrue(
+                "More popup row overlaps the Toolbar after 300ms: row=${after300msPopup.firstRow.bounds} " +
+                    "toolbar=${after300msToolbar.toolbar}",
+                after300msFirstRowGap >= 0,
+            )
+            assertTrue(
+                "More popup window no longer contains its first row after 300ms: " +
+                    "popup=${after300msPopup.window} firstRow=${after300msPopup.firstRow.bounds}",
+                after300msPopup.window.contains(after300msPopup.firstRow.bounds),
+            )
+        }
         return popup
     }
 
-    private fun samplePopupTimeline(
-        instrumentation: android.app.Instrumentation,
-        activity: MainActivity,
-        expectedText: String,
-        initialPopup: PopupGeometry,
-        initialToolbar: ToolbarGeometry,
-    ): PopupTimelineResult {
-        val popupDetectedAt = initialPopup.capturedAtUptime
-        val initialMechanism = inspectPopupMechanism(instrumentation, activity, initialPopup.window)
-        val samples = mutableListOf<String>()
-
-        fun rowFingerprint(popup: PopupGeometry) = popup.rows.joinToString("|") {
-            "${it.text}@${it.bounds.toShortString()}#${it.containerClass}"
-        }
-
-        fun appendSample(label: String, popup: PopupGeometry, toolbar: ToolbarGeometry, mechanism: PopupMechanismSnapshot) {
-            val windowElapsedMs = popup.capturedAtUptime - popupDetectedAt
-            val toolbarElapsedMs = toolbar.capturedAtUptime - popupDetectedAt
-            val mechanismElapsedMs = mechanism.capturedAtUptime - popupDetectedAt
-            samples += "[DEBUG-POPUP-TIMELINE] $label " +
-                "windowElapsed=${windowElapsedMs}ms toolbarElapsed=${toolbarElapsedMs}ms " +
-                "mechanismElapsed=${mechanismElapsedMs}ms " +
-                "sameWindow=${popup.windowId == initialPopup.windowId} " +
-                "sameBounds=${popup.window == initialPopup.window} " +
-                "sameFirstRowBounds=${popup.firstRow.bounds == initialPopup.firstRow.bounds} " +
-                "sameRows=${rowFingerprint(popup) == rowFingerprint(initialPopup)} " +
-                "windowId=${popup.windowId} popup=${popup.window.toShortString()} " +
-                "firstRow=${popup.firstRow.bounds.toShortString()} visibleRows=${popup.rows.size} " +
-                "toolbar=${toolbar.toolbar.toShortString()} search=${toolbar.search?.toShortString()} " +
-                "searchIconified=${toolbar.searchIconified} more=${toolbar.more?.toShortString()} " +
-                "mechanism=${mechanism.details}"
-        }
-
-        appendSample("requestedAfter=0ms:first-accessibility-match", initialPopup, initialToolbar, initialMechanism)
-        listOf(50L, 100L, 200L, 300L).forEach { targetMs ->
-            val remainingMs = targetMs - (SystemClock.uptimeMillis() - popupDetectedAt)
-            if (remainingMs > 0) Thread.sleep(remainingMs)
-            val popup = awaitVisiblePopup(instrumentation, activity, expectedText)
-            val toolbar = toolbarGeometry(instrumentation, activity)
-            val mechanism = inspectPopupMechanism(instrumentation, activity, popup.window)
-            appendSample("requestedAfter=${targetMs}ms", popup, toolbar, mechanism)
-        }
-        return PopupTimelineResult(samples.joinToString("\n"), initialMechanism)
-    }
-
-    // Temporary, read-only AppCompat 1.6.1 probe for node More-popup positioning.
-    private fun inspectPopupMechanism(
-        instrumentation: android.app.Instrumentation,
-        activity: MainActivity,
-        observedWindow: Rect,
-    ): PopupMechanismSnapshot {
-        var result = "unavailable"
-        var capturedAtUptime = 0L
-        instrumentation.runOnMainSync {
-            result = runCatching {
-                val fragment = activity.supportFragmentManager.findFragmentById(R.id.fragment_holder) as ConfigurationFragment
-                val toolbar = fragment.toolbar
-                val actionMenuView = (0 until toolbar.childCount)
-                    .map(toolbar::getChildAt)
-                    .filterIsInstance<ActionMenuView>()
-                    .single()
-                val presenter = reflectedField(actionMenuView, "mPresenter")
-                    ?: error("ActionMenuPresenter is unavailable")
-                val helper = reflectedField(presenter, "mActionButtonPopup")
-                    ?: error("ActionButtonSubmenu helper is unavailable")
-                val menuPopup = helper.javaClass.getMethod("getPopup").invoke(helper)
-                    ?: error("MenuPopupHelper returned no popup")
-                val moreView = toolbar.findViewById<View>(R.id.action_misc)
-                    ?: error("More action view is unavailable")
-                val listPopupCandidates = buildList {
-                    (reflectedField(menuPopup, "mPopup") as? ListPopupWindow)?.let(::add)
-                    (reflectedField(menuPopup, "mShowingMenus") as? List<*>)
-                        ?.mapNotNullTo(this) { info ->
-                            info?.let { reflectedField(it, "window") as? ListPopupWindow }
-                        }
-                }
-                val listPopup = listPopupCandidates.singleOrNull { candidate ->
-                    candidate.javaClass.getMethod("getAnchorView").invoke(candidate) === moreView
-                } ?: error(
-                    "No unique popup anchored to More; popup=${menuPopup.javaClass.name} " +
-                        "candidates=${listPopupCandidates.joinToString { candidate ->
-                            val candidateAnchor = candidate.javaClass.getMethod("getAnchorView").invoke(candidate)
-                            "${candidate.javaClass.name}@${candidateAnchor?.javaClass?.name}:" +
-                                (candidateAnchor as? View)?.let(::screenBounds)?.toShortString()
-                        }}",
-                )
-                val popupWindow = reflectedField(listPopup, "mPopup") as? PopupWindow
-                    ?: error("AppCompatPopupWindow is unavailable")
-                val anchor = listPopup.javaClass.getMethod("getAnchorView").invoke(listPopup) as? View
-                    ?: error("Popup anchor is unavailable")
-                val contentView = popupWindow.contentView
-                val contentBounds = contentView?.let(::screenBounds)
-                val popupContext = reflectedField(toolbar, "mPopupContext") as? Context
-                    ?: error("Toolbar popup context is unavailable")
-                val styleValue = android.util.TypedValue()
-                val hasStyle = popupContext.theme.resolveAttribute(
-                    androidx.appcompat.R.attr.actionOverflowMenuStyle,
-                    styleValue,
-                    true,
-                )
-                val appCompatAttrs = popupContext.obtainStyledAttributes(
-                    null,
-                    androidx.appcompat.R.styleable.PopupWindow,
-                    androidx.appcompat.R.attr.actionOverflowMenuStyle,
-                    0,
-                )
-                val appCompatOverlap = appCompatAttrs.getBoolean(
-                    androidx.appcompat.R.styleable.PopupWindow_overlapAnchor,
-                    false,
-                )
-                val hasAppCompatOverlap = appCompatAttrs.hasValue(
-                    androidx.appcompat.R.styleable.PopupWindow_overlapAnchor,
-                )
-                appCompatAttrs.recycle()
-                val platformAttrs = popupContext.obtainStyledAttributes(
-                    null,
-                    intArrayOf(android.R.attr.overlapAnchor),
-                    androidx.appcompat.R.attr.actionOverflowMenuStyle,
-                    0,
-                )
-                val platformOverlap = platformAttrs.getBoolean(0, false)
-                val hasPlatformOverlap = platformAttrs.hasValue(0)
-                platformAttrs.recycle()
-                val visibleFrame = Rect()
-                activity.window.decorView.getWindowVisibleDisplayFrame(visibleFrame)
-                val decorView = activity.window.decorView
-                val rootInsets = ViewCompat.getRootWindowInsets(decorView)
-                val imeVisible = rootInsets?.isVisible(WindowInsetsCompat.Type.ime())
-                val imeBottomInset = rootInsets?.getInsets(WindowInsetsCompat.Type.ime())?.bottom
-                val verticalOffset = listPopup.verticalOffset
-                val listPopupHeight = listPopup.height
-                val inputMethodMode = listPopup.inputMethodMode
-                val listView = listPopup.listView
-                val listViewSize = listView?.let { "${it.width}x${it.height}" } ?: "unavailable"
-                val listViewChildren = listView?.childCount ?: -1
-                val firstChildBounds = listView?.getChildAt(0)?.let(::screenBounds)
-                val maxHeightRespectingDecorations = if (Build.VERSION.SDK_INT >= 24) {
-                    popupWindow.getMaxAvailableHeight(anchor, verticalOffset, false)
-                } else {
-                    popupWindow.getMaxAvailableHeight(anchor, verticalOffset)
-                }
-                val maxHeightIgnoringBottomDecorations = if (Build.VERSION.SDK_INT >= 24) {
-                    popupWindow.getMaxAvailableHeight(anchor, verticalOffset, true)
-                } else {
-                    -1
-                }
-                "presenter=${presenter.javaClass.name} helper=${helper.javaClass.name} " +
-                    "menuPopup=${menuPopup.javaClass.name} listPopup=${listPopup.javaClass.name} " +
-                    "popupWindow=${popupWindow.javaClass.name} popupContext=${popupContext.javaClass.name} " +
-                    "popupTheme=${toolbar.popupTheme} " +
-                    "actionOverflowStyle=${if (hasStyle) styleValue.resourceId else 0} " +
-                    "appCompatOverlap=$appCompatOverlap(set=$hasAppCompatOverlap) " +
-                    "platformOverlap=$platformOverlap(set=$hasPlatformOverlap) " +
-                    "actualOverlap=${PopupWindowCompat.getOverlapAnchor(popupWindow)} " +
-                    "aboveAnchor=${popupWindow.isAboveAnchor} " +
-                    "anchor=${anchor.javaClass.name}@${screenBounds(anchor).toShortString()} " +
-                    "popupContent=${contentView?.javaClass?.name}@${contentBounds?.toShortString()} " +
-                    "popupWindowSize=${popupWindow.width}x${popupWindow.height} " +
-                    "listPopupConfiguredHeight=$listPopupHeight verticalOffset=$verticalOffset " +
-                    "inputMethodMode=$inputMethodMode listViewSize=$listViewSize " +
-                    "listViewChildren=$listViewChildren firstChild=${firstChildBounds?.toShortString()} " +
-                    "observedWindow=${observedWindow.toShortString()} " +
-                    "contentInsideObservedWindow=${contentBounds?.let(observedWindow::contains)} " +
-                    "maxAvailableHeightRespectingDecorations=$maxHeightRespectingDecorations " +
-                    "maxAvailableHeightIgnoringBottomDecorations=$maxHeightIgnoringBottomDecorations " +
-                    "imeVisible=$imeVisible imeBottomInset=$imeBottomInset " +
-                    "decor=${screenBounds(decorView).toShortString()} visibleFrame=${visibleFrame.toShortString()}"
-            }.getOrElse { failure ->
-                "diagnosticError=${failure.javaClass.simpleName}:${failure.message}"
-            }
-            capturedAtUptime = SystemClock.uptimeMillis()
-        }
-        return PopupMechanismSnapshot(result.replace('\n', ' '), capturedAtUptime)
-    }
-
-    private fun reflectedField(instance: Any, name: String): Any? {
-        var type: Class<*>? = instance.javaClass
-        while (type != null) {
-            try {
-                val field = type.getDeclaredField(name)
-                field.isAccessible = true
-                return field.get(instance)
-            } catch (_: NoSuchFieldException) {
-                type = type.superclass
-            }
-        }
-        return null
-    }
-
-    // Must be called on the main thread; this snapshot is taken immediately before the real touch.
     private fun windowStateOnMain(activity: MainActivity): String {
         val decorView = activity.window.decorView
         val insets = ViewCompat.getRootWindowInsets(decorView)
@@ -735,7 +547,6 @@ class NodeToolbarPopupLayoutTest {
         var searchBounds: Rect? = null
         var searchIconified: Boolean? = null
         var moreBounds: Rect? = null
-        var capturedAtUptime = 0L
         instrumentation.runOnMainSync {
             val fragment = activity.supportFragmentManager.findFragmentById(R.id.fragment_holder) as ConfigurationFragment
             toolbarBounds = screenBounds(fragment.toolbar)
@@ -743,9 +554,8 @@ class NodeToolbarPopupLayoutTest {
             searchBounds = search?.let(::screenBounds)
             searchIconified = search?.isIconified
             moreBounds = fragment.toolbar.findViewById<View>(R.id.action_misc)?.let(::screenBounds)
-            capturedAtUptime = SystemClock.uptimeMillis()
         }
-        return ToolbarGeometry(checkNotNull(toolbarBounds), searchBounds, searchIconified, moreBounds, capturedAtUptime)
+        return ToolbarGeometry(checkNotNull(toolbarBounds), searchBounds, searchIconified, moreBounds)
     }
 
     private fun toolbarWindowBounds(instrumentation: android.app.Instrumentation, activity: MainActivity): Rect {
@@ -899,101 +709,48 @@ class NodeToolbarPopupLayoutTest {
         }
     }
 
-    private fun hideIme(instrumentation: android.app.Instrumentation, activity: MainActivity): String {
+    private fun awaitImeHiddenStable(label: String, activity: MainActivity): String {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
         val requiredStableFrames = 3
-        val timeoutMs = 5_000L
-        val startedAt = SystemClock.uptimeMillis()
-        val deadline = startedAt + timeoutMs
-        val completed = java.util.concurrent.atomic.AtomicBoolean(false)
-        val frameObserved = CountDownLatch(1)
-        val progressLock = Any()
-        var progress = ImeStabilityProgress()
-        val samples = mutableListOf<String>()
-        var previous: ImeLayoutSnapshot? = null
+        var previousFrame: Rect? = null
         var stableFrames = 0
-
-        fun publishProgress(update: ImeStabilityProgress) {
-            synchronized(progressLock) {
-                if (!completed.get()) progress = update
-            }
-        }
-
-        val sampleFrame = object : Runnable {
-            override fun run() {
-                if (completed.get()) return
+        var latest = "no sample"
+        repeat(100) {
+            instrumentation.runOnMainSync {
                 val decorView = activity.window.decorView
-                val now = SystemClock.uptimeMillis()
-                try {
-                    val fragment = activity.supportFragmentManager
-                        .findFragmentById(R.id.fragment_holder) as? ConfigurationFragment
-                        ?: error("ConfigurationFragment is unavailable while waiting for IME stability")
-                    val insets = ViewCompat.getRootWindowInsets(decorView)
-                    val visibleFrame = Rect().also(decorView::getWindowVisibleDisplayFrame)
-                    val decor = screenBounds(decorView)
-                    val systemBarsBottomInset = insets
-                        ?.getInsetsIgnoringVisibility(WindowInsetsCompat.Type.systemBars())
-                        ?.bottom
-                    val systemBarsBaselineBottom = systemBarsBottomInset?.let { decor.bottom - it }
-                    val toolbar = fragment.toolbar
-                    val search = toolbar.menu.findItem(R.id.action_search)?.actionView as? SearchView
-                    val more = toolbar.findViewById<View>(R.id.action_misc)
-                    val snapshot = ImeLayoutSnapshot(
-                        imeVisible = insets?.isVisible(WindowInsetsCompat.Type.ime()),
-                        imeBottomInset = insets?.getInsets(WindowInsetsCompat.Type.ime())?.bottom,
-                        systemBarsBottomInset = systemBarsBottomInset,
-                        systemBarsBaselineBottom = systemBarsBaselineBottom,
-                        visibleFrame = visibleFrame,
-                        decor = decor,
-                        toolbar = screenBounds(toolbar),
-                        search = search?.let(::screenBounds),
-                        searchIconified = search?.isIconified,
-                        more = more?.let(::screenBounds),
-                        moreShown = more?.isShown == true,
-                    )
-                    val visibleFrameAtSystemBarsBaseline = systemBarsBaselineBottom != null &&
-                        visibleFrame.bottom >= systemBarsBaselineBottom
-                    val ready = snapshot.imeVisible == false && snapshot.imeBottomInset == 0 &&
-                        snapshot.searchIconified == false && snapshot.search != null && snapshot.moreShown
-                    stableFrames = if (ready && snapshot == previous) stableFrames + 1 else if (ready) 1 else 0
-                    previous = snapshot
-                    if (samples.size == 8) samples.removeAt(0)
-                    samples += "t=${now - startedAt}ms ${snapshot.describe()} " +
-                        "visibleFrameAtSystemBarsBaseline=$visibleFrameAtSystemBarsBaseline " +
-                        "consecutiveStable=$stableFrames"
-                    publishProgress(ImeStabilityProgress(stableFrames, samples = samples.toList()))
-
-                    if (stableFrames >= requiredStableFrames || now >= deadline) {
-                        completed.set(true)
-                        frameObserved.countDown()
-                        return
-                    }
-                } catch (failure: Throwable) {
-                    publishProgress(ImeStabilityProgress(stableFrames, failure, samples.toList()))
-                    completed.set(true)
-                    frameObserved.countDown()
-                    return
+                val insets = ViewCompat.getRootWindowInsets(decorView)
+                val visibleFrame = Rect().also(decorView::getWindowVisibleDisplayFrame)
+                val systemBarsBottom = insets
+                    ?.getInsetsIgnoringVisibility(WindowInsetsCompat.Type.systemBars())
+                    ?.bottom
+                val baselineBottom = systemBarsBottom?.let { decorView.height - it }
+                val imeHidden = insets?.let {
+                    !it.isVisible(WindowInsetsCompat.Type.ime()) &&
+                        it.getInsets(WindowInsetsCompat.Type.ime()).bottom == 0
+                } == true
+                val frameAtBaseline = baselineBottom != null && visibleFrame.bottom >= baselineBottom
+                val sameFrame = visibleFrame == previousFrame
+                stableFrames = if (imeHidden && frameAtBaseline && sameFrame) {
+                    stableFrames + 1
+                } else if (imeHidden && frameAtBaseline) {
+                    1
+                } else {
+                    0
                 }
-                if (!completed.get()) decorView.postOnAnimation(this)
+                previousFrame = Rect(visibleFrame)
+                latest = "imeVisible=${insets?.isVisible(WindowInsetsCompat.Type.ime())} " +
+                    "imeBottomInset=${insets?.getInsets(WindowInsetsCompat.Type.ime())?.bottom} " +
+                    "visibleFrame=${visibleFrame.toShortString()} baselineBottom=$baselineBottom " +
+                    "stableFrames=$stableFrames/$requiredStableFrames"
             }
+            if (stableFrames >= requiredStableFrames) {
+                instrumentation.waitForIdleSync()
+                return latest
+            }
+            Thread.sleep(16L)
         }
-
-        instrumentation.runOnMainSync {
-            WindowCompat.getInsetsController(activity.window, activity.window.decorView)
-                .hide(WindowInsetsCompat.Type.ime())
-            activity.window.decorView.postOnAnimation(sampleFrame)
-        }
-        val signaled = frameObserved.await(timeoutMs + 1_000L, TimeUnit.MILLISECONDS)
-        if (!signaled) completed.set(true)
-        val finalProgress = synchronized(progressLock) { progress }
-        finalProgress.failure?.let { throw AssertionError("Failed to sample IME/layout stability", it) }
-        val trace = finalProgress.samples.joinToString(" | ")
-        assertTrue(
-            "IME/insets/window frame/Toolbar did not stabilize for $requiredStableFrames consecutive frames: $trace",
-            signaled && finalProgress.stableFrames >= requiredStableFrames,
-        )
-        instrumentation.waitForIdleSync()
-        return "hideImeStability=consecutiveStableFrames=${finalProgress.stableFrames}/$requiredStableFrames " +
-            "sampleCount=${finalProgress.samples.size} samples=$trace"
+        fail("$label IME/layout did not stabilize after More closed: $latest")
+        error("unreachable")
     }
 
     private fun tapSearchCloseButton(instrumentation: android.app.Instrumentation, activity: MainActivity) {
