@@ -11,6 +11,7 @@ VALIDATOR = Path(__file__).with_name("preview8_debug_report_validator.py")
 TEST_CLASS = "io.nekohasekai.sagernet.NodeToolbarPopupLayoutTest"
 METHOD_WHITE = "nodePopupsKeepFirstRowBelowToolbarForWhiteThemeOnly"
 METHOD_CUSTOM = "nodePopupsKeepFirstRowBelowToolbarWithCustomThemeFirst"
+METHOD_CUSTOM_INIT_ONLY = "nodePopupsAfterCustomThemeInitializationOnly"
 SCENES = (
     "more-search-collapsed",
     "plus-submenu",
@@ -146,6 +147,18 @@ class Preview8ReportValidatorTests(unittest.TestCase):
         self.assertEqual(fields["expected_bounds_found"], "16")
         self.assertEqual(fields["junit_actual_result"], "passed")
         self.assertEqual(fields["html_actual_result"], "passed")
+
+    def test_custom_initialization_only_requires_white_screenshots_and_bounds(self) -> None:
+        self.write_reports(METHOD_CUSTOM_INIT_ONLY, passed=True)
+        self.write_success_outputs(("white",))
+        status, fields, stderr = self.run_validator(
+            case="debug-custom-init-only", method=METHOD_CUSTOM_INIT_ONLY, exit_code=0,
+            expected="custom_init_only_pass",
+        )
+        self.assertEqual((status, stderr), (0, ""))
+        self.assertEqual(fields["expected_screenshots_found"], "4")
+        self.assertEqual(fields["expected_bounds_found"], "4")
+        self.assertEqual(fields["junit_actual_result"], "passed")
 
     def test_white_overlap_requires_exact_target_scene_sidecar_and_negative_bounds(self) -> None:
         self.write_reports(

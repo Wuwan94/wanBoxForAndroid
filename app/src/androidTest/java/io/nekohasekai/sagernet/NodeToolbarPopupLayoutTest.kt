@@ -56,6 +56,14 @@ class NodeToolbarPopupLayoutTest {
     }
 
     @Test
+    fun nodePopupsAfterCustomThemeInitializationOnly() = runDiagnosticInvocation(
+        "nodePopupsAfterCustomThemeInitializationOnly",
+    ) {
+        verifyPopupsForTheme("custom", Theme.CUSTOM, exercisePopups = false)
+        verifyPopupsForTheme("white", Theme.WHITE)
+    }
+
+    @Test
     fun nodePopupsKeepFirstRowBelowToolbarWithCustomThemeFirst() = runDiagnosticInvocation(
         "nodePopupsKeepFirstRowBelowToolbarWithCustomThemeFirst",
     ) {
@@ -72,7 +80,11 @@ class NodeToolbarPopupLayoutTest {
         verifyPopupsForTheme("custom", Theme.CUSTOM)
     }
 
-    private fun verifyPopupsForTheme(themeName: String, themeId: Int) {
+    private fun verifyPopupsForTheme(
+        themeName: String,
+        themeId: Int,
+        exercisePopups: Boolean = true,
+    ) {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
         val uiAutomation = instrumentation.uiAutomation
@@ -167,6 +179,8 @@ class NodeToolbarPopupLayoutTest {
                 val search = fragment.toolbar.menu.findItem(R.id.action_search)?.actionView as? SearchView
                 search?.isIconified == true
             }
+
+            if (!exercisePopups) return
 
             var collapsedMorePreOpenState = ""
             failureScreenshotName = "$themeName-more-search-collapsed"

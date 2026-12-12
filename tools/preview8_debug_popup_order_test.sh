@@ -1,10 +1,14 @@
 #!/usr/bin/env bash
 set -uo pipefail
-case_name=${1:?Usage: $0 debug-white-only|debug-custom-first}
+case_name=${1:?Usage: $0 debug-white-only|debug-custom-init-only|debug-custom-first}
 case "$case_name" in
   debug-white-only)
     test_method=nodePopupsKeepFirstRowBelowToolbarForWhiteThemeOnly
-    expected_outcome=white_overlap_assertion
+    expected_outcome=white_control_pass
+    ;;
+  debug-custom-init-only)
+    test_method=nodePopupsAfterCustomThemeInitializationOnly
+    expected_outcome=custom_init_only_pass
     ;;
   debug-custom-first)
     test_method=nodePopupsKeepFirstRowBelowToolbarWithCustomThemeFirst
@@ -602,13 +606,17 @@ elif [ "$unknown_runtime_failure" -eq 1 ]; then
   result=unclassified_runtime_failure
 elif [ "$window_discovery_failure" -eq 1 ]; then
   result=application_window_discovery_failure
-elif [ "$expected_outcome" = white_overlap_assertion ]; then
-  if [ "$test_status" -ne 0 ] && [ "$expected_white_overlap_evidence" -eq 1 ]; then
-    result=expected_white_overlap
-  elif [ "$test_status" -eq 0 ]; then
-    result=white_overlap_not_reproduced
+elif [ "$expected_outcome" = white_control_pass ]; then
+  if [ "$test_status" -eq 0 ]; then
+    result=white_control_passed
   else
-    result=unclassified_white_test_failure
+    result=white_control_failed
+  fi
+elif [ "$expected_outcome" = custom_init_only_pass ]; then
+  if [ "$test_status" -eq 0 ]; then
+    result=custom_init_only_passed
+  else
+    result=custom_init_only_failed
   fi
 elif [ "$expected_outcome" = custom_first_pass ]; then
   if [ "$test_status" -eq 0 ]; then
@@ -655,6 +663,6 @@ fi
 } | tee "$output_dir/result.txt"
 
 case "$result" in
-  expected_white_overlap|custom_first_passed) exit 0 ;;
+  white_control_passed|custom_init_only_passed|custom_first_passed) exit 0 ;;
   *) echo "Diagnostic did not produce its expected result: $result" >&2; exit 1 ;;
 esac

@@ -405,6 +405,43 @@ jobs:
           arch: x86_64
           profile: pixel_7_pro
           script: bash tools/preview8_debug_popup_order_test.sh debug-white-only
+      - name: Map unresolved popup theme attribute from Debug resources
+        if: ${{ always() && !cancelled() && needs.libcore.result == 'success' && steps.prepare_sdk.outcome == 'success' }}
+        run: |
+          mkdir -p popup-debug-diagnostic
+          output=popup-debug-diagnostic/unresolved-attr-map.txt
+          apk=app/build/outputs/apk/oss/debug/app-oss-debug.apk
+          aapt2=$(find "$ANDROID_HOME/build-tools" -maxdepth 2 -type f -name aapt2 -print 2>/dev/null | sort -V | tail -n 1)
+          if [ -z "$apk" ] || [ ! -f "$apk" ]; then
+            printf 'resource_dump_status=debug_apk_missing\n' > "$output"
+          elif [ -z "$aapt2" ] || [ ! -x "$aapt2" ]; then
+            printf 'resource_dump_status=aapt2_missing\napk=%s\n' "$apk" > "$output"
+          elif "$aapt2" dump resources "$apk" > "$RUNNER_TEMP/preview8-debug-resources.txt" 2> "$RUNNER_TEMP/preview8-aapt2.log"; then
+            {
+              printf 'resource_dump_status=success\napk=%s\n' "$apk"
+              sha256sum "$apk"
+              if ! "$aapt2" version; then printf 'aapt2_version=unavailable\n'; fi
+              if ! grep -n -B 3 -A 3 -F '0x7f040130' "$RUNNER_TEMP/preview8-debug-resources.txt"; then
+                printf 'resource_id_not_found=0x7f040130\n'
+              fi
+            } > "$output"
+          else
+            printf 'resource_dump_status=aapt2_failed\napk=%s\n' "$apk" > "$output"
+            cat "$RUNNER_TEMP/preview8-aapt2.log" >> "$output"
+          fi
+          cat "$output" >> "$GITHUB_STEP_SUMMARY"
+      - name: Run Debug custom initialization-only control in a fresh emulator
+        id: custom_init_only
+        if: ${{ always() && !cancelled() && needs.libcore.result == 'success' && steps.prepare_sdk.outcome == 'success' }}
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          WANBOX_INTERNAL_TEST: '1'
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7_pro
+          script: bash tools/preview8_debug_popup_order_test.sh debug-custom-init-only
       - name: Run Debug custom-first order in a fresh emulator
         id: custom_first
         if: ${{ always() && !cancelled() && needs.libcore.result == 'success' && steps.prepare_sdk.outcome == 'success' }}
@@ -423,6 +460,7 @@ jobs:
           LIBCORE_OUTCOME: ${{ needs.libcore.result }}
           PREPARE_SDK_OUTCOME: ${{ steps.prepare_sdk.outcome }}
           WHITE_FIRST_OUTCOME: ${{ steps.white_first.outcome }}
+          CUSTOM_INIT_ONLY_OUTCOME: ${{ steps.custom_init_only.outcome }}
           CUSTOM_FIRST_OUTCOME: ${{ steps.custom_first.outcome }}
         run: |
           pretest_failure=
@@ -432,11 +470,13 @@ jobs:
             pretest_failure="android_sdk_${PREPARE_SDK_OUTCOME}"
           fi
           if [ -n "$pretest_failure" ]; then
-            for case_dir in popup-debug-diagnostic/debug-white-only popup-debug-diagnostic/debug-custom-first; do
+            for case_dir in popup-debug-diagnostic/debug-white-only popup-debug-diagnostic/debug-custom-init-only popup-debug-diagnostic/debug-custom-first; do
               mkdir -p "$case_dir"
               case_name=${case_dir##*/}
               if [ "$case_name" = debug-white-only ]; then
                 test_method=nodePopupsKeepFirstRowBelowToolbarForWhiteThemeOnly
+              elif [ "$case_name" = debug-custom-init-only ]; then
+                test_method=nodePopupsAfterCustomThemeInitializationOnly
               else
                 test_method=nodePopupsKeepFirstRowBelowToolbarWithCustomThemeFirst
               fi
@@ -473,13 +513,18 @@ jobs:
           }
           mkdir -p popup-debug-diagnostic
           white_case=popup-debug-diagnostic/debug-white-only
+          custom_init_case=popup-debug-diagnostic/debug-custom-init-only
           custom_case=popup-debug-diagnostic/debug-custom-first
           white_result=$(result_for_case "$white_case" "$WHITE_FIRST_OUTCOME")
+          custom_init_result=$(result_for_case "$custom_init_case" "$CUSTOM_INIT_ONLY_OUTCOME")
           custom_result=$(result_for_case "$custom_case" "$CUSTOM_FIRST_OUTCOME")
-          printf 'prepare_sdk=%s\nwhite_first_step=%s\nwhite_first_result=%s\nwhite_first_test_exit=%s\nwhite_first_evidence_collection_failure=%s\ncustom_first_step=%s\ncustom_first_result=%s\ncustom_first_test_exit=%s\ncustom_first_evidence_collection_failure=%s\n' \
+          printf 'prepare_sdk=%s\nwhite_first_step=%s\nwhite_first_result=%s\nwhite_first_test_exit=%s\nwhite_first_evidence_collection_failure=%s\ncustom_init_only_step=%s\ncustom_init_only_result=%s\ncustom_init_only_test_exit=%s\ncustom_init_only_evidence_collection_failure=%s\ncustom_first_step=%s\ncustom_first_result=%s\ncustom_first_test_exit=%s\ncustom_first_evidence_collection_failure=%s\n' \
             "$PREPARE_SDK_OUTCOME" "$WHITE_FIRST_OUTCOME" "$white_result" \
             "$(field_for_case "$white_case" test_exit)" \
             "$(field_for_case "$white_case" evidence_collection_failure)" \
+            "$CUSTOM_INIT_ONLY_OUTCOME" "$custom_init_result" \
+            "$(field_for_case "$custom_init_case" test_exit)" \
+            "$(field_for_case "$custom_init_case" evidence_collection_failure)" \
             "$CUSTOM_FIRST_OUTCOME" "$custom_result" \
             "$(field_for_case "$custom_case" test_exit)" \
             "$(field_for_case "$custom_case" evidence_collection_failure)" \

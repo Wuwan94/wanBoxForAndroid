@@ -13,6 +13,7 @@ from pathlib import Path
 
 THEMES_BY_CASE = {
     "debug-white-only": ("white",),
+    "debug-custom-init-only": ("white",),
     "debug-custom-first": ("custom", "white", "light-gray", "black"),
 }
 SCENES = (
