@@ -7,6 +7,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
+import android.graphics.Rect
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.net.Uri
@@ -37,6 +38,7 @@ import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.drawable.DrawableCompat
 import androidx.core.net.toUri
 import androidx.core.view.updatePadding
+import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isGone
@@ -733,14 +735,91 @@ class ConfigurationFragment @JvmOverloads constructor(
 
     private fun showSoftKeyboard(view: View?) {
         if (view == null) return
-        view.post {
-            view.requestFocus()
-            val imm = view.context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
-            imm?.showSoftInput(view, InputMethodManager.SHOW_IMPLICIT)
-            activity?.window?.let { win ->
-                WindowCompat.getInsetsController(win, view).show(WindowInsetsCompat.Type.ime())
+        cancelPendingSoftKeyboardShow()
+        val request = object : Runnable {
+            override fun run() {
+                if (pendingSoftKeyboardShow !== this) return
+                pendingSoftKeyboardShow = null
+                pendingSoftKeyboardView = null
+                if (!isAdded || !view.isAttachedToWindow) return
+                view.requestFocus()
+                val imm = view.context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+                imm?.showSoftInput(view, InputMethodManager.SHOW_IMPLICIT)
+                activity?.window?.let { win ->
+                    WindowCompat.getInsetsController(win, view).show(WindowInsetsCompat.Type.ime())
+                }
             }
         }
+        pendingSoftKeyboardView = view
+        pendingSoftKeyboardShow = request
+        view.post(request)
+    }
+
+    private var pendingSoftKeyboardView: View? = null
+    private var pendingSoftKeyboardShow: Runnable? = null
+    private var moreMenuOpenJob: Job? = null
+    private var dispatchingStabilizedMoreMenu = false
+
+    private fun cancelPendingSoftKeyboardShow() {
+        val target = pendingSoftKeyboardView
+        val request = pendingSoftKeyboardShow
+        if (target != null && request != null) target.removeCallbacks(request)
+        pendingSoftKeyboardView = null
+        pendingSoftKeyboardShow = null
+    }
+
+    private fun openMoreMenuAfterImeSettles(anchor: View) {
+        if (moreMenuOpenJob?.isActive == true) return
+        cancelPendingSoftKeyboardShow()
+        val window = activity?.window ?: return
+        val imm = anchor.context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+        imm?.hideSoftInputFromWindow(anchor.windowToken, 0)
+        WindowCompat.getInsetsController(window, anchor).hide(WindowInsetsCompat.Type.ime())
+
+        moreMenuOpenJob = viewLifecycleOwner.lifecycleScope.launch(Dispatchers.Main.immediate) {
+            if (!awaitMoreMenuWindowStable(anchor)) {
+                Logs.w("Nodes More menu was not opened because the window did not stabilize after hiding the IME")
+                return@launch
+            }
+            if (!isAdded || isDetached || view == null || !anchor.isAttachedToWindow) return@launch
+            dispatchingStabilizedMoreMenu = true
+            try {
+                toolbar.menu.performIdentifierAction(R.id.action_misc, 0)
+            } finally {
+                dispatchingStabilizedMoreMenu = false
+            }
+        }
+    }
+
+    private suspend fun awaitMoreMenuWindowStable(anchor: View): Boolean {
+        val decorView = activity?.window?.decorView ?: return false
+        var previousFrame: Rect? = null
+        var stableFrames = 0
+        repeat(180) {
+            if (!isAdded || isDetached || view == null || !anchor.isAttachedToWindow) return false
+            val insets = ViewCompat.getRootWindowInsets(decorView)
+            val visibleFrame = Rect().also(decorView::getWindowVisibleDisplayFrame)
+            val systemBarsBottom = insets
+                ?.getInsetsIgnoringVisibility(WindowInsetsCompat.Type.systemBars())
+                ?.bottom
+            val baselineBottom = systemBarsBottom?.let { decorView.height - it }
+            val imeHidden = insets?.let {
+                !it.isVisible(WindowInsetsCompat.Type.ime()) &&
+                    it.getInsets(WindowInsetsCompat.Type.ime()).bottom == 0
+            } == true
+            val frameAtBaseline = baselineBottom != null && visibleFrame.bottom >= baselineBottom
+            stableFrames = if (imeHidden && frameAtBaseline && visibleFrame == previousFrame) {
+                stableFrames + 1
+            } else if (imeHidden && frameAtBaseline) {
+                1
+            } else {
+                0
+            }
+            if (stableFrames >= 3) return true
+            previousFrame = Rect(visibleFrame)
+            delay(16L)
+        }
+        return false
     }
 
     private fun updateSearchMaxWidth(searchView: SearchView) {
@@ -1182,6 +1261,10 @@ class ConfigurationFragment @JvmOverloads constructor(
     }
 
     override fun onDestroyView() {
+        cancelPendingSoftKeyboardShow()
+        moreMenuOpenJob?.cancel()
+        moreMenuOpenJob = null
+        dispatchingStabilizedMoreMenu = false
         cancelViewTests()
         searchJob?.cancel()
         searchJob = null
@@ -1394,6 +1477,10 @@ class ConfigurationFragment @JvmOverloads constructor(
     }
 
     override fun onMenuItemClick(item: MenuItem): Boolean {
+        if (!select && item.itemId == R.id.action_misc && !dispatchingStabilizedMoreMenu) {
+            openMoreMenuAfterImeSettles(toolbar.findViewById<View>(R.id.action_misc) ?: toolbar)
+            return true
+        }
         when (item.itemId) {
             R.id.action_scan_qr_code -> {
                 startActivity(Intent(context, ScannerActivity::class.java))
