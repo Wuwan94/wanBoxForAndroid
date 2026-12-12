@@ -758,29 +758,7 @@ class ConfigurationFragment @JvmOverloads constructor(
     private var pendingSoftKeyboardView: View? = null
     private var pendingSoftKeyboardShow: Runnable? = null
     private var moreMenuOpenJob: Job? = null
-    private var pendingMoreActionInstallToolbar: Toolbar? = null
-    private var pendingMoreActionInstall: Runnable? = null
-
-    private fun installMoreMenuClickHandler(toolbar: Toolbar, fragmentView: View) {
-        fun install() {
-            if (!isAdded || this.view !== fragmentView) return
-            toolbar.findViewById<View>(R.id.action_misc)?.setOnClickListener {
-                openMoreMenuAfterImeSettles(it)
-            }
-        }
-        install()
-        val installCallback = object : Runnable {
-            override fun run() {
-                if (pendingMoreActionInstall !== this) return
-                pendingMoreActionInstallToolbar = null
-                pendingMoreActionInstall = null
-                install()
-            }
-        }
-        pendingMoreActionInstallToolbar = toolbar
-        pendingMoreActionInstall = installCallback
-        toolbar.post(installCallback)
-    }
+    private var dispatchingStabilizedMoreMenu = false
 
     private fun cancelPendingSoftKeyboardShow() {
         val target = pendingSoftKeyboardView
@@ -804,7 +782,12 @@ class ConfigurationFragment @JvmOverloads constructor(
                 return@launch
             }
             if (!isAdded || isDetached || view == null || !anchor.isAttachedToWindow) return@launch
-            toolbar.menu.performIdentifierAction(R.id.action_misc, 0)
+            dispatchingStabilizedMoreMenu = true
+            try {
+                toolbar.menu.performIdentifierAction(R.id.action_misc, 0)
+            } finally {
+                dispatchingStabilizedMoreMenu = false
+            }
         }
     }
 
@@ -1003,7 +986,6 @@ class ConfigurationFragment @JvmOverloads constructor(
         if (!select) {
             // 节点页只保留浏览/切换/测速，添加功能已移到订阅页
             toolbar.setOnMenuItemClickListener(this)
-            installMoreMenuClickHandler(toolbar, view)
         } else {
             toolbar.setTitle(titleRes)
             toolbar.setNavigationIcon(R.drawable.ic_navigation_close)
@@ -1279,15 +1261,10 @@ class ConfigurationFragment @JvmOverloads constructor(
     }
 
     override fun onDestroyView() {
-        pendingMoreActionInstallToolbar?.removeCallbacks(pendingMoreActionInstall)
-        pendingMoreActionInstallToolbar = null
-        pendingMoreActionInstall = null
         cancelPendingSoftKeyboardShow()
         moreMenuOpenJob?.cancel()
         moreMenuOpenJob = null
-        if (isToolbarInitialized) {
-            toolbar.findViewById<View>(R.id.action_misc)?.setOnClickListener(null)
-        }
+        dispatchingStabilizedMoreMenu = false
         cancelViewTests()
         searchJob?.cancel()
         searchJob = null
@@ -1500,6 +1477,10 @@ class ConfigurationFragment @JvmOverloads constructor(
     }
 
     override fun onMenuItemClick(item: MenuItem): Boolean {
+        if (!select && item.itemId == R.id.action_misc && !dispatchingStabilizedMoreMenu) {
+            openMoreMenuAfterImeSettles(toolbar.findViewById<View>(R.id.action_misc) ?: toolbar)
+            return true
+        }
         when (item.itemId) {
             R.id.action_scan_qr_code -> {
                 startActivity(Intent(context, ScannerActivity::class.java))
