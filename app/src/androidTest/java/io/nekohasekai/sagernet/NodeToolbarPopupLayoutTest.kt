@@ -190,10 +190,17 @@ class NodeToolbarPopupLayoutTest {
 
             tapToolbarItem(instrumentation, host, R.id.action_search)
             awaitExpandedSearch(themeName, host)
+            val imeShowObservation = if (
+                InstrumentationRegistry.getArguments().getString("awaitImeVisible") == "true"
+            ) {
+                awaitImeVisible(themeName, host)
+            } else {
+                "[DEBUG-IME-POPUP-PROBE] await-ime-visible=disabled"
+            }
             val hideImeStability = hideIme(instrumentation, host)
             var expandedMorePreOpenState = ""
             tapToolbarItem(instrumentation, host, R.id.action_misc) {
-                expandedMorePreOpenState = windowStateOnMain(host) + "\n" + hideImeStability
+                expandedMorePreOpenState = windowStateOnMain(host) + "\n" + imeShowObservation + "\n" + hideImeStability
             }
             val expandedPopup = assertFirstRowBelowToolbar(
                 instrumentation,
@@ -277,6 +284,25 @@ class NodeToolbarPopupLayoutTest {
             val search = fragment.toolbar.menu.findItem(R.id.action_search)?.actionView as? SearchView
             search != null && !search.isIconified && fragment.toolbar.findViewById<View>(R.id.action_misc)?.isShown == true
         }
+    }
+
+    private fun awaitImeVisible(label: String, activity: MainActivity): String {
+        val startedAt = SystemClock.uptimeMillis()
+        await("$label IME visible after Search expansion") {
+            ViewCompat.getRootWindowInsets(activity.window.decorView)
+                ?.isVisible(WindowInsetsCompat.Type.ime()) == true
+        }
+        var observed = ""
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val decorView = activity.window.decorView
+            val insets = ViewCompat.getRootWindowInsets(decorView)
+            val visibleFrame = Rect().also(decorView::getWindowVisibleDisplayFrame)
+            observed = "[DEBUG-IME-POPUP-PROBE] imeShowObserved=true " +
+                "elapsed=${SystemClock.uptimeMillis() - startedAt}ms " +
+                "imeBottomInset=${insets?.getInsets(WindowInsetsCompat.Type.ime())?.bottom} " +
+                "visibleFrame=${visibleFrame.toShortString()}"
+        }
+        return observed
     }
 
     private fun awaitCollapsedSearch(label: String, activity: MainActivity) {
@@ -612,6 +638,32 @@ class NodeToolbarPopupLayoutTest {
                 val anchor = listPopup.javaClass.getMethod("getAnchorView").invoke(listPopup) as? View
                     ?: error("Popup anchor is unavailable")
                 val contentView = popupWindow.contentView
+                val popupWindowDiagnostic = if (
+                    InstrumentationRegistry.getArguments().getString("awaitImeVisible") == "true"
+                ) {
+                    val popupVisibleFrame = Rect()
+                    val popupRootView = contentView?.rootView
+                    popupRootView?.getWindowVisibleDisplayFrame(popupVisibleFrame)
+                    val popupRootBounds = popupRootView?.let(::screenBounds)
+                    val popupInsets = popupRootView?.let { ViewCompat.getRootWindowInsets(it) }
+                    val popupWindowId = popupRootView?.windowId
+                    val hostRootView = toolbar.rootView
+                    val hostWindowId = hostRootView.windowId
+                    val popupWindowToken = popupRootView?.windowToken
+                    val hostWindowToken = hostRootView.windowToken
+                    val popupImeVisible = popupInsets?.isVisible(WindowInsetsCompat.Type.ime())
+                    val popupImeBottomInset = popupInsets?.getInsets(WindowInsetsCompat.Type.ime())?.bottom
+                    "[DEBUG-IME-POPUP-PROBE] popupRoot=${popupRootView?.javaClass?.name}@${popupRootBounds?.toShortString()} " +
+                        "popupRootWindowId=${popupWindowId?.hashCode()} hostRootWindowId=${hostWindowId.hashCode()} " +
+                        "sameRootWindowId=${popupWindowId != null && popupWindowId == hostWindowId} " +
+                        "popupRootWindowTokenId=${popupWindowToken?.let(System::identityHashCode)} " +
+                        "hostRootWindowTokenId=${System.identityHashCode(hostWindowToken)} " +
+                        "sameRootWindowToken=${popupWindowToken != null && popupWindowToken == hostWindowToken} " +
+                        "popupRootVisibleFrame=${popupVisibleFrame.toShortString()} " +
+                        "popupRootImeVisible=$popupImeVisible popupRootImeBottomInset=$popupImeBottomInset "
+                } else {
+                    ""
+                }
                 val contentBounds = contentView?.let(::screenBounds)
                 val popupContext = reflectedField(toolbar, "mPopupContext") as? Context
                     ?: error("Toolbar popup context is unavailable")
@@ -678,6 +730,7 @@ class NodeToolbarPopupLayoutTest {
                     "aboveAnchor=${popupWindow.isAboveAnchor} " +
                     "anchor=${anchor.javaClass.name}@${screenBounds(anchor).toShortString()} " +
                     "popupContent=${contentView?.javaClass?.name}@${contentBounds?.toShortString()} " +
+                    popupWindowDiagnostic +
                     "popupWindowSize=${popupWindow.width}x${popupWindow.height} " +
                     "listPopupConfiguredHeight=$listPopupHeight verticalOffset=$verticalOffset " +
                     "inputMethodMode=$inputMethodMode listViewSize=$listViewSize " +

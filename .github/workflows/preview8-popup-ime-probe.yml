@@ -1,0 +1,84 @@
+name: Preview 8 Popup IME Probe
+
+on:
+  push:
+    branches:
+      - diag/preview8-ime-show-probe-20261212
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  popup-ime-probe:
+    name: API 35 full-theme popup probe
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      BUILD_PLUGIN: none
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Download native artifacts from verified main run
+        uses: actions/download-artifact@v5
+        with:
+          name: libcore-aar
+          path: app/libs
+          run-id: 48953862204
+          github-token: ${{ github.token }}
+      - name: Download root executables from verified main run
+        uses: actions/download-artifact@v5
+        with:
+          name: root-tun-executables
+          path: app/executableSo
+          run-id: 48953862204
+          github-token: ${{ github.token }}
+      - name: Validate native inputs
+        run: |
+          test -s app/libs/libcore.aar
+          for abi in armeabi-v7a arm64-v8a x86 x86_64; do
+            test -s "app/executableSo/$abi/librootbox.so"
+          done
+      - name: Ensure Android NDK
+        run: |
+          NDK_DIR="$ANDROID_HOME/ndk/25.0.8775105"
+          CLANG="$NDK_DIR/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android31-clang"
+          if [ ! -f "$CLANG" ]; then
+            echo "NDK clang missing, installing ndk;25.0.8775105 via sdkmanager"
+            yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;25.0.8775105"
+          fi
+          test -f "$CLANG"
+      - name: Initialize Android build
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "sdk.dir=${ANDROID_HOME}" > local.properties
+          echo "ndk.dir=${ANDROID_HOME}/ndk/25.0.8775105" >> local.properties
+          ./run init action gradle
+      - name: Run the exact full-theme regression after observing IME show
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7_pro
+          script: |
+            WANBOX_INTERNAL_TEST=1 ./gradlew app:connectedOssDebugAndroidTest \
+              -PwanboxInternalTestAbi=x86_64 \
+              -Pandroid.testInstrumentationRunnerArguments.class=io.nekohasekai.sagernet.NodeToolbarPopupLayoutTest#nodePopupsKeepFirstRowBelowToolbarAcrossThemesAndSearchStates \
+              -Pandroid.testInstrumentationRunnerArguments.awaitImeVisible=true \
+              --console=plain
+      - name: Upload popup geometry and test reports
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v5
+        with:
+          name: preview8-popup-ime-probe-${{ github.run_id }}
+          path: |
+            app/build/reports/androidTests
+            app/build/outputs/androidTest-results
+            app/build/outputs/connected_android_test_additional_output
+          if-no-files-found: error
+          retention-days: 7
