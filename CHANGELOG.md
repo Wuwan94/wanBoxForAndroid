@@ -4,8 +4,11 @@
 
 ## wanBox 3.0.x 发布记录
 
-### v3.0.21-preview.8（候选，未发布）
+### v3.0.21-preview.8（已发布预览）
 
+<!-- wanbox:published-preview-changelog:v3.0.21-preview.8:begin -->
+- 发布：[GitHub Release v3.0.21-preview.8](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.21-preview.8) 由 `Preview Build` [run `48994715109`](https://github.com/Wuwan94/wanBoxForAndroid/actions/runs/48994715109) 于 Sat 2026-12-12 11:59 PM CST (UTC+08:00) 发布；tag 与 `APPROVED_SHA` 同为 `d3630a649f8a2851adabdb7dfd5699387708bfbc`。四件套：APK `6616534` B / `3d04ed4b…d9416d53`、普通 Root ZIP `18816798` B / `03450f13…0d9f2e0a`、合一 ZIP `24696722` B / `3f47d62b…66e703d0`、`SHA256SUMS` `412` B / `1e7df6dd…1a1f962b`。APK + 普通模块合计 `25433332` B（24.26 MiB），低于 26 MiB 上限 `27262976` B。
+<!-- wanbox:published-preview-changelog:v3.0.21-preview.8:end -->
 - 状态：版本元数据 `3.0.21-preview.8 / 2050`，派生 APK `versionCode=10258`；未创建 tag 或 GitHub Release。公开发布前必须审阅候选构件、SHA-256、体积与验证结果。
 - 内容：收录 PR #176（合并提交 `9254215fd5ce151100e0cd2643b5be7703105631`），修复节点页「更多」菜单弹窗遮挡顶部 Toolbar；内核仍为 `v1.15.0-alpha.17`。
 - 验证边界：Verify Android Build run `48310784951` 在 PR head `916d9764dcceea0efb0791b44ea63fbda2947ae8` 上通过；真实设备验收仍未完成。
@@ -13,7 +16,7 @@
 ### v3.0.21-preview.7（已发布预览）
 
 <!-- wanbox:published-preview-changelog:v3.0.21-preview.7:begin -->
-- 发布：[GitHub Release v3.0.21-preview.7](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.21-preview.7) 由 `Preview Build` [run `48144063040`](https://github.com/Wuwan94/wanBoxForAndroid/actions/runs/48144063040) 于 Wed 2026-12-09 3:36 AM CST (UTC+08:00) 发布；tag 与 `APPROVED_SHA` 同为 `a131dc8759f484321a8ea174551b57263f9f34fb`。四件套：APK `6615150` B / `b7858376…a0e945a0`、普通 Root ZIP `18816789` B / `97805d52…59ba293e`、合一 ZIP `24694362` B / `b98533f3…5d8bab8b`、`SHA256SUMS` `412` B / `f53dbcc7…89a1160d`。APK + 普通模块合计 `25431939` B（24.25 MiB），低于 26 MiB 上限 `27262976` B。
+- 发布：GitHub Release v3.0.21-preview.7 由 `Preview Build` [run `48144063040`](https://github.com/Wuwan94/wanBoxForAndroid/actions/runs/48144063040) 于 Wed 2026-12-09 3:36 AM CST (UTC+08:00) 发布；tag 与 `APPROVED_SHA` 同为 `a131dc8759f484321a8ea174551b57263f9f34fb`。四件套：APK `6615150` B / `b7858376…a0e945a0`、普通 Root ZIP `18816789` B / `97805d52…59ba293e`、合一 ZIP `24694362` B / `b98533f3…5d8bab8b`、`SHA256SUMS` `412` B / `f53dbcc7…89a1160d`。APK + 普通模块合计 `25431939` B（24.25 MiB），低于 26 MiB 上限 `27262976` B。
 <!-- wanbox:published-preview-changelog:v3.0.21-preview.7:end -->
 - 内容：`3.0.21` 预览线第七版，收录 preview.6 发布后合入 `main` 的 PR #173（合并提交 `91e0d88e`，官方 sing-box 升级至 `v1.15.0-alpha.17`（`fcb5e9cd`），重新适配 wanBox 兼容补丁）与 PR #174（合并提交 `55471a4`，精简「高级设置」并拆入各设置页）。
 - 元数据：`PRE_VERSION_NAME=3.0.21-preview.7` / `PRE_VERSION_CODE=2050`，派生 APK `10257` / Root 模块 `2050`；APK 高于已发布 preview.6 的 `10256`，模块码与 preview.6 同为 `2050`。正式线 `3.0.19 / 2044` 不变。

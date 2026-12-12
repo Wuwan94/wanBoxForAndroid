@@ -1,6 +1,6 @@
-# v3.0.21-preview.8 发行说明（候选）
+# v3.0.21-preview.8 发行说明
 
-**状态：未发布的稳定性预览版候选。** 候选资产尚未构建。正式版为 [v3.0.19](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.19)；最近已发布预览为 [v3.0.21-preview.7](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.21-preview.7)。
+**状态：已发布的稳定性预览版。** 最近已发布预览为 [v3.0.21-preview.8](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.21-preview.8)；正式版仍为 [v3.0.19](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.19)。
 
 本版聚焦节点页「更多」菜单与顶部 Toolbar 的布局稳定性，不升级 sing-box 内核。
 
