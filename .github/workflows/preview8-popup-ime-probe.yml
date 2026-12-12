@@ -22,6 +22,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+          cache: gradle
       - name: Download native artifacts from verified main run
         uses: actions/download-artifact@v5
         with:
