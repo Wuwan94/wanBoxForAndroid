@@ -56,7 +56,7 @@ jobs:
 
   libcore:
     name: Build LibCore
-    if: ${{ github.event.inputs.skip_app != 'true' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/diag/preview8-popup-r8-compare-20261212') }}
+    if: ${{ github.event.inputs.skip_app != 'true' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/fix/preview8-popup-diagnostic-20261212') }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
@@ -351,7 +351,7 @@ jobs:
 
   popup-debug-diagnostic:
     name: Popup Debug order diagnostic in isolated emulators (temporary)
-    if: ${{ always() && !cancelled() && github.event_name == 'workflow_dispatch' && github.event.inputs.skip_app == 'true' && github.ref == 'refs/heads/diag/preview8-popup-r8-compare-20261212' }}
+    if: ${{ always() && !cancelled() && github.event_name == 'workflow_dispatch' && github.event.inputs.skip_app == 'true' && github.ref == 'refs/heads/fix/preview8-popup-diagnostic-20261212' }}
     needs: libcore
     runs-on: ubuntu-24.04
     timeout-minutes: 80
@@ -410,12 +410,23 @@ jobs:
         run: |
           mkdir -p popup-debug-diagnostic
           output=popup-debug-diagnostic/unresolved-attr-map.txt
-          apk=app/build/outputs/apk/oss/debug/app-oss-debug.apk
+          apk_candidates=()
+          if [ -d app/build/outputs/apk ]; then
+            mapfile -t apk_candidates < <(
+              find app/build/outputs/apk -type f -name '*.apk' ! -path '*/androidTest/*' -print 2>/dev/null | sort
+            )
+          fi
           aapt2=$(find "$ANDROID_HOME/build-tools" -maxdepth 2 -type f -name aapt2 -print 2>/dev/null | sort -V | tail -n 1)
-          if [ -z "$apk" ] || [ ! -f "$apk" ]; then
-            printf 'resource_dump_status=debug_apk_missing\n' > "$output"
+          apk=''
+          if [ "${#apk_candidates[@]}" -eq 1 ]; then apk=${apk_candidates[0]}; fi
+          {
+            printf 'apk_candidate_count=%s\n' "${#apk_candidates[@]}"
+            for candidate in "${apk_candidates[@]}"; do printf 'apk_candidate=%s\n' "$candidate"; done
+          } > "$output"
+          if [ "${#apk_candidates[@]}" -ne 1 ]; then
+            printf 'resource_dump_status=debug_apk_candidate_count_%s\n' "${#apk_candidates[@]}" >> "$output"
           elif [ -z "$aapt2" ] || [ ! -x "$aapt2" ]; then
-            printf 'resource_dump_status=aapt2_missing\napk=%s\n' "$apk" > "$output"
+            printf 'resource_dump_status=aapt2_missing\n' >> "$output"
           elif "$aapt2" dump resources "$apk" > "$RUNNER_TEMP/preview8-debug-resources.txt" 2> "$RUNNER_TEMP/preview8-aapt2.log"; then
             {
               printf 'resource_dump_status=success\napk=%s\n' "$apk"
@@ -424,9 +435,9 @@ jobs:
               if ! grep -n -B 3 -A 3 -F '0x7f040130' "$RUNNER_TEMP/preview8-debug-resources.txt"; then
                 printf 'resource_id_not_found=0x7f040130\n'
               fi
-            } > "$output"
+            } >> "$output"
           else
-            printf 'resource_dump_status=aapt2_failed\napk=%s\n' "$apk" > "$output"
+            printf 'resource_dump_status=aapt2_failed\napk=%s\n' "$apk" >> "$output"
             cat "$RUNNER_TEMP/preview8-aapt2.log" >> "$output"
           fi
           cat "$output" >> "$GITHUB_STEP_SUMMARY"
@@ -454,6 +465,45 @@ jobs:
           arch: x86_64
           profile: pixel_7_pro
           script: bash tools/preview8_debug_popup_order_test.sh debug-custom-first
+      - name: Repeat custom-first popup diagnostic in a fresh emulator (1/3)
+        id: custom_first_repeat_1
+        if: ${{ always() && !cancelled() && needs.libcore.result == 'success' && steps.prepare_sdk.outcome == 'success' }}
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          WANBOX_INTERNAL_TEST: '1'
+          PREVIEW8_DIAGNOSTIC_OUTPUT_DIR: popup-debug-diagnostic/debug-custom-first-repeat-1
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7_pro
+          script: bash tools/preview8_debug_popup_order_test.sh debug-custom-first
+      - name: Repeat custom-first popup diagnostic in a fresh emulator (2/3)
+        id: custom_first_repeat_2
+        if: ${{ always() && !cancelled() && needs.libcore.result == 'success' && steps.prepare_sdk.outcome == 'success' }}
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          WANBOX_INTERNAL_TEST: '1'
+          PREVIEW8_DIAGNOSTIC_OUTPUT_DIR: popup-debug-diagnostic/debug-custom-first-repeat-2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7_pro
+          script: bash tools/preview8_debug_popup_order_test.sh debug-custom-first
+      - name: Repeat custom-first popup diagnostic in a fresh emulator (3/3)
+        id: custom_first_repeat_3
+        if: ${{ always() && !cancelled() && needs.libcore.result == 'success' && steps.prepare_sdk.outcome == 'success' }}
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          WANBOX_INTERNAL_TEST: '1'
+          PREVIEW8_DIAGNOSTIC_OUTPUT_DIR: popup-debug-diagnostic/debug-custom-first-repeat-3
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7_pro
+          script: bash tools/preview8_debug_popup_order_test.sh debug-custom-first
       - name: Record popup diagnostic step outcomes
         if: always()
         env:
@@ -462,6 +512,9 @@ jobs:
           WHITE_FIRST_OUTCOME: ${{ steps.white_first.outcome }}
           CUSTOM_INIT_ONLY_OUTCOME: ${{ steps.custom_init_only.outcome }}
           CUSTOM_FIRST_OUTCOME: ${{ steps.custom_first.outcome }}
+          CUSTOM_FIRST_REPEAT_1_OUTCOME: ${{ steps.custom_first_repeat_1.outcome }}
+          CUSTOM_FIRST_REPEAT_2_OUTCOME: ${{ steps.custom_first_repeat_2.outcome }}
+          CUSTOM_FIRST_REPEAT_3_OUTCOME: ${{ steps.custom_first_repeat_3.outcome }}
         run: |
           pretest_failure=
           if [ "$LIBCORE_OUTCOME" != success ]; then
@@ -470,7 +523,7 @@ jobs:
             pretest_failure="android_sdk_${PREPARE_SDK_OUTCOME}"
           fi
           if [ -n "$pretest_failure" ]; then
-            for case_dir in popup-debug-diagnostic/debug-white-only popup-debug-diagnostic/debug-custom-init-only popup-debug-diagnostic/debug-custom-first; do
+            for case_dir in popup-debug-diagnostic/debug-white-only popup-debug-diagnostic/debug-custom-init-only popup-debug-diagnostic/debug-custom-first popup-debug-diagnostic/debug-custom-first-repeat-1 popup-debug-diagnostic/debug-custom-first-repeat-2 popup-debug-diagnostic/debug-custom-first-repeat-3; do
               mkdir -p "$case_dir"
               case_name=${case_dir##*/}
               if [ "$case_name" = debug-white-only ]; then
@@ -515,9 +568,38 @@ jobs:
           white_case=popup-debug-diagnostic/debug-white-only
           custom_init_case=popup-debug-diagnostic/debug-custom-init-only
           custom_case=popup-debug-diagnostic/debug-custom-first
+          custom_repeat_1_case=popup-debug-diagnostic/debug-custom-first-repeat-1
+          custom_repeat_2_case=popup-debug-diagnostic/debug-custom-first-repeat-2
+          custom_repeat_3_case=popup-debug-diagnostic/debug-custom-first-repeat-3
           white_result=$(result_for_case "$white_case" "$WHITE_FIRST_OUTCOME")
           custom_init_result=$(result_for_case "$custom_init_case" "$CUSTOM_INIT_ONLY_OUTCOME")
           custom_result=$(result_for_case "$custom_case" "$CUSTOM_FIRST_OUTCOME")
+          custom_repeat_1_result=$(result_for_case "$custom_repeat_1_case" "$CUSTOM_FIRST_REPEAT_1_OUTCOME")
+          custom_repeat_2_result=$(result_for_case "$custom_repeat_2_case" "$CUSTOM_FIRST_REPEAT_2_OUTCOME")
+          custom_repeat_3_result=$(result_for_case "$custom_repeat_3_case" "$CUSTOM_FIRST_REPEAT_3_OUTCOME")
+          repeat_pass_count=0
+          repeat_custom_first_fail_count=0
+          repeat_not_run_count=0
+          repeat_inconclusive_count=0
+          repeat_results=("$custom_repeat_1_result" "$custom_repeat_2_result" "$custom_repeat_3_result")
+          repeat_step_outcomes=("$CUSTOM_FIRST_REPEAT_1_OUTCOME" "$CUSTOM_FIRST_REPEAT_2_OUTCOME" "$CUSTOM_FIRST_REPEAT_3_OUTCOME")
+          for index in "${!repeat_results[@]}"; do
+            case "${repeat_step_outcomes[$index]}:${repeat_results[$index]}" in
+              success:custom_first_passed) repeat_pass_count=$((repeat_pass_count + 1)) ;;
+              failure:custom_first_failed)
+                repeat_custom_first_fail_count=$((repeat_custom_first_fail_count + 1))
+                ;;
+              skipped:*|cancelled:*) repeat_not_run_count=$((repeat_not_run_count + 1)) ;;
+              *) repeat_inconclusive_count=$((repeat_inconclusive_count + 1)) ;;
+            esac
+          done
+          if [ "$repeat_pass_count" -eq 3 ]; then
+            repeat_pattern=all_passed
+          elif [ "$repeat_custom_first_fail_count" -eq 3 ]; then
+            repeat_pattern=all_custom_first_failed
+          else
+            repeat_pattern=mixed_or_incomplete
+          fi
           printf 'prepare_sdk=%s\nwhite_first_step=%s\nwhite_first_result=%s\nwhite_first_test_exit=%s\nwhite_first_evidence_collection_failure=%s\ncustom_init_only_step=%s\ncustom_init_only_result=%s\ncustom_init_only_test_exit=%s\ncustom_init_only_evidence_collection_failure=%s\ncustom_first_step=%s\ncustom_first_result=%s\ncustom_first_test_exit=%s\ncustom_first_evidence_collection_failure=%s\n' \
             "$PREPARE_SDK_OUTCOME" "$WHITE_FIRST_OUTCOME" "$white_result" \
             "$(field_for_case "$white_case" test_exit)" \
@@ -529,6 +611,21 @@ jobs:
             "$(field_for_case "$custom_case" test_exit)" \
             "$(field_for_case "$custom_case" evidence_collection_failure)" \
             > popup-debug-diagnostic/workflow-outcomes.txt
+          printf 'custom_first_repeat_1_step=%s\ncustom_first_repeat_1_result=%s\ncustom_first_repeat_1_test_exit=%s\ncustom_first_repeat_1_evidence_collection_failure=%s\ncustom_first_repeat_2_step=%s\ncustom_first_repeat_2_result=%s\ncustom_first_repeat_2_test_exit=%s\ncustom_first_repeat_2_evidence_collection_failure=%s\ncustom_first_repeat_3_step=%s\ncustom_first_repeat_3_result=%s\ncustom_first_repeat_3_test_exit=%s\ncustom_first_repeat_3_evidence_collection_failure=%s\n' \
+            "$CUSTOM_FIRST_REPEAT_1_OUTCOME" "$custom_repeat_1_result" \
+            "$(field_for_case "$custom_repeat_1_case" test_exit)" \
+            "$(field_for_case "$custom_repeat_1_case" evidence_collection_failure)" \
+            "$CUSTOM_FIRST_REPEAT_2_OUTCOME" "$custom_repeat_2_result" \
+            "$(field_for_case "$custom_repeat_2_case" test_exit)" \
+            "$(field_for_case "$custom_repeat_2_case" evidence_collection_failure)" \
+            "$CUSTOM_FIRST_REPEAT_3_OUTCOME" "$custom_repeat_3_result" \
+            "$(field_for_case "$custom_repeat_3_case" test_exit)" \
+            "$(field_for_case "$custom_repeat_3_case" evidence_collection_failure)" \
+            >> popup-debug-diagnostic/workflow-outcomes.txt
+          printf 'custom_first_repeat_pass_count=%s\ncustom_first_repeat_failure_count=%s\ncustom_first_repeat_not_run_count=%s\ncustom_first_repeat_inconclusive_count=%s\ncustom_first_repeat_pattern=%s\ncustom_first_repeat_interpretation=diagnostic_only_all_passed_does_not_confirm_root_cause_or_fix\n' \
+            "$repeat_pass_count" "$repeat_custom_first_fail_count" "$repeat_not_run_count" \
+            "$repeat_inconclusive_count" "$repeat_pattern" \
+            >> popup-debug-diagnostic/workflow-outcomes.txt
           printf 'libcore_result=%s\n' "$LIBCORE_OUTCOME" >> popup-debug-diagnostic/workflow-outcomes.txt
           cat popup-debug-diagnostic/workflow-outcomes.txt >> "$GITHUB_STEP_SUMMARY"
       - name: Upload popup Debug order diagnostic evidence
@@ -545,7 +642,7 @@ jobs:
     # @author 雾晚: 汇总源/探针与真实普通模块 ZIP 两份证据；libcore 失败导致 app 被跳过时也要落一份
     # 「未测 + 原因」，完整运行缺实包或任一失败即红。skip_app=true 记为明确跳过，不是完整 CI。
     # 仅精确的临时弹窗诊断 dispatch 跳过完整模块汇总；其他事件和分支仍执行原门禁。
-    if: ${{ always() && !(github.event_name == 'workflow_dispatch' && github.event.inputs.skip_app == 'true' && github.ref == 'refs/heads/diag/preview8-popup-r8-compare-20261212') }}
+    if: ${{ always() && !(github.event_name == 'workflow_dispatch' && github.event.inputs.skip_app == 'true' && github.ref == 'refs/heads/fix/preview8-popup-diagnostic-20261212') }}
     needs: [webui-budget, app]
     runs-on: ubuntu-24.04
     steps:

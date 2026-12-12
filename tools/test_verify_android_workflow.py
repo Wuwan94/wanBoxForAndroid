@@ -39,6 +39,7 @@ SUMMARY_STEP = "Summarize WebUI source probe and actual module ZIP evidence"
 POPUP_JOB = "popup-debug-diagnostic"
 POPUP_RECORD = "Record popup diagnostic step outcomes"
 POPUP_UPLOAD = "Upload popup Debug order diagnostic evidence"
+POPUP_DIAGNOSTIC_REF = "refs/heads/fix/preview8-popup-diagnostic-20261212"
 
 
 def load():
@@ -202,7 +203,7 @@ class WorkflowScenarioTest(unittest.TestCase):
     def test_libcore_failure_still_runs_popup_diagnostic_summary_and_upload(self):
         result = self.run_scenario(
             "workflow_dispatch",
-            ref="refs/heads/diag/preview8-popup-r8-compare-20261212",
+            ref=POPUP_DIAGNOSTIC_REF,
             inputs={"skip_app": True},
             failing_steps={("libcore", "Build native core")},
         )
@@ -221,7 +222,7 @@ class WorkflowScenarioTest(unittest.TestCase):
     def test_sdk_preparation_failure_records_unrun_test_as_evidence_failure(self):
         result = self.run_scenario(
             "workflow_dispatch",
-            ref="refs/heads/diag/preview8-popup-r8-compare-20261212",
+            ref=POPUP_DIAGNOSTIC_REF,
             inputs={"skip_app": True},
             failing_steps={(POPUP_JOB, "Prepare SDK and emulator")},
         )

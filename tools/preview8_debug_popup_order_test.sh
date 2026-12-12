@@ -21,7 +21,19 @@ case "$case_name" in
 esac
 
 invocation_id="${GITHUB_RUN_ID:-local}-${GITHUB_RUN_ATTEMPT:-0}-${case_name}-$(date +%s%N)-$$"
-output_dir="popup-debug-diagnostic/${case_name}"
+output_dir="${PREVIEW8_DIAGNOSTIC_OUTPUT_DIR:-popup-debug-diagnostic/${case_name}}"
+case "$output_dir" in
+  popup-debug-diagnostic/*) ;;
+  *) echo "Diagnostic output directory must be under popup-debug-diagnostic/: $output_dir" >&2; exit 2 ;;
+esac
+output_leaf=${output_dir#popup-debug-diagnostic/}
+case "$output_leaf" in
+  ''|.|..|*/*) echo "Diagnostic output directory must be one case subdirectory: $output_dir" >&2; exit 2 ;;
+esac
+if [ -L popup-debug-diagnostic ]; then
+  echo "Diagnostic output root must not be a symlink" >&2
+  exit 2
+fi
 rm -rf -- "$output_dir"
 mkdir -p "$output_dir"
 environment_capture_failure=0

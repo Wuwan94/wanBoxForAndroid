@@ -72,7 +72,14 @@ class NodeToolbarPopupLayoutTest {
             "white" to Theme.WHITE,
             "light-gray" to Theme.LIGHT_GRAY,
             "black" to Theme.BLACK,
-        ).forEach { (themeName, themeId) -> verifyPopupsForTheme(themeName, themeId) }
+        ).forEach { (themeName, themeId) ->
+            // The reported failure is the expanded More popup after custom-theme initialization, on white.
+            verifyPopupsForTheme(
+                themeName,
+                themeId,
+                capturePopupBeforeIdle = themeName == "white" && diagnosticInvocationId().isNotBlank(),
+            )
+        }
     }
 
     @Test
@@ -84,6 +91,7 @@ class NodeToolbarPopupLayoutTest {
         themeName: String,
         themeId: Int,
         exercisePopups: Boolean = true,
+        capturePopupBeforeIdle: Boolean = false,
     ) {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
@@ -240,16 +248,33 @@ class NodeToolbarPopupLayoutTest {
             awaitExpandedSearch(themeName, host)
             val hideImeStability = hideIme(instrumentation, host)
             var expandedMorePreOpenState = ""
-            tapToolbarItem(instrumentation, host, R.id.action_misc) {
-                expandedMorePreOpenState = windowStateOnMain(host) + "\n" + hideImeStability
-            }
+            var expandedMorePostTapState = ""
+            val expandedMoreTapTiming = tapToolbarItem(
+                instrumentation,
+                host,
+                R.id.action_misc,
+                waitForIdleAfterTap = !capturePopupBeforeIdle,
+                afterTap = {
+                    if (capturePopupBeforeIdle) expandedMorePostTapState = windowStateOnMain(host)
+                },
+                beforeTap = {
+                    expandedMorePreOpenState = windowStateOnMain(host) + "\n" + hideImeStability
+                },
+            )
             val expandedPopup = assertFirstRowBelowToolbar(
                 instrumentation,
                 host,
                 host.getString(R.string.resource_update_current_subscription),
                 output,
                 "$themeName-more-search-expanded",
-                preOpenWindowState = expandedMorePreOpenState,
+                preOpenWindowState = if (capturePopupBeforeIdle) {
+                    "$expandedMorePreOpenState\npostTapWindowState=$expandedMorePostTapState"
+                } else {
+                    expandedMorePreOpenState
+                },
+                waitForIdleBeforePopupLookup = !capturePopupBeforeIdle,
+                captureImmediatePopup = capturePopupBeforeIdle,
+                tapTiming = expandedMoreTapTiming,
             )
             assertMenuGroupSamples(host, expandedPopup)
             dismissPopup(instrumentation)
@@ -367,8 +392,10 @@ class NodeToolbarPopupLayoutTest {
         instrumentation: android.app.Instrumentation,
         activity: MainActivity,
         itemId: Int,
+        waitForIdleAfterTap: Boolean = true,
+        afterTap: (() -> Unit)? = null,
         beforeTap: (() -> Unit)? = null,
-    ) {
+    ): TapTiming {
         var bounds: Rect? = null
         instrumentation.runOnMainSync {
             val fragment = activity.supportFragmentManager.findFragmentById(R.id.fragment_holder) as ConfigurationFragment
@@ -378,7 +405,9 @@ class NodeToolbarPopupLayoutTest {
             bounds = screenBounds(checkNotNull(itemView))
             beforeTap?.invoke()
         }
-        tapBoundsCenter(instrumentation, checkNotNull(bounds))
+        val tapTiming = tapBoundsCenter(instrumentation, checkNotNull(bounds), waitForIdleAfterTap)
+        afterTap?.let { callback -> instrumentation.runOnMainSync { callback.invoke() } }
+        return tapTiming
     }
 
     private fun tapView(instrumentation: android.app.Instrumentation, view: View) {
@@ -390,7 +419,11 @@ class NodeToolbarPopupLayoutTest {
         tapBoundsCenter(instrumentation, checkNotNull(bounds))
     }
 
-    private fun tapBoundsCenter(instrumentation: android.app.Instrumentation, bounds: Rect) {
+    private fun tapBoundsCenter(
+        instrumentation: android.app.Instrumentation,
+        bounds: Rect,
+        waitForIdleAfterTap: Boolean = true,
+    ): TapTiming {
         assertTrue("Cannot tap an empty view: $bounds", bounds.width() > 0 && bounds.height() > 0)
         val x = bounds.exactCenterX()
         val y = bounds.exactCenterY()
@@ -398,23 +431,32 @@ class NodeToolbarPopupLayoutTest {
         val down = MotionEvent.obtain(downTime, downTime, MotionEvent.ACTION_DOWN, x, y, 0).apply {
             source = InputDevice.SOURCE_TOUCHSCREEN
         }
+        var upTime = downTime
+        var injectionReturnedAtUptime = downTime
         try {
             assertTrue("Touch DOWN injection failed at ($x, $y)", instrumentation.uiAutomation.injectInputEvent(down, true))
             SystemClock.sleep(80)
-            val upTime = SystemClock.uptimeMillis()
+            upTime = SystemClock.uptimeMillis()
             val up = MotionEvent.obtain(downTime, upTime, MotionEvent.ACTION_UP, x, y, 0).apply {
                 source = InputDevice.SOURCE_TOUCHSCREEN
             }
             try {
                 assertTrue("Touch UP injection failed at ($x, $y)", instrumentation.uiAutomation.injectInputEvent(up, true))
+                injectionReturnedAtUptime = SystemClock.uptimeMillis()
             } finally {
                 up.recycle()
             }
         } finally {
             down.recycle()
         }
-        instrumentation.waitForIdleSync()
+        if (waitForIdleAfterTap) instrumentation.waitForIdleSync()
+        return TapTiming(upTime, injectionReturnedAtUptime)
     }
+
+    private data class TapTiming(
+        val actionUpEventTimeUptime: Long,
+        val actionUpInjectionReturnedAtUptime: Long,
+    )
 
     private data class PopupRow(
         val text: String,
@@ -492,10 +534,64 @@ class NodeToolbarPopupLayoutTest {
         output: File,
         screenshotName: String,
         preOpenWindowState: String? = null,
+        waitForIdleBeforePopupLookup: Boolean = true,
+        captureImmediatePopup: Boolean = false,
+        tapTiming: TapTiming? = null,
     ): PopupGeometry {
-        instrumentation.waitForIdleSync()
+        val immediatePopupLookupStartedAtUptime =
+            if (captureImmediatePopup) SystemClock.uptimeMillis() else null
+        var immediatePopupLookupFailure: Throwable? = null
+        val immediatePopup = if (captureImmediatePopup) {
+            try {
+                findVisiblePopup(instrumentation, activity, expectedText, maxAttempts = 1)
+            } catch (failure: Throwable) {
+                immediatePopupLookupFailure = failure
+                null
+            }
+        } else {
+            null
+        }
+        val immediatePopupLookupFinishedAtUptime =
+            if (captureImmediatePopup) SystemClock.uptimeMillis() else null
+        val immediatePopupDescription = if (!captureImmediatePopup) {
+            "not-requested"
+        } else if (immediatePopupLookupFailure != null) {
+            "lookup-error=${immediatePopupLookupFailure!!::class.java.simpleName}:" +
+                immediatePopupLookupFailure!!.message.orEmpty().replace('\n', ' ')
+        } else {
+            immediatePopup?.let {
+                "found window=${it.window.toShortString()} firstRow=${it.firstRow.bounds.toShortString()} " +
+                    "visibleRows=${it.rows.size} capturedAtUptime=${it.capturedAtUptime}"
+            } ?: "not-accessible-in-first-scan"
+        }
+        val tapToLookupStartDelayMs = if (tapTiming != null && immediatePopupLookupStartedAtUptime != null) {
+            immediatePopupLookupStartedAtUptime - tapTiming.actionUpInjectionReturnedAtUptime
+        } else {
+            null
+        }
+        val actionUpEventTimeToLookupStartDelayMs = if (tapTiming != null && immediatePopupLookupStartedAtUptime != null) {
+            immediatePopupLookupStartedAtUptime - tapTiming.actionUpEventTimeUptime
+        } else {
+            null
+        }
+        if (captureImmediatePopup) {
+            File(output, "$screenshotName.immediate-popup.txt").writeText(
+                "invocationId=${diagnosticInvocationId()}\n" +
+                    "expectedFirstRow=${expectedText.replace('\n', ' ')}\n" +
+                    "actionUpEventTimeUptime=${tapTiming?.actionUpEventTimeUptime ?: "not-available"}\n" +
+                    "actionUpInjectionReturnedAtUptime=${tapTiming?.actionUpInjectionReturnedAtUptime ?: "not-available"}\n" +
+                    "lookupStartedAtUptime=${immediatePopupLookupStartedAtUptime ?: "not-available"}\n" +
+                    "lookupFinishedAtUptime=${immediatePopupLookupFinishedAtUptime ?: "not-available"}\n" +
+                    "tapToLookupStartDelayMs=${tapToLookupStartDelayMs ?: "not-available"}\n" +
+                    "actionUpEventTimeToLookupStartDelayMs=${actionUpEventTimeToLookupStartDelayMs ?: "not-available"}\n" +
+                    "immediatePopupSnapshot=$immediatePopupDescription\n" +
+                    "immediatePopupLookupFailure=${immediatePopupLookupFailure?.javaClass?.simpleName ?: "none"}\n",
+            )
+        }
+        immediatePopupLookupFailure?.let { throw it }
+        if (waitForIdleBeforePopupLookup) instrumentation.waitForIdleSync()
         val popup = try {
-            awaitVisiblePopup(instrumentation, activity, expectedText)
+            immediatePopup ?: awaitVisiblePopup(instrumentation, activity, expectedText)
         } catch (failure: Throwable) {
             runCatching { captureScreenshot(instrumentation, output, screenshotName) }
                 .exceptionOrNull()?.let(failure::addSuppressed)
@@ -513,6 +609,11 @@ class NodeToolbarPopupLayoutTest {
                     expectedText,
                     popup,
                     toolbar,
+                    initialSampleLabel = if (immediatePopup != null) {
+                        "requestedAfter=0ms:immediate-accessibility-match"
+                    } else {
+                        "requestedAfter=0ms:first-accessibility-match-after-tap"
+                    },
                 )
             } finally {
                 screenshotCapturedAtEpochMillis = captureScreenshot(instrumentation, output, screenshotName)
@@ -545,6 +646,13 @@ class NodeToolbarPopupLayoutTest {
                 "searchWidth=${searchWidth}px more=${toolbar.more?.toShortString()} " +
                 "popupMechanism=$mechanism\n" +
                 "preOpenWindowState=${preOpenWindowState ?: "not-captured"}\n" +
+                "immediatePopupSnapshot=$immediatePopupDescription " +
+                "actionUpEventTimeUptime=${tapTiming?.actionUpEventTimeUptime ?: "not-available"} " +
+                "actionUpInjectionReturnedAtUptime=${tapTiming?.actionUpInjectionReturnedAtUptime ?: "not-available"} " +
+                "tapToLookupStartDelayMs=${tapToLookupStartDelayMs ?: "not-available"} " +
+                "actionUpEventTimeToLookupStartDelayMs=${actionUpEventTimeToLookupStartDelayMs ?: "not-available"} " +
+                "lookupStartedAtUptime=${immediatePopupLookupStartedAtUptime ?: "not-available"} " +
+                "lookupFinishedAtUptime=${immediatePopupLookupFinishedAtUptime ?: "not-available"}\n" +
                 "popupTimeline:\n$timeline\n" +
                 "popupTopMinusToolbarBottom=${popupGap}px " +
                 "firstRowTopMinusToolbarBottom=${firstRowGap}px " +
@@ -621,6 +729,7 @@ class NodeToolbarPopupLayoutTest {
         expectedText: String,
         initialPopup: PopupGeometry,
         initialToolbar: ToolbarGeometry,
+        initialSampleLabel: String,
     ): PopupTimelineResult {
         val popupDetectedAt = initialPopup.capturedAtUptime
         val initialMechanism = inspectPopupMechanism(instrumentation, activity, initialPopup.window)
@@ -648,7 +757,7 @@ class NodeToolbarPopupLayoutTest {
                 "mechanism=${mechanism.details}"
         }
 
-        appendSample("requestedAfter=0ms:first-accessibility-match", initialPopup, initialToolbar, initialMechanism)
+        appendSample(initialSampleLabel, initialPopup, initialToolbar, initialMechanism)
         listOf(50L, 100L, 200L, 300L).forEach { targetMs ->
             val remainingMs = targetMs - (SystemClock.uptimeMillis() - popupDetectedAt)
             if (remainingMs > 0) Thread.sleep(remainingMs)
@@ -878,15 +987,17 @@ class NodeToolbarPopupLayoutTest {
         return Rect(location[0], location[1], location[0] + view.width, location[1] + view.height)
     }
 
-    private fun awaitVisiblePopup(
+    private fun findVisiblePopup(
         instrumentation: android.app.Instrumentation,
         activity: MainActivity,
         expectedText: String,
-    ): PopupGeometry {
+        maxAttempts: Int,
+    ): PopupGeometry? {
+        require(maxAttempts > 0) { "Popup lookup requires at least one scan" }
         val automation = instrumentation.uiAutomation
         val hostWindowBounds = toolbarWindowBounds(instrumentation, activity)
         val hostWindowId = findHostWindowId(automation, hostWindowBounds, activity.packageName)
-        repeat(60) {
+        repeat(maxAttempts) { attempt ->
             val windows = automation.windows
             val matches = mutableListOf<PopupGeometry>()
             try {
@@ -932,14 +1043,24 @@ class NodeToolbarPopupLayoutTest {
                 )
             }
             matches.singleOrNull()?.let { return it }
-            Thread.sleep(50)
+            if (attempt + 1 < maxAttempts) Thread.sleep(50)
         }
-        fail(
-            "Popup row '$expectedText' was not found in a non-host application window. " +
-                "Host=$hostWindowBounds; ${instrumentation.interactiveUiDiagnostics()}",
-        )
-        error("unreachable")
+        return null
     }
+
+    private fun awaitVisiblePopup(
+        instrumentation: android.app.Instrumentation,
+        activity: MainActivity,
+        expectedText: String,
+    ): PopupGeometry =
+        findVisiblePopup(instrumentation, activity, expectedText, maxAttempts = 60) ?: run {
+            val hostWindowBounds = toolbarWindowBounds(instrumentation, activity)
+            fail(
+                "Popup row '$expectedText' was not found in a non-host application window. " +
+                    "Host=$hostWindowBounds; ${instrumentation.interactiveUiDiagnostics()}",
+            )
+            error("unreachable")
+        }
 
     private fun collectVisibleTextRows(root: AccessibilityNodeInfo): List<PopupRow> {
         val rows = mutableListOf<PopupRow>()
