@@ -72,11 +72,7 @@ jobs:
           arch: x86_64
           profile: pixel_7_pro
           script: |
-            WANBOX_INTERNAL_TEST=1 ./gradlew app:connectedOssDebugAndroidTest \
-              -PwanboxInternalTestAbi=x86_64 \
-              -Pandroid.testInstrumentationRunnerArguments.class=io.nekohasekai.sagernet.NodeToolbarPopupLayoutTest#nodePopupsKeepFirstRowBelowToolbarAcrossThemesAndSearchStates \
-              -Pandroid.testInstrumentationRunnerArguments.awaitImeVisible=true \
-              --console=plain
+            WANBOX_INTERNAL_TEST=1 ./gradlew app:connectedOssDebugAndroidTest -PwanboxInternalTestAbi=x86_64 -Pandroid.testInstrumentationRunnerArguments.class=io.nekohasekai.sagernet.NodeToolbarPopupLayoutTest#nodePopupsKeepFirstRowBelowToolbarAcrossThemesAndSearchStates -Pandroid.testInstrumentationRunnerArguments.awaitImeVisible=true --console=plain
       - name: Upload popup geometry and test reports
         if: ${{ always() }}
         uses: actions/upload-artifact@v5
