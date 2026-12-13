@@ -23,12 +23,12 @@ STABLE_APK_CODE = "10220"
 # 2026-12-11：随 preview.7 发布证据回填更新本常量；正式版仍为 alpha.13-reF1nd，文档当前区需明确区分。
 PUBLISHED_SINGBOX_VERSION = "v1.15.0-alpha.17"
 # wanbox:published-preview:begin — 由 tools/diagnostics/sync_published_preview_docs.py 依已验证发布证据生成，勿手改。
-# v3.0.21-preview.7 已发布：Preview Build run 48144063040 于 Wed 2026-12-09 3:36 AM CST (UTC+08:00) 上架；tag 与批准 SHA 同为
-# a131dc8759f484321a8ea174551b57263f9f34fb，四件套经 Release 摘要、公开 SHA256SUMS 与下载回读核对一致。
-PUBLISHED_PREVIEW = "v3.0.21-preview.7"
-PUBLISHED_PREVIEW_COMMIT = "a131dc8759f484321a8ea174551b57263f9f34fb"
-# 上一已发布预览 v3.0.21-preview.6 已被取代：当前区不再指向它，说明与资产快照只留在历史区。
-ARCHIVED_PREVIEW = "v3.0.21-preview.6"
+# v3.0.21-preview.8 已发布：Preview Build run 48994715109 于 Sat 2026-12-12 11:59 PM CST (UTC+08:00) 上架；tag 与批准 SHA 同为
+# d3630a649f8a2851adabdb7dfd5699387708bfbc，四件套经 Release 摘要、公开 SHA256SUMS 与下载回读核对一致。
+PUBLISHED_PREVIEW = "v3.0.21-preview.8"
+PUBLISHED_PREVIEW_COMMIT = "d3630a649f8a2851adabdb7dfd5699387708bfbc"
+# 上一已发布预览 v3.0.21-preview.7 已被取代：当前区不再指向它，说明与资产快照只留在历史区。
+ARCHIVED_PREVIEW = "v3.0.21-preview.7"
 # wanbox:published-preview:end
 # 源码预览线（nb4a.properties 的 PRE_VERSION_NAME / PRE_VERSION_CODE），由升版 PR 维护：与 PUBLISHED_PREVIEW
 # 相同表示该预览已发布；不同表示未发布候选，发行说明当前区段必须明确标为「未发布候选」。
