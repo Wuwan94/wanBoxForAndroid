@@ -9,7 +9,9 @@
 | 上一正式版（回退目标） | [v3.0.17](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.17)、[v3.0.14](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.14)、[v3.0.11](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.11) 均保留 | `10175 / 2035`、`10130 / 2026`、`10065 / 2013` |
 | 源码预览线 | `3.0.21-preview.8`（与已发布预览版为同一版本；下一候选升版时再改本行） | `PRE_VERSION_NAME=3.0.21-preview.8`、`PRE_VERSION_CODE=2050`；APK `versionCode=10258`、Root 模块码 `2050` |
 
-内核：正式版 `v3.0.19` 为 `SINGBOX_VERSION=v1.15.0-alpha.13-reF1nd`；最近已发布预览 `v3.0.21-preview.8` 与回填基线 `d3630a6` 均为 `SINGBOX_VERSION=v1.15.0-alpha.17`（官方 Tag 提交 `fcb5e9cd` + 仓库内可复核兼容补丁）。已发布的 preview.8 不升级内核。两条发布渠道各自成套安装，禁止跨版本混用。
+内核：正式版 `v3.0.19` 为 `SINGBOX_VERSION=v1.15.0-alpha.13-reF1nd`；最近已发布预览 `v3.0.21-preview.8` 为 `SINGBOX_VERSION=v1.15.0-alpha.17`（官方 Tag 提交 `fcb5e9cd` + 仓库内可复核兼容补丁）。已发布的 preview.8 不升级内核。两条发布渠道各自成套安装，禁止跨版本混用。
+
+下次内核同步计划为 `v1.15.0-beta.1`：以当前检出树的 `nb4a.properties` 为准；内核同步合入不代表已发布预览的内核或版本号随之变化。
 
 <!-- wanbox:published-preview-status:begin -->
 预览渠道当前指向已发布预览 [v3.0.21-preview.8](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.21-preview.8)（tag `d3630a64`，`Preview Build` run `48994715109`，Sat 2026-12-12 11:59 PM CST (UTC+08:00) 发布）；上一已发布预览 `v3.0.21-preview.7` 已被取代，其说明与资产快照只留在下文历史区。取证时 `v3.0.21-preview.7` 的 Release 仍在，只在本回填生效后由发布流程的清理门控处理。源码预览线与之相同（`3.0.21-preview.8 / 2050`），逐项内容见 `PREVIEW_NOTES.md` 当前区段。
