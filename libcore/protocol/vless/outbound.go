@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net"
 	"strings"
+	"sync/atomic"
 
 	"github.com/sagernet/sing-box/adapter"
 	"github.com/sagernet/sing-box/adapter/outbound"
@@ -23,6 +24,7 @@ import (
 	"github.com/sagernet/sing/common/logger"
 	M "github.com/sagernet/sing/common/metadata"
 	N "github.com/sagernet/sing/common/network"
+	aTLS "github.com/sagernet/sing/common/tls"
 
 	"libcore/protocol/vless/xhttp"
 )
@@ -99,33 +101,40 @@ func (o V2RayTransportOptions) MarshalJSON() ([]byte, error) {
 type VLESSOutboundOptions struct {
 	option.DialerOptions
 	option.ServerOptions
-	UUID           string                           `json:"uuid"`
-	Flow           string                           `json:"flow,omitempty"`
-	Network        option.NetworkList               `json:"network,omitempty"`
-	TLS            *option.OutboundTLSOptions       `json:"tls,omitempty"`
-	Multiplex      *option.OutboundMultiplexOptions `json:"multiplex,omitempty"`
-	Transport      *V2RayTransportOptions           `json:"transport,omitempty"`
-	PacketEncoding *string                          `json:"packet_encoding,omitempty"`
+	UUID                         string                           `json:"uuid"`
+	Flow                         string                           `json:"flow,omitempty"`
+	Network                      option.NetworkList               `json:"network,omitempty"`
+	TLS                          *option.OutboundTLSOptions       `json:"tls,omitempty"`
+	Multiplex                    *option.OutboundMultiplexOptions `json:"multiplex,omitempty"`
+	Transport                    *V2RayTransportOptions           `json:"transport,omitempty"`
+	PacketEncoding               *string                          `json:"packet_encoding,omitempty"`
+	RealitySupportX25519MLKEM768 *bool                            `json:"reality_support_x25519mlkem768,omitempty"`
 }
 
 func RegisterOutbound(registry *outbound.Registry) {
 	outbound.Register[VLESSOutboundOptions](registry, C.TypeVLESS, NewOutbound)
 }
 
-var _ adapter.OutboundWithMultiplex = (*Outbound)(nil)
+var (
+	_ adapter.OutboundWithMultiplex   = (*Outbound)(nil)
+	_ adapter.InterfaceUpdateListener = (*Outbound)(nil)
+	_ adapter.IdleConnectionKeeper    = (*Outbound)(nil)
+)
 
 type Outbound struct {
 	outbound.Adapter
-	logger          logger.ContextLogger
-	dialer          N.Dialer
-	client          *vless.Client
-	serverAddr      M.Socksaddr
-	multiplexDialer *mux.Client
-	tlsConfig       tls.Config
-	tlsDialer       tls.Dialer
-	transport       adapter.V2RayClientTransport
-	packetAddr      bool
-	xudp            bool
+	logger             logger.ContextLogger
+	dialer             N.Dialer
+	client             *vless.Client
+	serverAddr         M.Socksaddr
+	multiplexDialer    *mux.Client
+	tlsConfig          tls.Config
+	tlsDialer          tls.Dialer
+	transport          adapter.V2RayClientTransport
+	altTransport       adapter.V2RayClientTransport
+	preferAltTransport atomic.Bool
+	packetAddr         bool
+	xudp               bool
 }
 
 func NewOutbound(ctx context.Context, router adapter.Router, logger log.ContextLogger, tag string, options VLESSOutboundOptions) (adapter.Outbound, error) {
@@ -139,6 +148,8 @@ func NewOutbound(ctx context.Context, router adapter.Router, logger log.ContextL
 		dialer:     outboundDialer,
 		serverAddr: options.ServerOptions.Build(),
 	}
+	var primaryTransportTLS aTLS.Config
+	var altTransportTLS aTLS.Config
 	if options.TLS != nil {
 		outbound.tlsConfig, err = tls.NewClientWithOptions(tls.ClientOptions{
 			Context:       ctx,
@@ -152,18 +163,58 @@ func NewOutbound(ctx context.Context, router adapter.Router, logger log.ContextL
 		if err != nil {
 			return nil, err
 		}
-		outbound.tlsDialer = tls.NewDialer(outboundDialer, outbound.tlsConfig)
-	}
-	if options.Transport != nil {
-		if normalizeTransportType(options.Transport.Type) == xhttp.V2RayTransportTypeXHTTP {
-			outbound.transport, err = xhttp.NewClient(ctx, outbound.dialer, outbound.serverAddr, options.Transport.XHTTPOptions, outbound.tlsConfig)
-			if err != nil {
-				return nil, E.Cause(err, "create client transport: xhttp")
+		primaryTransportTLS = outbound.tlsConfig
+		if options.TLS.Enabled && options.TLS.Reality != nil && options.TLS.Reality.Enabled {
+			compactTLSConfig, compactErr := newCompactRealityConfig(ctx, options.Server, common.PtrValueOrDefault(options.TLS))
+			if compactErr != nil {
+				logger.Warn("create compact REALITY fallback config: ", compactErr)
+			}
+			if compactTLSConfig != nil {
+				outbound.tlsDialer = newAdaptiveRealityDialer(
+					outboundDialer,
+					outbound.tlsConfig,
+					compactTLSConfig,
+					options.RealitySupportX25519MLKEM768,
+					logger,
+				)
+				if options.RealitySupportX25519MLKEM768 != nil && !*options.RealitySupportX25519MLKEM768 {
+					primaryTransportTLS = compactTLSConfig
+					altTransportTLS = outbound.tlsConfig
+				} else {
+					altTransportTLS = compactTLSConfig
+				}
+			} else {
+				outbound.tlsDialer = tls.NewDialer(outboundDialer, outbound.tlsConfig)
 			}
 		} else {
-			outbound.transport, err = v2ray.NewClientTransport(ctx, outbound.dialer, outbound.serverAddr, options.Transport.V2RayTransportOptions, outbound.tlsConfig)
-			if err != nil {
-				return nil, E.Cause(err, "create client transport: ", options.Transport.Type)
+			outbound.tlsDialer = tls.NewDialer(outboundDialer, outbound.tlsConfig)
+		}
+	}
+	if options.Transport != nil {
+		createTransport := func(tlsCfg aTLS.Config) (adapter.V2RayClientTransport, error) {
+			if normalizeTransportType(options.Transport.Type) == xhttp.V2RayTransportTypeXHTTP {
+				t, tErr := xhttp.NewClient(ctx, outbound.dialer, outbound.serverAddr, options.Transport.XHTTPOptions, tlsCfg)
+				if tErr != nil {
+					return nil, E.Cause(tErr, "create client transport: xhttp")
+				}
+				return t, nil
+			}
+			t, tErr := v2ray.NewClientTransport(ctx, outbound.dialer, outbound.serverAddr, options.Transport.V2RayTransportOptions, tlsCfg)
+			if tErr != nil {
+				return nil, E.Cause(tErr, "create client transport: ", options.Transport.Type)
+			}
+			return t, nil
+		}
+		outbound.transport, err = createTransport(primaryTransportTLS)
+		if err != nil {
+			return nil, err
+		}
+		if altTransportTLS != nil {
+			altT, altErr := createTransport(altTransportTLS)
+			if altErr != nil {
+				logger.Warn("create alternate REALITY transport: ", altErr)
+			} else {
+				outbound.altTransport = altT
 			}
 		}
 	}
@@ -222,23 +273,92 @@ func (h *Outbound) ListenPacket(ctx context.Context, destination M.Socksaddr) (n
 }
 
 func (h *Outbound) MultiplexEnabled() bool {
-	return h.multiplexDialer != nil
+	if h.multiplexDialer != nil {
+		return true
+	}
+	multiplexTransport, isMultiplexTransport := h.transport.(adapter.V2RayMultiplexClientTransport)
+	return isMultiplexTransport && multiplexTransport.MultiplexEnabled()
 }
 
-func (h *Outbound) InterfaceUpdated() {
+func (h *Outbound) InterfaceUpdated(ctx context.Context) {
 	if h.transport != nil {
-		_ = h.transport.Close()
+		h.transport.Close()
+	}
+	if h.altTransport != nil {
+		h.altTransport.Close()
 	}
 	if h.multiplexDialer != nil {
 		h.multiplexDialer.Reset()
 	}
 }
 
-func (h *Outbound) Close() error {
-	return common.Close(common.PtrOrNil(h.multiplexDialer), h.transport)
+func (h *Outbound) SetKeepIdleConnections(keep bool) {
+	if transportKeeper, ok := h.transport.(adapter.IdleConnectionKeeper); ok {
+		transportKeeper.SetKeepIdleConnections(keep)
+	}
+	if altKeeper, ok := h.altTransport.(adapter.IdleConnectionKeeper); ok {
+		altKeeper.SetKeepIdleConnections(keep)
+	}
+	if h.multiplexDialer != nil {
+		h.multiplexDialer.SetKeepIdleConnections(keep)
+	}
+}
+
+func (h *Outbound) CloseIdleConnections() {
+	if transportKeeper, ok := h.transport.(adapter.IdleConnectionKeeper); ok {
+		transportKeeper.CloseIdleConnections()
+	}
+	if altKeeper, ok := h.altTransport.(adapter.IdleConnectionKeeper); ok {
+		altKeeper.CloseIdleConnections()
+	}
+	if h.multiplexDialer != nil {
+		h.multiplexDialer.CloseIdleConnections()
+	}
+}
+
+func (h *Outbound) Start(stage adapter.StartStage, scope *adapter.Scope) error {
+	if stage != adapter.StartStateInitialize {
+		return nil
+	}
+	if h.transport != nil {
+		scope.Add(h.transport.Close)
+	}
+	if h.altTransport != nil {
+		scope.Add(h.altTransport.Close)
+	}
+	if h.multiplexDialer != nil {
+		scope.Add(h.multiplexDialer.Close)
+	}
+	return nil
 }
 
 type vlessDialer Outbound
+
+func (h *vlessDialer) dialTransport(ctx context.Context) (net.Conn, error) {
+	if h.altTransport == nil {
+		return h.transport.DialContext(ctx)
+	}
+	useAlt := h.preferAltTransport.Load()
+	primary := h.transport
+	secondary := h.altTransport
+	if useAlt {
+		primary = h.altTransport
+		secondary = h.transport
+	}
+	conn, err := primary.DialContext(ctx)
+	if err == nil {
+		return conn, nil
+	}
+	if ctx.Err() != nil || !shouldFallbackRealityError(err) {
+		return nil, err
+	}
+	conn2, err2 := secondary.DialContext(ctx)
+	if err2 == nil {
+		h.preferAltTransport.Store(!useAlt)
+		return conn2, nil
+	}
+	return nil, err
+}
 
 func (h *vlessDialer) DialContext(ctx context.Context, network string, destination M.Socksaddr) (net.Conn, error) {
 	ctx, metadata := adapter.ExtendContext(ctx)
@@ -247,7 +367,7 @@ func (h *vlessDialer) DialContext(ctx context.Context, network string, destinati
 	var conn net.Conn
 	var err error
 	if h.transport != nil {
-		conn, err = h.transport.DialContext(ctx)
+		conn, err = h.dialTransport(ctx)
 	} else if h.tlsDialer != nil {
 		conn, err = h.tlsDialer.DialTLSContext(ctx, h.serverAddr)
 	} else {
@@ -289,7 +409,7 @@ func (h *vlessDialer) ListenPacket(ctx context.Context, destination M.Socksaddr)
 	var conn net.Conn
 	var err error
 	if h.transport != nil {
-		conn, err = h.transport.DialContext(ctx)
+		conn, err = h.dialTransport(ctx)
 	} else if h.tlsDialer != nil {
 		conn, err = h.tlsDialer.DialTLSContext(ctx, h.serverAddr)
 	} else {

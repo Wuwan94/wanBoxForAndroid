@@ -249,6 +249,12 @@ fun StandardV2RayBean.parseDuckSoft(url: HttpUrl, defaultName: String? = null) {
             url.queryParameter("sid")?.let {
                 realityShortId = it
             }
+            if (isVLESS) {
+                realitySupportX25519MLKEM768 = parseRealityPQFlag(
+                    url.queryParameter("support-x25519mlkem768")
+                        ?: url.queryParameter("support_x25519mlkem768")
+                )
+            }
             // 社区格式: ech=<ECH查询域名>+<DoH地址>（Xray echConfigList 风格），或 ech=true/1
             url.queryParameter("ech")?.let {
                 if (it.isNotBlank() && !it.equals("none", true) && it != "0" && !it.equals("false", true)) {
@@ -655,6 +661,9 @@ fun StandardV2RayBean.toUriVMessVLESSTrojan(isTrojan: Boolean): String {
                     builder.setQueryParameter("security", "reality")
                     builder.addQueryParameter("pbk", realityPubKey)
                     builder.addQueryParameter("sid", realityShortId)
+                    if (isVLESS) realitySupportX25519MLKEM768?.let {
+                        builder.addQueryParameter("support-x25519mlkem768", it.toString())
+                    }
                 }
                 if (enableECH) {
                     builder.addQueryParameter(
@@ -933,6 +942,9 @@ fun buildSingBoxOutboundStandardV2RayBean(bean: StandardV2RayBean): Outbound {
                 server = bean.serverAddress
                 server_port = bean.serverPort
                 uuid = bean.uuid
+                if (!bean.realityPubKey.isNullOrBlank()) {
+                    reality_support_x25519mlkem768 = bean.realitySupportX25519MLKEM768
+                }
                 if (bean.encryption.isNotBlank() && bean.encryption != "auto") {
                     flow = bean.encryption
                 }
@@ -980,4 +992,10 @@ fun buildSingBoxOutboundStandardV2RayBean(bean: StandardV2RayBean): Outbound {
 
         else -> throw IllegalStateException("can't reach")
     }
+}
+
+internal fun parseRealityPQFlag(value: Any?): Boolean? = when (value?.toString()?.trim()?.lowercase()) {
+    "1", "true", "yes" -> true
+    "0", "false", "no" -> false
+    else -> null
 }

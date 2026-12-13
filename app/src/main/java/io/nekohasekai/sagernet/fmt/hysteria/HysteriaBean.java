@@ -22,6 +22,7 @@ public class HysteriaBean extends AbstractBean {
 
     public String authPayload;
     public String obfuscation;
+    public String pinSha256;
     public String sni;
     public String caText;
     public Integer uploadMbps;
@@ -59,6 +60,7 @@ public class HysteriaBean extends AbstractBean {
         if (authPayloadType == null) authPayloadType = TYPE_NONE;
         if (authPayload == null) authPayload = "";
         if (protocol == null) protocol = PROTOCOL_UDP;
+        if (pinSha256 == null) pinSha256 = "";
         if (obfuscation == null) obfuscation = "";
         if (sni == null) sni = "";
         if (alpn == null) alpn = "";
@@ -82,7 +84,7 @@ public class HysteriaBean extends AbstractBean {
 
     @Override
     public void serialize(ByteBufferOutput output) {
-        output.writeInt(7);
+        output.writeInt(8);
         super.serialize(output);
 
         output.writeInt(protocolVersion);
@@ -104,6 +106,7 @@ public class HysteriaBean extends AbstractBean {
         output.writeBoolean(disableMtuDiscovery);
         output.writeInt(hopInterval);
         output.writeString(serverPorts);
+        output.writeString(pinSha256);
     }
 
     @Override
@@ -148,6 +151,7 @@ public class HysteriaBean extends AbstractBean {
                 serverPorts = serverPort.toString();
             }
         }
+        pinSha256 = version >= 8 ? input.readString() : "";
     }
 
     @Override

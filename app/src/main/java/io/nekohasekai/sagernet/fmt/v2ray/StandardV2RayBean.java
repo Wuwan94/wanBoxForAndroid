@@ -40,6 +40,7 @@ public abstract class StandardV2RayBean extends AbstractBean {
     public String realityPubKey;
 
     public String realityShortId;
+    public Boolean realitySupportX25519MLKEM768;
 
 
     // --------------------------------------- //
@@ -152,7 +153,7 @@ public abstract class StandardV2RayBean extends AbstractBean {
 
     @Override
     public void serialize(ByteBufferOutput output) {
-        output.writeInt(11);
+        output.writeInt(12);
         super.serialize(output);
         output.writeString(uuid);
         output.writeString(encryption);
@@ -235,6 +236,7 @@ public abstract class StandardV2RayBean extends AbstractBean {
         output.writeBoolean(muxBrutal);
         output.writeInt(muxBrutalUpMbps);
         output.writeInt(muxBrutalDownMbps);
+        output.writeInt(realitySupportX25519MLKEM768 == null ? -1 : (realitySupportX25519MLKEM768 ? 1 : 0));
     }
 
     @Override
@@ -378,6 +380,9 @@ public abstract class StandardV2RayBean extends AbstractBean {
             muxBrutalUpMbps = input.readInt();
             muxBrutalDownMbps = input.readInt();
         }
+
+        int realityPQFlag = version >= 12 ? input.readInt() : -1;
+        realitySupportX25519MLKEM768 = realityPQFlag < 0 ? null : (realityPQFlag != 0);
 
         // Note: xhttp fields are read in the switch case above when version >= 4
         // Note: kcp fields are read in the switch case above when version >= 6

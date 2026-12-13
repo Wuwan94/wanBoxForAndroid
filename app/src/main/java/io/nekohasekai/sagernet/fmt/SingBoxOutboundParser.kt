@@ -67,6 +67,8 @@ fun parseSingBoxOutbound(json: JSONObject): AbstractBean? {
             json.getStr("encryption")?.takeIf { it != "none" }?.let {
                 vlessEncryption = it
             }
+            realitySupportX25519MLKEM768 =
+                io.nekohasekai.sagernet.fmt.v2ray.parseRealityPQFlag(json.getStr("reality_support_x25519mlkem768"))
             packetEncoding = parseSingBoxPacketEncoding(json.getStr("packet_encoding"))
             applySingBoxTransport(json)
             applySingBoxTLS(tls)

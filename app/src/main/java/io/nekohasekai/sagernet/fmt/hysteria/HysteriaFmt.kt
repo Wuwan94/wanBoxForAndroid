@@ -6,6 +6,8 @@ import io.nekohasekai.sagernet.ktx.*
 import moe.matsuri.nb4a.SingBoxOptions
 import moe.matsuri.nb4a.utils.listByLineOrComma
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okio.ByteString.Companion.decodeBase64
+import okio.ByteString.Companion.decodeHex
 import org.json.JSONObject
 import java.io.File
 
@@ -95,9 +97,13 @@ fun parseHysteria2(url: String): HysteriaBean {
         link.queryParameter("obfs-password")?.also {
             obfuscation = it
         }
-//        link.queryParameter("pinSHA256")?.also {
-//            // TODO your box do not support it
-//        }
+        val pinKeys = listOf("pinSHA256", "pin_sha256", "pin-sha256", "certificate_sha256")
+        val explicitPin = pinKeys.firstNotNullOfOrNull { key ->
+            link.queryParameterNames.firstOrNull { it.equals(key, ignoreCase = true) }
+                ?.let(link::queryParameter)
+        }
+        pinSha256 = explicitPin ?: link.queryParameter("fingerprint")
+            ?.takeIf { normalizeHysteriaPinSha256(it).isNotEmpty() }.orEmpty()
     }
 }
 
@@ -156,6 +162,7 @@ fun HysteriaBean.toUri(): String {
         if (sni.isNotBlank()) {
             builder.addQueryParameter("sni", sni)
         }
+        if (!pinSha256.isNullOrBlank()) builder.addQueryParameter("pinSHA256", pinSha256)
         if (obfuscation.isNotBlank()) {
             builder.addQueryParameter("obfs", "salamander")
             builder.addQueryParameter("obfs-password", obfuscation)
@@ -365,10 +372,16 @@ fun buildSingBoxOutboundHysteriaBean(bean: HysteriaBean): SingBoxOptions.SingBox
                 } else {
                     listOf("h3")
                 }
+                val skipVerify = bean.allowInsecure == true ||
+                    runCatching { DataStore.globalAllowInsecure }.getOrDefault(false)
                 if (!bean.caText.isNullOrBlank()) {
                     certificate = bean.caText
+                } else if (!skipVerify && !bean.pinSha256.isNullOrBlank()) {
+                    certificate_sha256 = normalizeHysteriaPinSha256(bean.pinSha256).also {
+                        require(it.isNotEmpty()) { "Invalid Hysteria2 certificate SHA-256 fingerprint" }
+                    }
                 }
-                insecure = bean.allowInsecure == true || runCatching { DataStore.globalAllowInsecure }.getOrDefault(false)
+                insecure = skipVerify
                 enabled = true
             }
         }
@@ -396,3 +409,12 @@ fun hopPortsToSingboxList(s: String): List<String> {
         }
     }
 }
+
+internal fun normalizeHysteriaPinSha256(raw: String?): List<String> = raw.orEmpty()
+    .split(',', '\n')
+    .mapNotNull { token ->
+        val pin = token.trim().replaceFirst(Regex("^sha256[/:]", RegexOption.IGNORE_CASE), "").trim()
+        val hex = pin.replace(Regex("[:\\s-]"), "")
+        val value = if (hex.matches(Regex("[0-9a-fA-F]{64}"))) hex.decodeHex() else pin.decodeBase64()
+        value?.takeIf { it.size == 32 }?.base64()
+    }.distinct()

@@ -1637,4 +1637,6 @@
     <string name="settings_section_rule_sets">Rule sets</string>
     <string name="settings_section_security_subscription">Security &amp; subscriptions</string>
     <string name="settings_section_maintenance">Maintenance</string>
+    <string name="hysteria_certificate_sha256">Certificate SHA-256 fingerprint</string>
+    <string name="hysteria_certificate_sha256_summary">Hex or Base64; not a uTLS fingerprint. Used only without a custom certificate or skipped verification.</string>
 </resources>

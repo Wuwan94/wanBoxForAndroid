@@ -60,7 +60,14 @@ class NoCheckSemanticsTest(unittest.TestCase):
             fmt.count("runCatching { DataStore.globalAllowInsecure }.getOrDefault(false)"),
             "both Hysteria v1 and v2 must fall back to verification-enabled",
         )
-        self.assertEqual(2, fmt.count("insecure = bean.allowInsecure == true ||"))
+        explicit_opt_in = (
+            r"bean\.allowInsecure == true\s*\|\|\s*"
+            r"runCatching \{ DataStore\.globalAllowInsecure \}\.getOrDefault\(false\)"
+        )
+        self.assertRegex(fmt, r"insecure = " + explicit_opt_in)
+        self.assertRegex(fmt, r"val skipVerify = " + explicit_opt_in)
+        self.assertIn("insecure = skipVerify", fmt)
+        self.assertIn("else if (!skipVerify && !bean.pinSha256.isNullOrBlank())", fmt)
 
     def test_global_opt_in_is_a_real_setting(self):
         """B3：跳过选项是设置项中的显式动作，不是默认值或异常兜底。"""
