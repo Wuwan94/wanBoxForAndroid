@@ -117,13 +117,27 @@ class RouteRuleCompatibilityTest {
                 assertEquals("sniff", list[second].getString("action")); assertFalse(list[second].has("outbound"))
                 val rejected = list.first { it.optString("method") == "reply" }
                 assertEquals("reject", rejected.getString("action")); assertFalse(rejected.has("outbound"))
-                val appRule = list.first { it.optString("type") == "logical" && it.toString().contains(context.packageName) }
-                assertEquals("or", appRule.getString("mode"))
-                assertEquals("bypass", appRule.getString("outbound"))
-                assertTrue(appRule.getJSONArray("rules").getJSONObject(0).has("package_name"))
-                assertTrue(appRule.getJSONArray("rules").getJSONObject(1).has("user_id"))
-                val selectedRule = list.first { it.optString("type") == "logical" &&
-                    it.getJSONArray("rules").getJSONObject(0).optJSONArray("package_name")?.toString()?.contains(InstrumentationRegistry.getInstrumentation().context.packageName) == true }
+                // PR-3 按上游 OwnBox 六分拆生成：uid 与 package 各成一条扁平子规则，
+                // 路由规则列表本身即 OR，不再由 AppRouteIdentity 包成单条 logical OR；
+                // 两条子规则仍须同目标、且 uid 子规则在 package 子规则之前（上游顺序）。
+                fun stringValues(obj: JSONObject, field: String): List<String> {
+                    val arr = obj.optJSONArray(field) ?: return emptyList()
+                    return (0 until arr.length()).map { arr.optString(it) }
+                }
+                val appUidRule = list.first {
+                    (it.optJSONArray("user_id")?.length() ?: 0) > 0 && !it.has("package_name") &&
+                        !it.has("inbound") && it.optString("outbound") == "bypass"
+                }
+                val appPackageRule = list.first {
+                    stringValues(it, "package_name").contains(context.packageName)
+                }
+                assertTrue(list.indexOf(appUidRule) < list.indexOf(appPackageRule))
+                assertEquals("bypass", appPackageRule.getString("outbound"))
+                assertFalse(appPackageRule.has("user_id"))
+                val selectedRule = list.first {
+                    stringValues(it, "package_name").contains(
+                        InstrumentationRegistry.getInstrumentation().context.packageName)
+                }
                 val chosenTag = selectedRule.getString("outbound")
                 val generatedOutbounds = root.getJSONArray("outbounds")
                 val chosen = (0 until generatedOutbounds.length()).map { generatedOutbounds.getJSONObject(it) }
@@ -131,10 +145,18 @@ class RouteRuleCompatibilityTest {
                 assertEquals("192.0.2.2", chosen.getString("server"))
                 assertEquals(1081, chosen.getInt("server_port"))
                 val dnsRules = root.getJSONObject("dns").getJSONArray("rules")
-                val selectedDns = (0 until dnsRules.length()).map { dnsRules.getJSONObject(it) }
-                    .first { it.optString("type") == "logical" &&
-                        it.getJSONArray("rules").getJSONObject(0).optJSONArray("package_name")?.toString()?.contains(InstrumentationRegistry.getInstrumentation().context.packageName) == true }
-                assertEquals(if (fakeDns) "dns-fake" else "dns-remote", selectedDns.getString("server"))
+                // DNS 侧同理分拆：package 子规则与 uid 子规则各自扁平生成、只带同一 server。
+                val expectedDnsServer = if (fakeDns) "dns-fake" else "dns-remote"
+                val dnsRuleList = (0 until dnsRules.length()).map { dnsRules.getJSONObject(it) }
+                val selectedDns = dnsRuleList.first {
+                    stringValues(it, "package_name").contains(
+                        InstrumentationRegistry.getInstrumentation().context.packageName)
+                }
+                assertEquals(expectedDnsServer, selectedDns.getString("server"))
+                assertTrue(dnsRuleList.any {
+                    (it.optJSONArray("user_id")?.length() ?: 0) > 0 && !it.has("package_name") &&
+                        it.optString("server") == expectedDnsServer
+                })
                 assertTrue(list.none { it.toString().contains("disabled.route.invalid") })
                 // @author 雾晚: compare decoded URL values; Android JSONObject escapes slashes.
                 val generatedSets = root.getJSONObject("route").getJSONArray("rule_set")
