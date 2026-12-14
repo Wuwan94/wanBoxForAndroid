@@ -90,7 +90,7 @@ abstract class BoxInstance(
                                     // 首个连接再触发；已初始化（正式 launch）才按 prepare 急切建。
                                     val prepare = adapter.prepare && this@BoxInstance.isInitialized()
                                     val started = try {
-                                        Libcore.startAmneziaWG(adapter.config, port, adapter.password, prepare)
+                                        CoreRuntime.startAmneziaWG(adapter.config, port, adapter.password, prepare)
                                     } catch (e: Exception) {
                                         val message = amneziaWGError(e.message) ?: throw e
                                         Logs.w("AmneziaWG setup failed: $message")

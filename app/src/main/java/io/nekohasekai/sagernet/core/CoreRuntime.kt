@@ -62,6 +62,17 @@ object CoreRuntime {
         if (!available) throw UnsupportedOperationException("$feature 需要完整版 APK（含内嵌核心）")
     }
 
+    /** App 进程内的 AWG 桥；Root 模块的 rootbox 托管路径不经过这里。 */
+    fun startAmneziaWG(
+        config: String,
+        port: Int,
+        password: String,
+        prepare: Boolean,
+    ): libcore.AmneziaWGInstance {
+        requireAvailable("AmneziaWG 本地桥")
+        return libcore.Libcore.startAmneziaWG(config, port, password, prepare)
+    }
+
     /** About 页展示的核心版本；瘦版回退到应用版本，避免空白。 */
     fun versionBox(): String = if (available) {
         runCatching { libcore.Libcore.versionBox() }.getOrDefault("")
