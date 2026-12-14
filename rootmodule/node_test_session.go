@@ -85,46 +85,40 @@ func dirExists(path string) bool {
 	return err == nil && info.IsDir()
 }
 
-// writeNodeTestTemp 把调用方提供的 JSON 写进 ModuleDir 下的临时文件
-// （0600，用后删除），返回路径。
-func (r *Runtime) writeNodeTestTemp(raw []byte) (string, error) {
-	f, err := os.CreateTemp(r.ModuleDir, ".node-test-*.json")
+// newNodeTestSession 把配置与 AWG 边车绑定到同一私有目录（0700）。
+// 每个 wanboxctl 进程/测试调用只删除自己的目录，不接触正式连接或其他测试。
+func (r *Runtime) newNodeTestSession(configJSON, amneziaWG string) (string, func(), error) {
+	dir, err := os.MkdirTemp(r.ModuleDir, ".node-test-*")
 	if err != nil {
-		return "", err
+		return "", nil, err
 	}
-	path := f.Name()
-	if _, err := f.Write(raw); err != nil {
-		_ = f.Close()
-		_ = os.Remove(path)
-		return "", err
+	cleanup := func() { _ = os.RemoveAll(dir) }
+	if err := writeNodeTestAmneziaWGSidecar(dir, amneziaWG); err != nil {
+		cleanup()
+		return "", nil, err
 	}
-	if err := f.Sync(); err != nil {
-		_ = f.Close()
-		_ = os.Remove(path)
-		return "", err
+	configPath := filepath.Join(dir, "config.json")
+	if err := AtomicWrite(configPath, []byte(configJSON), 0600); err != nil {
+		cleanup()
+		return "", nil, err
 	}
-	if err := f.Close(); err != nil {
-		_ = os.Remove(path)
-		return "", err
-	}
-	return path, nil
+	return configPath, cleanup, nil
 }
 
-// writeAmneziaWGSidecar 把 App 下发的 AWG 边车写入 ModuleDir/files/
-// amneziawg.json（0600），供 rootbox 测试会话在 Start 后建桥；
-// 会话结束即删除。amneziaWG 为空时只清除残留边车，返回空清理函数，
-// 避免上一次 AWG 测试的边车污染后续非 AWG 会话。边车结构与
-// libcore loadRootAmneziaWGAdapters 对齐，在进 rootbox 前先校验。
-func (r *Runtime) writeAmneziaWGSidecar(amneziaWG string) (func(), error) {
-	dir := filepath.Join(r.ModuleDir, "files")
+// writeNodeTestAmneziaWGSidecar 写入当前会话的 files/amneziawg.json。
+// 无 AWG 时也写入显式空数组，阻断 libcore 向父目录/cwd 查找旧边车；
+// 不能通过删除共享文件来实现隔离。结构与 libcore loader 对齐。
+func writeNodeTestAmneziaWGSidecar(sessionDir, amneziaWG string) error {
+	dir := filepath.Join(sessionDir, "files")
 	path := filepath.Join(dir, "amneziawg.json")
 	if amneziaWG == "" {
-		_ = os.Remove(path)
-		return func() {}, nil
+		if err := os.MkdirAll(dir, 0700); err != nil {
+			return err
+		}
+		return AtomicWrite(path, []byte("[]"), 0600)
 	}
-	cleanup := func() { _ = os.Remove(path) }
 	if !json.Valid([]byte(amneziaWG)) {
-		return cleanup, errors.New("node_test_invalid_amneziawg")
+		return errors.New("node_test_invalid_amneziawg")
 	}
 	var adapters []struct {
 		Port     int    `json:"port"`
@@ -132,20 +126,20 @@ func (r *Runtime) writeAmneziaWGSidecar(amneziaWG string) (func(), error) {
 		Config   string `json:"config"`
 	}
 	if err := json.Unmarshal([]byte(amneziaWG), &adapters); err != nil || len(adapters) == 0 {
-		return cleanup, errors.New("node_test_invalid_amneziawg")
+		return errors.New("node_test_invalid_amneziawg")
 	}
 	for _, a := range adapters {
 		if a.Port < 1 || a.Port > 65535 || a.Password == "" || a.Config == "" || !json.Valid([]byte(a.Config)) {
-			return cleanup, errors.New("node_test_invalid_amneziawg")
+			return errors.New("node_test_invalid_amneziawg")
 		}
 	}
 	if err := os.MkdirAll(dir, 0700); err != nil {
-		return cleanup, err
+		return err
 	}
 	if err := AtomicWrite(path, []byte(amneziaWG), 0600); err != nil {
-		return cleanup, err
+		return err
 	}
-	return cleanup, nil
+	return nil
 }
 
 // runNodeTestRootbox 执行 rootbox 测试模式，只取 stdout（上限 1 MiB），
@@ -178,16 +172,11 @@ func (r *Runtime) NodeURLTest(ctx context.Context, profileID int64, configJSON, 
 	if !json.Valid([]byte(configJSON)) {
 		return 0, errors.New("node_test_invalid_config")
 	}
-	cleanupSidecar, err := r.writeAmneziaWGSidecar(amneziaWG)
+	configPath, cleanup, err := r.newNodeTestSession(configJSON, amneziaWG)
 	if err != nil {
 		return 0, err
 	}
-	defer cleanupSidecar()
-	configPath, err := r.writeNodeTestTemp([]byte(configJSON))
-	if err != nil {
-		return 0, err
-	}
-	defer os.Remove(configPath)
+	defer cleanup()
 	ctx, cancel := context.WithTimeout(ctx, time.Duration(timeoutMs)*time.Millisecond+60*time.Second)
 	defer cancel()
 	out, err := r.runNodeTestRootbox(ctx, "--url-test", configPath, r.nodeTestAssetsDir(), link, strconv.Itoa(timeoutMs))
@@ -226,26 +215,20 @@ func (r *Runtime) NodeSpeedTest(ctx context.Context, profileID int64, configJSON
 	if !json.Valid([]byte(configJSON)) {
 		return nil, errors.New("node_test_invalid_config")
 	}
-	cleanupSidecar, err := r.writeAmneziaWGSidecar(amneziaWG)
-	if err != nil {
-		return nil, err
-	}
-	defer cleanupSidecar()
 	params.ProfileKey = strconv.FormatInt(profileID, 10)
 	paramsRaw, err := json.Marshal(params)
 	if err != nil {
 		return nil, errors.New("node_test_invalid_params")
 	}
-	configPath, err := r.writeNodeTestTemp([]byte(configJSON))
+	configPath, cleanup, err := r.newNodeTestSession(configJSON, amneziaWG)
 	if err != nil {
 		return nil, err
 	}
-	defer os.Remove(configPath)
-	paramsPath, err := r.writeNodeTestTemp(paramsRaw)
-	if err != nil {
+	defer cleanup()
+	paramsPath := filepath.Join(filepath.Dir(configPath), "params.json")
+	if err := AtomicWrite(paramsPath, paramsRaw, 0600); err != nil {
 		return nil, err
 	}
-	defer os.Remove(paramsPath)
 	timeout := time.Duration(params.TimeoutMs) * time.Millisecond
 	if timeout <= 0 {
 		timeout = 5 * time.Second

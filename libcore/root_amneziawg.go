@@ -31,7 +31,7 @@ type rootAmneziaWGSession struct {
 
 // rootAmneziaWGPathCandidates 按优先级列出边车候选路径：
 // 主连接的 config.json 位于代际目录的 run/ 下、边车在同级 files/ 下；
-// 测试会话的临时 config 位于模块目录根、边车在 files/ 下；
+// 旧式独立测试也使用此查找；私有会话则只读自身的边车。
 // 调用方 Chdir 到 config 目录后 cwd 相对路径作为兜底。
 func rootAmneziaWGPathCandidates(configPath string) []string {
 	dir := filepath.Dir(configPath)
@@ -68,23 +68,28 @@ func validateRootAmneziaWGAdapters(adapters []rootAmneziaWGAdapter) error {
 // 不能静默跳过，否则 AWG 跳会以无桥监听的方式误启动。
 func loadRootAmneziaWGAdapters(configPath string) ([]rootAmneziaWGAdapter, error) {
 	for _, path := range rootAmneziaWGPathCandidates(configPath) {
-		data, err := os.ReadFile(path)
-		if err != nil {
-			if os.IsNotExist(err) {
-				continue
-			}
-			return nil, err
+		adapters, err := readRootAmneziaWGSidecar(path)
+		if os.IsNotExist(err) {
+			continue
 		}
-		var adapters []rootAmneziaWGAdapter
-		if err := json.Unmarshal(data, &adapters); err != nil {
-			return nil, fmt.Errorf("amneziawg sidecar invalid: %w", err)
-		}
-		if err := validateRootAmneziaWGAdapters(adapters); err != nil {
-			return nil, err
-		}
-		return adapters, nil
+		return adapters, err
 	}
 	return nil, nil
+}
+
+func readRootAmneziaWGSidecar(path string) ([]rootAmneziaWGAdapter, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	var adapters []rootAmneziaWGAdapter
+	if err := json.Unmarshal(data, &adapters); err != nil {
+		return nil, fmt.Errorf("amneziawg sidecar invalid: %w", err)
+	}
+	if err := validateRootAmneziaWGAdapters(adapters); err != nil {
+		return nil, err
+	}
+	return adapters, nil
 }
 
 func startRootAmneziaWGSession(adapters []rootAmneziaWGAdapter, prepareOverride *bool) (*rootAmneziaWGSession, error) {

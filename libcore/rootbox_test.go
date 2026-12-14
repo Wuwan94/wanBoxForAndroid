@@ -3,6 +3,8 @@
 package libcore
 
 import (
+	"encoding/json"
+	"encoding/pem"
 	"errors"
 	"fmt"
 	"net"
@@ -10,6 +12,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"golang.org/x/sys/unix"
@@ -264,5 +267,157 @@ func TestRunRootURLTestRequiresRoot(t *testing.T) {
 	configPath, assets := writeRootTestConfig(t, rootTestDirectConfig)
 	if _, err := RunRootURLTest(configPath, assets, "http://127.0.0.1/generate_204", 5000); err == nil {
 		t.Errorf("non-root URL test accepted")
+	}
+}
+
+// An ordinary test must use its explicit empty sidecar, never a stale or live
+// AWG sidecar in the module parent. Exercise the real rootbox test entry paths.
+func TestRunRootNodeTestPrivateSessionDoesNotInheritAWG(t *testing.T) {
+	for _, mode := range []string{"url", "speed"} {
+		t.Run(mode, func(t *testing.T) {
+			installHostBoxPlatform(t)
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if mode == "url" {
+					w.WriteHeader(http.StatusNoContent)
+				} else {
+					_, _ = w.Write(make([]byte, 1<<20))
+				}
+			}))
+			defer server.Close()
+			configPath, assets := writeRootTestConfig(t, rootTestDirectConfig)
+			parent := filepath.Dir(configPath)
+			// A corrupt shared sidecar would fail the test if the loader fell through.
+			if err := os.MkdirAll(filepath.Join(parent, "files"), 0700); err != nil {
+				t.Fatal(err)
+			}
+			shared := filepath.Join(parent, "files", "amneziawg.json")
+			if err := os.WriteFile(shared, []byte("corrupt-shared-sidecar"), 0600); err != nil {
+				t.Fatal(err)
+			}
+			session, err := os.MkdirTemp(parent, ".node-test-*")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := os.MkdirAll(filepath.Join(session, "files"), 0700); err != nil {
+				t.Fatal(err)
+			}
+			configPath = filepath.Join(session, "config.json")
+			if err := os.WriteFile(configPath, []byte(rootTestDirectConfig), 0600); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(session, "files", "amneziawg.json"), []byte("[]"), 0600); err != nil {
+				t.Fatal(err)
+			}
+			wd, err := os.Getwd()
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer os.Chdir(wd)
+			probe := func() error {
+				if mode == "url" {
+					_, err := runRootURLTest(configPath, assets, server.URL, 5000)
+					return err
+				}
+				result, err := runRootSpeedTest(configPath, assets, SpeedTestParams{Mode: SpeedTestModeSimpleDownload, TimeoutMs: 5000, SimpleDownloadURL: server.URL})
+				if err == nil && (result == nil || !result.Done || result.DownloadBytes <= 0) {
+					t.Fatalf("bad result: %+v", result)
+				}
+				return err
+			}
+			if err := probe(); err != nil {
+				t.Fatal(err)
+			}
+			if cwd, err := os.Getwd(); err != nil || cwd != wd {
+				t.Fatalf("test did not restore cwd: %q %v", cwd, err)
+			}
+			local := filepath.Join(session, "files", "amneziawg.json")
+			if err := os.Remove(local); err != nil {
+				t.Fatal(err)
+			}
+			if err := probe(); !errors.Is(err, os.ErrNotExist) || !strings.Contains(err.Error(), local) {
+				t.Fatalf("missing local sidecar must not fall back: %v", err)
+			}
+			if err := os.WriteFile(local, []byte("broken-local-sidecar"), 0600); err != nil {
+				t.Fatal(err)
+			}
+			if err := probe(); err == nil || !strings.Contains(err.Error(), "amneziawg sidecar invalid") {
+				t.Fatalf("invalid local sidecar must fail: %v", err)
+			}
+			raw, err := os.ReadFile(shared)
+			if err != nil || string(raw) != "corrupt-shared-sidecar" {
+				t.Fatalf("shared sidecar changed: %q %v", raw, err)
+			}
+		})
+	}
+}
+
+// Both test entrypoints must resolve customized outbound files as they did
+// before private sessions, without inheriting a shared AWG sidecar.
+func TestRunRootNodeTestRelativeCertificate(t *testing.T) {
+	installHostBoxPlatform(t)
+	probe := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/probe" {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		_, _ = w.Write(make([]byte, 1<<20))
+	}))
+	defer probe.Close()
+	issuer := httptest.NewTLSServer(http.NotFoundHandler())
+	defer issuer.Close()
+	moduleDir := t.TempDir()
+	assets := t.TempDir()
+	certPath := filepath.Join(moduleDir, "test-ca.pem")
+	if err := os.WriteFile(certPath, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: issuer.Certificate().Raw}), 0600); err != nil {
+		t.Fatal(err)
+	}
+	write := func(path, text string) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(text), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, layout := range []string{"legacy-relative", "private-absolute", "private-relative"} {
+		t.Run(layout, func(t *testing.T) {
+			dir := moduleDir
+			path := "test-ca.pem"
+			if layout != "legacy-relative" {
+				var err error
+				dir, err = os.MkdirTemp(moduleDir, ".node-test-*")
+				if err != nil {
+					t.Fatal(err)
+				}
+				write(filepath.Join(dir, "files", "amneziawg.json"), "[]")
+			}
+			if layout == "private-absolute" {
+				path = certPath
+			}
+			literal, err := json.Marshal(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			// The custom outbound is initialized (including TLS certificate loading),
+			// while the direct outbound runs a deterministic loopback probe/download.
+			config := fmt.Sprintf(`{"outbounds":[{"type":"direct","tag":"direct"},{"type":"http","tag":"custom","server":"127.0.0.1","server_port":443,"tls":{"enabled":true,"certificate_path":%s}}],"route":{"final":"direct"}}`, literal)
+			configPath := filepath.Join(dir, "config.json")
+			write(configPath, config)
+			t.Run("url", func(t *testing.T) {
+				if _, err := runRootURLTest(configPath, assets, probe.URL+"/probe", 5000); err != nil {
+					t.Fatal(err)
+				}
+			})
+			t.Run("speed", func(t *testing.T) {
+				result, err := runRootSpeedTest(configPath, assets, SpeedTestParams{Mode: SpeedTestModeSimpleDownload, TimeoutMs: 5000, SimpleDownloadURL: probe.URL + "/download"})
+				if err != nil {
+					t.Fatal(err)
+				}
+				if result == nil || !result.Done || result.DownloadBytes <= 0 {
+					t.Fatalf("bad result: %+v", result)
+				}
+			})
+		})
 	}
 }

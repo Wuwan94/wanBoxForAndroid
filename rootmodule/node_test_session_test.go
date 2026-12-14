@@ -80,7 +80,7 @@ func TestNodeURLTestStubReturnsDelay(t *testing.T) {
 		t.Errorf("test config passed to rootbox = %q", recorded)
 	}
 	// 临时测试配置必须清理，不留痕。
-	matches, _ := filepath.Glob(filepath.Join(r.ModuleDir, ".node-test-*.json"))
+	matches, _ := filepath.Glob(filepath.Join(r.ModuleDir, ".node-test-*"))
 	if len(matches) != 0 {
 		t.Errorf("test config temp files left behind: %v", matches)
 	}
@@ -177,7 +177,7 @@ func TestNodeSpeedTestStubReturnsResult(t *testing.T) {
 	if params.ProfileKey != "7" || params.Mode != SpeedTestModeSimpleDownload {
 		t.Errorf("params passed to rootbox = %+v", params)
 	}
-	matches, _ := filepath.Glob(filepath.Join(r.ModuleDir, ".node-test-*.json"))
+	matches, _ := filepath.Glob(filepath.Join(r.ModuleDir, ".node-test-*"))
 	if len(matches) != 0 {
 		t.Errorf("test temp files left behind: %v", matches)
 	}
