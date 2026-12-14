@@ -185,6 +185,16 @@ func RunRootBox(configPath, assetsPath, pidPath, readyPath, stopPath string, sup
 	if err = instance.Start(); err != nil {
 		return err
 	}
+	// AWG 桥由 rootbox 进程托管：映射入站监听之后再启动本地转发，
+	// prepare 桥同步等握手（主连接 12 秒），与上游「先起映射再起桥」顺序一致。
+	amneziaWG, err := startRootAmneziaWGFromConfig(configPath, nil)
+	if err != nil {
+		return err
+	}
+	defer amneziaWG.Close()
+	if err = amneziaWG.awaitPrepare(ctx, 12*time.Second); err != nil {
+		return err
+	}
 	if err = os.WriteFile(readyPath, []byte("ready"), 0600); err != nil {
 		return err
 	}
@@ -232,6 +242,11 @@ func CheckRootConfig(configPath, assetsPath string) error {
 	}
 	ipv6Policy.loadOptions(&options)
 	outboundRegistry.enabled = configHasSniffRule(&options)
+	// --check 只构造不启动：边车存在时校验结构（端口/口令/桥配置 JSON），
+	// 不真正建隧道；桥配置语义错误在正式启动时由桥 Start 报错。
+	if _, verr := loadRootAmneziaWGAdapters(configPath); verr != nil {
+		return verr
+	}
 	instance, err := box.New(box.Options{Options: options, Context: ctx})
 	if err != nil {
 		return err
@@ -286,6 +301,33 @@ type SpeedTestParams struct {
 	SimpleDownloadURL     string `json:"simpleDownloadURL"`
 }
 
+// rootNodeTestPaths keeps the private file layout separate from the historical
+// base for relative outbound resources. Only the URL/speed test entrypoints
+// recognize the layout created by rootmodule.newNodeTestSession.
+func rootNodeTestPaths(configPath string) (workDir, privateSidecar string) {
+	dir := filepath.Dir(configPath)
+	if filepath.Base(configPath) == "config.json" && strings.HasPrefix(filepath.Base(dir), ".node-test-") {
+		return filepath.Dir(dir), filepath.Join(dir, "files", "amneziawg.json")
+	}
+	return dir, ""
+}
+
+func startRootNodeTestAmneziaWG(configPath, privateSidecar string, prepareOverride *bool) (*rootAmneziaWGSession, error) {
+	if privateSidecar == "" {
+		return startRootAmneziaWGFromConfig(configPath, prepareOverride)
+	}
+	// A missing or invalid session sidecar must never fall back to the module's
+	// live sidecar. Ordinary sessions explicitly carry an empty JSON array.
+	adapters, err := readRootAmneziaWGSidecar(privateSidecar)
+	if err != nil {
+		return nil, fmt.Errorf("amneziawg test sidecar: %w", err)
+	}
+	if len(adapters) == 0 {
+		return nil, nil
+	}
+	return startRootAmneziaWGSession(adapters, prepareOverride)
+}
+
 // RunRootURLTest 只起一个短生命周期测试 box（不注册 PlatformLogWriter，
 // 不建 cache.db 与 Clash API，不经过受管入站），用配置的默认出站做一次
 // URL 探测。测试会话不修改正式服务状态、当前选择或 Worker。
@@ -307,12 +349,16 @@ func runRootURLTest(configPath, assetsPath, link string, timeoutMs int) (int32, 
 	if parsed, err := url.Parse(link); err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
 		return 0, fmt.Errorf("invalid url-test link")
 	}
-	// 测试 box 要求工作目录在配置所在目录；退出时恢复，避免调用方
-	// （尤其宿主测试）留在随后被清理的临时目录里。
+	// 恢复调用方的工作目录；私有会话仍以模块根目录解析相对资源。
 	if wd, err := os.Getwd(); err == nil {
 		defer os.Chdir(wd)
 	}
-	if err := os.Chdir(filepath.Dir(configPath)); err != nil {
+	configPath, err := filepath.Abs(configPath)
+	if err != nil {
+		return 0, err
+	}
+	workDir, privateSidecar := rootNodeTestPaths(configPath)
+	if err := os.Chdir(workDir); err != nil {
 		return 0, err
 	}
 	externalAssetsPath = filepath.Clean(assetsPath) + string(os.PathSeparator)
@@ -327,6 +373,21 @@ func runRootURLTest(configPath, assetsPath, link string, timeoutMs int) (int32, 
 	}
 	defer instance.Close()
 	if err := instance.Start(); err != nil {
+		return 0, err
+	}
+	amneziaWG, err := startRootNodeTestAmneziaWG(configPath, privateSidecar, nil)
+	if err != nil {
+		return 0, err
+	}
+	defer amneziaWG.Close()
+	awaitTimeout := time.Duration(timeoutMs) * time.Millisecond
+	if awaitTimeout < 8*time.Second {
+		awaitTimeout = 8 * time.Second
+	}
+	if awaitTimeout > 10*time.Second {
+		awaitTimeout = 10 * time.Second
+	}
+	if err := amneziaWG.awaitPrepare(context.Background(), awaitTimeout); err != nil {
 		return 0, err
 	}
 	session := NewURLTestSession()
@@ -345,11 +406,16 @@ func RunRootSpeedTest(configPath, assetsPath string, params SpeedTestParams) (*S
 }
 
 func runRootSpeedTest(configPath, assetsPath string, params SpeedTestParams) (*SpeedTestResult, error) {
-	// 同 runRootURLTest：工作目录进配置目录，退出时恢复。
+	// 同 runRootURLTest：保留旧的相对资源基准，退出时恢复。
 	if wd, err := os.Getwd(); err == nil {
 		defer os.Chdir(wd)
 	}
-	if err := os.Chdir(filepath.Dir(configPath)); err != nil {
+	configPath, err := filepath.Abs(configPath)
+	if err != nil {
+		return nil, err
+	}
+	workDir, privateSidecar := rootNodeTestPaths(configPath)
+	if err := os.Chdir(workDir); err != nil {
 		return nil, err
 	}
 	externalAssetsPath = filepath.Clean(assetsPath) + string(os.PathSeparator)
@@ -363,6 +429,15 @@ func runRootSpeedTest(configPath, assetsPath string, params SpeedTestParams) (*S
 	if err != nil {
 		return nil, err
 	}
+	// AWG 桥必须在测速 box 拨号前监听；prepare=false 惰性建隧道，
+	// 首个 SOCKS 连接触发握手（测速会话自带 box 起停，外部无法轮询握手）。
+	lazyPrepare := false
+	amneziaWG, err := startRootNodeTestAmneziaWG(configPath, privateSidecar, &lazyPrepare)
+	if err != nil {
+		session.Close()
+		return nil, err
+	}
+	defer amneziaWG.Close()
 	defer session.Close()
 	if err := session.Start(); err != nil {
 		return nil, err

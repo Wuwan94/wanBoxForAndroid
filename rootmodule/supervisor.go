@@ -527,6 +527,9 @@ func (r *Runtime) runGeneration(ctx context.Context, rev string, snapshot Snapsh
 				cancel()
 			}
 		case err := <-wait:
+			// The connection poller exits only when the generation context is canceled.
+			// Stop it before joining it, so an independent core exit can reach the watchdog.
+			cancel()
 			<-readerDone
 			<-connPollDone
 			<-stderrDone

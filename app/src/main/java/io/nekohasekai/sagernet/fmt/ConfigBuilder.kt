@@ -34,6 +34,7 @@ import io.nekohasekai.sagernet.fmt.shadowsocksr.buildSingBoxOutboundShadowsocksR
 import io.nekohasekai.sagernet.fmt.snell.SnellBean
 import io.nekohasekai.sagernet.fmt.snell.buildSingBoxOutboundSnellBean
 import io.nekohasekai.sagernet.fmt.wireguard.WireGuardBean
+import io.nekohasekai.sagernet.fmt.wireguard.buildAmneziaWGConfig
 import io.nekohasekai.sagernet.fmt.wireguard.buildSingBoxEndpointWireGuardBean
 import io.nekohasekai.sagernet.group.SubscriptionFetchEndpointStore
 import io.nekohasekai.sagernet.ktx.Logs
@@ -342,7 +343,14 @@ class ConfigBuildResult(
     val selectorGroupId: Long,
     val balancerMemberMap: Map<Long, List<Long>> = emptyMap(),
 ) {
-    data class IndexEntity(var chain: LinkedHashMap<Int, ProxyEntity>)
+    data class IndexEntity(
+        var chain: LinkedHashMap<Int, ProxyEntity>,
+        val amneziaWG: Map<Int, AmneziaWGAdapter> = emptyMap(),
+    )
+
+    // AWG loopback SOCKS adapter owned by the runtime (Root: rootbox process;
+    // app-process test instances: Libcore.startAmneziaWG). Keyed by adapter port.
+    data class AmneziaWGAdapter(val config: String, val password: String, val prepare: Boolean)
 }
 
 private fun sanitizeDnsEntry(value: String): String {
@@ -531,6 +539,8 @@ fun buildConfig(
     // trafficSniffing 退化为开关语义（>0 即启用）。
     val needSniff = DataStore.trafficSniffing > 0
     val externalIndexMap = ArrayList<IndexEntity>()
+    // AWG UDP 转发映射入站 tag 集合：拦截 QUIC 时仅豁免内部 AWG 443 转发，不豁免普通应用。
+    val awgMappingTags = linkedSetOf<String>()
     // 测速配置必须与正式连接一致（对齐 husi）：沿用用户的 IPv6 模式。
     // 曾强制 ENABLE——测速拨号的协议族选择与真实路径不同，
     // v6 不通的网络里测速假 err（节点实际可用），反之假成功。
@@ -1247,6 +1257,12 @@ fun buildConfig(
             }
 
             val profileList = entity.resolveChain(useGroupFront, useGroupLanding)
+            if (forExport && profileList.any { it.wgBean?.isAwg == true }) {
+                throw IllegalArgumentException(
+                    runCatching { SagerNet.application.getString(R.string.amneziawg_config_export) }
+                        .getOrElse { "A standalone sing-box configuration cannot include AmneziaWG. Export the node link instead." }
+                )
+            }
             // profileList 的顺序即应用流量经过各 outbound 的顺序：前一跳通过
             // detour 交给后一跳拨号，最后一项直接连接物理网络。
             Logs.d(
@@ -1269,7 +1285,9 @@ fun buildConfig(
             lateinit var pastInboundTag: String
             var pastEntity: ProxyEntity? = null
             val externalChainMap = LinkedHashMap<Int, ProxyEntity>()
-            externalIndexMap.add(IndexEntity(externalChainMap))
+            val amneziaWG = mutableMapOf<Int, ConfigBuildResult.AmneziaWGAdapter>()
+            externalIndexMap.add(IndexEntity(externalChainMap, amneziaWG))
+            var terminalUsesMapping = false
             val chainOutbounds = ArrayList<SingBoxOption>()
 
             // chainTagOut: v2ray outbound tag for this chain
@@ -1380,8 +1398,11 @@ fun buildConfig(
                 // object can be skipped without leaving a dangling detour.
                 if (resolvedTag.reused) return@forEachIndexed
 
+                val awgBean = (bean as? WireGuardBean)?.takeIf { it.isAwg }
+                var localAdapterPort: Int? = null
                 if (proxyEntity.needExternal()) { // externel outbound
                     val localPort = mkPort()
+                    localAdapterPort = localPort
                     externalChainMap[localPort] = proxyEntity
                     currentOutbound = Outbound_SocksOptions().apply {
                         type = "socks"
@@ -1504,6 +1525,7 @@ fun buildConfig(
                 // For external proxy software, their traffic must goes to v2ray-core to use protected fd.
                 bean.finalAddress = bean.serverAddress
                 bean.finalPort = bean.serverPort
+                terminalUsesMapping = false
                 if (bean.canMapping() && proxyEntity.needExternal()) {
                     // With ss protect, don't use mapping
                     var needExternal = true
@@ -1522,6 +1544,22 @@ fun buildConfig(
                         val mappingPort = mkPort()
                         bean.finalAddress = LOCALHOST
                         bean.finalPort = mappingPort
+                        if (awgBean != null && localAdapterPort != null) {
+                            val password = java.util.UUID.randomUUID().toString()
+                            amneziaWG[localAdapterPort] = ConfigBuildResult.AmneziaWGAdapter(
+                                awgBean.buildAmneziaWGConfig(mappingPort), password,
+                                proxyEntity.id == proxy.id,
+                            )
+                            (currentOutbound as Outbound_SocksOptions).apply {
+                                username = "ownbox"
+                                this.password = password
+                                udp_over_tcp = UDPOverTCPOptions().apply {
+                                    enabled = true
+                                    version = 2
+                                }
+                            }
+                            terminalUsesMapping = true
+                        }
 
                         inbounds.add(Inbound_DirectOptions().apply {
                             type = "direct"
@@ -1533,12 +1571,13 @@ fun buildConfig(
                             override_port = bean.serverPort
 
                             pastInboundTag = tag
+                            if (awgBean != null) awgMappingTags.add(tag)
 
                             // no chain rule and not outbound, so need to set to direct
                             if (index == profileList.lastIndex) {
                                 route.rules.add(Rule_DefaultOptions().apply {
                                     inbound = listOf(tag)
-                                    outbound = TAG_DIRECT
+                                    outbound = if (awgBean != null) externalDetour ?: TAG_DIRECT else TAG_DIRECT
                                 })
                             }
                         })
@@ -1551,7 +1590,7 @@ fun buildConfig(
                 pastEntity = proxyEntity
             }
 
-            if (!externalDetour.isNullOrBlank() && chainOutbounds.isNotEmpty()) {
+            if (!externalDetour.isNullOrBlank() && chainOutbounds.isNotEmpty() && !terminalUsesMapping) {
                 chainOutbounds.last().detourTo(externalDetour)
             }
 
@@ -1680,11 +1719,25 @@ fun buildConfig(
         }
 
         if (!forTest && !forExport && DataStore.blockQuic) {
-            route.rules.add(Rule_DefaultOptions().apply {
+            val quicRule = Rule_DefaultOptions().apply {
                 network = listOf("udp")
                 port = listOf(443)
                 action = "reject"
-            })
+            }
+            if (awgMappingTags.isEmpty()) {
+                route.rules.add(quicRule)
+            } else {
+                // AWG transport can itself use UDP 443. Exempt only our loopback
+                // mappings from automatic QUIC blocking, leaving their normal
+                // chain routing intact; ordinary app QUIC stays blocked.
+                val match = quicRule.asMap().toMutableMap().apply { remove("action") }
+                route.rules.add(SingBoxOptions.Rule().apply {
+                    type = "logical"
+                    _hack_config_map["mode"] = "and"
+                    _hack_config_map["rules"] = listOf(match, mapOf("inbound" to awgMappingTags.toList(), "invert" to true))
+                    _hack_config_map["action"] = "reject"
+                })
+            }
         }
 
         // @author 雾晚: 仅 export 保留历史全局截断分支；runtime (!forExport) 走动态 clash_mode 规则

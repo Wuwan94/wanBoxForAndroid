@@ -17,7 +17,9 @@ import io.nekohasekai.sagernet.bg.proto.ClashControllerPort
 import io.nekohasekai.sagernet.fmt.hysteria.HysteriaBean
 import io.nekohasekai.sagernet.fmt.mieru.MieruBean
 import io.nekohasekai.sagernet.fmt.naive.NaiveBean
+import io.nekohasekai.sagernet.fmt.ConfigBuildResult
 import io.nekohasekai.sagernet.fmt.trojan_go.TrojanGoBean
+import io.nekohasekai.sagernet.fmt.wireguard.WireGuardBean
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -549,7 +551,27 @@ object RootModuleClient {
     // B5（N1）：停止态 URL 探测。configJson 为 App 生成的最小测试配置
     // （forTest=true），经 stdin 传给 wanboxctl，由 Root 侧短生命周期
     // 测试会话执行；返回毫秒延迟。
-    suspend fun urlTest(profileId: Long, configJson: String, url: String, timeoutMs: Int): Int =
+    // AWG 边车 JSON（数组原文）：Root 测试会话在 rootbox 进程内建桥前校验，
+    // 无 AWG 时为 null。字段与 libcore/root_amneziawg.go 一致。
+    internal fun amneziaWGSidecarJson(externalIndex: List<ConfigBuildResult.IndexEntity>): String? {
+        val adapters = org.json.JSONArray()
+        externalIndex.forEach { entity ->
+            entity.amneziaWG.forEach { (port, adapter) ->
+                adapters.put(JSONObject().apply {
+                    put("port", port)
+                    put("password", adapter.password)
+                    put("prepare", adapter.prepare)
+                    put("config", adapter.config)
+                })
+            }
+        }
+        return if (adapters.length() > 0) adapters.toString() else null
+    }
+
+    suspend fun urlTest(
+        profileId: Long, configJson: String, url: String, timeoutMs: Int,
+        amneziaWGJson: String? = null,
+    ): Int =
         withContext(Dispatchers.IO) {
             require(profileId > 0)
             require(timeoutMs in 1_000..60_000)
@@ -559,6 +581,7 @@ object RootModuleClient {
                     put("config", configJson)
                     put("url", url)
                     put("timeoutMs", timeoutMs)
+                    if (!amneziaWGJson.isNullOrEmpty()) put("amneziaWG", amneziaWGJson)
                 }.toString())
                 val json = parseResultJson(doCallRaw("node urltest $profileId", file))
                 resultError(json)?.let { throw IOException(it) }
@@ -580,6 +603,7 @@ object RootModuleClient {
         serverListURL: String,
         fallbackServerListURL: String,
         simpleDownloadURL: String,
+        amneziaWGJson: String? = null,
     ): RootSpeedTestResult = withContext(Dispatchers.IO) {
         require(profileId > 0)
         val file = File.createTempFile("node-speedtest-", ".json", SagerNet.application.cacheDir)
@@ -591,6 +615,7 @@ object RootModuleClient {
                 put("serverListURL", serverListURL)
                 put("fallbackServerListURL", fallbackServerListURL)
                 put("simpleDownloadURL", simpleDownloadURL)
+                if (!amneziaWGJson.isNullOrEmpty()) put("amneziaWG", amneziaWGJson)
             }.toString())
             val json = parseResultJson(doCallRaw("node speedtest $profileId", file))
             resultError(json)?.let { throw IOException(it) }
@@ -1030,6 +1055,9 @@ internal class RootModuleSnapshot(private val instance: ProxyInstance, private v
         val plugins = com.google.gson.JsonArray()
         instance.config.externalIndex.forEach { (chain) -> chain.forEach { (port, profile) ->
             val bean = profile.requireBean()
+            // AWG 外部跳不走插件二进制路径：桥由 rootbox 进程内托管，
+            // 参数经 files/amneziawg.json 边车下发（见下方）。
+            if (bean is WireGuardBean && bean.isAwg) return@forEach
             val kind = when (bean) {
                 is TrojanGoBean -> "trojan-go"; is MieruBean -> "mieru"; is NaiveBean -> "naive"; is HysteriaBean -> "hysteria"
                 else -> throw IOException("external_plugin_unsupported")
@@ -1049,6 +1077,25 @@ internal class RootModuleSnapshot(private val instance: ProxyInstance, private v
             val content = instance.pluginConfigs[port]?.second ?: throw IOException("plugin_config_missing")
             addBytes(configName, rewrite(JsonParser.parseString(content)).toString().toByteArray()); plugins.add(plugin)
         } }
+        // AWG 边车：{port,password,prepare,config} 数组。快照 Schema 的 files/
+        // 前缀已允许该文件，无需改结构；sidecar 写入失败必须直接报错，
+        // 不能静默吞掉后让 AWG 跳在无桥监听下误启动。
+        run {
+            val adapters = com.google.gson.JsonArray()
+            instance.config.externalIndex.forEach { entity ->
+                entity.amneziaWG.forEach { (port, adapter) ->
+                    adapters.add(JsonObject().apply {
+                        addProperty("port", port)
+                        addProperty("password", adapter.password)
+                        addProperty("prepare", adapter.prepare)
+                        addProperty("config", adapter.config)
+                    })
+                }
+            }
+            if (adapters.size() > 0) {
+                addBytes("files/amneziawg.json", adapters.toString().toByteArray())
+            }
+        }
         val config = rewrite(JsonParser.parseString(instance.config.config))
         // @author 雾晚: hot-switch: publish profileId -> outbound tag (+display name) as a
         // staged file (not the strict snapshot schema) so older modules still accept

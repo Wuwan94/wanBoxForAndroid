@@ -145,13 +145,17 @@ class AndroidSpeedTestSession(profile: ProxyEntity) : BoxInstance(profile), Spee
         }
     }
 
-    // B5（N1）：Root 侧测速。只生成最小测试配置（forTest=true），插件出站
-    // （external chains）本批不支持，直接以 speed_test_plugin_unsupported
-    // 拒绝，由 SpeedTestQueueRunner 转成失败快照。Root 会话是阻塞式调用：
+    // B5（N1）：Root 侧测速。只生成最小测试配置（forTest=true），插件二进制
+    // 出站不支持，直接以 speed_test_plugin_unsupported 拒绝，由
+    // SpeedTestQueueRunner 转成失败快照。AWG 外部跳例外：桥配置经边车下发，
+    // rootbox 惰性建隧道。Root 会话是阻塞式调用：
     // 先发一个 pending 采样，再发最终快照。
     private suspend fun runRootTestSession(onSample: (SpeedTestSnapshot) -> Unit): SpeedTestSnapshot {
         buildConfig()
-        if (config.externalIndex.isNotEmpty()) throw java.io.IOException("speed_test_plugin_unsupported")
+        val pluginUnsupported = config.externalIndex.any { entity ->
+            entity.chain.values.any { candidate -> candidate.wgBean?.isAwg != true }
+        }
+        if (pluginUnsupported) throw java.io.IOException("speed_test_plugin_unsupported")
         onSample(
             SpeedTestSnapshot(
                 profileId = profile.id,
@@ -168,6 +172,7 @@ class AndroidSpeedTestSession(profile: ProxyEntity) : BoxInstance(profile), Spee
             DataStore.speedTestServerListURL,
             DataStore.speedTestFallbackServerListURL,
             DataStore.simpleDownloadURL,
+            io.nekohasekai.sagernet.bg.RootModuleClient.amneziaWGSidecarJson(config.externalIndex),
         )
         val snapshot = result.toSnapshot(profile)
         onSample(snapshot)

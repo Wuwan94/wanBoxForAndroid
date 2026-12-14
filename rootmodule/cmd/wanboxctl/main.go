@@ -135,9 +135,10 @@ func printResultError(w io.Writer, err error) {
 }
 
 // runNodeTestCommand 处理 `node urltest <id>` / `node speedtest <id>`。
-// stdin 为 JSON 请求（urltest：{config,url,timeoutMs}；
+// stdin 为 JSON 请求（urltest：{config,url,timeoutMs,amneziaWG?}；
 // speedtest：{config,mode,timeoutMs,serverListURL,
-// fallbackServerListURL,simpleDownloadURL}）。
+// fallbackServerListURL,simpleDownloadURL,amneziaWG?}）。
+// amneziaWG 为 AWG 边车 JSON 数组原文，无 AWG 时省略或为空。
 // 成功返回 0 且 stdout 为结果 JSON；失败返回 1 且 stdout 为错误 JSON。
 func runNodeTestCommand(ctx context.Context, r *module.Runtime, args []string, euid int, stdin io.Reader, stdout io.Writer) int {
 	if euid != 0 {
@@ -159,12 +160,13 @@ func runNodeTestCommand(ctx context.Context, r *module.Runtime, args []string, e
 			Config    string `json:"config"`
 			URL       string `json:"url"`
 			TimeoutMs int    `json:"timeoutMs"`
+			AmneziaWG string `json:"amneziaWG"`
 		}
 		if err := decoder.Decode(&req); err != nil {
 			printResultError(stdout, errors.New("arguments_invalid"))
 			return 1
 		}
-		delay, err := r.NodeURLTest(ctx, id, req.Config, req.URL, req.TimeoutMs)
+		delay, err := r.NodeURLTest(ctx, id, req.Config, req.URL, req.TimeoutMs, req.AmneziaWG)
 		if err != nil {
 			printResultError(stdout, err)
 			return 1
@@ -181,6 +183,7 @@ func runNodeTestCommand(ctx context.Context, r *module.Runtime, args []string, e
 		ServerListURL         string `json:"serverListURL"`
 		FallbackServerListURL string `json:"fallbackServerListURL"`
 		SimpleDownloadURL     string `json:"simpleDownloadURL"`
+		AmneziaWG             string `json:"amneziaWG"`
 	}
 	if err := decoder.Decode(&req); err != nil {
 		printResultError(stdout, errors.New("arguments_invalid"))
@@ -192,7 +195,7 @@ func runNodeTestCommand(ctx context.Context, r *module.Runtime, args []string, e
 		ServerListURL:         req.ServerListURL,
 		FallbackServerListURL: req.FallbackServerListURL,
 		SimpleDownloadURL:     req.SimpleDownloadURL,
-	})
+	}, req.AmneziaWG)
 	if err != nil {
 		printResultError(stdout, err)
 		return 1

@@ -29,6 +29,8 @@ import io.nekohasekai.sagernet.fmt.v2ray.setTLS
 import io.nekohasekai.sagernet.fmt.wireguard.WireGuardBean
 import io.nekohasekai.sagernet.fmt.wireguard.parseWireGuardConfig
 import io.nekohasekai.sagernet.fmt.wireguard.parseWireGuardEndpoints
+import io.nekohasekai.sagernet.fmt.wireguard.awgKey
+import io.nekohasekai.sagernet.fmt.wireguard.replaceAwgParameters
 import io.nekohasekai.sagernet.ktx.*
 import libcore.Libcore
 import moe.matsuri.nb4a.Protocols
@@ -1003,17 +1005,33 @@ object RawUpdater : GroupUpdater() {
                             proxies.add(bean)
                         }
 
-                        "wireguard" -> {
+                        "wireguard", "amneziawg", "awg" -> {
                             // Clash Meta may carry the endpoint in peers[0] while interface fields
                             // (private-key, ip, mtu) stay at the top level; peer values win on overlap.
                             val peers = proxy["peers"] as? List<Map<String, Any?>>
                             val configToUse = peers?.firstOrNull()?.let { peer -> (proxy - "peers") + peer } ?: proxy
                             if (failIfClashEndpointIncomplete(targetMap = configToUse)) continue
+                            val awgOptions = (proxy["amnezia-wg-option"] ?: proxy["amnezia_wg_option"])
+                                as? Map<*, *>
 
                             val bean = WireGuardBean().apply {
                                 name = proxy["name"].toString()
+                                amneziaWG = proxyType != "wireguard" || awgOptions != null
+                                val parameters = mutableMapOf<String, String>()
+                                for (source in listOf(configToUse, proxy, awgOptions)) {
+                                    source?.forEach { (field, value) ->
+                                        if (value != null) parameters[field.toString().awgKey()] = value.toString()
+                                    }
+                                }
+                                replaceAwgParameters(parameters)
+                                if (isAwg) {
+                                    tunnelDns = when (val value = proxy["dns"]) {
+                                        is List<*> -> value.filterNotNull().joinToString(",")
+                                        else -> value?.toString().orEmpty()
+                                    }
+                                }
 
-                                for ((key, value) in configToUse) {
+                                for ((key, value) in proxy + configToUse) {
                                     when (key.replace("_", "-")) {
                                         "server" -> serverAddress = value.toString()
                                         "port" -> serverPort = value.toString().toIntOrNull() ?: 0
@@ -1274,11 +1292,10 @@ object RawUpdater : GroupUpdater() {
         } else if (text.contains("[Interface]")) {
             // wireguard / amneziawg
             try {
-                val isAwg = text.contains("Jc", ignoreCase = true) || text.contains("Jmin", ignoreCase = true) || text.contains("S1", ignoreCase = true) || text.contains("H1", ignoreCase = true)
                 proxies.addAll(parseWireGuardConfig(text).map {
-                    val prefix = if (isAwg) "[AWG-Compat] " else ""
+                    val prefix = if (it.isAwg) "[AWG-Compat] " else ""
                     if (fileName.isNotBlank()) it.name = prefix + fileName.removeSuffix(".conf")
-                    else if (isAwg && !it.name.startsWith("[AWG-Compat]")) it.name = prefix + (it.name.ifBlank { "WireGuard" })
+                    else if (it.isAwg && !it.name.startsWith("[AWG-Compat]")) it.name = prefix + (it.name.ifBlank { "WireGuard" })
                     it
                 })
                 if (proxies.isNotEmpty()) {
