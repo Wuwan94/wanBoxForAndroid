@@ -65,7 +65,7 @@ func TestNodeURLTestStubReturnsDelay(t *testing.T) {
 	t.Setenv("WANBOX_TEST_RECORD", record)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	delay, err := r.NodeURLTest(ctx, 7, `{"outbounds":[{"type":"direct","tag":"direct"}]}`, "http://127.0.0.1/generate_204", 5000)
+	delay, err := r.NodeURLTest(ctx, 7, `{"outbounds":[{"type":"direct","tag":"direct"}]}`, "http://127.0.0.1/generate_204", 5000, "")
 	if err != nil {
 		t.Fatalf("NodeURLTest failed: %v", err)
 	}
@@ -91,7 +91,7 @@ func TestNodeURLTestWithoutGenerationUsesModuleDirAssets(t *testing.T) {
 	installStubRootbox(t, r, stubRootboxScript)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	if _, err := r.NodeURLTest(ctx, 7, `{"outbounds":[]}`, "http://127.0.0.1/generate_204", 5000); err != nil {
+	if _, err := r.NodeURLTest(ctx, 7, `{"outbounds":[]}`, "http://127.0.0.1/generate_204", 5000, ""); err != nil {
 		t.Fatalf("NodeURLTest without a current generation failed: %v", err)
 	}
 }
@@ -117,7 +117,7 @@ func TestNodeURLTestValidation(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if _, err := r.NodeURLTest(ctx, tc.profileID, tc.config, tc.link, tc.timeoutMs); err == nil {
+			if _, err := r.NodeURLTest(ctx, tc.profileID, tc.config, tc.link, tc.timeoutMs, ""); err == nil {
 				t.Errorf("NodeURLTest accepted %s", tc.name)
 			}
 		})
@@ -129,7 +129,7 @@ func TestNodeURLTestRootboxFailure(t *testing.T) {
 	installStubRootbox(t, r, failingRootboxScript)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	if _, err := r.NodeURLTest(ctx, 7, `{}`, "http://127.0.0.1/x", 5000); err == nil {
+	if _, err := r.NodeURLTest(ctx, 7, `{}`, "http://127.0.0.1/x", 5000, ""); err == nil {
 		t.Errorf("rootbox failure accepted")
 	}
 }
@@ -139,7 +139,7 @@ func TestNodeURLTestGarbageResult(t *testing.T) {
 	installStubRootbox(t, r, garbageRootboxScript)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	if _, err := r.NodeURLTest(ctx, 7, `{}`, "http://127.0.0.1/x", 5000); err == nil {
+	if _, err := r.NodeURLTest(ctx, 7, `{}`, "http://127.0.0.1/x", 5000, ""); err == nil {
 		t.Errorf("garbage rootbox output accepted")
 	}
 }
@@ -156,7 +156,7 @@ func TestNodeSpeedTestStubReturnsResult(t *testing.T) {
 		Mode:              SpeedTestModeSimpleDownload,
 		TimeoutMs:         10000,
 		SimpleDownloadURL: "http://127.0.0.1/download",
-	})
+	}, "")
 	if err != nil {
 		t.Fatalf("NodeSpeedTest failed: %v", err)
 	}
@@ -198,12 +198,12 @@ func TestNodeSpeedTestValidation(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if _, err := r.NodeSpeedTest(ctx, 7, `{}`, tc.params); err == nil {
+			if _, err := r.NodeSpeedTest(ctx, 7, `{}`, tc.params, ""); err == nil {
 				t.Errorf("NodeSpeedTest accepted %s", tc.name)
 			}
 		})
 	}
-	if _, err := r.NodeSpeedTest(ctx, 0, `{}`, SpeedTestParams{Mode: SpeedTestModeSimpleDownload, TimeoutMs: 5000, SimpleDownloadURL: "http://127.0.0.1/d"}); err == nil {
+	if _, err := r.NodeSpeedTest(ctx, 0, `{}`, SpeedTestParams{Mode: SpeedTestModeSimpleDownload, TimeoutMs: 5000, SimpleDownloadURL: "http://127.0.0.1/d"}, ""); err == nil {
 		t.Errorf("NodeSpeedTest accepted profile id 0")
 	}
 }
@@ -213,7 +213,7 @@ func TestNodeSpeedTestRootboxFailure(t *testing.T) {
 	installStubRootbox(t, r, failingRootboxScript)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	if _, err := r.NodeSpeedTest(ctx, 7, `{}`, SpeedTestParams{Mode: SpeedTestModeSimpleDownload, TimeoutMs: 5000, SimpleDownloadURL: "http://127.0.0.1/d"}); err == nil {
+	if _, err := r.NodeSpeedTest(ctx, 7, `{}`, SpeedTestParams{Mode: SpeedTestModeSimpleDownload, TimeoutMs: 5000, SimpleDownloadURL: "http://127.0.0.1/d"}, ""); err == nil {
 		t.Errorf("rootbox failure accepted")
 	}
 }

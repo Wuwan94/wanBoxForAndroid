@@ -261,7 +261,7 @@ data class ProxyEntity(
         TYPE_NAIVE -> typeName(type)
         TYPE_HYSTERIA -> hysteriaBean?.let { "Hysteria${it.protocolVersion}" } ?: typeName(type)
         TYPE_SSH -> typeName(type)
-        TYPE_WG -> typeName(type)
+        TYPE_WG -> wgBean?.let { if (it.isAwg) "AmneziaWG" else "WireGuard" } ?: typeName(type)
         TYPE_TUIC -> typeName(type)
         TYPE_JUICITY -> typeName(type)
         TYPE_SHADOWTLS -> typeName(type)
@@ -389,6 +389,7 @@ data class ProxyEntity(
             TYPE_MIERU -> true
             TYPE_NAIVE -> true
             TYPE_HYSTERIA -> !hysteriaBean!!.canUseSingBox()
+            TYPE_WG -> wgBean?.isAwg == true
             TYPE_NEKO -> true
             else -> false
         }

@@ -5,6 +5,7 @@ go 1.27.4
 require (
 	// 与 Throne 2e7182b9ea99947a409fee30f74df83752ab763c 的测速基线一致。
 	github.com/Mahdi-zarei/speedtest-go v1.7.13-0.20260107171856-79c565dfd83a
+	github.com/amnezia-vpn/amneziawg-go/v3 v3.1.20261116
 	// Juicity 适配层版本；与下方 replace 锁定的 reF1nd sing-box 一同编译验证。
 	github.com/exclavenetwork/sing-juicity v0.3.1
 	github.com/gofrs/uuid/v5 v5.5.1
@@ -21,7 +22,7 @@ require (
 	github.com/sagernet/sing-vmess v0.2.9-0.20261130040717-f97239c0f17e
 	github.com/ulikunitz/xz v0.5.15
 	golang.org/x/crypto v0.59.0
-	golang.org/x/mobile v0.0.0-20231108233038-35478a0c49da
+	golang.org/x/mobile v0.0.0-20240520174638-fa72addaaa1b
 	golang.org/x/net v0.63.0
 	golang.org/x/sys v0.50.0
 )
@@ -100,6 +101,7 @@ require (
 	google.golang.org/grpc v1.85.0 // indirect
 	google.golang.org/protobuf v1.36.12 // indirect
 	gopkg.in/yaml.v3 v3.0.1 // indirect
+	gvisor.dev/gvisor v0.0.0-20231202080848-1f7806d17489 // indirect
 	lukechampine.com/blake3 v1.3.0 // indirect
 )
 

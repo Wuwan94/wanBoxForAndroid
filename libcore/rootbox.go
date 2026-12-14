@@ -185,6 +185,16 @@ func RunRootBox(configPath, assetsPath, pidPath, readyPath, stopPath string, sup
 	if err = instance.Start(); err != nil {
 		return err
 	}
+	// AWG 桥由 rootbox 进程托管：映射入站监听之后再启动本地转发，
+	// prepare 桥同步等握手（主连接 12 秒），与上游「先起映射再起桥」顺序一致。
+	amneziaWG, err := startRootAmneziaWGFromConfig(configPath, nil)
+	if err != nil {
+		return err
+	}
+	defer amneziaWG.Close()
+	if err = amneziaWG.awaitPrepare(ctx, 12*time.Second); err != nil {
+		return err
+	}
 	if err = os.WriteFile(readyPath, []byte("ready"), 0600); err != nil {
 		return err
 	}
@@ -232,6 +242,11 @@ func CheckRootConfig(configPath, assetsPath string) error {
 	}
 	ipv6Policy.loadOptions(&options)
 	outboundRegistry.enabled = configHasSniffRule(&options)
+	// --check 只构造不启动：边车存在时校验结构（端口/口令/桥配置 JSON），
+	// 不真正建隧道；桥配置语义错误在正式启动时由桥 Start 报错。
+	if _, verr := loadRootAmneziaWGAdapters(configPath); verr != nil {
+		return verr
+	}
 	instance, err := box.New(box.Options{Options: options, Context: ctx})
 	if err != nil {
 		return err
@@ -329,6 +344,21 @@ func runRootURLTest(configPath, assetsPath, link string, timeoutMs int) (int32, 
 	if err := instance.Start(); err != nil {
 		return 0, err
 	}
+	amneziaWG, err := startRootAmneziaWGFromConfig(configPath, nil)
+	if err != nil {
+		return 0, err
+	}
+	defer amneziaWG.Close()
+	awaitTimeout := time.Duration(timeoutMs) * time.Millisecond
+	if awaitTimeout < 8*time.Second {
+		awaitTimeout = 8 * time.Second
+	}
+	if awaitTimeout > 10*time.Second {
+		awaitTimeout = 10 * time.Second
+	}
+	if err := amneziaWG.awaitPrepare(context.Background(), awaitTimeout); err != nil {
+		return 0, err
+	}
 	session := NewURLTestSession()
 	defer session.Cancel()
 	return session.Test(instance, link, int32(timeoutMs))
@@ -363,6 +393,15 @@ func runRootSpeedTest(configPath, assetsPath string, params SpeedTestParams) (*S
 	if err != nil {
 		return nil, err
 	}
+	// AWG 桥必须在测速 box 拨号前监听；prepare=false 惰性建隧道，
+	// 首个 SOCKS 连接触发握手（测速会话自带 box 起停，外部无法轮询握手）。
+	lazyPrepare := false
+	amneziaWG, err := startRootAmneziaWGFromConfig(configPath, &lazyPrepare)
+	if err != nil {
+		session.Close()
+		return nil, err
+	}
+	defer amneziaWG.Close()
 	defer session.Close()
 	if err := session.Start(); err != nil {
 		return nil, err

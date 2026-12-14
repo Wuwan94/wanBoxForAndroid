@@ -50,6 +50,9 @@ class TestInstance(profile: ProxyEntity, val link: String, private val timeout: 
                 kotlinx.coroutines.currentCoroutineContext().ensureActive()
                 launch()
                 if (processes.processCount > 0) delay(500)
+                // AWG 握手等待：独立 URL 测试沿用上游 8–10 秒钳制，
+                // 且随调用方协程取消（probe.cancel 在外层 finally 中兜底）。
+                if (hasAmneziaWG) awaitAmneziaWGHandshake(timeout.coerceIn(8000, 10000))
                 val latency = probe.test(box, link, timeout.coerceIn(1, 30000))
                 // Never publish a result from an already cancelled caller.
                 kotlinx.coroutines.currentCoroutineContext().ensureActive()

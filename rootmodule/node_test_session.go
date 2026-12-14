@@ -18,8 +18,9 @@ import (
 // 最小测试配置（forTest=true，不含 Clash API、缓存与受管入站）
 // 交给 rootbox 起一个短生命周期测试 box；会话结束后即销毁，
 // 不修改正式服务状态、当前选择或 Worker。
-// 插件出站（external chains）本批不支持：App 侧在调用前拒绝，
-// 见 app 侧 url_test_plugin_unsupported。
+// 插件二进制出站（external chains）本批不支持：App 侧在调用前拒绝，
+// 见 app 侧 url_test_plugin_unsupported。AWG 外部跳不走插件二进制，
+// 由 App 经边车参数（amneziaWG JSON 数组）下发桥配置，rootbox 进程内托管。
 
 const (
 	nodeTestMinTimeoutMs = 1000
@@ -109,6 +110,44 @@ func (r *Runtime) writeNodeTestTemp(raw []byte) (string, error) {
 	return path, nil
 }
 
+// writeAmneziaWGSidecar 把 App 下发的 AWG 边车写入 ModuleDir/files/
+// amneziawg.json（0600），供 rootbox 测试会话在 Start 后建桥；
+// 会话结束即删除。amneziaWG 为空时只清除残留边车，返回空清理函数，
+// 避免上一次 AWG 测试的边车污染后续非 AWG 会话。边车结构与
+// libcore loadRootAmneziaWGAdapters 对齐，在进 rootbox 前先校验。
+func (r *Runtime) writeAmneziaWGSidecar(amneziaWG string) (func(), error) {
+	dir := filepath.Join(r.ModuleDir, "files")
+	path := filepath.Join(dir, "amneziawg.json")
+	if amneziaWG == "" {
+		_ = os.Remove(path)
+		return func() {}, nil
+	}
+	cleanup := func() { _ = os.Remove(path) }
+	if !json.Valid([]byte(amneziaWG)) {
+		return cleanup, errors.New("node_test_invalid_amneziawg")
+	}
+	var adapters []struct {
+		Port     int    `json:"port"`
+		Password string `json:"password"`
+		Config   string `json:"config"`
+	}
+	if err := json.Unmarshal([]byte(amneziaWG), &adapters); err != nil || len(adapters) == 0 {
+		return cleanup, errors.New("node_test_invalid_amneziawg")
+	}
+	for _, a := range adapters {
+		if a.Port < 1 || a.Port > 65535 || a.Password == "" || a.Config == "" || !json.Valid([]byte(a.Config)) {
+			return cleanup, errors.New("node_test_invalid_amneziawg")
+		}
+	}
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		return cleanup, err
+	}
+	if err := AtomicWrite(path, []byte(amneziaWG), 0600); err != nil {
+		return cleanup, err
+	}
+	return cleanup, nil
+}
+
 // runNodeTestRootbox 执行 rootbox 测试模式，只取 stdout（上限 1 MiB），
 // stderr 一律丢弃（核心日志可能含凭据，绝不回传 App）。
 func (r *Runtime) runNodeTestRootbox(ctx context.Context, args ...string) ([]byte, error) {
@@ -126,7 +165,7 @@ func (r *Runtime) runNodeTestRootbox(ctx context.Context, args ...string) ([]byt
 
 // NodeURLTest 用短生命周期测试 box 对指定节点做一次 URL 探测，
 // 返回毫秒延迟。configJSON 必须是 App 生成的最小测试配置。
-func (r *Runtime) NodeURLTest(ctx context.Context, profileID int64, configJSON, link string, timeoutMs int) (int32, error) {
+func (r *Runtime) NodeURLTest(ctx context.Context, profileID int64, configJSON, link string, timeoutMs int, amneziaWG string) (int32, error) {
 	if profileID <= 0 {
 		return 0, errors.New("node_test_invalid_profile")
 	}
@@ -139,6 +178,11 @@ func (r *Runtime) NodeURLTest(ctx context.Context, profileID int64, configJSON, 
 	if !json.Valid([]byte(configJSON)) {
 		return 0, errors.New("node_test_invalid_config")
 	}
+	cleanupSidecar, err := r.writeAmneziaWGSidecar(amneziaWG)
+	if err != nil {
+		return 0, err
+	}
+	defer cleanupSidecar()
 	configPath, err := r.writeNodeTestTemp([]byte(configJSON))
 	if err != nil {
 		return 0, err
@@ -162,7 +206,7 @@ func (r *Runtime) NodeURLTest(ctx context.Context, profileID int64, configJSON, 
 // NodeSpeedTest 用短生命周期测试 box 对指定节点做一次速度测试，
 // 返回最终结果（stage 为 complete 或 error 时均返回结果本身，
 // 只有会话无法启动/超时才返回 error）。
-func (r *Runtime) NodeSpeedTest(ctx context.Context, profileID int64, configJSON string, params SpeedTestParams) (*SpeedTestResult, error) {
+func (r *Runtime) NodeSpeedTest(ctx context.Context, profileID int64, configJSON string, params SpeedTestParams, amneziaWG string) (*SpeedTestResult, error) {
 	if profileID <= 0 {
 		return nil, errors.New("node_test_invalid_profile")
 	}
@@ -182,6 +226,11 @@ func (r *Runtime) NodeSpeedTest(ctx context.Context, profileID int64, configJSON
 	if !json.Valid([]byte(configJSON)) {
 		return nil, errors.New("node_test_invalid_config")
 	}
+	cleanupSidecar, err := r.writeAmneziaWGSidecar(amneziaWG)
+	if err != nil {
+		return nil, err
+	}
+	defer cleanupSidecar()
 	params.ProfileKey = strconv.FormatInt(profileID, 10)
 	paramsRaw, err := json.Marshal(params)
 	if err != nil {

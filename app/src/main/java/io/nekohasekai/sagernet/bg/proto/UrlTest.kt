@@ -20,12 +20,19 @@ class UrlTest internal constructor(
     private val runningProfileTags: RunningProfileTagResolver = RunningProfileTagResolver(),
     private val controllerDelayClient: ThinControllerDelayClient = ThinControllerDelayClient(),
     // B5（N1）：停止态 Root 测试会话。默认实现用 App 生成的最小测试配置
-    // （forTest=true）调 wanboxctl；插件出站（external chains）本批不支持，
-    // 直接以 url_test_plugin_unsupported 拒绝。
+    // （forTest=true）调 wanboxctl；插件二进制出站不支持，直接以
+    // url_test_plugin_unsupported 拒绝。AWG 外部跳例外：不走插件二进制，
+    // 桥配置经边车下发，由 rootbox 进程内托管并等握手（8–10 秒）。
     private val rootTestSession: suspend (ProxyEntity, String) -> Int = { profile, link ->
         val built = buildConfig(profile, true)
-        if (built.externalIndex.isNotEmpty()) throw IOException("url_test_plugin_unsupported")
-        RootModuleClient.urlTest(profile.id, built.config, link, NodeTestRunner.resolveTimeoutMs())
+        val pluginUnsupported = built.externalIndex.any { entity ->
+            entity.chain.values.any { candidate -> candidate.wgBean?.isAwg != true }
+        }
+        if (pluginUnsupported) throw IOException("url_test_plugin_unsupported")
+        RootModuleClient.urlTest(
+            profile.id, built.config, link, NodeTestRunner.resolveTimeoutMs(),
+            RootModuleClient.amneziaWGSidecarJson(built.externalIndex),
+        )
     },
 ) {
     fun resolveLink(profile: ProxyEntity): String {
