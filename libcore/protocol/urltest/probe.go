@@ -18,6 +18,9 @@ import (
 
 const DefaultFallbackURL = "https://www.gstatic.com/generate_204"
 
+// DefaultCFURL 是 autoselect 的默认探测地址（与上游一致）。
+const DefaultCFURL = "https://cp.cloudflare.com/generate_204"
+
 // DefaultUDPProbePayload 是未配置 udp_probe.payload 时使用的探测数据报。
 // 探测端点 MUST 原样回显它：回包必须与本数据报逐字节相同才算往返成功。
 const DefaultUDPProbePayload = "wanbox-udp-probe-v1"

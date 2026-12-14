@@ -12,4 +12,16 @@
     <attr name="whiteOrTextPrimary" format="color" />
     <!-- 立体卡片（路由/分组）的"色调提升表面色"，各主题变体朝自身 primary 染色 -->
     <attr name="cardElevatedSurfaceColor" format="color" />
+
+    <declare-styleable name="SmoothFastScrollRecyclerView">
+        <attr name="fastScrollAutoHide" format="boolean" />
+        <attr name="fastScrollAutoHideDelay" format="integer" />
+        <attr name="fastScrollTrackColor" format="color" />
+        <attr name="fastScrollThumbColor" format="color" />
+        <attr name="fastScrollThumbInactiveColor" format="color" />
+        <attr name="fastScrollPopupBgColor" format="color" />
+        <attr name="fastScrollPopupTextColor" format="color" />
+        <attr name="fastScrollPopupEnabled" format="boolean" />
+        <attr name="fastScrollThumbEnabled" format="boolean" />
+    </declare-styleable>
 </resources>

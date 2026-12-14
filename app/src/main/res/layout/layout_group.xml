@@ -7,7 +7,7 @@
         <com.google.android.material.button.MaterialButton android:id="@+id/subscriptions_update_selected" style="@style/Widget.WanBox.Minimal.Action" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:layout_marginStart="6dp" app:icon="@drawable/ic_minimal_check"/>
     </LinearLayout>
     <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
-        <com.simplecityapps.recyclerview_fastscroll.views.FastScrollRecyclerView android:id="@+id/group_list" android:layout_width="match_parent" android:layout_height="match_parent" android:paddingHorizontal="@dimen/ui_form_padding" android:clipToPadding="false" android:scrollbarSize="0dp" app:fastScrollAutoHide="true" app:fastScrollThumbColor="@color/minimal_icon"/>
+        <io.nekohasekai.sagernet.widget.SmoothFastScrollRecyclerView android:id="@+id/group_list" android:layout_width="match_parent" android:layout_height="match_parent" android:paddingHorizontal="@dimen/ui_form_padding" android:clipToPadding="false" android:scrollbarSize="0dp" app:fastScrollAutoHide="true" app:fastScrollThumbColor="@color/minimal_icon"/>
         <TextView android:id="@+id/subscriptions_empty" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_gravity="center" android:gravity="center" android:padding="20dp" android:text="@string/minimal_settings_empty" android:textSize="14sp" android:textColor="@color/minimal_secondary" android:visibility="gone"/>
     </FrameLayout>
 </LinearLayout>

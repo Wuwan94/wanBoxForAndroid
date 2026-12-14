@@ -1150,6 +1150,8 @@ public class SingBoxOptions {
 
 	public String update_interval;
 
+        public String download_detour;
+
     }
 
     public static class DefaultRule extends SingBoxOption {
@@ -4645,6 +4647,42 @@ public class SingBoxOptions {
 
     public static class URLTestUDPProbeOptions {
         public String server;
+    }
+
+    public static class Outbound_AutoSelectOptions extends Outbound {
+
+        public List<String> outbounds;
+
+        public String url;
+
+        public String selection_mode;
+
+        public Boolean balance_enabled;
+
+        public String balance_mode;
+
+        public String balance_interval;
+
+        public String check_interval;
+
+        public Integer tolerance;
+
+        public Boolean interrupt_exist_connections;
+
+        public Boolean learn_from_connections;
+
+        public List<List<String>> tiers;
+
+        public Map<String, Integer> initial_delays;
+
+        public Boolean fallback_auto_revert;
+
+        public Integer fallback_max_fails;
+
+        public Integer probe_timeout_ms;
+
+        public String cache_key;
+
     }
 
     public static class Rule_DefaultOptions extends Rule {

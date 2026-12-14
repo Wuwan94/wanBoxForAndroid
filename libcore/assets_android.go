@@ -7,6 +7,7 @@ import (
 	"io"
 	"log"
 	"os"
+	"path/filepath"
 	"strconv"
 
 	"golang.org/x/mobile/asset"
@@ -26,6 +27,24 @@ func extractAssets() {
 	extract(geoipDat)
 	extract(geositeDat)
 	// @author 雾晚 (size-budget): yacd 网页面板已整体移除，不再有 yacd 资产需要落地。
+}
+
+// EnsureGeoAssets extracts bundled geoip.db / geosite.db on demand if still
+// missing (PR-3 SmartRouteRules 经 Libcore.ensureGeoAssets 调用；与上游同名导出，
+// wanBox 无上游的 extraction-wait 同步原语，直接走既有 extractAssetName）。
+func EnsureGeoAssets() {
+	if externalAssetsPath == "" || intfNB4A == nil {
+		return
+	}
+	for _, name := range []string{geoipDat, geositeDat} {
+		dstPath := filepath.Join(externalAssetsPath, name)
+		if info, err := os.Stat(dstPath); err == nil && !info.IsDir() && info.Size() > 0 {
+			continue
+		}
+		if err := extractAssetName(name, intfNB4A.UseOfficialAssets()); err != nil {
+			log.Println("On-demand extract", name, "failed:", err)
+		}
+	}
 }
 
 // 这里解压的是 apk 里面的

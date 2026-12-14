@@ -227,6 +227,28 @@ class BaseService {
             }
         }
 
+        // PR-3 Root 适配：快照只在 app 进程 box 已初始化（非 Root 主路径）时可用；
+        // Root 模式 proxy 为空/未初始化时返回空串，UI 如实显示不可用，不冒充已连接快照。
+        override fun getActiveStrategySnapshotJson(): String {
+            val currentData = data ?: return ""
+            if (currentData.state != State.Connected) return ""
+            val proxy = currentData.proxy ?: return ""
+            return StrategySnapshotHelper.getOrCheckSnapshotJson(proxy, forceCheck = false)
+        }
+
+        override fun checkActiveStrategyNowJson(): String {
+            val currentData = data ?: return ""
+            if (currentData.state != State.Connected) return ""
+            val proxy = currentData.proxy ?: return ""
+            return StrategySnapshotHelper.getOrCheckSnapshotJson(proxy, forceCheck = true)
+        }
+
+        override fun pinActiveStrategyMember(memberProfileId: Long): String {
+            val currentData = data ?: return ""
+            if (currentData.state != State.Connected) return ""
+            return StrategySnapshotHelper.pinMemberAndSnapshotJson(currentData, memberProfileId)
+        }
+
         fun stateChanged(s: State, msg: String?) = launch {
             val profileName = profileName
             broadcast { it.stateChanged(s.ordinal, profileName, msg) }

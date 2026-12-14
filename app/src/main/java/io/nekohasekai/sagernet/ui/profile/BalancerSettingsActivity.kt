@@ -48,6 +48,7 @@ import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import io.nekohasekai.sagernet.ui.ProfileSelectActivity
+import io.nekohasekai.sagernet.ui.StrategyStatsActivity
 import io.nekohasekai.sagernet.widget.OutboundPreference
 import moe.matsuri.nb4a.Protocols.getProtocolColor
 import moe.matsuri.nb4a.ui.SimpleMenuPreference
@@ -570,6 +571,23 @@ class BalancerSettingsActivity : ProfileSettingsActivity<BalancerBean>(R.layout.
         }
         tierCategory = category
         preferenceScreen.addPreference(category)
+
+        // PR-3: 策略组统计入口（wan 适配）。上游入口是首页状态卡轮询快照；
+        // wan 改由策略组编辑页进入，Root 主路径无快照端点时页面如实显示不可用。
+        val strategyStatsPref = Preference(this@BalancerSettingsActivity).apply {
+            key = "balancerStrategyStats"
+            title = getString(R.string.strategy_stats_title)
+            summary = getString(R.string.strategy_not_running)
+        }
+        preferenceScreen.addPreference(strategyStatsPref)
+        strategyStatsPref.setOnPreferenceClickListener {
+            startActivity(
+                Intent(this@BalancerSettingsActivity, StrategyStatsActivity::class.java).apply {
+                    putExtra(StrategyStatsActivity.EXTRA_PROFILE_ID, DataStore.editingId)
+                }
+            )
+            true
+        }
 
         priorityPref?.setOnPreferenceClickListener {
             openPriorityPage()

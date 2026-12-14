@@ -35,6 +35,28 @@ public class BalancerBean extends InternalBean {
     public static final String STRATEGY_CONSISTENT_HASH = "consistent_hash";
     public static final String STRATEGY_CONSISTENT_HASH_CAMEL = "consistentHash";
 
+    // v8 autoselect selection modes (PR-3/OwnBox v26.12.12): 空 selectionMode
+    // 表示沿用既有 strategy 生成路径（兼容旧数据与 B 系列契约）；显式设置
+    // latency/priority/fallback 时 ConfigBuilder 生成 autoselect 出站。
+    public static final String SELECTION_LATENCY = "latency";
+    public static final String SELECTION_PRIORITY = "priority";
+    public static final String SELECTION_FALLBACK = "fallback";
+    public static final String BALANCE_TIMED_ROTATION = "timed_rotation";
+    public static final String BALANCE_PER_CONNECTION = "per_connection";
+    public static final String COUNTRY_MATCH_SMART = "smart";
+    public static final String COUNTRY_MATCH_IP = "ip";
+    public static final String COUNTRY_MATCH_NAME = "name";
+
+    public static String normalizeCountryMatchMode(String mode) {
+        if (COUNTRY_MATCH_IP.equals(mode)) {
+            return COUNTRY_MATCH_IP;
+        }
+        if (COUNTRY_MATCH_NAME.equals(mode)) {
+            return COUNTRY_MATCH_NAME;
+        }
+        return COUNTRY_MATCH_SMART;
+    }
+
     public int balancerType = TYPE_LIST; // 0 = list, 1 = group
     public long targetGroupId = 0L;
     public List<Long> targetGroupIds = new ArrayList<>();
@@ -65,6 +87,32 @@ public class BalancerBean extends InternalBean {
     public String tierRules = "";
     public List<Long> priorityOrder = new ArrayList<>();
     public List<Long> priorityExcluded = new ArrayList<>();
+    // v8 fields (PR-3 autoselect)：追加在末尾，不改 v6/v7 布局与降级导出。
+    public String selectionMode = "";
+    public boolean balanceEnabled = false;
+    public String balanceMode = BALANCE_TIMED_ROTATION;
+    public int balanceIntervalSec = 30;
+    public String countryFilter = "";
+    public String countryMatchMode = COUNTRY_MATCH_SMART;
+    public boolean interruptOnSwitch = false;
+    public boolean learnFromConnections = true;
+    public boolean fallbackAutoRevert = true;
+    public int fallbackMaxFails = 2;
+
+    public boolean isPriorityMode() {
+        return SELECTION_PRIORITY.equals(selectionMode);
+    }
+
+    public boolean isFallbackMode() {
+        return SELECTION_FALLBACK.equals(selectionMode);
+    }
+
+    /** 显式 autoselect 模式（空 = 沿用既有 strategy 路径）。 */
+    public boolean isAutoSelectMode() {
+        return SELECTION_LATENCY.equals(selectionMode)
+                || SELECTION_PRIORITY.equals(selectionMode)
+                || SELECTION_FALLBACK.equals(selectionMode);
+    }
 
     public long calculateToleranceMs() {
         long value = tolerance;
@@ -149,11 +197,19 @@ public class BalancerBean extends InternalBean {
         if (tierRules == null) tierRules = "";
         if (priorityOrder == null) priorityOrder = new ArrayList<>();
         if (priorityExcluded == null) priorityExcluded = new ArrayList<>();
+        // v8 只做 null/非法归一化：空 selectionMode 是合法的“沿用 strategy”状态。
+        if (selectionMode == null) selectionMode = "";
+        if (balanceMode == null) balanceMode = BALANCE_TIMED_ROTATION;
+        if (balanceIntervalSec <= 0) balanceIntervalSec = 30;
+        if (countryFilter == null) countryFilter = "";
+        countryMatchMode = normalizeCountryMatchMode(countryMatchMode);
+        if (fallbackMaxFails < 1) fallbackMaxFails = 2;
+        if (fallbackMaxFails > 20) fallbackMaxFails = 20;
     }
 
     @Override
     public void serialize(ByteBufferOutput output) {
-        output.writeInt(7); // version (B7c/O7：v7 = v6 + 层级规则/优先级顺序/排除名单）
+        output.writeInt(8); // version (v8 = v7 + PR-3 autoselect 字段，追加在末尾；v6/v7 读取端见 deserialize 的版本分支，降级导出仍走 serializeV6)
         output.writeInt(balancerType);
         output.writeLong(targetGroupId);
         output.writeString(strategy);
@@ -200,6 +256,17 @@ public class BalancerBean extends InternalBean {
         for (Long id : priorityExcluded) {
             output.writeLong(id);
         }
+        // v8 fields
+        output.writeString(selectionMode != null ? selectionMode : "");
+        output.writeBoolean(balanceEnabled);
+        output.writeString(balanceMode != null ? balanceMode : BALANCE_TIMED_ROTATION);
+        output.writeInt(balanceIntervalSec);
+        output.writeString(countryFilter != null ? countryFilter : "");
+        output.writeString(countryMatchMode != null ? countryMatchMode : COUNTRY_MATCH_SMART);
+        output.writeBoolean(interruptOnSwitch);
+        output.writeBoolean(learnFromConnections);
+        output.writeBoolean(fallbackAutoRevert);
+        output.writeInt(fallbackMaxFails);
     }
 
     /**
@@ -392,6 +459,31 @@ public class BalancerBean extends InternalBean {
                 tierRules = "";
                 priorityOrder = new ArrayList<>();
                 priorityExcluded = new ArrayList<>();
+            }
+
+            if (version >= 8) {
+                selectionMode = input.readString();
+                balanceEnabled = input.readBoolean();
+                balanceMode = input.readString();
+                balanceIntervalSec = input.readInt();
+                countryFilter = input.readString();
+                countryMatchMode = input.readString();
+                interruptOnSwitch = input.readBoolean();
+                learnFromConnections = input.readBoolean();
+                fallbackAutoRevert = input.readBoolean();
+                fallbackMaxFails = input.readInt();
+            } else {
+                // v1–v7 历史数据：空 selectionMode = 沿用既有 strategy 路径。
+                selectionMode = "";
+                balanceEnabled = false;
+                balanceMode = BALANCE_TIMED_ROTATION;
+                balanceIntervalSec = 30;
+                countryFilter = "";
+                countryMatchMode = COUNTRY_MATCH_SMART;
+                interruptOnSwitch = false;
+                learnFromConnections = true;
+                fallbackAutoRevert = true;
+                fallbackMaxFails = 2;
             }
         }
     }
