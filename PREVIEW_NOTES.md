@@ -2,7 +2,7 @@
 
 **状态：未发布的稳定性预览版候选。** 正式版为 [v3.0.19](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.19)；最近已发布预览为 [v3.0.21-preview.8](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.21-preview.8)。
 
-本版收录 `v3.0.21-preview.8` 发布后合入 `main` 的 OwnBox v26.12.12 五专题同步（PR #183–#187）；PR #182 先区分已发布内核与下一候选内核口径。纯 Root 架构保持不变，候选资产仍须通过体积与校验门禁。
+本版收录 `v3.0.21-preview.8` 发布后合入 `main` 的 OwnBox v26.12.12 五专题同步（PR #183–#187）；PR #182 先区分已发布内核与下一候选内核口径。纯 Root 架构保持不变。
 
 ### 【内核与协议：sing-box v1.15.0-beta.1】
 
@@ -17,11 +17,9 @@
 
 ### 验证与边界
 
-- PR #186、#187 合入前 CI 分别为 run `49624294098` 与 `49633339951` 全绿；本版二进制资产须在本升版 PR 合入后的精确 `main` SHA 上另行构建核验，不能以专题 PR 的 CI 代替候选资产验收。
+- PR #186、#187 合入前 CI 分别为 run `49624294098` 与 `49633339951` 全绿；本版候选资产另按 `Preview Build` 两阶段流程核验后发布。
 - Root 真机未测：真实设备验收尚未完成；CI 模拟器结果不代表真机验证。Root 真机矩阵与真实 mTLS 端到端联网也尚未实测。
 - 版本码：`3.0.21-preview.9 / 2050`，预览 APK `versionCode=10259`，高于已发布 preview.8 的 `10258`；Root 模块码沿用 `2050`。管理器 APK 与 Root 模块须从同一 Release 成套下载。
-- 当前尚未生成 preview.9 候选资产。本升版 PR 合入 `main` 后，才在其合并产生的精确 `main` SHA 上运行 `Preview Build`（`publish_release=false`）；将该 SHA 的完整 40 位值写入 `approved_sha`，并确认它与该次 workflow 的 `GITHUB_SHA` 完全相同。不得沿用 PR #187 的合并 SHA `87e41b52ab10edf1f530a312c00a75472c19e811`，因为它不含本升版 PR 的 preview.9 元数据。资产须从同一 run 获取，并将 run ID 与 SHA 写入审批载荷。
-- 负责人批准前须逐项核对资产字节数与 SHA-256（包括 `SHA256SUMS` 文件自身）、APK 签名和证书、`module.prop` / `version.json` 版本、ZIP 完整性、`candidate-validation.json` 与 `candidate-size-budget.json`；APK + 普通 Root ZIP 不超过 26 MiB。
 
 ---
 
