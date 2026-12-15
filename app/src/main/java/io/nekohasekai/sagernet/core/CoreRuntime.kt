@@ -84,6 +84,47 @@ object CoreRuntime {
      * .xz 解压（geoip / geosite 资源落盘用）。
      * 有核心时用 Go 实现；瘦管理器回退到纯 Java 的 Tukaani XZ，行为一致。
      */
+    /** 按需解压 geoip/geosite 资源；瘦版无内嵌资产可解，本地资产缺席时由调用方走目录/远程回退。 */
+    fun ensureGeoAssets() {
+        if (available) libcore.Libcore.ensureGeoAssets()
+    }
+
+    /** 本地 geosite 是否含某分类；瘦版无本地库，返回 null 让调用方回退远程目录判定。 */
+    fun hasGeositeCode(code: String): Boolean? = if (available) {
+        runCatching { libcore.Libcore.hasGeositeCode(code) }.getOrNull()
+    } else {
+        null
+    }
+
+    /** 进程内隔离测试实例；瘦版无核心，直接明确报错（调用方已有失败兜底）。 */
+    fun newTestSingBoxInstance(
+        config: String,
+        transport: libcore.LocalDNSTransport?,
+    ): libcore.BoxInstance {
+        requireAvailable("隔离测试实例")
+        return libcore.Libcore.newTestSingBoxInstance(config, transport)
+    }
+
+    /** 取消工具箱请求（探测/DNS/设备 IP）；瘦版无进程内请求，静默跳过。 */
+    fun cancelToolboxRequest(requestId: String) {
+        if (available) runCatching { libcore.Libcore.cancelToolboxRequest(requestId) }
+    }
+
+    /** 拓扑弹窗的设备出口 IP 探测；瘦版无端点，返回空串表示未测得。 */
+    fun probeTopologyDeviceIP(requestId: String): String = if (available) {
+        runCatching { libcore.Libcore.probeTopologyDeviceIP(requestId) }.getOrDefault("")
+    } else {
+        ""
+    }
+
+    /** 拓扑弹窗的入口域名候选解析；瘦版无端点，返回空 JSON 数组。 */
+    fun resolveTopologyEntryCandidates(requestId: String, host: String): String = if (available) {
+        runCatching { libcore.Libcore.resolveTopologyEntryCandidates(requestId, host) }
+            .getOrDefault("[]")
+    } else {
+        "[]"
+    }
+
     fun unxz(src: String, dst: String) {
         if (available) {
             libcore.Libcore.unxz(src, dst)

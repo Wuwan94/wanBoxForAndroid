@@ -54,7 +54,7 @@ class DomesticRoutingConfigTest {
                     val snapshot = RootModuleSnapshot(instance, "fixture-revision").build()
                     val config = snapshot["config"].asJsonObject
                     val routes = config["route"].asJsonObject["rules"].asJsonArray.toList().map { it.asJsonObject }
-                    val app = routes.indexOfFirst { it["rules"]?.toString()?.contains(appPackage) == true }
+                    val app = routes.indexOfFirst { it["package_name"]?.asJsonArray?.any { el -> el.asString == appPackage } == true }
                     val domain = routes.indexOfFirst { it["rule_set"]?.toString()?.contains("geosite-cn") == true }
                     val ips = routes.indexOfFirst { it["rule_set"]?.toString()?.contains("geoip:cn") == true }
                     val literal = routes.indexOfFirst { it["domain_suffix"]?.toString()?.contains("fixture.invalid") == true }
@@ -68,7 +68,7 @@ class DomesticRoutingConfigTest {
                     assertEquals(routes[app]["outbound"].asString, config["route"].asJsonObject["final"].asString)
                     val dns = config["dns"].asJsonObject
                     val dnsRules = dns["rules"].asJsonArray.toList().map { it.asJsonObject }
-                    val appDns = dnsRules.indexOfFirst { it["rules"]?.toString()?.contains(appPackage) == true }
+                    val appDns = dnsRules.indexOfFirst { it["package_name"]?.asJsonArray?.any { el -> el.asString == appPackage } == true }
                     val domainDns = dnsRules.indexOfFirst { it["rule_set"]?.toString()?.contains("geosite-cn") == true }
                     assertTrue(appDns >= 0 && domainDns > appDns)
                     assertEquals(if (fakeIp) "dns-fake" else "dns-remote", dnsRules[appDns]["server"].asString)

@@ -5,6 +5,7 @@ import io.nekohasekai.sagernet.R
 import io.nekohasekai.sagernet.SagerNet
 import io.nekohasekai.sagernet.Key
 import io.nekohasekai.sagernet.bg.AbstractInstance
+import io.nekohasekai.sagernet.bg.StrategySnapshotHelper
 import io.nekohasekai.sagernet.bg.GuardedProcessPool
 import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.database.ProxyEntity
@@ -280,6 +281,7 @@ abstract class BoxInstance(
             // PersistentKeepalive sends the first handshake on device.Up(). Wait for the
             // loopback UDP mapping to be listening or the first packet is lost until retry.
             amneziaWGAdapters.values.forEach { it.launch() }
+            runCatching { StrategySnapshotHelper.applyPersistedPin(this) }
             Logs.i(
                 "BoxLifecycleTrace androidId=$diagnosticId profileId=${profile.id} " +
                     "stage=start success"

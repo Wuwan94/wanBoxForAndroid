@@ -214,6 +214,103 @@ internal fun buildUrlTestOutbound(
         interrupt_exist_connections = parameters.interruptExisting
     }
 
+
+/**
+ * PR-3 autoselect 出站（OwnBox v26.12.12 buildAutoSelectOutbound 的 wanBox 适配）。
+ * 显式 selectionMode（latency/priority/fallback）时生成；空 selectionMode 不走这里。
+ * tiers 用 wanBox 本地持久化串 tierRules（BalancerTierScheduler 编解码），
+ * assignBalancerTiers 返回与 memberEntities 索引对齐的层级下标；不移植上游
+ * BalancerBean.tiers 对象字段与 BalancerMemberResolver.assignTierIndices。
+ */
+internal fun buildAutoSelectOutbound(
+    balancer: BalancerBean,
+    memberEntities: List<ProxyEntity>,
+    memberTags: List<String>,
+    customTag: String? = null,
+    defaultTestUrl: String? = null,
+    cacheKey: String = "",
+): Outbound_AutoSelectOptions = Outbound_AutoSelectOptions().apply {
+    type = "autoselect"
+    tag = customTag?.takeIf { it.isNotBlank() } ?: TAG_PROXY
+    cache_key = cacheKey.takeIf { it.isNotBlank() }
+
+    val initialDelays = HashMap<String, Int>()
+    val statusByTag = HashMap<String, Int>()
+    memberEntities.forEachIndexed { idx, member ->
+        val mTag = memberTags.getOrNull(idx) ?: return@forEachIndexed
+        statusByTag.putIfAbsent(mTag, member.status)
+        val isHealthyStatus = member.status != 2 && member.status != 3 && member.status >= 0
+        if (isHealthyStatus && member.ping > 0) {
+            initialDelays[mTag] = member.ping.coerceAtMost(65535)
+        }
+    }
+    if (initialDelays.isNotEmpty()) {
+        initial_delays = initialDelays
+    }
+
+    val uniqueTags = if (balancer.isPriorityMode() || balancer.isFallbackMode()) {
+        memberTags.distinct()
+    } else {
+        memberTags.distinct().sortedWith(compareBy<String> { tag ->
+            val status = statusByTag[tag] ?: 0
+            val isFailed = status == 2 || status == 3 || status < 0
+            val p = initialDelays[tag] ?: 0
+            when {
+                !isFailed && status == 1 && p > 0 -> 0
+                !isFailed && p > 0 -> 1
+                !isFailed -> 2
+                else -> 3
+            }
+        }.thenBy { tag ->
+            initialDelays[tag] ?: Int.MAX_VALUE
+        })
+    }
+    outbounds = uniqueTags
+    val fallbackUrl = defaultTestUrl?.takeIf { it.isNotBlank() }
+        ?: runCatching { DataStore.connectionTestURL }.getOrNull()?.takeIf { it.isNotBlank() }
+        ?: "https://cp.cloudflare.com/generate_204"
+    url = balancer.testUrl?.takeIf { it.isNotBlank() } ?: fallbackUrl
+    selection_mode = when {
+        balancer.isFallbackMode() -> BalancerBean.SELECTION_FALLBACK
+        balancer.isPriorityMode() -> BalancerBean.SELECTION_PRIORITY
+        else -> BalancerBean.SELECTION_LATENCY
+    }
+    balance_enabled = if (balancer.isFallbackMode()) false else balancer.balanceEnabled
+    balance_mode = balancer.balanceMode?.takeIf { it == BalancerBean.BALANCE_PER_CONNECTION }
+        ?: BalancerBean.BALANCE_TIMED_ROTATION
+    balance_interval = "${balancer.balanceIntervalSec.coerceAtLeast(1)}s"
+    check_interval = "${balancer.interval.coerceAtLeast(5)}s"
+    tolerance = balancer.calculateToleranceMs().coerceIn(0L, 65535L).toInt()
+    interrupt_exist_connections = balancer.interruptOnSwitch
+    learn_from_connections = balancer.learnFromConnections
+    if (balancer.isFallbackMode()) {
+        fallback_auto_revert = balancer.fallbackAutoRevert
+        fallback_max_fails = balancer.fallbackMaxFails.coerceIn(1, 20)
+        probe_timeout_ms = 3000
+    }
+
+    if (balancer.isPriorityMode() && memberEntities.size == memberTags.size) {
+        val tierRules = decodeBalancerTierRules(balancer.tierRules)
+        if (tierRules.isNotEmpty()) {
+            val tierIndices = assignBalancerTiers(
+                memberEntities.map { BalancerMemberRef(it.id, it.displayName()) },
+                tierRules,
+            )
+            val tierCount = tierRules.size
+            val buckets = List(tierCount) { ArrayList<String>() }
+            val seenTags = HashSet<String>()
+            memberEntities.forEachIndexed { idx, _ ->
+                val mTag = memberTags[idx]
+                val tIdx = tierIndices.getOrElse(idx) { tierCount }
+                if (mTag in uniqueTags && tIdx in 0 until tierCount && seenTags.add(mTag)) {
+                    buckets[tIdx].add(mTag)
+                }
+            }
+            tiers = buckets
+        }
+    }
+}
+
 /**
  * B7c/O7 层级组出站 tag：`<balancerTag> [T<n>]`（层级 n 从 1 计）或
  * `<balancerTag> [FB]`（保底层级）。后缀格式与 Go 侧 `parseTierTagIndex`
@@ -342,6 +439,12 @@ class ConfigBuildResult(
     var profileTagMap: Map<Long, String>,
     val selectorGroupId: Long,
     val balancerMemberMap: Map<Long, List<Long>> = emptyMap(),
+    // PR-3: 策略快照解析所需映射（StrategySnapshotHelper 消费；旧构造点走默认值）。
+    val balancerTagMap: Map<Long, String> = emptyMap(),
+    val outboundTagProfileMap: Map<String, Long> = emptyMap(),
+    val activeStrategyTag: String = "",
+    val activeStrategyKind: String = "",
+    val activeStrategyId: Long = 0L,
 ) {
     data class IndexEntity(
         var chain: LinkedHashMap<Int, ProxyEntity>,
@@ -457,6 +560,7 @@ fun buildConfig(
     // 不再含策略组内部成员链（策略组本体的 tag 仍在其中）；见 design.md B7a 记录。
     val balancerScopedTagMap = HashMap<Pair<Long, Long>, String>()
     val balancerMemberMap = HashMap<Long, List<Long>>()
+    val balancerTagMap = HashMap<Long, String>()
     val globalOutbounds = HashMap<Long, String>()
     val allGroups = rootRouteSnapshot?.allGroups() ?: SagerDatabase.groupDao.allGroups()
     // Export keeps editor drafts too, so exported group members match the runtime build (P1-3).
@@ -500,7 +604,15 @@ fun buildConfig(
         return list
     }
 
-    val extraRules = if (forTest) listOf() else RouteRulePriority.order(rootRouteSnapshot?.enabledRules() ?: SagerDatabase.rulesDao.enabledRules())
+    // PR-3 SmartRouting：smart 模式以 SmartRouteRules 生成规则替代用户规则（上游语义，
+    // 顺序即智能引擎优先级，不再经 RouteRulePriority.order 重排）；Root 快照模式下同样
+    // 在 app 侧生成（分类只读已装应用/本地离线库，不依赖守护进程快照端点）。
+    val isSmartRouting = !forTest && DataStore.smartMode && !DataStore.globalMode
+    val extraRules = when {
+        forTest -> listOf()
+        isSmartRouting -> io.nekohasekai.sagernet.route.SmartRouteRules.buildSmartRules(DataStore.smartRouteCountry)
+        else -> RouteRulePriority.order(rootRouteSnapshot?.enabledRules() ?: SagerDatabase.rulesDao.enabledRules())
+    }
     val extraProxies =
         if (forTest) mapOf() else profilesByIds(extraRules.mapNotNull { rule ->
             rule.outbound.takeIf { it > 0 && it != proxy.id }
@@ -541,6 +653,20 @@ fun buildConfig(
     val externalIndexMap = ArrayList<IndexEntity>()
     // AWG UDP 转发映射入站 tag 集合：拦截 QUIC 时仅豁免内部 AWG 443 转发，不豁免普通应用。
     val awgMappingTags = linkedSetOf<String>()
+
+    // PR-3 SmartRouting QUIC 拦截（wan 适配）：无 AWG 映射时直出 reject 规则；
+    // 有 AWG 映射时复用 1830 处全局 QUIC 的 logical AND + inbound invert 豁免写法，
+    // 避免误杀 AWG 隧道自身可能走的 UDP 443（上游 excludeAwgTransport 的等价语义）。
+    fun smartQuicReject(matcher: Rule_DefaultOptions): SingBoxOptions.Rule {
+        if (awgMappingTags.isEmpty()) return matcher
+        val match = matcher.asMap().toMutableMap().apply { remove("action") }
+        return SingBoxOptions.Rule().apply {
+            type = "logical"
+            _hack_config_map["mode"] = "and"
+            _hack_config_map["rules"] = listOf(match, mapOf("inbound" to awgMappingTags.toList(), "invert" to true))
+            _hack_config_map["action"] = "reject"
+        }
+    }
     // 测速配置必须与正式连接一致（对齐 husi）：沿用用户的 IPv6 模式。
     // 曾强制 ENABLE——测速拨号的协议族选择与真实路径不同，
     // v6 不通的网络里测速假 err（节点实际可用），反之假成功。
@@ -1131,6 +1257,18 @@ fun buildConfig(
 
                 val balancerOutbound: SingBoxOption = if (lockedTag != null) {
                     buildSelectorOutbound(defaultTag = lockedTag, memberTags = memberTags, customTag = balancerTag)
+                } else if (balancerBean.isAutoSelectMode() && memberTagPairs.isNotEmpty()) {
+                    // PR-3 autoselect 显式模式（selectionMode 非空）：生成 autoselect 出站。
+                    // 空 selectionMode 不进此分支，旧 strategy 路径逐字不变；空组不进此分支，
+                    // 沿用下方既有 direct 回落（memberTags = [direct]）。成员与标签按
+                    // sortedMemberEntities / memberTagPairs 索引对齐。
+                    buildAutoSelectOutbound(
+                        balancer = balancerBean,
+                        memberEntities = sortedMemberEntities,
+                        memberTags = memberTagPairs.map { it.second },
+                        customTag = balancerTag,
+                        cacheKey = "group_${entity.id}",
+                    )
                 } else if (balancerBean.strategy == BalancerBean.STRATEGY_PRIORITY_ORDER) {
                     // B7c/O7「按优先级顺序」：按层级生成嵌套 urltest——每个非空层级
                     // 一个内层 urltest（层内按延迟 + 容差择优，成员顺序即优先级
@@ -1236,6 +1374,7 @@ fun buildConfig(
                 outbounds.add(balancerOutbound)
                 trafficMap[balancerTag] = listOf(entity)
                 balancerMemberMap[entity.id] = memberEntities.map { it.id }
+                balancerTagMap[entity.id] = balancerTag
 
                 val finalBalancerTag = if (balancerLandingEntity != null) {
                     val landingTag = buildChain(
@@ -1718,7 +1857,9 @@ fun buildConfig(
             }
         }
 
-        if (!forTest && !forExport && DataStore.blockQuic) {
+        // PR-3 SmartRouting：smart 时全局 QUIC 拦截让位于逐规则拦截（仅代理边界拦 udp443，
+        // 直连国内应用的 QUIC 不误伤；逐规则与循环后兜底见用户规则循环）。
+        if (!forTest && !forExport && DataStore.blockQuic && !isSmartRouting) {
             val quicRule = Rule_DefaultOptions().apply {
                 network = listOf("udp")
                 port = listOf(443)
@@ -1819,8 +1960,10 @@ fun buildConfig(
                 if (rule.ruleset.isNotBlank()) {
                     val rulesetUrls = rule.ruleset.listByLineOrComma()
                     rulesetUrls.forEach { origUrl ->
-                        val (url, isIPRuleset) = processRulesetUrl(origUrl)
-                        val tag = generateRemoteRuleSet(url, ruleSets, DataStore.rulesUpdateInterval)
+                        // PR-3: RuleSetCatalog.resolveEntry 三元组（catalog 名/直连 URL/local: 本地文件，
+                        // 兼容旧 rsip:/rssite: 前缀）；preferredTag 保 catalog tag 稳定。
+                        val (url, isIPRuleset, preferredTag) = io.nekohasekai.sagernet.route.RuleSetCatalog.resolveEntry(origUrl)
+                        val tag = generateRemoteRuleSet(url, ruleSets, DataStore.rulesUpdateInterval, preferredTag)
                         rulesetTags.add(Pair(tag, isIPRuleset))
                     }
                 }
@@ -1849,18 +1992,28 @@ fun buildConfig(
                 val usesDnsOutbound = routingAction in setOf("route", "reject") && scopedMatch.none { extendedMatch.has(it) }
                 val shouldAddDnsRule = usesDnsOutbound && (hasDomainCriteria || isAppOnlyDns)
 
-                fun makeDnsRuleObj(): DNSRule_DefaultOptions {
-                    return DNSRule_DefaultOptions().apply {
-                        if (uidList.isNotEmpty()) user_id = uidList.toList()
-                        if (rule.packages.isNotEmpty()) package_name = rule.packages.toList()
-                        domainList?.let { makeSingBoxRule(it) }
-                    }
+                // PR-3: DNS 侧与路由侧一致分拆——域名条件只带域名，应用限定（uid/package）
+                // 单独成规则，不再与 domain AND（否则同域跨应用查询走错 DNS）。
+                fun makeDomainDnsRuleObj(): DNSRule_DefaultOptions? {
+                    if (domainList.isNullOrEmpty()) return null
+                    return DNSRule_DefaultOptions().apply { domainList?.let { makeSingBoxRule(it) } }
                 }
+
+                fun makeAppDnsRuleObjs(): List<DNSRule_DefaultOptions> = buildList {
+                    if (uidList.isNotEmpty()) add(DNSRule_DefaultOptions().apply { user_id = uidList.toList() })
+                    if (rule.packages.isNotEmpty()) add(DNSRule_DefaultOptions().apply { package_name = rule.packages.toList() })
+                }
+
+                val domainDnsApplicable = usesDnsOutbound && hasDomainCriteria
+                val appDnsApplicable = usesDnsOutbound && isAppOnlyDns
 
                 when (if (routingAction == "reject") -2L else rule.outbound) {
                     -1L -> {
-                        if (shouldAddDnsRule) {
-                            userDNSRuleList += makeDnsRuleObj().apply { server = "dns-direct" }
+                        if (domainDnsApplicable) {
+                            makeDomainDnsRuleObj()?.let { userDNSRuleList += it.apply { server = "dns-direct" } }
+                        }
+                        if (appDnsApplicable) {
+                            makeAppDnsRuleObjs().forEach { userDNSRuleList += it.apply { server = "dns-direct" } }
                         }
                         for ((tag, isIP) in rulesetTags.filter { usesDnsOutbound }) {
                             if (!isIP) {
@@ -1873,8 +2026,11 @@ fun buildConfig(
                     }
 
                     -2L -> {
-                        if (shouldAddDnsRule) {
-                            userDNSRuleList += makeDnsRuleObj().apply { action = "reject" }
+                        if (domainDnsApplicable) {
+                            makeDomainDnsRuleObj()?.let { userDNSRuleList += it.apply { action = "reject" } }
+                        }
+                        if (appDnsApplicable) {
+                            makeAppDnsRuleObjs().forEach { userDNSRuleList += it.apply { action = "reject" } }
                         }
                         for ((tag, isIP) in rulesetTags.filter { usesDnsOutbound }) {
                             if (!isIP) {
@@ -1887,15 +2043,30 @@ fun buildConfig(
                     }
 
                     else -> {
-                        if (shouldAddDnsRule) {
-                            if (useFakeDns) {
-                                userDNSRuleList += makeDnsRuleObj().apply {
-                                    server = "dns-fake"
-                                    inbound = listOf("tun-in")
-                                    query_type = listOf("A", "AAAA")
+                        if (domainDnsApplicable) {
+                            makeDomainDnsRuleObj()?.let {
+                                if (useFakeDns) {
+                                    userDNSRuleList += it.apply {
+                                        server = "dns-fake"
+                                        inbound = listOf("tun-in")
+                                        query_type = listOf("A", "AAAA")
+                                    }
+                                } else {
+                                    userDNSRuleList += it.apply { server = "dns-remote" }
                                 }
-                            } else {
-                                userDNSRuleList += makeDnsRuleObj().apply { server = "dns-remote" }
+                            }
+                        }
+                        if (appDnsApplicable) {
+                            makeAppDnsRuleObjs().forEach {
+                                if (useFakeDns) {
+                                    userDNSRuleList += it.apply {
+                                        server = "dns-fake"
+                                        inbound = listOf("tun-in")
+                                        query_type = listOf("A", "AAAA")
+                                    }
+                                } else {
+                                    userDNSRuleList += it.apply { server = "dns-remote" }
+                                }
                             }
                         }
                         for ((tag, isIP) in rulesetTags.filter { usesDnsOutbound }) {
@@ -1939,13 +2110,9 @@ fun buildConfig(
                         "outboundId=${rule.outbound} identity=package-or-uid")
                 }
 
+                // PR-3 OR 分拆：uid/package 不再注入每条子规则（会与 domain/ip 形成 AND 死锁），
+                // 改在下方生成独立 app 子规则；此处只留 port/sourcePort/network/source/protocol 与 outbound/action。
                 fun applyCommonFilters(ruleObj: Rule_DefaultOptions) {
-                    if (uidList.isNotEmpty()) {
-                        ruleObj.user_id = uidList.toList()
-                    }
-                    if (rule.packages.isNotEmpty()) {
-                        ruleObj.package_name = rule.packages.toList()
-                    }
                     if (rule.port.isNotBlank()) {
                         ruleObj.port = mutableListOf<Int>()
                         ruleObj.port_range = mutableListOf<String>()
@@ -1988,53 +2155,75 @@ fun buildConfig(
                     RouteRuleEditor.applyAction(ruleObj, rule.config)
                 }
 
+                // PR-3 OR 六分拆（上游语义）：inline domain / domain rule-set / inline IP /
+                // IP rule-set / uid / package 各自独立子规则，sing-box 规则列表即 OR；
+                // 公共过滤（port 等）仍由 applyCommonFilters 叠加在每条子规则上（AND 公共项）。
                 val generatedSubRules = mutableListOf<Rule_DefaultOptions>()
-                val hasDomain = hasDomainCriteria || hasDomainRuleset
-                val hasIp = hasIpCriteria
+                val hasInlineDomain = !domainList.isNullOrEmpty()
+                val hasInlineIp = !ipList.isNullOrEmpty()
+                val domainRulesetTags = rulesetTags.filter { !it.second }.map { it.first }
+                val ipRulesetTags = rulesetTags.filter { it.second }.map { it.first }
+                val hasApp = uidList.isNotEmpty() || rule.packages.isNotEmpty()
 
-                if (hasDomain && hasIp) {
-                    // Split into two sub-rules (Domain and IP) to ensure OR semantics in sing-box
+                if (hasInlineDomain) {
                     val domainSubRule = Rule_DefaultOptions().apply {
                         domainList?.let { makeSingBoxRule(it, false) }
-                        val domainRulesetTags = rulesetTags.filter { !it.second }.map { it.first }
-                        if (domainRulesetTags.isNotEmpty()) {
-                            rule_set = (rule_set ?: mutableListOf()).apply { addAll(domainRulesetTags) }
-                        }
                         if (rule_set != null) generateRuleSet(rule_set, ruleSets)
                         applyCommonFilters(this)
                     }
                     if (!domainSubRule.checkEmpty()) generatedSubRules.add(domainSubRule)
+                }
 
+                if (domainRulesetTags.isNotEmpty()) {
+                    val domainRulesetSubRule = Rule_DefaultOptions().apply {
+                        rule_set = domainRulesetTags.toMutableList()
+                        generateRuleSet(rule_set, ruleSets)
+                        applyCommonFilters(this)
+                    }
+                    if (!domainRulesetSubRule.checkEmpty()) generatedSubRules.add(domainRulesetSubRule)
+                }
+
+                if (hasInlineIp) {
                     val ipSubRule = Rule_DefaultOptions().apply {
                         ipList?.let { makeSingBoxRule(it, true) }
-                        val ipRulesetTags = rulesetTags.filter { it.second }.map { it.first }
-                        if (ipRulesetTags.isNotEmpty()) {
-                            rule_set = (rule_set ?: mutableListOf()).apply { addAll(ipRulesetTags) }
-                        }
                         if (rule_set != null) generateRuleSet(rule_set, ruleSets)
                         applyCommonFilters(this)
                     }
                     if (!ipSubRule.checkEmpty()) generatedSubRules.add(ipSubRule)
-                } else {
-                    val singleRule = Rule_DefaultOptions().apply {
-                        if (hasDomain) {
-                            domainList?.let { makeSingBoxRule(it, false) }
-                            val domainRulesetTags = rulesetTags.filter { !it.second }.map { it.first }
-                            if (domainRulesetTags.isNotEmpty()) {
-                                rule_set = (rule_set ?: mutableListOf()).apply { addAll(domainRulesetTags) }
-                            }
-                        }
-                        if (hasIp) {
-                            ipList?.let { makeSingBoxRule(it, true) }
-                            val ipRulesetTags = rulesetTags.filter { it.second }.map { it.first }
-                            if (ipRulesetTags.isNotEmpty()) {
-                                rule_set = (rule_set ?: mutableListOf()).apply { addAll(ipRulesetTags) }
-                            }
-                        }
-                        if (rule_set != null) generateRuleSet(rule_set, ruleSets)
+                }
+
+                if (ipRulesetTags.isNotEmpty()) {
+                    val ipRulesetSubRule = Rule_DefaultOptions().apply {
+                        rule_set = ipRulesetTags.toMutableList()
+                        generateRuleSet(rule_set, ruleSets)
                         applyCommonFilters(this)
                     }
-                    if (!singleRule.checkEmpty()) generatedSubRules.add(singleRule)
+                    if (!ipRulesetSubRule.checkEmpty()) generatedSubRules.add(ipRulesetSubRule)
+                }
+
+                if (hasApp) {
+                    if (uidList.isNotEmpty()) {
+                        val appSubRule = Rule_DefaultOptions().apply {
+                            user_id = uidList.toList()
+                            applyCommonFilters(this)
+                        }
+                        if (!appSubRule.checkEmpty()) generatedSubRules.add(appSubRule)
+                    }
+                    if (rule.packages.isNotEmpty()) {
+                        val pkgSubRule = Rule_DefaultOptions().apply {
+                            package_name = rule.packages.toList()
+                            applyCommonFilters(this)
+                        }
+                        if (!pkgSubRule.checkEmpty()) generatedSubRules.add(pkgSubRule)
+                    }
+                }
+
+                if (!hasInlineDomain && domainRulesetTags.isEmpty() && !hasInlineIp &&
+                    ipRulesetTags.isEmpty() && !hasApp) {
+                    val fallbackRule = Rule_DefaultOptions().apply {
+                        applyCommonFilters(this)
+                    }
+                    if (!fallbackRule.checkEmpty()) generatedSubRules.add(fallbackRule)
                 }
 
                 // @author 雾晚: NOT(domain OR IP) must not become NOT(domain) OR NOT(IP).
@@ -2053,10 +2242,57 @@ fun buildConfig(
                             Toast.LENGTH_LONG
                         )
                     } else {
+                        if (isSmartRouting && DataStore.blockQuic && subRule.action == null &&
+                            subRule.outbound == mainProxyTag) {
+                            val hasSelectors = subRule.package_name?.isNotEmpty() == true ||
+                                subRule.user_id?.isNotEmpty() == true ||
+                                subRule.rule_set?.isNotEmpty() == true ||
+                                subRule.domain?.isNotEmpty() == true ||
+                                subRule.domain_suffix?.isNotEmpty() == true ||
+                                subRule.domain_keyword?.isNotEmpty() == true ||
+                                subRule.domain_regex?.isNotEmpty() == true
+                            if (hasSelectors) {
+                                route.rules.add(smartQuicReject(Rule_DefaultOptions().apply {
+                                    package_name = subRule.package_name
+                                    user_id = subRule.user_id
+                                    rule_set = subRule.rule_set
+                                    domain = subRule.domain
+                                    domain_suffix = subRule.domain_suffix
+                                    domain_keyword = subRule.domain_keyword
+                                    domain_regex = subRule.domain_regex
+                                    network = listOf("udp")
+                                    port = listOf(443)
+                                    action = "reject"
+                                }))
+                            }
+                        }
                         route.rules.add(subRule)
                         route.rule_set.addAll(ruleSets)
                         Logs.d("[ConfigBuilder] Route rule '${rule.displayName()}' condition added -> ${subRule.outbound ?: subRule.action}")
                     }
+                }
+            }
+            // PR-3 SmartRouting 兜底（用户规则之后、final 之前）：本国核心域名后缀静态直连
+            // （DNS 与路由双路）；geoip:<country> 直连规则的按需解析复用循环内既有
+            // needsIpResolution 插入（Smart-Domestic-IP 出站 -1 命中该路径）。
+            if (isSmartRouting) {
+                val domesticSuffixes = io.nekohasekai.sagernet.route.SmartRouteRules.domesticCoreDomainSuffixes(DataStore.smartRouteCountry)
+                if (domesticSuffixes.isNotEmpty()) {
+                    route.rules.add(Rule_DefaultOptions().apply {
+                        domain_suffix = domesticSuffixes
+                        outbound = TAG_DIRECT
+                    })
+                    userDNSRuleList += DNSRule_DefaultOptions().apply {
+                        domain_suffix = domesticSuffixes
+                        server = "dns-direct"
+                    }
+                }
+                if (DataStore.blockQuic && !forTest) {
+                    route.rules.add(smartQuicReject(Rule_DefaultOptions().apply {
+                        network = listOf("udp")
+                        port = listOf(443)
+                        action = "reject"
+                    }))
                 }
             }
         }
@@ -2520,7 +2756,12 @@ fun buildConfig(
             trafficMap,
             tagMap,
             if (buildSelector || useAutoSelect || useLoadBalance) group?.id ?: 0L else -1L,
-            balancerMemberMap
+            balancerMemberMap,
+            balancerTagMap,
+            tagMap.entries.associate { it.value to it.key },
+            activeStrategyTag = balancerTagMap[proxy.id] ?: "",
+            activeStrategyKind = if (proxy.type == ProxyEntity.TYPE_BALANCER && balancerTagMap.containsKey(proxy.id)) "balancer" else "",
+            activeStrategyId = if (proxy.type == ProxyEntity.TYPE_BALANCER) proxy.id else 0L
         )
     }
 

@@ -195,18 +195,44 @@ fun processRulesetUrl(origUrl: String): Pair<String, Boolean> {
     }
 }
 
-fun generateRemoteRuleSet(url: String, ruleSets: MutableList<RuleSet>, updateInterval: String): String {
-    val hashCode = kotlin.math.abs(url.hashCode())
-    val tag = "ruleset-$hashCode"
-    
-    // 添加到规则集列表
-    ruleSets.add(RuleSet().apply {
-        type = "remote"
-        this.tag = tag
-        format = "binary"
-        this.url = url
-        update_interval = updateInterval
-    })
-    
+fun generateRemoteRuleSet(
+    url: String,
+    ruleSets: MutableList<RuleSet>,
+    updateInterval: String,
+    preferredTag: String? = null
+): String {
+    // PR-3: OwnBox v26.12.12 升级版——local: 本地文件走 type=local，
+    // 远程走 Cloudflare 镜像 + download_detour=proxy，preferredTag 保 catalog 名 tag。
+    val cleanUrl = if (url.startsWith("file://")) url.removePrefix("file://") else url
+    val localFile = java.io.File(cleanUrl)
+    val isLocal = localFile.isAbsolute && (localFile.exists() || cleanUrl.startsWith("/"))
+    val tag = preferredTag?.takeIf { it.isNotBlank() } ?: run {
+        val hashCode = kotlin.math.abs(url.hashCode())
+        "ruleset-$hashCode"
+    }
+
+    if (ruleSets.none { it.tag == tag }) {
+        if (isLocal) {
+            ruleSets.add(RuleSet().apply {
+                type = "local"
+                this.tag = tag
+                format = if (cleanUrl.endsWith(".json")) "source" else "binary"
+                path = cleanUrl
+            })
+        } else {
+            val normalizedInterval = io.nekohasekai.sagernet.route.RuleSets.normalizeUpdateInterval(updateInterval)
+            val effectiveUrl = io.nekohasekai.sagernet.route.RuleSets.mirrorLink(url, io.nekohasekai.sagernet.route.RuleSets.MIRROR_CLOUDFLARE)
+            val isJson = effectiveUrl.contains(".json", ignoreCase = true)
+            ruleSets.add(RuleSet().apply {
+                type = "remote"
+                this.tag = tag
+                format = if (isJson) "source" else "binary"
+                this.url = effectiveUrl
+                update_interval = normalizedInterval
+                download_detour = "proxy"
+            })
+        }
+    }
+
     return tag
 }

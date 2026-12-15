@@ -197,6 +197,9 @@ object Key {
     const val WEBDAV_PASSWORD = "webdavPassword"
     const val WEBDAV_PATH = "webdavPath"
     const val GLOBAL_MODE = "globalMode"
+    const val SMART_MODE = "smartMode"
+    const val SMART_ROUTE_COUNTRY = "smartRouteCountry"
+    const val ENABLE_CONNECTIONS_MONITOR = "enableConnectionsMonitor"
 }
 object TunImplementation {
     // preview.17: 仅保留 Sing-Tun 官方原生 TUN，移除 gVisor/System/Mixed 兼容模式

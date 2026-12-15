@@ -3,11 +3,13 @@ package libcore
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"libcore/device"
 	"libcore/internal/urlprobe"
+	customUrltest "libcore/protocol/urltest"
 	"log"
 	"net"
 	"net/http"
@@ -438,6 +440,96 @@ func (b *BoxInstance) SelectOutbound(tag string) bool {
 		}
 	}
 	return false
+}
+
+// PR-3/OwnBox v26.12.12 同步：策略组快照/手动检测/严格锁定端点（经
+// customUrltest.StrategyGroupController；非 autoselect 组暂返回空，Root
+// 守护进程主路径无此端点时 Android 侧表现为隔离探测/空快照，见
+// StrategySnapshotHelper 的 Root 适配说明，不得冒充已连接快照）。
+func (b *BoxInstance) resolveStrategyController(groupTag string) customUrltest.StrategyGroupController {
+	if b == nil || b.Box == nil {
+		return nil
+	}
+	outboundMgr := b.Outbound()
+	if outboundMgr == nil {
+		return nil
+	}
+	var detour adapter.Outbound
+	if groupTag != "" {
+		detour, _ = outboundMgr.Outbound(groupTag)
+	} else {
+		var ok bool
+		detour, ok = outboundMgr.Outbound("proxy")
+		if !ok {
+			detour = outboundMgr.Default()
+		}
+	}
+	if detour == nil {
+		return nil
+	}
+	if ctrl, ok := detour.(customUrltest.StrategyGroupController); ok {
+		return ctrl
+	}
+	return nil
+}
+
+func (b *BoxInstance) GetGroupSnapshotJSON(groupTag string) string {
+	ctrl := b.resolveStrategyController(groupTag)
+	if ctrl == nil {
+		return ""
+	}
+	snap := ctrl.GroupSnapshot()
+	data, err := json.Marshal(snap)
+	if err != nil {
+		return ""
+	}
+	return string(data)
+}
+
+func manualCheckTimeout(memberCount int) time.Duration {
+	if memberCount <= 0 {
+		return 20 * time.Second
+	}
+	waves := (memberCount + 7) / 8
+	if waves < 1 {
+		waves = 1
+	}
+	timeout := time.Duration(waves)*7*time.Second + 8*time.Second
+	if timeout < 20*time.Second {
+		return 20 * time.Second
+	}
+	if timeout > 60*time.Second {
+		return 60 * time.Second
+	}
+	return timeout
+}
+
+func (b *BoxInstance) CheckGroupOutboundsJSON(groupTag string) string {
+	ctrl := b.resolveStrategyController(groupTag)
+	if ctrl == nil {
+		return ""
+	}
+	initialSnap := ctrl.GroupSnapshot()
+	memberCount := len(initialSnap.Members)
+	if initialSnap.TotalCount > memberCount {
+		memberCount = initialSnap.TotalCount
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), manualCheckTimeout(memberCount))
+	defer cancel()
+	snap := ctrl.CheckAndSnapshot(ctx)
+	data, err := json.Marshal(snap)
+	if err != nil {
+		return ""
+	}
+	return string(data)
+}
+
+func (b *BoxInstance) PinGroupOutbound(groupTag, memberTag string) bool {
+	ctrl := b.resolveStrategyController(groupTag)
+	if ctrl == nil {
+		return false
+	}
+	return ctrl.PinOutbound(memberTag)
 }
 
 // @author 雾晚: Root and in-process probes use one cold GET and one total deadline.

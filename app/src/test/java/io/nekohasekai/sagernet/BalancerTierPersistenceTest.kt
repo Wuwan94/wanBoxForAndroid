@@ -86,10 +86,11 @@ class BalancerTierPersistenceTest {
         assertEquals(BalancerBean.STRATEGY_PRIORITY_ORDER, restored.strategy)
     }
 
-    @Test fun serializeWritesVersion7() {
+    @Test fun serializeWritesVersion8() {
+        // PR-3：v8 = v7 + 末尾追加 selectionMode（空值沿用 strategy 旧行为）。
         val bytes = KryoConverters.serialize(BalancerBean())
         val version = ByteBufferInput(ByteBuffer.wrap(bytes)).readInt()
-        assertEquals(7, version)
+        assertEquals(8, version)
     }
 
     @Test fun tierFieldDefaultsNotOverwritten() {

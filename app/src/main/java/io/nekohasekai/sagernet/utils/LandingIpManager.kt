@@ -6,6 +6,7 @@ import io.nekohasekai.sagernet.bg.ExitQueryGate
 import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.ktx.Logs
 import io.nekohasekai.sagernet.ktx.USER_AGENT
+import io.nekohasekai.sagernet.ktx.isIpAddress
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
@@ -18,6 +19,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
+import java.net.InetAddress
 import java.util.Locale
 
 data class LandingIpInfo(
@@ -50,6 +52,17 @@ data class LandingIpInfo(
         }
 }
 
+// PR-3: 任意 IP 的归属地/ASN 描述（上游同名数据类，供 NodeTopologyPopup 展示）。
+data class ConnectionIpGeo(
+    val ip: String,
+    val asn: String,
+    val location: String,
+    val org: String,
+    val isPrivate: Boolean,
+    val source: String = "",
+    val queryTimestamp: Long = 0L,
+)
+
 object LandingIpManager {
 
     // @author 雾晚: one query owner, monotonic TTL, and invalidation across background/reload.
@@ -67,6 +80,48 @@ object LandingIpManager {
     fun getCachedInfoFor(profileId: Long): LandingIpInfo? = gate.ifCurrent(exitGeneration) { cache.get(profileId) }
     fun isCurrentlyQuerying(): Boolean = isQuerying
     fun updateCachedDuration(duration: Long) = cache.duration(duration)
+
+    private fun isPrivateOrLocalIp(ip: String): Boolean {
+        if (!ip.isIpAddress()) return false
+        return try {
+            val addr = InetAddress.getByName(ip)
+            if (addr.isAnyLocalAddress || addr.isLoopbackAddress || addr.isLinkLocalAddress ||
+                addr.isSiteLocalAddress || addr.isMulticastAddress
+            ) {
+                return true
+            }
+            val bytes = addr.address
+            if (bytes.size == 4) {
+                val b0 = bytes[0].toInt() and 0xFF
+                val b1 = bytes[1].toInt() and 0xFF
+                // 100.64.0.0/10 (CGNAT), 198.18.0.0/15 (FakeIP / Benchmarking), 169.254.0.0/16
+                (b0 == 100 && b1 in 64..127) ||
+                    (b0 == 198 && (b1 == 18 || b1 == 19)) ||
+                    (b0 == 169 && b1 == 254)
+            } else if (bytes.size == 16) {
+                val b0 = bytes[0].toInt() and 0xFF
+                // fc00::/7 (Unique Local Address)
+                (b0 and 0xFE) == 0xFC
+            } else {
+                false
+            }
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    // PR-3 (wanBox 适配): 上游 lookupIpGeo 通过 ip-locate/geojs/ipapi 竞速查询任意 IP
+    // 的归属地/ASN。本仓现有 fetch* 只查本机出口 IP，任意 IP 归属查询整体属 PR-4 落地
+    // 升级范围；此处仅处理内网/本地地址（与上游同语义），公网 IP 返回 null——拓扑弹窗
+    // 据此不展示归属行，绝不伪造地点/运营商。allowDirectLookup 参数仅为上游签名兼容。
+    suspend fun lookupIpGeo(rawIp: String, allowDirectLookup: Boolean = false): ConnectionIpGeo? {
+        val cleanIp = rawIp.trim().removePrefix("[").removeSuffix("]").substringBefore("%").trim()
+        if (cleanIp.isEmpty() || !cleanIp.isIpAddress()) return null
+        if (isPrivateOrLocalIp(cleanIp)) {
+            return ConnectionIpGeo(cleanIp, "", "局域网 / 内网地址", "", isPrivate = true)
+        }
+        return null
+    }
 
     fun countryCodeToFlagEmoji(countryCode: String?): String {
         if (countryCode == null || countryCode.length != 2) return "🌐"

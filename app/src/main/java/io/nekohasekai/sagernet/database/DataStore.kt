@@ -517,6 +517,28 @@ object DataStore : OnPreferenceDataStoreChangeListener {
         get() = configurationStore.getString("webdavPath") ?: "Throne"  // 设置默认值
         set(value) = configurationStore.putString("webdavPath", value)
     var globalMode by configurationStore.boolean(Key.GLOBAL_MODE)
+    var smartMode by configurationStore.boolean(Key.SMART_MODE) { false }
+    var smartRouteCountry by configurationStore.string(Key.SMART_ROUTE_COUNTRY) { "cn" }
+
+    // PR-3: 与上游同名的连接监控开关。wanBox Root 无连接观测端点，此字段仅作
+    // NodeTopologyPopup 状态比较键，不触发任何连接轮询。
+    var enableConnectionsMonitor by configurationStore.boolean(Key.ENABLE_CONNECTIONS_MONITOR) { false }
+
+    // PR-3: 策略组手动锁定成员（profileId），按 strategyKey 持久化（0 = 未锁定）。
+    fun getStrategyPinnedProfileId(strategyKey: String): Long =
+        configurationStore.getString("strategy_pinned_$strategyKey", "0")?.toLongOrNull() ?: 0L
+
+    fun setStrategyPinnedProfileId(strategyKey: String, profileId: Long) {
+        configurationStore.putString("strategy_pinned_$strategyKey", profileId.toString())
+    }
+
+    fun getStrategyStatsSortByLatency(): Boolean {
+        return configurationStore.getBoolean("strategy_stats_sort_by_latency", true)
+    }
+
+    fun setStrategyStatsSortByLatency(enabled: Boolean) {
+        configurationStore.putBoolean("strategy_stats_sort_by_latency", enabled)
+    }
     override fun onPreferenceDataStoreChanged(store: PreferenceDataStore, key: String) {
     }
 }

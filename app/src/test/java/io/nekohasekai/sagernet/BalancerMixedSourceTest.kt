@@ -210,12 +210,13 @@ class BalancerMixedSourceTest {
         assertEquals("Mixed 01", restored.name)
     }
 
-    @Test fun serializeWritesVersion7() {
-        // B7c/O7：记录已升至 v7（层级规则 + 节点优先级顺序 + 排除名单），
-        // v6 字段仍在 v7 payload 里原样保留（见 BalancerTierPersistenceTest）。
+    @Test fun serializeWritesVersion8() {
+        // PR-3：记录已升至 v8（v7 层级规则 + 节点优先级顺序 + 排除名单之上，
+        // 末尾追加 selectionMode）；v6/v7 读取分支与 serializeV6 降级导出仍保留
+        // （见 BalancerTierPersistenceTest）。
         val bytes = KryoConverters.serialize(BalancerBean())
         val version = ByteBufferInput(ByteBuffer.wrap(bytes)).readInt()
-        assertEquals(7, version)
+        assertEquals(8, version)
     }
 
     @Test fun zeroUnlimitedNotOverwrittenByDefaults() {

@@ -108,6 +108,8 @@ import io.nekohasekai.sagernet.ktx.onMainDispatcher
 import io.nekohasekai.sagernet.ktx.readableMessage
 import io.nekohasekai.sagernet.ktx.runOnLifecycleDispatcher
 import io.nekohasekai.sagernet.ktx.runOnMainDispatcher
+import io.nekohasekai.sagernet.widget.SmoothFastScrollMath
+import io.nekohasekai.sagernet.widget.SmoothFastScrollRecyclerView
 import io.nekohasekai.sagernet.ktx.scrollTo
 import io.nekohasekai.sagernet.ktx.showAllowingStateLoss
 import io.nekohasekai.sagernet.ktx.snackbar
@@ -3167,6 +3169,7 @@ class ConfigurationFragment @JvmOverloads constructor(
             (parentFragment as? ConfigurationFragment)?.pagerAdapter?.groupFragments?.set(proxyGroup.id, this)
 
             configurationListView = view.findViewById(R.id.configuration_list)
+            configurationListView.setHasFixedSize(true)
             configurationListView.descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
             setupLayoutManager()
             configurationListView.layoutManager = layoutManager
@@ -3436,7 +3439,21 @@ class ConfigurationFragment @JvmOverloads constructor(
         inner class ConfigurationAdapter : RecyclerView.Adapter<ConfigurationHolder>(),
             ProfileManager.Listener,
             GroupManager.Listener,
-            UndoSnackbarManager.Interface<ProxyEntity> {
+            UndoSnackbarManager.Interface<ProxyEntity>,
+            SmoothFastScrollRecyclerView.PopupTextProvider {
+
+            // PR-3: 快滚弹窗文本（上游 PopupTextProvider 的 wanBox 适配；顺序判定与本 fragment 既有 currentOrder 口径一致）
+            override fun getPopupText(position: Int, itemCount: Int): String {
+                val id = configurationIdList.getOrNull(position) ?: return ""
+                val entity = configurationList[id]
+                val order = if (isAllGroupsTab) DataStore.allGroupsOrder else proxyGroup.order
+                return SmoothFastScrollMath.formatProfilePopupText(
+                    position = position,
+                    itemCount = itemCount,
+                    sortByName = (order == GroupOrder.BY_NAME),
+                    displayName = entity?.displayName(),
+                )
+            }
 
             init {
                 setHasStableIds(true)

@@ -44,6 +44,7 @@ import (
 	providerLocal "github.com/sagernet/sing-box/provider/local"
 	providerRemote "github.com/sagernet/sing-box/provider/remote"
 
+	"libcore/protocol/autoselect"
 	h2http "libcore/protocol/http"
 	"libcore/protocol/juicity"
 	"libcore/protocol/loadbalance"
@@ -97,6 +98,7 @@ func nekoboxAndroidOutboundRegistry() *outbound.Registry {
 	// 支持容差 tolerance >= 0，限制 InterfaceUpdated 强刷频率，不断开已建立的长连接
 	customUrltest.RegisterURLTest(registry)
 	loadbalance.RegisterLoadBalance(registry)
+	autoselect.RegisterAutoSelect(registry)
 
 	socks.RegisterOutbound(registry)
 	http.RegisterOutbound(registry)
