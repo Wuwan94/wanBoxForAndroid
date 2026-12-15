@@ -23,6 +23,64 @@
             android:textColor="@color/minimal_secondary"
             android:textSize="13sp" />
 
+        <com.google.android.material.card.MaterialCardView
+            style="@style/Widget.WanBox.Minimal.Card"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="12dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="16dp">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/toolbox_ip_title"
+                    android:textColor="@color/minimal_text"
+                    android:textSize="16sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:text="@string/toolbox_ip_privacy"
+                    android:textColor="@color/minimal_secondary"
+                    android:textSize="13sp" />
+
+                <EditText
+                    android:id="@+id/toolbox_ip_input"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:hint="@string/toolbox_ip_literal"
+                    android:inputType="textNoSuggestions"
+                    android:maxLength="45"
+                    android:saveEnabled="false"
+                    android:singleLine="true" />
+
+                <TextView
+                    android:id="@+id/toolbox_ip_result"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:accessibilityLiveRegion="polite"
+                    android:textColor="@color/minimal_text"
+                    android:textIsSelectable="true"
+                    android:visibility="gone" />
+
+                <Button
+                    android:id="@+id/toolbox_ip_lookup"
+                    style="@style/Widget.WanBox.Minimal.Action"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="end"
+                    android:minHeight="48dp"
+                    android:text="@string/toolbox_ip_title" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
         <!-- DNS 解析地址 / trace 连通性 / Fake-IP 检查（非完整泄漏测试） -->
         <com.google.android.material.card.MaterialCardView
             style="@style/Widget.WanBox.Minimal.Card"
@@ -71,6 +129,170 @@
                     android:layout_gravity="end"
                     android:layout_marginTop="12dp"
                     android:text="@string/start_dns_leak_test" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <com.google.android.material.card.MaterialCardView
+            style="@style/Widget.WanBox.Minimal.Card"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="12dp">
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="16dp">
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:accessibilityHeading="true"
+                    android:text="@string/toolbox_trace_title"
+                    android:textColor="@color/minimal_text"
+                    android:textSize="16sp"
+                    android:textStyle="bold" />
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:text="@string/toolbox_trace_scope"
+                    android:textColor="@color/minimal_secondary" />
+                <Spinner
+                    android:id="@+id/toolboxTraceMode"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minHeight="48dp"
+                    android:prompt="@string/toolbox_trace_mode" />
+                <EditText
+                    android:id="@+id/toolboxTraceTarget"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:hint="@string/toolbox_trace_target"
+                    android:inputType="textUri"
+                    android:maxLength="253"
+                    android:singleLine="true" />
+                <EditText
+                    android:id="@+id/toolboxTracePort"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:hint="@string/toolbox_trace_port"
+                    android:inputType="number"
+                    android:maxLength="5"
+                    android:singleLine="true" />
+                <CheckBox
+                    android:id="@+id/toolboxTraceUdp"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/toolbox_trace_udp" />
+                <Button
+                    android:id="@+id/toolboxTraceStart"
+                    style="@style/Widget.WanBox.Minimal.Action"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="end"
+                    android:text="@string/toolbox_trace_start" />
+                <TextView
+                    android:id="@+id/toolboxTraceResult"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:accessibilityLiveRegion="polite"
+                    android:textColor="@color/minimal_text"
+                    android:textIsSelectable="true"
+                    android:visibility="gone" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <com.google.android.material.card.MaterialCardView
+            style="@style/Widget.WanBox.Minimal.Card"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="12dp">
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="16dp">
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:accessibilityHeading="true"
+                    android:text="@string/toolbox_speed_title"
+                    android:textColor="@color/minimal_text"
+                    android:textSize="16sp"
+                    android:textStyle="bold" />
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:text="@string/toolbox_speed_scope"
+                    android:textColor="@color/minimal_secondary" />
+                <Spinner
+                    android:id="@+id/toolboxSpeedProvider"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minHeight="48dp"
+                    android:prompt="@string/toolbox_speed_provider" />
+                <EditText
+                    android:id="@+id/toolboxSpeedCity"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:hint="@string/toolbox_speed_city_hint"
+                    android:inputType="textNoSuggestions"
+                    android:maxLength="60"
+                    android:saveEnabled="false"
+                    android:singleLine="true" />
+                <Spinner
+                    android:id="@+id/toolboxSpeedProto"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minHeight="48dp"
+                    android:prompt="@string/toolbox_speed_proto" />
+                <Spinner
+                    android:id="@+id/toolboxSpeedThreads"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minHeight="48dp"
+                    android:prompt="@string/toolbox_speed_threads" />
+                <io.nekohasekai.sagernet.widget.SpeedGaugeView
+                    android:id="@+id/toolboxSpeedGauge"
+                    android:layout_width="match_parent"
+                    android:layout_height="180dp" />
+                <io.nekohasekai.sagernet.widget.SpeedWaveChartView
+                    android:id="@+id/toolboxSpeedChart"
+                    android:layout_width="match_parent"
+                    android:layout_height="96dp" />
+                <TextView
+                    android:id="@+id/toolboxSpeedHistory"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:textColor="@color/minimal_secondary"
+                    android:textIsSelectable="true"
+                    android:visibility="gone" />
+                <CheckBox
+                    android:id="@+id/toolboxSpeedHttp1"
+                    android:visibility="gone"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/toolbox_speed_http1" />
+                <com.google.android.material.switchmaterial.SwitchMaterial
+                    android:id="@+id/toolboxSpeedUpload"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/toolbox_speed_upload" />
+                <Button
+                    android:id="@+id/toolboxSpeedStart"
+                    style="@style/Widget.WanBox.Minimal.Action"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="end"
+                    android:text="@string/toolbox_speed_start" />
+                <TextView
+                    android:id="@+id/toolboxSpeedResult"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:accessibilityLiveRegion="polite"
+                    android:textColor="@color/minimal_text"
+                    android:textIsSelectable="true"
+                    android:visibility="gone" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 

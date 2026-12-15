@@ -368,6 +368,9 @@ object RootModuleClient {
         closed to requested
     }
 
+    internal suspend fun routeTrace(target: String, network: String, port: Int, mode: String): String? =
+        withScopedChannel { RootModuleChannelTransport.routeTrace(it, target, network, port, mode) }
+
     internal suspend fun exitLookup(provider: ExitLookupProvider, ip: String? = null): String? =
         withScopedChannel { RootModuleChannelTransport.exitLookup(it, provider, ip) }
 
