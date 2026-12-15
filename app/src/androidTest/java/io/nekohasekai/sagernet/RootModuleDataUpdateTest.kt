@@ -4,6 +4,8 @@ package io.nekohasekai.sagernet
 
 import io.nekohasekai.sagernet.bg.RootModuleDataUpdate
 import io.nekohasekai.sagernet.database.*
+import io.nekohasekai.sagernet.database.preference.KeyValuePair
+import io.nekohasekai.sagernet.database.preference.PublicDatabase
 import io.nekohasekai.sagernet.fmt.socks.SOCKSBean
 import org.json.JSONObject
 import org.junit.Assert.*
@@ -64,23 +66,41 @@ class RootModuleDataUpdateTest {
 
     @Test fun threePoliciesPreserveOnlyRequestedSectionsAndDatabaseRestores() {
         val original = BackupRestore.parse(JSONObject(io.nekohasekai.sagernet.utils.BackupHelper.doBackup().toString(Charsets.UTF_8)))
+        val settingsDao = PublicDatabase.kvPairDao
+        val savedCredential = settingsDao[Key.MIXED_PASSWORD]
+        val fixtureValue = "local-fixture-credential"
+        fun assertOnlyLocalCredentialsRemain() {
+            val settings = settingsDao.all()
+            assertEquals(fixtureValue, settings.single { it.key == Key.MIXED_PASSWORD }.string)
+            assertTrue(BackupCredentialPolicy.exportable(settings).isEmpty())
+        }
         val proxy = ProxyEntity(id=9101,groupId=9102).putBean(SOCKSBean().apply {
             initializeDefaultValues();serverAddress="192.0.2.1";serverPort=1080
         })
         val source = BackupRestore.Plan(listOf(proxy),listOf(ProxyGroup(id=9102,name="fixture")),
-            listOf(RuleEntity(id=9103,outbound=9101)),emptyList())
+            listOf(RuleEntity(id=9103,outbound=9101)),listOf(KeyValuePair("fixture.reset").put("ordinary")))
         val decoded = BackupRestore.parse(JSONObject(PortableBackup.encode(source).toString(Charsets.UTF_8)))
         assertSame(decoded,RootModuleDataUpdate.replacement(decoded,RootModuleDataUpdate.KEEP_ALL))
         try {
+            settingsDao.put(KeyValuePair(Key.MIXED_PASSWORD).put(fixtureValue))
+            BackupRestore.apply(decoded, true, true, true)
+            assertEquals("ordinary", settingsDao["fixture.reset"]?.string)
             val nodes = RootModuleDataUpdate.replacement(decoded,RootModuleDataUpdate.NODES_ONLY)
             BackupRestore.apply(nodes,true,true,true)
             assertEquals(9101L,SagerDatabase.proxyDao.getAll().single().id)
             assertEquals("fixture",SagerDatabase.groupDao.allGroups().single().name)
             assertTrue(SagerDatabase.rulesDao.allRules().isEmpty())
-            assertTrue(io.nekohasekai.sagernet.database.preference.PublicDatabase.kvPairDao.all().isEmpty())
+            assertOnlyLocalCredentialsRemain()
+            BackupRestore.apply(decoded, true, true, true)
+            assertEquals("ordinary", settingsDao["fixture.reset"]?.string)
             BackupRestore.apply(RootModuleDataUpdate.replacement(decoded,RootModuleDataUpdate.CLEAN),true,true,true)
             assertTrue(SagerDatabase.proxyDao.getAll().isEmpty())
             assertTrue(SagerDatabase.groupDao.allGroups().isEmpty())
-        } finally { BackupRestore.apply(original,true,true,true) }
+            assertTrue(SagerDatabase.rulesDao.allRules().isEmpty())
+            assertOnlyLocalCredentialsRemain()
+        } finally {
+            if (savedCredential == null) settingsDao.delete(Key.MIXED_PASSWORD) else settingsDao.put(savedCredential)
+            BackupRestore.apply(original,true,true,true)
+        }
     }
 }

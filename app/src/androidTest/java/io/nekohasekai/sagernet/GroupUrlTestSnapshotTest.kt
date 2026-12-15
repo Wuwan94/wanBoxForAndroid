@@ -55,10 +55,12 @@ class GroupUrlTestSnapshotTest {
             fun proxyOutbound(config: JsonObject): JsonObject = config["outbounds"].asJsonArray.first {
                 it.asJsonObject["tag"]?.asString == "proxy"
             }.asJsonObject
-            fun mixedInboundProbeRule(config: JsonObject): JsonObject = config["route"].asJsonObject["rules"].asJsonArray
+            fun mixedInboundProbeRule(config: JsonObject, expectedHost: String): JsonObject =
+                config["route"].asJsonObject["rules"].asJsonArray
                 .firstOrNull {
-                    it.asJsonObject["inbound"]?.asJsonArray?.any { inbound -> inbound.asString == "mixed-in" } == true
-                }?.asJsonObject ?: throw AssertionError("Root mixed-inbound app-level probe route rule is absent")
+                    it.asJsonObject["inbound"]?.asJsonArray?.any { inbound -> inbound.asString == "mixed-in" } == true &&
+                        it.asJsonObject["domain"]?.asJsonArray?.any { domain -> domain.asString == expectedHost } == true
+                }?.asJsonObject ?: throw AssertionError("Root mixed-inbound probe route for $expectedHost is absent")
 
             DataStore.connectionTestURL = "https://global-one.example/204"
             assertEquals(DataStore.connectionTestURL, UrlTest(null).resolveLink(main))
@@ -80,7 +82,7 @@ class GroupUrlTestSnapshotTest {
             assertEquals("https://group.example/204", groupUrlOutbound["url"].asString)
             assertEquals(
                 "global-two.example",
-                mixedInboundProbeRule(groupUrlSnapshot)["domain"].asJsonArray[0].asString
+                mixedInboundProbeRule(groupUrlSnapshot, "global-two.example")["domain"].asJsonArray.single().asString
             )
             assertEquals("https://global-two.example/204", healthCheckUrl(groupUrlBundle))
 
