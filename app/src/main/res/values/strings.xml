@@ -1710,6 +1710,9 @@
 <string name="node_topology_opaque">Custom path not resolved</string>
 <string name="node_topology_operator">Network: %1$s</string>
 <string name="node_topology_profile">Node: %1$s</string>
+<string name="node_topology_geo_lookup">Look up IP locations</string>
+<string name="node_topology_geo_note">Sends the listed public addresses to GeoJS through your Root connection.</string>
+<string name="node_topology_geo_unavailable">Some locations are unavailable. Retry to send the remaining public addresses to GeoJS.</string>
 <string name="node_topology_querying">Looking up routes and addresses…</string>
 <string name="node_topology_read_unavailable">Connection data is temporarily unavailable.</string>
 <string name="node_topology_relay">Configured relay</string>
@@ -1787,4 +1790,13 @@
 <string name="strategy_time_seconds_ago">%d seconds ago</string>
 <string name="strategy_toolbar_subtitle_group">(%s)</string>
 <string name="strategy_untested">Untested</string>
+    <string name="landing_risk_check">Check IP risk (third-party services)</string>
+    <string name="landing_risk_title">IP risk · %1$s</string>
+    <string name="landing_risk_unavailable">No risk score available for this exit.</string>
+    <string name="lan_sharing_clients_unavailable">LAN status unavailable from the Root module.</string>
+    <string name="lan_sharing_peer_close">Close sessions</string>
+    <string name="lan_sharing_peer_close_confirm">Close current proxy sessions for %1$s? The device can reconnect.</string>
+    <string name="lan_sharing_peer_no_sessions">No proxy sessions to close.</string>
+    <string name="lan_sharing_peer_partial">Closed %1$d of %2$d sessions.</string>
+    <string name="lan_sharing_peer_closed">Closed %1$d proxy session(s).</string>
 </resources>

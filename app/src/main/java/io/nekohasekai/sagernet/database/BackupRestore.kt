@@ -138,9 +138,14 @@ object BackupRestore {
                 }
                 checkActive()
                 if (settings != null) {
-                    sql.execSQL("DELETE FROM backup_settings.KeyValuePair")
+                    // Preserve device-local credentials atomically, including when importing older backups.
+                    val protectedKeys = BackupCredentialPolicy.keys.toList()
+                    sql.execSQL(
+                        "DELETE FROM backup_settings.KeyValuePair WHERE `key` NOT IN (${protectedKeys.joinToString(",") { "?" }})",
+                        protectedKeys.toTypedArray(),
+                    )
                     sql.compileStatement("INSERT INTO backup_settings.KeyValuePair (`key`, valueType, value) VALUES (?, ?, ?)").use { insert ->
-                        settings.forEach {
+                        BackupCredentialPolicy.exportable(settings).forEach {
                             checkActive()
                             insert.bindString(1, it.key)
                             insert.bindLong(2, it.valueType.toLong())

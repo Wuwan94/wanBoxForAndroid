@@ -110,6 +110,13 @@
                 android:textSize="11sp"
                 tools:text="▲ 124 KB  ▼ 1.5 MB" />
 
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_disconnect_device"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/lan_sharing_peer_close" />
+
         </LinearLayout>
 
     </LinearLayout>

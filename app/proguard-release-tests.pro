@@ -222,6 +222,7 @@
 -keep,allowobfuscation class io.nekohasekai.sagernet.database.BackupRestore$* { public *; }
 -keep,allowobfuscation class io.nekohasekai.sagernet.database.PortableBackup { public *; }
 -keep,allowobfuscation class io.nekohasekai.sagernet.database.PortableBackup$* { public *; }
+-keep,allowobfuscation class io.nekohasekai.sagernet.database.BackupCredentialPolicy { public *; }
 -keep,allowobfuscation class io.nekohasekai.sagernet.database.DataStore { public *; }
 # @author 雾晚: MinimalUiTest accesses these delegated properties across APK boundaries.
 -keep class io.nekohasekai.sagernet.database.DataStore {

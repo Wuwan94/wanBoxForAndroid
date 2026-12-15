@@ -372,11 +372,40 @@ class SagerNet : Application(),
                 catch (error: Exception) { reportModuleError(error) }
             }
         }
-        fun toggleService(profileId: Long = -1L) = moduleCommand {
-            val client = io.nekohasekai.sagernet.bg.RootModuleClient
-            client.toggleService(profileId)
-            DataStore.serviceState = client.call("status").state
-            io.nekohasekai.sagernet.widget.OwnBoxWidgetHelper.updateAllWidgets(application)
+        private val toggleInFlight = java.util.concurrent.atomic.AtomicBoolean()
+        private var lastToggleFinished: Long? = null
+
+        fun toggleService(profileId: Long = -1L) {
+            if (!toggleInFlight.compareAndSet(false, true)) return
+            val now = android.os.SystemClock.elapsedRealtime()
+            if (lastToggleFinished?.let { now - it < 750L } == true) {
+                toggleInFlight.set(false)
+                return
+            }
+            moduleCommand {
+                val client = io.nekohasekai.sagernet.bg.RootModuleClient
+                try {
+                    client.toggleService(profileId)
+                } finally {
+                    try {
+                        if (kotlinx.coroutines.currentCoroutineContext()[kotlinx.coroutines.Job]?.isActive == true) {
+                            // A failed command can still change module state; refresh, not optimistic UI.
+                            val fresh = try {
+                                client.callFreshStatus()
+                            } catch (e: kotlinx.coroutines.CancellationException) {
+                                throw e
+                            } catch (_: Exception) { null }
+                            if (fresh != null) {
+                                DataStore.serviceState = fresh.state
+                                io.nekohasekai.sagernet.widget.OwnBoxWidgetHelper.updateAllWidgets(application)
+                            }
+                        }
+                    } finally {
+                        lastToggleFinished = android.os.SystemClock.elapsedRealtime()
+                        toggleInFlight.set(false)
+                    }
+                }
+            }
         }
         fun enableService() = moduleCommand { io.nekohasekai.sagernet.bg.RootModuleClient.enableService() }
         fun startService() = moduleCommand { io.nekohasekai.sagernet.bg.RootModuleClient.startOrReload() }

@@ -1596,6 +1596,9 @@
 <string name="node_topology_opaque">自定义链路，内部未知</string>
 <string name="node_topology_operator">运营商：%1$s</string>
 <string name="node_topology_profile">节点：%1$s</string>
+<string name="node_topology_geo_lookup">查询 IP 归属</string>
+<string name="node_topology_geo_note">通过 Root 连接将上面的公网 IP 发送给 GeoJS。</string>
+<string name="node_topology_geo_unavailable">部分 IP 暂无归属结果。重试会将尚无结果的公网 IP 发送给 GeoJS。</string>
 <string name="node_topology_querying">正在查询链路与地址…</string>
 <string name="node_topology_read_unavailable">暂时无法读取连接监控数据</string>
 <string name="node_topology_relay">配置中继</string>
@@ -1673,4 +1676,13 @@
 <string name="strategy_time_seconds_ago">%d 秒前</string>
 <string name="strategy_toolbar_subtitle_group">(%s)策略组</string>
 <string name="strategy_untested">未检查</string>
+    <string name="landing_risk_check">查询 IP 风险（第三方服务）</string>
+    <string name="landing_risk_title">IP 风险 · %1$s</string>
+    <string name="landing_risk_unavailable">暂无此出口的风险评分。</string>
+    <string name="lan_sharing_clients_unavailable">暂时无法从 Root 模块获取局域网状态。</string>
+    <string name="lan_sharing_peer_close">断开连接</string>
+    <string name="lan_sharing_peer_close_confirm">断开 %1$s 的当前代理连接？设备可以重新连接。</string>
+    <string name="lan_sharing_peer_no_sessions">没有可断开的代理连接。</string>
+    <string name="lan_sharing_peer_partial">已断开 %2$d 条连接中的 %1$d 条。</string>
+    <string name="lan_sharing_peer_closed">已断开 %1$d 条代理连接。</string>
 </resources>

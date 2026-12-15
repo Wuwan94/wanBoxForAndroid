@@ -95,16 +95,15 @@ class BackupFragment : NamedFragment(R.layout.layout_backup) {
 
     var content = ""
     private val exportSettings = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { data ->
+        val pending = File(app.cacheDir, "pending-backup.json")
         if (data != null) {
             runOnDefaultDispatcher {
                 try {
                     val resolver = (context ?: MessageStore.getCurrentActivity() ?: SagerNet.application).contentResolver
-                    val pending = File(app.cacheDir, "pending-backup.json")
                     val bytes = pending.inputStream().use { BoundedInput.read(it) }
                     resolver.openOutputStream(data, "wt")?.use { os -> os.write(bytes) }
                         ?: throw java.io.IOException("无法写入目标文件")
                     val metadata = BackupFiles.metadata(resolver, data)
-                    pending.delete()
                     onMainDispatcher {
                         safeSnackbar(getString(R.string.backup_saved_target, metadata.name ?: metadata.provider ?: "SAF"))
                     }
@@ -113,8 +112,12 @@ class BackupFragment : NamedFragment(R.layout.layout_backup) {
                     onMainDispatcher {
                         safeSnackbar(backupError(e))
                     }
+                } finally {
+                    pending.delete()
                 }
             }
+        } else {
+            pending.delete()
         }
     }
 
@@ -154,6 +157,11 @@ class BackupFragment : NamedFragment(R.layout.layout_backup) {
                     includeSettings
                 )
                 app.cacheDir.mkdirs()
+                // Keep recent shares readable while other apps import them; retire old copies.
+                val backupName = Regex("OwnBox_backup_[0-9]{8}_[0-9]{6}\\.json")
+                val cutoff = System.currentTimeMillis() - 24 * 60 * 60 * 1000L
+                app.cacheDir.listFiles()?.filter { backupName.matches(it.name) &&
+                    it.lastModified() in 1 until cutoff }?.forEach { it.delete() }
                 val cacheFile = File(
                     app.cacheDir, BackupFiles.fileName()
                 )

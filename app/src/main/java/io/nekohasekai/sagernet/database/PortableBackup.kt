@@ -143,7 +143,7 @@ object PortableBackup {
         })) }
         plan.groups?.let { root.put("groups", JSONArray(it.map(::tree))) }
         plan.rules?.let { root.put("rules", JSONArray(it.map(::tree))) }
-        plan.settings?.let { settings -> root.put("settings", JSONArray(withCoreSettingDefaults(settings).map { kv ->
+        plan.settings?.let { settings -> root.put("settings", JSONArray(withCoreSettingDefaults(BackupCredentialPolicy.exportable(settings)).map { kv ->
             JSONObject().put("key", kv.key).put("valueType", kv.valueType)
                 .put("valueBase64", kv.value.toByteString().base64())
         })) }

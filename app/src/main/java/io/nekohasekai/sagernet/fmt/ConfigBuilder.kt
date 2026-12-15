@@ -2494,6 +2494,16 @@ fun buildConfig(
             // This keeps local CONNECT measurements on the same selected proxy as core tests.
             if (isRootTun) {
                 val probeHost = runCatching { java.net.URI(DataStore.connectionTestURL).host }.getOrNull()
+                // Exit diagnostics must measure the selected outbound even when a
+                // destination rule (or Clash direct mode) would otherwise bypass it.
+                // Only loopback callers on mixed-in qualify; LAN clients keep their routes.
+                if (!DataStore.mixedInboundDisabled) topRouteRules.add(Rule_DefaultOptions().apply {
+                    inbound = listOf(TAG_MIXED)
+                    source_ip_cidr = listOf("127.0.0.1/32")
+                    domain = listOf("ipwho.is", "api.ip.sb", "cloudflare.com", "api.ipify.org",
+                        "scamalytics.com", "my.ippure.com", "proxycheck.io")
+                    outbound = mainProxyTag
+                })
                 if (!probeHost.isNullOrBlank()) topRouteRules.add(Rule_DefaultOptions().apply {
                     inbound = listOf(TAG_MIXED)
                     domain = listOf(probeHost)

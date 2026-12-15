@@ -69,6 +69,13 @@ class ClashYamlSafetyTest {
     }
 
     @Test
+    fun deeplyNestedYamlIsRejected() = runBlocking {
+        val nested = (1..80).joinToString("") { "  ".repeat(it) + "k$it:\n" } + "  ".repeat(81) + "value: x\n"
+        val yaml = "extra:\n" + nested + "proxies:\n  - {name: x, type: socks5, server: 192.0.2.1, port: 1080}\n"
+        assertTrue(RawUpdater.parseRawReport(yaml).proxies.isEmpty())
+    }
+
+    @Test
     fun ordinaryClashConfigStillParses() = runBlocking {
         val yaml = """
             mixed-port: 7890

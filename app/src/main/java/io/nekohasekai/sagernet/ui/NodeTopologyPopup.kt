@@ -43,6 +43,7 @@ import io.nekohasekai.sagernet.utils.NodeTopology.Kind
 import io.nekohasekai.sagernet.utils.NodeTopology.Origin
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -255,6 +256,15 @@ internal object NodeTopologyPopup {
         val deviceRow = resultRow(R.string.node_topology_device_exit_title, divider = false)
         val entryRow = resultRow(R.string.node_topology_entry)
         val exitRow = resultRow(R.string.node_topology_node_exit)
+        val geoButton = AppCompatButton(activity, null, android.R.attr.borderlessButtonStyle).apply {
+            setText(R.string.node_topology_geo_lookup)
+            setTextColor(accentText)
+            isAllCaps = false
+            minimumHeight = dp(48)
+            isVisible = false
+            body.addView(this)
+        }
+        val geoNote = paragraph(body, R.string.node_topology_geo_note, 12f).apply { isVisible = false }
         val nodeName = paragraph(body, 0, 13f).apply {
             setTextColor(secondaryText)
             setPadding(0, dp(4), 0, dp(4))
@@ -313,12 +323,17 @@ internal object NodeTopologyPopup {
         var exitStatus = R.string.node_topology_loading
         var nodePending = true
         var devicePending = true
-        var geoPending = false
+        var geoJob: Job? = null
+        var geoUnavailable = false
         var queryJob: Job? = null
         var cancelNative: (() -> Unit)? = null
 
         fun probeState() = state().copy(monitored = false)
         var lastProbeState: ConnectionState? = null
+        fun geoAddresses(): List<String> {
+            val entries = exit?.entry?.let(::listOf) ?: candidates
+            return (entries + listOfNotNull(exit?.address, deviceIp)).map { it.ip }.distinct()
+        }
         fun timeText(millis: Long) = DateFormat.getTimeFormat(activity).format(Date(millis))
         val renderedRows = mutableMapOf<ResultRow, List<ResultValue>>()
         fun display(row: ResultRow, values: List<ResultValue>) {
@@ -356,9 +371,9 @@ internal object NodeTopologyPopup {
             val peer = measured?.entry
             val configured = configuration?.entry
             val local = deviceIp
-            val working = !configurationLoaded || queryJob != null
+            val working = !configurationLoaded || queryJob != null || geoJob != null
             progressRow.isVisible = working
-            progressText.setText(if (geoPending) R.string.node_topology_locating else R.string.node_topology_querying)
+            progressText.setText(if (geoJob != null) R.string.node_topology_locating else R.string.node_topology_querying)
             entryRow.label.setText(when {
                 peer != null -> R.string.node_topology_first_hop
                 candidates.isNotEmpty() && configured?.host?.isIpAddress() != true -> R.string.node_topology_dns_candidates
@@ -389,6 +404,12 @@ internal object NodeTopologyPopup {
                     if (devicePending) R.string.node_topology_loading else R.string.node_topology_device_unavailable,
                 ),
             )))
+            val canLookUp = probeState().connected && configurationLoaded && queryJob == null &&
+                geoAddresses().any { it !in geo }
+            geoButton.isVisible = canLookUp
+            geoButton.isEnabled = geoJob == null
+            geoNote.isVisible = canLookUp
+            geoNote.setText(if (geoUnavailable) R.string.node_topology_geo_unavailable else R.string.node_topology_geo_note)
             copy.isEnabled = measured != null || local != null || candidates.isNotEmpty()
         }
 
@@ -398,6 +419,9 @@ internal object NodeTopologyPopup {
             val currentJob = queryJob
             queryJob = null
             currentJob?.cancel()
+            val currentGeoJob = geoJob
+            geoJob = null
+            currentGeoJob?.cancel()
         }
 
         fun startLookup() {
@@ -412,7 +436,7 @@ internal object NodeTopologyPopup {
             geo = emptyMap()
             nodePending = true
             devicePending = true
-            geoPending = false
+            geoUnavailable = false
             val config = configuration
             // PR-3 Root 适配：liveService 恒 null——出口探测一律走 probeIsolatedExit 隔离实例
             // （isolated 标注不变）；“已连接节点经 Root 回环代理查出口”无守护进程端点，属偏差，
@@ -480,32 +504,46 @@ internal object NodeTopologyPopup {
                         }
                     }
                     if (probeState() != start) return@launch
-                    val entryAddresses = exit?.entry?.let(::listOf) ?: candidates
-                    val addresses = (entryAddresses + listOfNotNull(exit?.address, deviceIp)).map { it.ip }.distinct()
-                    if (addresses.isNotEmpty()) {
-                        geoPending = true
-                        renderResults()
-                        val found = coroutineScope {
-                            val permits = Semaphore(3)
-                            addresses.map { ip ->
-                                async {
-                                    permits.withPermit { LandingIpManager.lookupIpGeo(ip, allowDirectLookup = !start.connected)?.let { ip to it } }
-                                }
-                            }.awaitAll().filterNotNull().toMap()
-                        }
-                        if (probeState() == start) geo = found
-                    }
+                    geo = geoAddresses().mapNotNull { ip -> LandingIpManager.localIpGeo(ip)?.let { ip to it } }.toMap()
                 } finally {
                     if (queryJob === coroutineContext[Job]) {
                         cancelNative = null
                         queryJob = null
-                        geoPending = false
                         renderResults()
                     }
                 }
             }
             renderResults()
             queryJob?.start()
+        }
+
+        geoButton.setOnClickListener {
+            val start = probeState()
+            if (!start.connected || queryJob != null || geoJob != null) return@setOnClickListener
+            val addresses = geoAddresses().filterNot(geo::containsKey)
+            if (addresses.isEmpty()) return@setOnClickListener
+            geoUnavailable = false
+            geoJob = scope.launch(start = CoroutineStart.LAZY) {
+                try {
+                    val found = coroutineScope {
+                        val permits = Semaphore(3)
+                        addresses.map { ip -> async {
+                            permits.withPermit { LandingIpManager.lookupIpGeo(ip)?.let { ip to it } }
+                        } }.awaitAll().filterNotNull().toMap()
+                    }
+                    if (probeState() == start) {
+                        geo = geo + found
+                        geoUnavailable = found.size != addresses.size
+                    }
+                } finally {
+                    if (geoJob === coroutineContext[Job]) {
+                        geoJob = null
+                        renderResults()
+                    }
+                }
+            }
+            renderResults()
+            geoJob?.start()
         }
 
         copy.setOnClickListener {

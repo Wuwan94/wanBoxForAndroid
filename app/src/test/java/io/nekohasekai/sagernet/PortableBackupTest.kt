@@ -19,6 +19,15 @@ import java.io.ByteArrayOutputStream
 
 /** Portable backup contracts with fictional data only. @author 雾晚 */
 class PortableBackupTest {
+    @Test fun portableExportNeverIncludesControlOrWebdavCredentials() {
+        val secretKeys = listOf("clashApiSecret", Key.WEBDAV_USERNAME, Key.WEBDAV_PASSWORD, Key.MIXED_PASSWORD)
+        val plan = BackupRestore.Plan(null, null, null,
+            secretKeys.map { KeyValuePair(it).put("private-value") } + KeyValuePair(Key.MTU).put("1450"))
+        val exported = exportedSettings(PortableBackup.document(PortableBackup.encode(plan)))
+        secretKeys.forEach { assertFalse("leaked $it", exported.containsKey(it)) }
+        assertEquals("1450", exported[Key.MTU]?.string)
+    }
+
     @Test fun historicalPortableBackupDropsTheRetiredSettingButRestoresOthers() {
         val retiredKey = "performancePriorityMode"
         val source = BackupRestore.Plan(null, null, null, listOf(KeyValuePair(Key.MTU).put("1450")))

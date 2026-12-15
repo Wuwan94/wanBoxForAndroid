@@ -146,20 +146,32 @@ class PortableBackupCompatibilityTest {
         try {
             BackupRestore.apply(sample(),true,true,true)
             val before=snapshot();var calls=0
+            val beforeSettings = checkNotNull(before.settings).associateBy { it.key }
+            assertEquals("中文虚构值", beforeSettings.getValue("fixture.text").string)
+            fun assertSettingsUnchanged() {
+                val current = PublicDatabase.kvPairDao.all().associateBy { it.key }
+                assertEquals(beforeSettings.keys, current.keys)
+                beforeSettings.forEach { (key, expected) ->
+                    val actual = current.getValue(key)
+                    assertEquals(expected.valueType, actual.valueType)
+                    assertArrayEquals(expected.value, actual.value)
+                }
+            }
             try { BackupRestore.apply(BackupRestore.Plan(emptyList(),emptyList(),emptyList(),emptyList()),true,true,true) {
                 if(++calls==4) throw kotlinx.coroutines.CancellationException("fixture cancellation")
             };fail("cancelled import committed") } catch(_:kotlinx.coroutines.CancellationException) {}
             val after=snapshot()
             assertEquals(before.profiles!!.map { it.id },after.profiles!!.map { it.id });assertEquals(before.rules,after.rules)
             assertEquals(before.groups!!.map { it.id },after.groups!!.map { it.id })
-            assertArrayEquals(before.settings!!.single().value,after.settings!!.single().value)
+            assertSettingsUnchanged()
             calls=0
             try { BackupRestore.apply(BackupRestore.Plan(emptyList(),emptyList(),emptyList(),listOf(KeyValuePair("fixture.text").put("new"))),true,true,true) {
                 if(++calls==6)throw android.database.sqlite.SQLiteException("fixture late database failure")
             };fail("failed import committed") } catch(_:android.database.sqlite.SQLiteException) {}
             assertEquals(before.rules,SagerDatabase.rulesDao.allRules())
             assertEquals(before.profiles.map { it.id },SagerDatabase.proxyDao.getAll().map { it.id })
-            assertArrayEquals(before.settings.single().value,PublicDatabase.kvPairDao["fixture.text"]!!.value)
+            assertEquals(before.groups.map { it.id },SagerDatabase.groupDao.allGroups().map { it.id })
+            assertSettingsUnchanged()
             try { BackupFiles.read("{broken}".byteInputStream(),"bad.json");fail() } catch(_:Exception) {}
             assertEquals(before.rules,SagerDatabase.rulesDao.allRules())
         } finally { BackupRestore.apply(original,true,true,true) }
