@@ -33,12 +33,20 @@ const loopbackV4Hex = "0100007F"
 // non-listening sockets and other ports are ignored; a second, foreign
 // listener sharing the port (SO_REUSEPORT) fails the check.
 func verifyLoopbackListener(procRoot string, pid, port int) error {
+	return verifyOwnedV4Listener(procRoot, pid, port, false)
+}
+
+// The mixed inbound may bind wildcard when LAN sharing is enabled. Require
+// ownership of both wildcard and loopback matches in that mode.
+func verifyOwnedV4Listener(procRoot string, pid, port int, wildcard bool) error {
 	unverified := errors.New("clash_listener_unverified")
 	if pid <= 1 || port <= 0 || port > 65535 {
 		return unverified
 	}
 	base := filepath.Join(procRoot, strconv.Itoa(pid))
-	want := fmt.Sprintf("%s:%04X", loopbackV4Hex, port)
+	wantLoopback := fmt.Sprintf("%s:%04X", loopbackV4Hex, port)
+	wantWildcard := fmt.Sprintf("00000000:%04X", port)
+	hasExpected := false
 	f, e := os.Open(filepath.Join(base, "net", "tcp"))
 	if e != nil {
 		return unverified
@@ -56,16 +64,25 @@ func verifyLoopbackListener(procRoot string, pid, port int) error {
 		if len(fields) < 10 {
 			continue
 		}
-		if !strings.EqualFold(fields[1], want) || !strings.EqualFold(fields[3], tcpListenState) {
+		if !strings.EqualFold(fields[3], tcpListenState) {
 			continue
 		}
+		isLoopback := strings.EqualFold(fields[1], wantLoopback)
+		isWildcard := strings.EqualFold(fields[1], wantWildcard)
+		if !isLoopback && !isWildcard {
+			continue
+		}
+		// Require the configured bind address and verify every loopback or
+		// wildcard listener on this port, since either can receive a request
+		// sent to 127.0.0.1 when SO_REUSEPORT is in use.
+		hasExpected = hasExpected || (wildcard && isWildcard) || (!wildcard && isLoopback)
 		inode := fields[9]
 		if inode == "" || inode == "0" || strings.Trim(inode, "0123456789") != "" {
 			return unverified
 		}
 		inodes[inode] = struct{}{}
 	}
-	if scanner.Err() != nil || len(inodes) == 0 {
+	if scanner.Err() != nil || !hasExpected {
 		return unverified
 	}
 	entries, e := os.ReadDir(filepath.Join(base, "fd"))

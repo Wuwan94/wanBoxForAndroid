@@ -28,8 +28,8 @@ import (
 // guard means traffic could leak or die, so hot_update.go aborts. A failed
 // channel only loses an optimization — the manager falls back to the
 // su/stdio bridge and supervision runs unchanged — so startup failure is
-// recorded as an event and never propagated, and the server exposes no
-// mutating endpoint at all: only read-only GET views are exposed.
+// recorded as an event and never propagated. LAN sessions use a separate
+// token-gated endpoint; LAN actions have no bridge or direct fallback.
 
 // channelFile is the on-disk channel.json contract: how a root CLI process
 // (or any local root reader) finds the supervisor's loopback server. The
@@ -169,11 +169,12 @@ func channelWaitSeconds(raw string) time.Duration {
 }
 
 type channelServer struct {
-	runtime *Runtime
-	token   string
-	server  *http.Server
-	file    string
-	once    sync.Once
+	runtime   *Runtime
+	token     string
+	server    *http.Server
+	file      string
+	once      sync.Once
+	exitSlots chan struct{}
 }
 
 // startChannelServer binds 127.0.0.1 on a kernel-assigned port, publishes
@@ -192,9 +193,10 @@ func (r *Runtime) startChannelServer(ctx context.Context) *channelServer {
 		return nil
 	}
 	cs := &channelServer{
-		runtime: r,
-		token:   hex.EncodeToString(raw),
-		file:    r.path("channel.json"),
+		runtime:   r,
+		token:     hex.EncodeToString(raw),
+		file:      r.path("channel.json"),
+		exitSlots: make(chan struct{}, 8),
 	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("/v1/status", func(w http.ResponseWriter, req *http.Request) {
@@ -204,6 +206,8 @@ func (r *Runtime) startChannelServer(ctx context.Context) *channelServer {
 		cs.serveState(w, req, "dashboard")
 	})
 	mux.HandleFunc("/v1/traffic-overview", cs.serveTrafficOverview)
+	mux.HandleFunc("/v1/lan-connections", cs.serveLanConnections)
+	mux.HandleFunc("/v1/exit-lookup", cs.serveExitLookup)
 	cs.server = &http.Server{Handler: mux, ReadHeaderTimeout: 5 * time.Second}
 	addr, ok := listener.Addr().(*net.TCPAddr)
 	if !ok {

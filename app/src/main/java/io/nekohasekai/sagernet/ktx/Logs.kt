@@ -23,49 +23,49 @@ object Logs {
 
     fun d(message: String) {
         if (!enabled(3)) return
-        CoreRuntime.log("[Debug] [${mkTag()}] $message")
+        CoreRuntime.log(LogRedactor.redact("[Debug] [${mkTag()}] $message"))
     }
 
     fun d(message: String, exception: Throwable) {
         if (!enabled(3)) return
-        CoreRuntime.log("[Debug] [${mkTag()}] $message" + "\n" + exception.stackTraceToString())
+        CoreRuntime.log(LogRedactor.redact("[Debug] [${mkTag()}] $message" + "\n" + exception.stackTraceToString()))
     }
 
     fun i(message: String) {
         if (!enabled(2)) return
-        CoreRuntime.log("[Info] [${mkTag()}] $message")
+        CoreRuntime.log(LogRedactor.redact("[Info] [${mkTag()}] $message"))
     }
 
     fun i(message: String, exception: Throwable) {
         if (!enabled(2)) return
-        CoreRuntime.log("[Info] [${mkTag()}] $message" + "\n" + exception.stackTraceToString())
+        CoreRuntime.log(LogRedactor.redact("[Info] [${mkTag()}] $message" + "\n" + exception.stackTraceToString()))
     }
 
     fun w(message: String) {
         if (!enabled(1)) return
-        CoreRuntime.log("[Warning] [${mkTag()}] $message")
+        CoreRuntime.log(LogRedactor.redact("[Warning] [${mkTag()}] $message"))
     }
 
     fun w(message: String, exception: Throwable) {
         if (!enabled(1)) return
-        CoreRuntime.log("[Warning] [${mkTag()}] $message" + "\n" + exception.stackTraceToString())
+        CoreRuntime.log(LogRedactor.redact("[Warning] [${mkTag()}] $message" + "\n" + exception.stackTraceToString()))
     }
 
     fun w(exception: Throwable) {
         if (!enabled(1)) return
-        CoreRuntime.log("[Warning] [${mkTag()}] " + exception.stackTraceToString())
+        CoreRuntime.log(LogRedactor.redact("[Warning] [${mkTag()}] " + exception.stackTraceToString()))
     }
 
     fun e(message: String) {
-        CoreRuntime.log("[Error] [${mkTag()}] $message")
+        CoreRuntime.log(LogRedactor.redact("[Error] [${mkTag()}] $message"))
     }
 
     fun e(message: String, exception: Throwable) {
-        CoreRuntime.log("[Error] [${mkTag()}] $message" + "\n" + exception.stackTraceToString())
+        CoreRuntime.log(LogRedactor.redact("[Error] [${mkTag()}] $message" + "\n" + exception.stackTraceToString()))
     }
 
     fun e(exception: Throwable) {
-        CoreRuntime.log("[Error] [${mkTag()}] " + exception.stackTraceToString())
+        CoreRuntime.log(LogRedactor.redact("[Error] [${mkTag()}] " + exception.stackTraceToString()))
     }
 
 }

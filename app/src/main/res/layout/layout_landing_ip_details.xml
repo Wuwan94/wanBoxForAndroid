@@ -209,6 +209,13 @@
     </com.google.android.material.card.MaterialCardView>
 
     <!-- Bottom Actions -->
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btn_ip_risk"
+        style="@style/Widget.Material3.Button.TextButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/landing_risk_check" />
+
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"

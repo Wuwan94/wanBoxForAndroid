@@ -20,10 +20,12 @@ import java.net.URLEncoder
  * supervisor publishes them in a root-only state file; the App learns them
  * through the su bridge (`wanboxctl channel`) and then reads the status and
  * dashboard views over plain loopback HTTP instead of spawning `su` per
- * sample. The channel is read-only by contract: mutations always stay on
- * the su bridge. @author 雾晚
+ * sample. Only the scoped LAN session-close action is writable here;
+ * service lifecycle mutations stay on the su bridge. @author 雾晚
  */
-internal data class RootModuleChannelInfo(val port: Int, val token: String)
+internal data class RootModuleChannelInfo(val port: Int, val token: String) {
+    override fun toString(): String = "RootModuleChannelInfo(port=$port, token=redacted)"
+}
 
 private val channelTokenShape = Regex("[0-9a-fA-F]{32}")
 private val channelPortShape = Regex("[0-9]{1,5}")
@@ -165,6 +167,11 @@ internal fun channelUrl(
  * through the same parseResponse path; this layer only moves bytes and
  * reports transport failures as IOException.
  */
+internal enum class ExitLookupProvider(val wire: String) {
+    GEO_JS("geojs"), IPWHOIS("ipwhois"), IP_SB("ipsb"), CLOUDFLARE("cloudflare"), IPIFY("ipify"),
+    IPPURE("ippure"), SCAMALYTICS("scamalytics"), PROXYCHECK("proxycheck"),
+}
+
 internal object RootModuleChannelTransport {
     private const val CONNECT_TIMEOUT_MS = 2_000
     private const val READ_TIMEOUT_MS = 2_000
@@ -187,8 +194,30 @@ internal object RootModuleChannelTransport {
     suspend fun trafficOverview(info: RootModuleChannelInfo): String =
         read(info, "http://127.0.0.1:${info.port}/v1/traffic-overview", 0)
 
-    private suspend fun read(info: RootModuleChannelInfo, url: String, waitSeconds: Int): String = coroutineScope {
-        val connection = open(info, url, waitSeconds)
+    suspend fun lanConnections(info: RootModuleChannelInfo): String =
+        read(info, "http://127.0.0.1:${info.port}/v1/lan-connections", 0)
+
+    suspend fun disconnectLanPeer(info: RootModuleChannelInfo, peer: String): String {
+        val encoded = java.net.URLEncoder.encode(peer, "UTF-8")
+        return read(info, "http://127.0.0.1:${info.port}/v1/lan-connections?peer=$encoded", 0, "DELETE")
+    }
+
+    suspend fun exitLookup(info: RootModuleChannelInfo, provider: ExitLookupProvider, ip: String?): String {
+        val target = buildString {
+            append("http://127.0.0.1:${info.port}/v1/exit-lookup?provider=${provider.wire}")
+            if (ip != null) append("&ip=${URLEncoder.encode(ip, "UTF-8")}")
+        }
+        return read(info, target, 0, readTimeoutMs = 7_500)
+    }
+
+    private suspend fun read(
+        info: RootModuleChannelInfo, url: String, waitSeconds: Int, method: String = "GET",
+        readTimeoutMs: Int? = null,
+    ): String = coroutineScope {
+        val connection = open(info, url, waitSeconds).apply {
+            requestMethod = method
+            if (readTimeoutMs != null) readTimeout = readTimeoutMs
+        }
         val deferred = async(Dispatchers.IO) { readBody(connection) }
         try {
             deferred.await()

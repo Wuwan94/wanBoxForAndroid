@@ -64,6 +64,7 @@ object CustomIconManager {
     /**
      * 重置恢复默认图标
      */
+    @Synchronized
     fun reset(context: Context = app): Boolean {
         var success = true
         setTileApplied(context, false)
@@ -79,9 +80,25 @@ object CustomIconManager {
     /**
      * 校验并解压安装 ZIP 图标包
      */
+    @Synchronized
     fun importIconPack(inputStream: InputStream, context: Context = app): ImportResult {
-        val tempDir = File(context.cacheDir, "temp_icon_pack_${System.currentTimeMillis()}")
-        if (!tempDir.mkdirs()) {
+        // Reclaim only old icon staging directories left by a killed process.
+        val cutoff = System.currentTimeMillis() - 24 * 60 * 60 * 1000L
+        context.cacheDir.listFiles()?.filter { it.name.matches(Regex("temp_icon_pack_[0-9a-f-]+")) &&
+            it.lastModified() in 1 until cutoff }?.forEach { dir ->
+            runCatching {
+                if (dir.canonicalFile == dir.absoluteFile) {
+                    File(dir, FILE_ICON).delete()
+                    File(dir, FILE_TILE).delete()
+                    dir.delete()
+                }
+            }
+        }
+        val tempDir = try {
+            File(context.cacheDir, "temp_icon_pack_${java.util.UUID.randomUUID()}").apply {
+                if (!mkdir()) throw java.io.IOException("temp_dir_unavailable")
+            }
+        } catch (_: Exception) {
             return ImportResult.Error("无法创建临时缓存目录")
         }
 

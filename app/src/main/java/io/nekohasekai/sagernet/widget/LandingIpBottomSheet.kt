@@ -1,6 +1,14 @@
 package io.nekohasekai.sagernet.widget
 
-import android.app.Activity
+import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.lifecycleScope
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import io.nekohasekai.sagernet.database.DataStore
+import io.nekohasekai.sagernet.utils.LandingIpManager
+import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -18,7 +26,7 @@ import io.nekohasekai.sagernet.utils.LandingIpInfo
 object LandingIpBottomSheet {
 
     fun show(
-        activity: Activity,
+        activity: FragmentActivity,
         info: LandingIpInfo,
         onRefresh: () -> Unit,
     ) {
@@ -41,7 +49,6 @@ object LandingIpBottomSheet {
         tvAsn.text = if (info.asn.isNotBlank()) info.asn else activity.getString(R.string.unknown)
         tvDuration.text = "${info.durationMs} ms"
 
-        val isWhite = io.nekohasekai.sagernet.utils.Theme.isWhiteTheme()
         val isNight = io.nekohasekai.sagernet.utils.Theme.usingNightMode()
 
         // phase2: colors follow the active theme (light/dark, 外观主题色) instead of fixed hex per mode.
@@ -103,6 +110,49 @@ object LandingIpBottomSheet {
         btnDismiss.setOnClickListener {
             dialog.dismiss()
         }
+
+        val generation = LandingIpManager.exitGeneration
+        val profile = DataStore.currentProfile
+        val riskButton = view.findViewById<MaterialButton>(R.id.btn_ip_risk)
+        var riskJob: Job? = null
+        riskButton.setOnClickListener {
+            riskJob = activity.lifecycleScope.launch {
+                riskButton.isEnabled = false
+                try {
+                    val report = LandingIpManager.queryCurrentRisk(info, generation, profile)
+                    if (!dialog.isShowing || generation != LandingIpManager.exitGeneration ||
+                        profile != DataStore.currentProfile || !DataStore.serviceState.connected
+                    ) return@launch
+                    if (report == null) {
+                        Toast.makeText(activity, R.string.landing_risk_unavailable, Toast.LENGTH_SHORT).show()
+                        return@launch
+                    }
+                    val accent = Color.parseColor(report.severity.colorHex)
+                    fun dp(value: Int) = (value * activity.resources.displayMetrics.density).toInt()
+                    val panel = LinearLayout(activity).apply {
+                        orientation = LinearLayout.VERTICAL
+                        setPadding(dp(24), dp(12), dp(24), dp(16))
+                        addView(RiskScoreGaugeView(activity).apply {
+                            setScore(report.score, accent, cardBgColor ?: Color.WHITE)
+                            importantForAccessibility = android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                        }, -1, dp(130))
+                        addView(RiskGradientBarView(activity).apply {
+                            setScore(report.score, accent)
+                            importantForAccessibility = android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                        }, -1, dp(28))
+                        addView(TextView(activity).apply { text = report.scoreBreakdownNote })
+                    }
+                    MaterialAlertDialogBuilder(activity)
+                        .setTitle(activity.getString(R.string.landing_risk_title, info.ip))
+                        .setView(ScrollView(activity).apply { addView(panel) })
+                        .setPositiveButton(android.R.string.ok, null)
+                        .show()
+                } finally {
+                    riskButton.isEnabled = true
+                }
+            }
+        }
+        dialog.setOnDismissListener { riskJob?.cancel() }
 
         dialog.show()
         dialog.window?.let { window ->

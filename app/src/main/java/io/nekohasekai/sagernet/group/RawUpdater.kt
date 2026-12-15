@@ -527,7 +527,12 @@ object RawUpdater : GroupUpdater() {
         // Untrusted YAML: SafeConstructor builds only maps/lists/scalars (no Java class tags).
         // The local `!<str>` tag keeps the string meaning the old TypeDescription gave it.
         fun loadClashYaml(): Map<*, *> {
-            val options = LoaderOptions().apply { codePointLimit = BoundedInput.JSON_BYTES }
+            val options = LoaderOptions().apply {
+                codePointLimit = BoundedInput.JSON_BYTES
+                maxAliasesForCollections = 50
+                nestingDepthLimit = 50
+                setAllowRecursiveKeys(false)
+            }
             val constructor = object : SafeConstructor(options) {
                 init { yamlConstructors[Tag("str")] = yamlConstructors[Tag.STR] }
             }

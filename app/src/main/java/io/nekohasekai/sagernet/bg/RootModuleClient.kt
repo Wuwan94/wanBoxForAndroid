@@ -358,6 +358,31 @@ object RootModuleClient {
         return info
     }
 
+    internal suspend fun lanConnections(): String? = withScopedChannel { RootModuleChannelTransport.lanConnections(it) }
+
+    internal suspend fun disconnectLanPeer(peer: String): Pair<Int, Int>? = withScopedChannel {
+        val response = org.json.JSONObject(RootModuleChannelTransport.disconnectLanPeer(it, peer))
+        val requested = response.getInt("requested")
+        val closed = response.getInt("closed")
+        require(requested >= 0 && closed in 0..requested)
+        closed to requested
+    }
+
+    internal suspend fun exitLookup(provider: ExitLookupProvider, ip: String? = null): String? =
+        withScopedChannel { RootModuleChannelTransport.exitLookup(it, provider, ip) }
+
+    private suspend fun <T> withScopedChannel(action: suspend (RootModuleChannelInfo) -> T): T? {
+        val info = statusMutex.withLock { channelInfoLocked() } ?: return null
+        return try {
+            action(info)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // Older modules may lack these operations. Never fall back to direct requests.
+            null
+        }
+    }
+
     internal suspend fun readSavedTrafficOverview(): SavedTrafficOverview? = withContext(Dispatchers.IO) {
         val info = statusMutex.withLock { channelInfoLocked() } ?: return@withContext null
         try {

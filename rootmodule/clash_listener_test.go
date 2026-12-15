@@ -158,3 +158,21 @@ func TestClashEndpointRequiresRunningCore(t *testing.T) {
 		t.Fatal("stopped module must fail closed:", err)
 	}
 }
+
+func TestExitLookupListenerAllowsOnlyCoreOwnedWildcard(t *testing.T) {
+	wildcard := tcpLine("00000000:2382", "0A", "4242")
+	loopback := tcpLine("0100007F:2382", "0A", "5555")
+	fds := map[int][]string{100: {"socket:[4242]"}}
+	if err := verifyOwnedV4Listener(fakeProc(t, tcpHeader+wildcard, fds), 100, 9090, true); err != nil {
+		t.Fatal("core wildcard failure", err)
+	}
+	if err := verifyOwnedV4Listener(fakeProc(t, tcpHeader+wildcard+loopback, fds), 100, 9090, true); err == nil {
+		t.Fatal("foreign loopback listener accepted")
+	}
+	if err := verifyOwnedV4Listener(fakeProc(t, tcpHeader+loopback, map[int][]string{100: {"socket:[5555]"}}), 100, 9090, true); err == nil {
+		t.Fatal("loopback listener accepted without configured wildcard listener")
+	}
+	if err := verifyOwnedV4Listener(fakeProc(t, tcpHeader+wildcard+loopback, map[int][]string{100: {"socket:[4242]", "socket:[5555]"}}), 100, 9090, true); err != nil {
+		t.Fatal("all core-owned listeners rejected", err)
+	}
+}
