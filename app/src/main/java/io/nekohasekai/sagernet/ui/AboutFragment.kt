@@ -18,6 +18,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.ProgressBar
+import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.component1
@@ -25,7 +26,6 @@ import androidx.activity.result.component2
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
-import androidx.core.view.doOnPreDraw
 import androidx.recyclerview.widget.RecyclerView
 import com.danielstone.materialaboutlibrary.MaterialAboutFragment
 import com.danielstone.materialaboutlibrary.items.MaterialAboutActionItem
@@ -66,40 +66,182 @@ class AboutFragment : ToolbarFragment(R.layout.layout_about) {
 
         toolbar.setTitle(R.string.menu_about)
 
-        binding.license.maxLines = LICENSE_COLLAPSED_MAX_LINES
-        var isLicenseExpanded = false
-        binding.licenseToggle.setOnClickListener {
-            val scrollY = binding.aboutScroll.scrollY
-            isLicenseExpanded = !isLicenseExpanded
-            binding.license.maxLines = if (isLicenseExpanded) {
-                Int.MAX_VALUE
-            } else {
-                LICENSE_COLLAPSED_MAX_LINES
-            }
-            binding.licenseIndicator.text = if (isLicenseExpanded) "▲" else "▼"
-            binding.aboutScroll.doOnPreDraw {
-                binding.aboutScroll.scrollTo(0, scrollY)
-            }
+        binding.licenseToggle.setOnClickListener { showLicense() }
+        loadContributors(binding)
+
+        viewLifecycleOwner.lifecycleScope.launch {
+            val raw = io.nekohasekai.sagernet.bg.RootModuleClient.routeTrace("version", "tcp", 1, "core-info") ?: return@launch
+            val info = runCatching {
+                val root = com.google.gson.JsonParser.parseString(raw).asJsonObject
+                require(root.get("outcome").asString == "core-info")
+                val records = root.getAsJsonArray("records")
+                require(records.size() in 2..3)
+                records.joinToString("\n") { it.asString.take(256) }
+            }.getOrNull() ?: return@launch
+            binding.rootCoreDetails.text = getString(R.string.toolbox_root_core_details, info)
+            binding.rootCoreDetails.visibility = View.VISIBLE
         }
+
 
         childFragmentManager.beginTransaction()
             .replace(R.id.about_fragment_holder, AboutContent())
             .commitAllowingStateLoss()
 
+    }
+
+
+    private fun loadContributors(binding: LayoutAboutBinding) {
+        val context = requireContext()
+        val containerSize = dp2px(42)
         viewLifecycleOwner.lifecycleScope.launch {
-            val license = withContext(Dispatchers.IO) {
-                view.context.assets.open("LICENSE").bufferedReader().use { it.readText() }
+            val contributors = withContext(Dispatchers.IO) {
+                runCatching {
+                    val text = context.assets.open("contributors/contributors.json")
+                        .bufferedReader().use { it.readText() }
+                    val array = com.google.gson.JsonParser.parseString(text).asJsonObject
+                        .getAsJsonArray("contributors")
+                    array.mapNotNull { item ->
+                        val obj = item.asJsonObject
+                        val name = obj.get("name")?.asString?.takeIf(String::isNotBlank) ?: return@mapNotNull null
+                        Triple(name, obj.get("role")?.asString.orEmpty(),
+                            obj.get("avatar")?.asString?.takeIf(String::isNotBlank)
+                                ?: obj.get("github")?.asString?.takeIf(String::isNotBlank)
+                                    ?.let { "https://github.com/$it.png?size=96" })
+                    }
+                }.getOrDefault(emptyList())
             }
-            ensureActive()
-            run {
-                binding.license.text = license
-                Linkify.addLinks(binding.license, Linkify.EMAIL_ADDRESSES or Linkify.WEB_URLS)
+            if (contributors.isEmpty() || !isAdded) return@launch
+            val rows = listOf(LinearLayout(context), LinearLayout(context))
+            rows.forEachIndexed { rowIndex, row ->
+                row.orientation = LinearLayout.HORIZONTAL
+                row.setPadding(if (rowIndex == 1) dp2px(28) else 0, dp2px(4), dp2px(8), dp2px(4))
+                val scroll = android.widget.HorizontalScrollView(context).apply {
+                    isHorizontalScrollBarEnabled = false
+                    addView(row)
+                }
+                binding.contributorRows.addView(scroll)
+            }
+            contributors.forEachIndexed { index, (name, role, avatarUrl) ->
+                val row = rows[index % 2]
+                val chip = LinearLayout(context).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(dp2px(6), dp2px(4), dp2px(10), dp2px(4))
+                }
+                val avatarBox = android.widget.FrameLayout(context).apply {
+                    layoutParams = LinearLayout.LayoutParams(containerSize, containerSize)
+                }
+                val fallback = TextView(context).apply {
+                    gravity = Gravity.CENTER
+                    textSize = 15f
+                    text = name.take(1).uppercase(java.util.Locale.ROOT)
+                    setTextColor(context.getColorAttr(android.R.attr.textColorPrimary))
+                    background = android.graphics.drawable.GradientDrawable().apply {
+                        shape = android.graphics.drawable.GradientDrawable.OVAL
+                        setColor(context.getColorAttr(com.google.android.material.R.attr.colorPrimaryContainer))
+                    }
+                }
+                avatarBox.addView(fallback, android.widget.FrameLayout.LayoutParams(containerSize, containerSize))
+                val image = android.widget.ImageView(context).apply {
+                    scaleType = android.widget.ImageView.ScaleType.CENTER_CROP
+                    contentDescription = name
+                }
+                avatarBox.addView(image, android.widget.FrameLayout.LayoutParams(containerSize, containerSize))
+                chip.addView(avatarBox)
+                val label = TextView(context).apply {
+                    text = if (role.isBlank()) name else "$name\n$role"
+                    textSize = 12f
+                    setTextColor(context.getColorAttr(android.R.attr.textColorPrimary))
+                    setPadding(dp2px(8), 0, 0, 0)
+                }
+                chip.addView(label)
+                row.addView(chip)
+                loadContributorAvatar(name, avatarUrl, image)
             }
         }
     }
 
-    companion object {
-        private const val LICENSE_COLLAPSED_MAX_LINES = 8
+    private fun loadContributorAvatar(name: String, avatarUrl: String?, image: android.widget.ImageView) {
+        val context = requireContext()
+        if (name.equals("Own716", ignoreCase = true)) {
+            viewLifecycleOwner.lifecycleScope.launch {
+                val bitmap = withContext(Dispatchers.IO) {
+                    runCatching {
+                        context.assets.open("contributors/avatars/own716.jpg").use {
+                            android.graphics.BitmapFactory.decodeStream(it)
+                        }
+                    }.getOrNull()
+                }
+                if (bitmap != null && isAdded) image.setImageBitmap(toCircleBitmap(bitmap))
+            }
+            return
+        }
+        if (avatarUrl.isNullOrBlank()) return
+        viewLifecycleOwner.lifecycleScope.launch {
+            val bitmap = withContext(Dispatchers.IO) {
+                val cacheFile = java.io.File(context.cacheDir, "contributor_avatars/${
+                    name.filter { it.isLetterOrDigit() || it == '_' }.take(32) }.jpg")
+                runCatching {
+                    if (cacheFile.isFile && cacheFile.length() > 0) {
+                        android.graphics.BitmapFactory.decodeFile(cacheFile.absolutePath)
+                    } else {
+                        val bytes = java.net.URL(avatarUrl).openConnection().getInputStream().use { it.readBytes() }
+                        cacheFile.parentFile?.mkdirs()
+                        cacheFile.writeBytes(bytes)
+                        android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                    }
+                }.getOrNull()
+            }
+            if (bitmap != null && isAdded) image.setImageBitmap(toCircleBitmap(bitmap))
+        }
+    }
+
+    private fun toCircleBitmap(source: android.graphics.Bitmap): android.graphics.Bitmap {
+        val size = minOf(source.width, source.height)
+        if (size <= 0) return source
+        val output = android.graphics.Bitmap.createBitmap(size, size, android.graphics.Bitmap.Config.ARGB_8888)
+        val canvas = android.graphics.Canvas(output)
+        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        canvas.drawCircle(size / 2f, size / 2f, size / 2f, paint)
+        paint.xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.SRC_IN)
+        val left = (source.width - size) / 2f
+        val top = (source.height - size) / 2f
+        canvas.drawBitmap(source, left, top, paint)
+        return output
+    }
+
+    private var licenseDialog: androidx.appcompat.app.AlertDialog? = null
+    private var licenseJob: Job? = null
+
+    private fun showLicense() {
+        if (licenseJob?.isActive == true || licenseDialog?.isShowing == true) return
+        val context = requireContext()
+        licenseJob = viewLifecycleOwner.lifecycleScope.launch {
+            val license = withContext(Dispatchers.IO) {
+                context.assets.open("LICENSE").bufferedReader().use { it.readText() }
+            }
+            val inset = dp2px(20)
+            val content = TextView(context).apply {
+                text = license
+                textSize = 13f
+                setPadding(inset, 0, inset, inset)
+                setTextIsSelectable(true)
+                Linkify.addLinks(this, Linkify.EMAIL_ADDRESSES or Linkify.WEB_URLS)
+            }
+            licenseDialog = MaterialAlertDialogBuilder(context)
+                .setTitle(R.string.license)
+                .setView(ScrollView(context).apply { addView(content) })
+                .setPositiveButton(android.R.string.ok, null)
+                .show()
+        }
+    }
+
+    override fun onDestroyView() {
+        licenseJob?.cancel()
+        licenseJob = null
+        licenseDialog?.dismiss()
+        licenseDialog = null
+        super.onDestroyView()
     }
 
     class AboutContent : MaterialAboutFragment() {
@@ -262,14 +404,12 @@ class AboutFragment : ToolbarFragment(R.layout.layout_about) {
                                 }
                                 .build())
                         .apply {
-                            // @author 雾晚：瘦管理器不含内嵌核心，这一行只会重复显示应用版本，隐藏
-                            if (CoreRuntime.available) addItem(
-                                MaterialAboutActionItem.Builder()
-                                    .icon(R.drawable.ic_minimal_layers)
-                                    .text(getString(R.string.version_x, "sing-box"))
-                                    .subText(CoreRuntime.versionBox())
-                                    .setOnClickAction { }
-                                    .build())
+                            addItem(MaterialAboutActionItem.Builder()
+                                .icon(R.drawable.ic_minimal_layers)
+                                .text(getString(R.string.version_x, "sing-box"))
+                                .subText(if (CoreRuntime.available) CoreRuntime.versionBox()
+                                    else getString(R.string.toolbox_core_build_target, BuildConfig.SINGBOX_VERSION))
+                                .build())
                         }
                         .apply {
                             PackageCache.awaitLoadSync()

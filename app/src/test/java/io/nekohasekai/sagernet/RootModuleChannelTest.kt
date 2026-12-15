@@ -5,6 +5,7 @@ import io.nekohasekai.sagernet.bg.RootModuleChannelGate
 import io.nekohasekai.sagernet.bg.RootModuleReadQuery
 import io.nekohasekai.sagernet.bg.channelUrl
 import io.nekohasekai.sagernet.bg.parseChannelInfo
+import io.nekohasekai.sagernet.bg.routeTraceUrl
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -120,5 +121,14 @@ class RootModuleChannelTest {
             channelUrl(info, RootModuleReadQuery.DASHBOARD, 0, null))
         assertEquals("http://127.0.0.1:18080/v1/status?wait=25&since=rev+1%262",
             channelUrl(info, RootModuleReadQuery.STATUS, 25, "rev 1&2"))
+    }
+
+    @Test fun diagnosticsEncodeTargetsAndKeepTokenOutOfTheUrl() {
+        val info = parseChannelInfo("""{"port":18080,"token":"$token"}""")!!
+        assertEquals("http://127.0.0.1:18080/v1/route-trace?target=2001%3Adb8%3A%3A1&network=udp&port=443&mode=trace",
+            routeTraceUrl(info, "2001:db8::1", "udp", 443, "trace"))
+        val url = routeTraceUrl(info, "中国.example", "tcp", 53, "dns-aaaa")
+        assertTrue(url.endsWith("target=%E4%B8%AD%E5%9B%BD.example&network=tcp&port=53&mode=dns-aaaa"))
+        assertFalse(url.contains(token))
     }
 }

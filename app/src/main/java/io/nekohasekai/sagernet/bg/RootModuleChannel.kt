@@ -210,6 +210,11 @@ internal object RootModuleChannelTransport {
         return read(info, target, 0, readTimeoutMs = 7_500)
     }
 
+    suspend fun routeTrace(info: RootModuleChannelInfo, target: String, network: String, port: Int, mode: String): String {
+        return read(info, routeTraceUrl(info, target, network, port, mode),
+            0, readTimeoutMs = if (mode == "speed-tool") 30_000 else if (mode.startsWith("speed-")) 9_500 else 3_000)
+    }
+
     private suspend fun read(
         info: RootModuleChannelInfo, url: String, waitSeconds: Int, method: String = "GET",
         readTimeoutMs: Int? = null,
@@ -264,4 +269,9 @@ internal object RootModuleChannelTransport {
             buffer.toByteArray().toString(Charsets.UTF_8)
         }
     }
+}
+
+internal fun routeTraceUrl(info: RootModuleChannelInfo, target: String, network: String, port: Int, mode: String): String {
+    fun query(value: String): String = URLEncoder.encode(value, "UTF-8")
+    return "http://127.0.0.1:${info.port}/v1/route-trace?target=${query(target)}&network=${query(network)}&port=$port&mode=${query(mode)}"
 }

@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="toolbox_ip_title">IP lookup</string>
+    <string name="toolbox_ip_literal">Enter an IPv4 or IPv6 address</string>
+    <string name="toolbox_ip_privacy">Public addresses are sent to GeoJS through the connected Root module. Private addresses stay on this device.</string>
+    <string name="toolbox_ip_loading">Looking up address…</string>
+    <string name="toolbox_ip_unavailable">No result. Check the Root module connection and try again.</string>
+    <string name="toolbox_ip_private">%1$s · Local or private address</string>
+    <string name="toolbox_ip_source">Source: %1$s</string>
+    <string name="toolbox_trace_title">Rule match trace</string>
+    <string name="toolbox_trace_scope">Check the active Root rules for a sample destination without sending traffic. The trace does not include app identity, sniffing or live DNS. Choosing Root DNS explicitly sends the query.</string>
+    <string name="toolbox_trace_target">Domain or IP address</string>
+    <string name="toolbox_trace_port">Port (default 443)</string>
+    <string name="toolbox_trace_port_invalid">Enter a port from 1 to 65535</string>
+    <string name="toolbox_trace_udp">UDP (unchecked: TCP)</string>
+    <string name="toolbox_trace_start">Trace rules</string>
+    <string name="toolbox_trace_loading">Checking rules…</string>
+    <string name="toolbox_trace_inconclusive">Preview stopped: more context is needed.</string>
+    <string name="toolbox_trace_outcome">Preview: %1$s → %2$s</string>
+    <string name="toolbox_trace_step">#%1$d · %2$s · %3$s</string>
+    <string name="toolbox_trace_match">Matched</string>
+    <string name="toolbox_trace_miss">Not matched</string>
+    <string name="toolbox_trace_unavailable">Rule trace unavailable. Check that the updated Root module is connected and the target is valid.</string>
+    <string name="toolbox_trace_mode">Network diagnostic</string>
+    <string name="toolbox_ruleset_lookup">Active rule-set lookup</string>
+    <string name="toolbox_dns_type">Root DNS · %1$s</string>
+    <string name="toolbox_trace_ruleset_count">Active rule sets checked (up to 256): %1$d</string>
+    <string name="toolbox_speed_title">Speed test</string>
+    <string name="toolbox_speed_scope">Cloudflare, Apple CDN or Ookla through the connected Root outbound. A full test downloads and uploads (capped at 25 MB / 10 MB, about 11 seconds); the upload switch runs upload only. City applies to Ookla server search. HTTP/3 falls back to HTTP/2 when unreachable.</string>
+    <string name="toolbox_speed_http1">Force HTTP/1.1</string>
+    <string name="toolbox_speed_start">Choose test path</string>
+    <string name="toolbox_speed_result">%7$s: %1$.2f Mbps · %2$s\n%3$d bytes · idle response %4$s · loaded response %6$s\nOutbound: %5$s</string>
+    <string name="toolbox_speed_unavailable">Test did not complete. Check the Root connection and try again.</string>
+    <string-array name="toolbox_speed_modes">
+        <item>Default outbound · 1 connection</item>
+        <item>Default outbound · 4 connections</item>
+        <item>Direct · 1 connection</item>
+        <item>Direct · 4 connections</item>
+    </string-array>
+    <string name="toolbox_core_build_target">Expected companion module: %1$s (not a live check)</string>
+    <string name="toolbox_speed_upload">Upload</string>
+    <string name="toolbox_speed_download">Download</string>
+    <string name="toolbox_root_core_details">Running Root core\n%1$s</string>
+    <string name="toolbox_speed_provider">Provider</string>
+    <string name="toolbox_speed_city_hint">City for Ookla search (optional)</string>
+    <string name="toolbox_speed_proto">Protocol</string>
+    <string name="toolbox_speed_threads">Connections</string>
+    <string-array name="toolbox_speed_providers">
+        <item>Cloudflare</item>
+        <item>Apple CDN</item>
+        <item>Ookla (Speedtest)</item>
+    </string-array>
+    <string-array name="toolbox_speed_protos">
+        <item>Auto (HTTP/2)</item>
+        <item>HTTP/1.1</item>
+        <item>HTTP/2</item>
+        <item>HTTP/3</item>
+    </string-array>
+    <string-array name="toolbox_speed_thread_counts">
+        <item>1 connection</item>
+        <item>4 connections</item>
+        <item>8 connections</item>
+    </string-array>
+    <string-array name="toolbox_speed_outbounds">
+        <item>Default outbound</item>
+        <item>Direct</item>
+    </string-array>
+    <string name="toolbox_speed_detail">%1$s · %2$s · %3$s\nDownload %4$.2f Mbps · Upload %5$.2f Mbps\nRPM %6$d · idle %7$s · loaded %8$s\nOutbound: %9$s</string>
+    <string name="toolbox_speed_history_title">Recent tests</string>
+    <string name="toolbox_speed_history_entry">%1$s · down %2$.2f / up %3$.2f Mbps · RPM %4$d</string>
+    <string name="toolbox_speed_notif_channel">Speed test</string>
+    <string name="toolbox_speed_notif_running">Speed test running…</string>
+    <string name="toolbox_speed_notif_done">Download %1$.2f Mbps · Upload %2$.2f Mbps · RPM %3$d</string>
+    <string name="about_contributors">Contributors</string>
+</resources>

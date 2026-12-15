@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="toolbox_ip_title">IP 归属查询</string>
+    <string name="toolbox_ip_literal">输入 IPv4 或 IPv6 地址</string>
+    <string name="toolbox_ip_privacy">公网地址经已连接的 Root 模块发送给 GeoJS；内网地址仅在本机识别。</string>
+    <string name="toolbox_ip_loading">正在查询地址…</string>
+    <string name="toolbox_ip_unavailable">未查到结果。请检查 Root 模块连接后重试。</string>
+    <string name="toolbox_ip_private">%1$s · 本地或内网地址</string>
+    <string name="toolbox_ip_source">来源：%1$s</string>
+    <string name="toolbox_trace_title">规则匹配追踪</string>
+    <string name="toolbox_trace_scope">用示例目标核对当前 Root 规则，不发送目标流量。追踪不包含应用身份、嗅探或实时 DNS。选择 Root DNS 后才会发送 DNS 查询。</string>
+    <string name="toolbox_trace_target">域名或 IP 地址</string>
+    <string name="toolbox_trace_port">端口（默认 443）</string>
+    <string name="toolbox_trace_port_invalid">请输入 1 到 65535 的端口</string>
+    <string name="toolbox_trace_udp">UDP（不勾选时为 TCP）</string>
+    <string name="toolbox_trace_start">开始追踪</string>
+    <string name="toolbox_trace_loading">正在检查规则…</string>
+    <string name="toolbox_trace_inconclusive">预演已停止：还需要更多连接信息。</string>
+    <string name="toolbox_trace_outcome">预演：%1$s → %2$s</string>
+    <string name="toolbox_trace_step">#%1$d · %2$s · %3$s</string>
+    <string name="toolbox_trace_match">命中</string>
+    <string name="toolbox_trace_miss">未命中</string>
+    <string name="toolbox_trace_unavailable">无法追踪。请检查更新后的 Root 模块已连接，且目标有效。</string>
+    <string name="toolbox_trace_mode">网络诊断方式</string>
+    <string name="toolbox_ruleset_lookup">当前规则集速查</string>
+    <string name="toolbox_dns_type">Root DNS · %1$s</string>
+    <string name="toolbox_trace_ruleset_count">当前规则集总数：%1$d（最多检查 256 项）</string>
+    <string name="toolbox_speed_title">测速</string>
+    <string name="toolbox_speed_scope">通过已连接的 Root 出站测 Cloudflare、Apple CDN 或 Ookla。完整测试含下载与上传（上限 25 MB / 10 MB，约 11 秒）；打开上传开关则仅测上传。城市用于 Ookla 服务器搜索。HTTP/3 不可达时回退 HTTP/2。</string>
+    <string name="toolbox_speed_http1">强制 HTTP/1.1</string>
+    <string name="toolbox_speed_start">选择测速出站</string>
+    <string name="toolbox_speed_result">%7$s：%1$.2f Mbps · %2$s\n%3$d 字节 · 空载响应 %4$s · 负载响应 %6$s\n出站：%5$s</string>
+    <string name="toolbox_speed_unavailable">测速未完成。请检查 Root 连接后重试。</string>
+    <string-array name="toolbox_speed_modes">
+        <item>默认出站 · 1 连接</item>
+        <item>默认出站 · 4 连接</item>
+        <item>直连 · 1 连接</item>
+        <item>直连 · 4 连接</item>
+    </string-array>
+    <string name="toolbox_core_build_target">配套模块构建目标：%1$s（非当前运行版本）</string>
+    <string name="toolbox_speed_upload">上传</string>
+    <string name="toolbox_speed_download">下载</string>
+    <string name="toolbox_root_core_details">运行中的 Root 内核\n%1$s</string>
+    <string name="toolbox_speed_provider">测速源</string>
+    <string name="toolbox_speed_city_hint">城市（Ookla 搜索，可选）</string>
+    <string name="toolbox_speed_proto">协议</string>
+    <string name="toolbox_speed_threads">连接数</string>
+    <string-array name="toolbox_speed_providers">
+        <item>Cloudflare</item>
+        <item>Apple CDN</item>
+        <item>Ookla (Speedtest)</item>
+    </string-array>
+    <string-array name="toolbox_speed_protos">
+        <item>自动 (HTTP/2)</item>
+        <item>HTTP/1.1</item>
+        <item>HTTP/2</item>
+        <item>HTTP/3</item>
+    </string-array>
+    <string-array name="toolbox_speed_thread_counts">
+        <item>1 连接</item>
+        <item>4 连接</item>
+        <item>8 连接</item>
+    </string-array>
+    <string-array name="toolbox_speed_outbounds">
+        <item>默认出站</item>
+        <item>直连</item>
+    </string-array>
+    <string name="toolbox_speed_detail">%1$s · %2$s · %3$s\n下载 %4$.2f Mbps · 上传 %5$.2f Mbps\nRPM %6$d · 空载 %7$s · 负载 %8$s\n出站：%9$s</string>
+    <string name="toolbox_speed_history_title">最近测速</string>
+    <string name="toolbox_speed_history_entry">%1$s · 下载 %2$.2f / 上传 %3$.2f Mbps · RPM %4$d</string>
+    <string name="toolbox_speed_notif_channel">测速</string>
+    <string name="toolbox_speed_notif_running">测速进行中…</string>
+    <string name="toolbox_speed_notif_done">下载 %1$.2f Mbps · 上传 %2$.2f Mbps · RPM %3$d</string>
+    <string name="about_contributors">贡献者</string>
+</resources>

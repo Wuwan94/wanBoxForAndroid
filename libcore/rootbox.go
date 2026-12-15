@@ -192,6 +192,67 @@ func RunRootBox(configPath, assetsPath, pidPath, readyPath, stopPath string, sup
 		return err
 	}
 	defer amneziaWG.Close()
+	traceInbound := "tun"
+	for _, inbound := range options.Inbounds {
+		if inbound.Tag == "tun-in" {
+			traceInbound = inbound.Type
+			break
+		}
+	}
+	var traceTags []string
+	if options.Route != nil {
+		for _, item := range options.Route.RuleSet {
+			traceTags = append(traceTags, item.Tag...)
+		}
+	}
+	stopTrace, traceErr := startRootTraceSocket(ctx, filepath.Join(filepath.Dir(readyPath), "route-trace.sock"), func(requestCtx context.Context, input rootTraceInput) (rootTraceResult, error) {
+		switch input.Mode {
+		case "rulesets":
+			return rootRulesetLookup(input, "tun-in", traceInbound, traceTags, instance.Router())
+		case "dns-a", "dns-aaaa", "dns-cname", "dns-mx", "dns-ns", "dns-txt", "dns-soa":
+			return rootToolDNS(requestCtx, input, "tun-in", traceInbound, service.FromContext[adapter.DNSRouter](ctx))
+		case "core-info":
+			return rootTraceResult{Outcome: "core-info", Records: strings.Split(VersionBox(), "\n")}, nil
+		case "speed-direct", "speed-default", "speed-upload-direct", "speed-upload-default":
+			outbound := instance.Outbound().Default()
+			if strings.HasSuffix(input.Mode, "-direct") {
+				var exists bool
+				outbound, exists = instance.Outbound().Outbound("direct")
+				if !exists || outbound.Type() != "direct" {
+					return rootTraceResult{}, fmt.Errorf("direct outbound unavailable")
+				}
+			}
+			if input.Network != "tcp" || (input.Target != "h1" && input.Target != "auto") {
+				return rootTraceResult{}, fmt.Errorf("invalid speed parameters")
+			}
+			return rootToolSpeed(requestCtx, outbound, int(input.Port), input.Target == "h1", strings.HasPrefix(input.Mode, "speed-upload-"))
+		case "speed-tool":
+			params, err := parseRootSpeedToolParams(input.Target)
+			if err != nil || input.Network != "tcp" {
+				return rootTraceResult{}, fmt.Errorf("invalid speed-tool parameters")
+			}
+			outbound := instance.Outbound().Default()
+			if params.Direct {
+				var exists bool
+				outbound, exists = instance.Outbound().Outbound("direct")
+				if !exists || outbound.Type() != "direct" {
+					return rootTraceResult{}, fmt.Errorf("direct outbound unavailable")
+				}
+			}
+			return rootToolSpeedExtended(requestCtx, outbound, int(input.Port), params, service.FromContext[adapter.DNSRouter](ctx))
+		case "trace", "":
+			var tag string
+			if outbound := instance.Outbound().Default(); outbound != nil {
+				tag = outbound.Tag()
+			}
+			return traceRootRules(input, "tun-in", traceInbound, instance.Router().Rules(), tag)
+		default:
+			return rootTraceResult{}, fmt.Errorf("unsupported diagnostic")
+		}
+	})
+	if traceErr == nil {
+		defer stopTrace()
+	}
 	if err = amneziaWG.awaitPrepare(ctx, 12*time.Second); err != nil {
 		return err
 	}

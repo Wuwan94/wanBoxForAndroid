@@ -175,6 +175,7 @@ type channelServer struct {
 	file      string
 	once      sync.Once
 	exitSlots chan struct{}
+	traceSlot chan struct{}
 }
 
 // startChannelServer binds 127.0.0.1 on a kernel-assigned port, publishes
@@ -197,6 +198,7 @@ func (r *Runtime) startChannelServer(ctx context.Context) *channelServer {
 		token:     hex.EncodeToString(raw),
 		file:      r.path("channel.json"),
 		exitSlots: make(chan struct{}, 8),
+		traceSlot: make(chan struct{}, 1),
 	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("/v1/status", func(w http.ResponseWriter, req *http.Request) {
@@ -208,6 +210,7 @@ func (r *Runtime) startChannelServer(ctx context.Context) *channelServer {
 	mux.HandleFunc("/v1/traffic-overview", cs.serveTrafficOverview)
 	mux.HandleFunc("/v1/lan-connections", cs.serveLanConnections)
 	mux.HandleFunc("/v1/exit-lookup", cs.serveExitLookup)
+	mux.HandleFunc("/v1/route-trace", cs.serveRouteTrace)
 	cs.server = &http.Server{Handler: mux, ReadHeaderTimeout: 5 * time.Second}
 	addr, ok := listener.Addr().(*net.TCPAddr)
 	if !ok {
