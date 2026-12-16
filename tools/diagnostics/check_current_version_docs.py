@@ -42,20 +42,24 @@ HISTORY_MARKER = "历史归档"
 # 允许链接的集合必须从本模块自身的发布常量推导，不能写死完整白名单：
 # 合成候选树（如 tools/test_preview_publication_sync.py 的 v9.9.1-preview.2）
 # 会改写 PUBLISHED_PREVIEW / ARCHIVED_PREVIEW，写死的白名单必然把它们误判为死链。
-# 2026-12-11 核对发布证据：正式版 v3.0.11 / .14 / .17 / .19 保留；预览线 preview.3 / .4
-# 仍在；preview.6 已在 preview.7 发布后按单预览策略清理，preview.7 是最近已发布预览。
+# 2026-12-16 核对 GitHub 线上 Release：正式版 v3.0.11 / .14 / .17 / .19 保留；预览渠道
+# 只留当前已发布的 preview.9。preview.3 / .4 早前已清理，preview.5–.8 也已在 2026-12-16 按
+# 单预览策略清掉 Release 与 tag（原链接 404），都不属于允许链接的集合。
 #
 # 这份集合显式列全「已核实存在」的 tag，不随 PUBLISHED_PREVIEW / ARCHIVED_PREVIEW
 # 被测试改写而丢失。原因：回填工具会把合成候选树的 ARCHIVED_PREVIEW 改写成
-# v9.9.1-preview.2 那类虚构 tag，而文档历史区仍链着真实存在的 v3.0.21-preview.3；
+# v9.9.1-preview.2 那类虚构 tag，而文档历史区仍可能链着真实存在的正式版 tag；
 # 只从被改写的常量推导会把真实存在的链接误判为死链。
 RETAINED_RELEASE_TAGS = frozenset({
     "v3.0.11", "v3.0.14", "v3.0.17", "v3.0.19",
-    "v3.0.21-preview.3", "v3.0.21-preview.4",
 })
 # 单预览清理门控已删除的旧版本。保留为显式墓碑，避免 ARCHIVED_PREVIEW 在发布流程
 # 尚未执行或合成测试改写时被误当作当前仍存续的 Release。
-CLEANED_RELEASE_TAGS = frozenset({"v3.0.21-preview.5", "v3.0.21-preview.6"})
+CLEANED_RELEASE_TAGS = frozenset({
+    "v3.0.21-preview.3", "v3.0.21-preview.4",
+    "v3.0.21-preview.5", "v3.0.21-preview.6",
+    "v3.0.21-preview.7", "v3.0.21-preview.8",
+})
 RELEASE_LINK = re.compile(r"releases/(?:tag|download)/(v[0-9][0-9A-Za-z.\-]*)")
 CLEANED_NOTE = "原链接现为 404"
 # 其他仓库（lit008834-pixel 等历史来源）不受本规则约束。
