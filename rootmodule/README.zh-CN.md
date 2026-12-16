@@ -5,7 +5,7 @@
 ## 基线与原因
 
 - wanBox 基线：`1ea09c6aef379cecac09c7237cc088e9bffa44bb`，本地分支 `feat/root-module-runtime`。
-- 核心 pin：reF1nd/sing-box `v1.15.0-alpha.13-reF1nd`，commit `17397d022647b73378705e1f91ff031dddaaec21`；依赖该 fork 的 NetProxy eBPF 入站实现。
+- 核心：官方 SagerNet/sing-box `v1.15.0-beta.1`，commit `f2f39e661e5cdc0afa08e5b5a35a2b8a0b736798`（唯一版本源为 `nb4a.properties` 的 `SINGBOX_VERSION`）；eBPF 入站等差异由 `buildScript/lib/core/patches/sing-box-beta1-wanbox-compat.patch` 兼容补丁提供。
 - 旧 RootTunService 持有 su 子进程、App 私有配置以及 App PID；独立执行文件仍依赖 App 生命周期。旧代码还保留 VPN 授权与失败回退。
 - 参考 [NetProxy lifecycle](https://github.com/Fanju6/NetProxy-Magisk/blob/27c909d9f0982355b7f3a6c767ecccfc9e56770a/src/native/netproxy/internal/module/lifecycle.go)、[配置事务](https://github.com/Fanju6/NetProxy-Magisk/blob/27c909d9f0982355b7f3a6c767ecccfc9e56770a/src/native/netproxy/internal/module/config_transaction.go)、[启动脚本](https://github.com/Fanju6/NetProxy-Magisk/blob/27c909d9f0982355b7f3a6c767ecccfc9e56770a/src/module/service.sh)。仅借鉴模块启动、监督器、事务模式，未复制实现。
 - 安装约定依据 [Magisk 模块指南](https://topjohnwu.github.io/Magisk/guides.html)、[KernelSU 模块指南](https://kernelsu.org/guide/module.html)。实际管理器安装兼容仍待设备验证。
