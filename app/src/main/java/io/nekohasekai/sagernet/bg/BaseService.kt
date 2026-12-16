@@ -16,6 +16,7 @@ import io.nekohasekai.sagernet.aidl.ISagerNetService
 import io.nekohasekai.sagernet.aidl.ISagerNetServiceCallback
 import io.nekohasekai.sagernet.bg.proto.ProxyInstance
 import io.nekohasekai.sagernet.database.DataStore
+import io.nekohasekai.sagernet.Key
 import io.nekohasekai.sagernet.database.SagerDatabase
 import io.nekohasekai.sagernet.ktx.*
 import io.nekohasekai.sagernet.plugin.PluginManager
@@ -227,11 +228,16 @@ class BaseService {
             }
         }
 
-        // PR-3 Root 适配：快照只在 app 进程 box 已初始化（非 Root 主路径）时可用；
-        // Root 模式 proxy 为空/未初始化时返回空串，UI 如实显示不可用，不冒充已连接快照。
+        // PR-3 Root 适配：App 进程 box 已初始化（全功能非 Root 路径）时直接读 box；
+        // preview.9 P1-2：Root 模式（含 thin 构建，proxy 恒为空）经模块 route-trace 通道
+        // 读取 rootbox 内同一控制器；任一环节失败返回空串，UI 如实显示不可用。
+        private fun rootStrategyPath(currentData: Data): Boolean =
+            currentData.proxy == null && DataStore.serviceMode == Key.MODE_ROOT
+
         override fun getActiveStrategySnapshotJson(): String {
             val currentData = data ?: return ""
             if (currentData.state != State.Connected) return ""
+            if (rootStrategyPath(currentData)) return RootStrategyBridge.snapshot(forceCheck = false)
             val proxy = currentData.proxy ?: return ""
             return StrategySnapshotHelper.getOrCheckSnapshotJson(proxy, forceCheck = false)
         }
@@ -239,6 +245,7 @@ class BaseService {
         override fun checkActiveStrategyNowJson(): String {
             val currentData = data ?: return ""
             if (currentData.state != State.Connected) return ""
+            if (rootStrategyPath(currentData)) return RootStrategyBridge.snapshot(forceCheck = true)
             val proxy = currentData.proxy ?: return ""
             return StrategySnapshotHelper.getOrCheckSnapshotJson(proxy, forceCheck = true)
         }
@@ -246,6 +253,7 @@ class BaseService {
         override fun pinActiveStrategyMember(memberProfileId: Long): String {
             val currentData = data ?: return ""
             if (currentData.state != State.Connected) return ""
+            if (rootStrategyPath(currentData)) return RootStrategyBridge.pin(memberProfileId)
             return StrategySnapshotHelper.pinMemberAndSnapshotJson(currentData, memberProfileId)
         }
 
