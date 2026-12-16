@@ -153,23 +153,53 @@ class RuleSetCatalog(entries: List<Pair<String, String>>) {
             resolveLocalRuleSetFile(pathOrName, localRuleSetDirs(context))
 
         /**
+         * preview.9 P2-3：只有 `geoip-` / `geoip:` 前缀（大小写不敏感）的条目才是 IP 规则集；
+         * 不再用 `contains("ip")` 误判 `clip.srs` 一类名字。
+         */
+        internal fun isGeoIpName(name: String): Boolean {
+            val n = name.trim().lowercase()
+            return n.startsWith("geoip-") || n.startsWith("geoip:")
+        }
+
+        /**
+         * preview.9 P2-6：本地规则集路径解析后的 canonicalPath MUST 落在某个规则集目录之下，
+         * 否则抛错（禁止 `../` 与任意绝对路径穿越）。
+         */
+        internal fun requireInsideRuleSetDirs(file: File, candidateDirs: List<File>): File {
+            val canonical = file.canonicalFile
+            val inside = candidateDirs.any { dir ->
+                val base = runCatching { dir.canonicalFile }.getOrNull() ?: return@any false
+                canonical.path.startsWith(base.path + File.separator)
+            }
+            require(inside) { "local rule-set outside rule-set directories" }
+            return canonical
+        }
+
+        /**
          * Resolves any rule-set entry (catalog name like `geoip-ad` / `geosite-cn` / `geosite:cn`,
          * direct `.srs` URL, or legacy `rsip:` / `rssite:` URL) to `(url, isIPRuleset, tag)`.
+         * 无法识别的条目 Fail-Closed 抛 [IllegalArgumentException]，绝不静默拼成无效远程 URL。
          */
-        fun resolveEntry(origEntry: String): Triple<String, Boolean, String> {
+        fun resolveEntry(origEntry: String): Triple<String, Boolean, String> =
+            resolveEntry(origEntry, localRuleSetDirs(), current())
+
+        internal fun resolveEntry(
+            origEntry: String,
+            localDirs: List<File>,
+            catalog: RuleSetCatalog,
+        ): Triple<String, Boolean, String> {
             val trimmed = origEntry.trim()
             if (trimmed.startsWith("local:")) {
                 val pathOrName = trimmed.removePrefix("local:").trim()
-                val file = resolveLocalRuleSetFile(pathOrName)
-                val isIp = pathOrName.contains("geoip", ignoreCase = true) || pathOrName.contains("ip", ignoreCase = true)
-                return Triple(file.absolutePath, isIp, localRuleSetTag(pathOrName))
+                require(pathOrName.isNotEmpty()) { "empty local rule-set" }
+                val file = requireInsideRuleSetDirs(resolveLocalRuleSetFile(pathOrName, localDirs), localDirs)
+                return Triple(file.path, isGeoIpName(file.name), localRuleSetTag(pathOrName))
             }
-            val candidateFile = findLocalRuleSetFile(trimmed)
+            val candidateFile = findLocalRuleSetFile(trimmed, localDirs)
+                ?.let { runCatching { requireInsideRuleSetDirs(it, localDirs) }.getOrNull() }
             if (candidateFile != null) {
-                val isIp = candidateFile.name.contains("geoip", ignoreCase = true) || candidateFile.name.contains("ip", ignoreCase = true)
-                return Triple(candidateFile.absolutePath, isIp, localRuleSetTag(candidateFile.name))
+                return Triple(candidateFile.path, isGeoIpName(candidateFile.name), localRuleSetTag(candidateFile.name))
             }
-            val catalog = current()
             catalog.urlOf(trimmed)?.let { url ->
                 val isIp = RuleSets.isIpEntry(trimmed, url)
                 val tag = RuleSets.tagFor(trimmed)
@@ -182,18 +212,19 @@ class RuleSetCatalog(entries: List<Pair<String, String>>) {
                 return Triple(url, isIp, tag)
             }
             val normalized = trimmed.replace(':', '-')
-            if (normalized.startsWith("geoip-")) {
+            if (normalized.startsWith("geoip-") && normalized.length > "geoip-".length) {
                 val code = normalized.removePrefix("geoip-")
                 val url = "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo/geoip/$code.srs"
                 return Triple(url, true, normalized)
             }
-            if (normalized.startsWith("geosite-")) {
+            if (normalized.startsWith("geosite-") && normalized.length > "geosite-".length) {
                 val code = normalized.removePrefix("geosite-")
                 val url = "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo/geosite/$code.srs"
                 return Triple(url, false, normalized)
             }
-            val safeTag = "rs-" + kotlin.math.abs(trimmed.hashCode())
-            return Triple(trimmed, trimmed.contains("ip", ignoreCase = true), safeTag)
+            // 旧实现在此拼 `rs-${abs(hashCode)}` 并把原文当作远程 URL 下发（abs(Int.MIN_VALUE)
+            // 仍为负）；现在无法识别即抛错，该回落连同 safeTag 一并移除。
+            throw IllegalArgumentException("unrecognized rule-set entry")
         }
 
         /**
