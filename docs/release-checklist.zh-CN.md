@@ -77,12 +77,14 @@ S6 收尾 PR：把 run ID、实测字节与 SHA-256 回填到本清单与版本�
 - PR 验证：首版 More 拦截的 [run `48965945779`](https://github.com/Wuwan94/wanBoxForAndroid/actions/runs/48965945779) 在浅灰主题复现菜单与 Toolbar 重叠；改为 Toolbar 回调拦截后的 [run `48968421350`](https://github.com/Wuwan94/wanBoxForAndroid/actions/runs/48968421350) 通过（4 项成功、2 项可选检查跳过），包含 API 35 connected AndroidTest。该 PR run 是修复验证，不计入最终 main SHA 上要求的三轮独立验证。
 - 发布：v3.0.21-preview.8 已由 [Preview Build run `48994715109`](https://github.com/Wuwan94/wanBoxForAndroid/actions/runs/48994715109) 发布，tag 和批准提交均为 `d3630a649f8a2851adabdb7dfd5699387708bfbc`。
 - 发布资产回读：APK `6616534` B、普通 Root ZIP `18816798` B、合一 ZIP `24696722` B；APK + 普通模块 `25433332` B，低于 26 MiB。发布校验值见[版本对照](./current-version.zh-CN.md)。候选构件与 Root 真机验证不计作本次回填已核验项目。
+- 清理：2026-12-16 按单预览策略清理 `v3.0.21-preview.8`、`v3.0.21-preview.7`、`v3.0.21-preview.6` 的 Release 与 tag（原链接现为 404），线上预览渠道只留 `v3.0.21-preview.9`；资产回读快照保留在本清单与版本对照。
 
 ## 上一已发布预览线（v3.0.21-preview.7，已由 preview.8 取代）
 
 - 内容：preview.6 之后合入 `main` 的 PR #173（官方 sing-box 升级至 `v1.15.0-alpha.17`）与 PR #174（精简「高级设置」并拆入各设置页）。
 - 发布：tag `v3.0.21-preview.7` 与 `APPROVED_SHA` 同为 `a131dc8759f484321a8ea174551b57263f9f34fb`；候选 run `48131267495`，发布 run `48144063040`，于 2026-12-09 上架。
 - 资产回读：APK `6615150` B、普通 Root ZIP `18816789` B、合一 ZIP `24694362` B、`SHA256SUMS` `412` B、`version.json` `178` B；APK + 普通模块 `25431939` B（24.25 MiB）< 26 MiB；APK `versionCode=10257`、模块 `3.0.21-preview.7 / 2050`。校验和与发布资产一致。
+- 清理：`v3.0.21-preview.7` 的 Release 与 tag 已于 2026-12-16 按单预览策略清理（原链接现为 404）。
 - 未验收边界：Root 真机矩阵、真实 mTLS 联网、订阅预检真实路由、看门狗链归属、本地时区分日、扫码并发释放均未真机验收。
 
 ## 更早的历史预览线（v3.0.21-preview.5，已被 preview.6 取代）
