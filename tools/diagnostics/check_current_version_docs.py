@@ -18,10 +18,10 @@ ROOT = Path(__file__).resolve().parents[2]
 STABLE_TAG = "v3.0.19"
 STABLE_CODE = "2044"
 STABLE_APK_CODE = "10220"
-# 已发布正式版 v3.0.19 与预览版 v3.0.21-preview.7 各自实际携带的内核，依据对应 tag 下的
-# nb4a.properties 核对。preview.7 首次包含官方 alpha.17；主线与最近已发布预览一致。
-# 2026-12-11：随 preview.7 发布证据回填更新本常量；正式版仍为 alpha.13-reF1nd，文档当前区需明确区分。
-PUBLISHED_SINGBOX_VERSION = "v1.15.0-alpha.17"
+# 已发布正式版 v3.0.19 与预览版 v3.0.21-preview.9 各自实际携带的内核，依据对应 tag 下的
+# nb4a.properties 核对。preview.9 首次包含官方 beta.1；主线与最近已发布预览一致。
+# 2026-12-16：随 preview.9 发布证据回填更新本常量；正式版仍为 alpha.13-reF1nd，文档当前区需明确区分。
+PUBLISHED_SINGBOX_VERSION = "v1.15.0-beta.1"
 # wanbox:published-preview:begin — 由 tools/diagnostics/sync_published_preview_docs.py 依已验证发布证据生成，勿手改。
 # v3.0.21-preview.9 已发布：Preview Build run 49660645789 于 Wed 2026-12-16 6:13 AM CST (UTC+08:00) 上架；tag 与批准 SHA 同为
 # 92f7ffbdba0da8d9d6066df40d72a9c6cca4edad，四件套经 Release 摘要、公开 SHA256SUMS 与下载回读核对一致。

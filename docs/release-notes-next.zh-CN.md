@@ -1,25 +1,45 @@
 # v3.0.21-preview.9 发行说明
 
-**状态：已发布的稳定性预览版。** 正式版为 [v3.0.19](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.19)；最近已发布预览为 [v3.0.21-preview.8](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.21-preview.8)。
+**状态：已发布的稳定性预览版。** 本版即最近已发布预览 v3.0.21-preview.9，上一已发布预览 v3.0.21-preview.8 已被取代；正式版仍为 [v3.0.19](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.19)。
 
-本版收录 `v3.0.21-preview.8` 发布后合入 `main` 的 OwnBox v26.12.12 五专题同步（PR #183–#187）；PR #182 先区分已发布内核与下一候选内核口径。纯 Root 架构保持不变。
+本版把 OwnBox v26.12.12 的五组改动搬进 wanBox：sing-box 内核升到 `v1.15.0-beta.1`，路由匹配、策略组、出口诊断、工具箱与关于页一起更新。纯 Root 架构不变。
 
-### 【内核与协议：sing-box v1.15.0-beta.1】
+### 【升级前先看】
 
-- [PR #183](https://github.com/Wuwan94/wanBoxForAndroid/pull/183)（合并提交 `403faac28240b353a1a75372a68420969940f1b9`）：同步 sing-box beta.1 与协议兼容性。已发布的 preview.8 内核仍为 `v1.15.0-alpha.17`，不可与本候选包混用。
+- 路由规则里的多个条件已由「全部满足」改为「满足其一」，升级前请先备份配置，并在工具箱的「规则匹配追踪」里核对一遍分流规则。
+- 管理器 APK（`10259`）与 Root 模块（`2050`）须从本版成套下载，不要与 preview.8（APK `10258`、内核 `v1.15.0-alpha.17`）混用。
 
-### 【OwnBox v26.12.12 五专题同步】
+### 【内核与协议】
 
-- [PR #184](https://github.com/Wuwan94/wanBoxForAndroid/pull/184)（合并提交 `71b0ae4e58f04c079a27afa07f793347b2426473`）：同步 OwnBox v26.12.12 AmneziaWG 适配。
-- [PR #185](https://github.com/Wuwan94/wanBoxForAndroid/pull/185)（合并提交 `14f9d1e2f5e9db2ba2d3ffc8fbdd73708cd7e838`）：同步路由匹配与策略组/节点拓扑。
-- [PR #186](https://github.com/Wuwan94/wanBoxForAndroid/pull/186)（合并提交 `fe605b7015957c8fa0054d9333a2796f0f0a5499`）：同步出口诊断、局域网设备与隐私加固。
-- [PR #187](https://github.com/Wuwan94/wanBoxForAndroid/pull/187)（合并提交 `87e41b52ab10edf1f530a312c00a75472c19e811`）：同步工具箱诊断、测速与关于页。
+- sing-box 内核升级到 `v1.15.0-beta.1`（[PR #183](https://github.com/Wuwan94/wanBoxForAndroid/pull/183)，合并提交 `403faac28240b353a1a75372a68420969940f1b9`）。
+- 新增 AmneziaWG 协议支持，同时优化了 WireGuard 适配（[PR #184](https://github.com/Wuwan94/wanBoxForAndroid/pull/184)，合并提交 `71b0ae4e58f04c079a27afa07f793347b2426473`）。
 
-### 验证与边界
+### 【路由与策略组】
 
-- PR #186、#187 合入前 CI 分别为 run `49624294098` 与 `49633339951` 全绿；本版候选资产另按 `Preview Build` 两阶段流程核验后发布。
-- Root 真机未测：真实设备验收尚未完成；CI 模拟器结果不代表真机验证。Root 真机矩阵与真实 mTLS 端到端联网也尚未实测。
-- 版本码：`3.0.21-preview.9 / 2050`，预览 APK `versionCode=10259`，高于已发布 preview.8 的 `10258`；Root 模块码沿用 `2050`。管理器 APK 与 Root 模块须从同一 Release 成套下载。
+- 同一条路由规则里的多个条件改为 OR 匹配。
+- 新增自动择优策略组、链式代理与节点拓扑探测（[PR #185](https://github.com/Wuwan94/wanBoxForAndroid/pull/185)，合并提交 `14f9d1e2f5e9db2ba2d3ffc8fbdd73708cd7e838`）。
+
+### 【出口诊断与局域网管理】
+
+- 新增出口诊断、公网 IP 归属与风险评分，方便判断当前出口干不干净。
+- 支持局域网设备追踪，可以单独断开指定设备的会话。
+- 备份凭据、日志脱敏与订阅导入安全一并加固（[PR #186](https://github.com/Wuwan94/wanBoxForAndroid/pull/186)，合并提交 `fe605b7015957c8fa0054d9333a2796f0f0a5499`）。
+
+### 【工具箱与完整测速】
+
+- 网络工具新增规则匹配追踪、已载入规则集速查，以及 Root DNS / IP 查询。
+- 测速支持 Cloudflare、Apple CDN 与 Ookla，可选 HTTP/1.1/2/3 与多并发，带采样波形和最近 10 条历史（[PR #187](https://github.com/Wuwan94/wanBoxForAndroid/pull/187)，合并提交 `87e41b52ab10edf1f530a312c00a75472c19e811`）。
+
+### 【关于页焕新】
+
+- 重绘波纹页首与双排贡献者名单，直接展示当前运行的 Root 内核与构建信息。
+
+### 来源与验证
+
+- 版本码：`3.0.21-preview.9 / 2050`，预览 APK `versionCode=10259`，高于 preview.8 的 `10258`；Root 模块码沿用 `2050`。
+- 构建与发布：候选 run `49651239152`、发布 run `49660645789`，tag 与 `APPROVED_SHA` 同为 `92f7ffbdba0da8d9d6066df40d72a9c6cca4edad`。
+- 发布资产：APK `6760429` B、普通 Root ZIP `20421950` B、合一 ZIP `26428861` B；APK + 普通模块 `27182379` B（25.92 MiB），低于 26 MiB 上限 `27262976` B。
+- Root 真机未测：真实设备验收尚未完成，CI 模拟器结果不代表真机验证；Root 真机矩阵与真实 mTLS 端到端联网也尚未实测。
 
 ---
 
