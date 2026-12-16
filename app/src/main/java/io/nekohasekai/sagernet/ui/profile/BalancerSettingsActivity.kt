@@ -38,6 +38,7 @@ import io.nekohasekai.sagernet.fmt.decodeBalancerTierRules
 import io.nekohasekai.sagernet.fmt.decodePriorityOrderIds
 import io.nekohasekai.sagernet.fmt.encodeBalancerTierRules
 import io.nekohasekai.sagernet.fmt.formatPriorityNumber
+import io.nekohasekai.sagernet.fmt.internal.BalancerAutoSelectForm
 import io.nekohasekai.sagernet.fmt.internal.BalancerBean
 import io.nekohasekai.sagernet.fmt.moveTierRuleDown
 import io.nekohasekai.sagernet.fmt.moveTierRuleUp
@@ -130,6 +131,8 @@ class BalancerSettingsActivity : ProfileSettingsActivity<BalancerBean>(R.layout.
         DataStore.balancerPriorityOrder = (priorityOrder ?: emptyList()).joinToString(",")
         DataStore.balancerPriorityExcluded = (priorityExcluded ?: emptyList()).joinToString(",")
         DataStore.serverProtocol = proxies.joinToString(",")
+        // preview.9 P1-4：自动择优编辑项。
+        BalancerAutoSelectForm.of(this).writeToDataStore()
     }
 
     override fun BalancerBean.serialize() {
@@ -166,6 +169,7 @@ class BalancerSettingsActivity : ProfileSettingsActivity<BalancerBean>(R.layout.
         priorityOrder = ArrayList(decodePriorityOrderIds(DataStore.balancerPriorityOrder))
         priorityExcluded = ArrayList(decodePriorityOrderIds(DataStore.balancerPriorityExcluded))
         proxies = proxyList.map { it.id }
+        BalancerAutoSelectForm.fromDataStore().applyTo(this)
         initializeDefaultValues()
     }
 
@@ -680,14 +684,43 @@ class BalancerSettingsActivity : ProfileSettingsActivity<BalancerBean>(R.layout.
             }
         }
         updateToleranceSummary()
-        updateStrategyVisibility(DataStore.balancerStrategy)
 
         val strategyPref = findPreference<SimpleMenuPreference>("balancerStrategy")
         strategyPref?.value = DataStore.balancerStrategy
+
+        // preview.9 P1-4：显式自动择优模式下旧 strategy 菜单不参与配置生成，隐藏之；
+        // autoselect 复用探测地址/间隔/容差，priority 模式复用层级与节点优先级。
+        fun updateModeVisibility() {
+            val mode = BalancerAutoSelectForm.fromDataStore().selectionMode
+            val visible = BalancerAutoSelectForm.visibleKeys(mode)
+            for (key in BalancerAutoSelectForm.ALL_KEYS) findPreference<Preference>(key)?.isVisible = key in visible
+            val legacy = BalancerAutoSelectForm.legacyStrategyVisible(mode)
+            strategyPref?.isVisible = legacy
+            if (legacy) {
+                updateStrategyVisibility(DataStore.balancerStrategy)
+            } else {
+                val isPriority = mode == BalancerBean.SELECTION_PRIORITY
+                tolerancePref?.isVisible = true
+                toleranceUnitPref?.isVisible = true
+                urlPref?.isVisible = true
+                intervalPref?.isVisible = true
+                priorityPref?.isVisible = isPriority
+                addTierPref?.isVisible = isPriority
+                tierCategory?.isVisible = isPriority
+            }
+        }
+        updateModeVisibility()
+        findPreference<SimpleMenuPreference>(BalancerAutoSelectForm.KEY_SELECTION_MODE)?.setOnPreferenceChangeListener { _, newValue ->
+            DataStore.balancerSelectionMode = (newValue as? String) ?: BalancerAutoSelectForm.LEGACY_VALUE
+            updateModeVisibility()
+            updateTierRows()
+            updatePrioritySummary()
+            true
+        }
         strategyPref?.setOnPreferenceChangeListener { _, newValue ->
             val strategy = (newValue as? String) ?: BalancerBean.STRATEGY_LEAST_PING
             DataStore.balancerStrategy = strategy
-            updateStrategyVisibility(strategy)
+            updateModeVisibility()
             // B7c/O7：切到优先级模式时刷新层级行与优先级摘要；切走时隐藏（数据保留）。
             updateTierRows()
             updatePrioritySummary()

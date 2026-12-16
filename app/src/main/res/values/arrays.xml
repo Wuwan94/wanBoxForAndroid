@@ -727,6 +727,26 @@
         <item>2</item>
     </string-array>
 
+    <string-array name="balancer_selection_mode_entries">
+        <item>@string/balancer_selection_legacy</item>
+        <item>@string/balancer_selection_latency</item>
+        <item>@string/balancer_selection_priority</item>
+        <item>@string/balancer_selection_fallback</item>
+    </string-array>
+    <string-array name="balancer_selection_mode_values" translatable="false">
+        <item>legacy</item>
+        <item>latency</item>
+        <item>priority</item>
+        <item>fallback</item>
+    </string-array>
+    <string-array name="balancer_balance_mode_entries">
+        <item>@string/balancer_balance_timed_rotation</item>
+        <item>@string/balancer_balance_per_connection</item>
+    </string-array>
+    <string-array name="balancer_balance_mode_values" translatable="false">
+        <item>timed_rotation</item>
+        <item>per_connection</item>
+    </string-array>
     <string-array name="balancer_strategy_entries">
         <item>@string/balancer_strategy_least_ping</item>
         <item>@string/balancer_strategy_least_load</item>

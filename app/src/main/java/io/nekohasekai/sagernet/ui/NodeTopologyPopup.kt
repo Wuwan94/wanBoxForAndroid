@@ -159,6 +159,12 @@ internal object NodeTopologyPopup {
         if (profileId <= 0 || activity.isFinishing || activity.isDestroyed) return
         val host = activity.findViewById<FrameLayout>(android.R.id.content) ?: return
         if (host.findViewWithTag<View>(OVERLAY_TAG) != null) return
+        // @author 雾晚: preview.9 P1-3（方案 B）— thin 构建无进程内核心，Root 端点也未提供拓扑探测；
+        // 在端点补齐前直接说明不支持，不再给出「未测到本机公网 IP / 落地 IP」的误导结论。
+        if (!CoreRuntime.available) {
+            android.widget.Toast.makeText(activity, R.string.node_topology_thin_unsupported, android.widget.Toast.LENGTH_LONG).show()
+            return
+        }
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         fun dp(value: Int) = (value * activity.resources.displayMetrics.density).roundToInt()
         fun state() = ConnectionState(
