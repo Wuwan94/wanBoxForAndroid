@@ -182,6 +182,31 @@ func rootSpeedToolHTTPClientWithRouter(outbound adapter.Outbound, proto string, 
 	return &http.Client{Transport: tr, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}, proto
 }
 
+// rootSpeedToolPreferReachable 保留可达的首选客户端；不可达时先显式关闭其 Transport
+// （http3.Transport 持有 QUIC 连接与 UDP socket，只 CloseIdleConnections 不会释放），再换回退客户端。
+// @author 雾晚: preview.9 复审 P2-5。
+func rootSpeedToolPreferReachable(primary *http.Client, primaryProto string, reachable bool, fallback func() (*http.Client, string)) (*http.Client, string) {
+	if reachable {
+		return primary, primaryProto
+	}
+	rootSpeedToolRelease(primary)
+	return fallback()
+}
+
+// rootSpeedToolRelease 释放客户端持有的连接：能 Close 的 Transport（http3）直接 Close，否则关闭空闲连接。
+func rootSpeedToolRelease(client *http.Client) {
+	if client == nil || client.Transport == nil {
+		return
+	}
+	if closer, ok := client.Transport.(io.Closer); ok {
+		_ = closer.Close()
+		return
+	}
+	if tr, ok := client.Transport.(interface{ CloseIdleConnections() }); ok {
+		tr.CloseIdleConnections()
+	}
+}
+
 func rootSpeedToolProbe(ctx context.Context, client *http.Client, rawURL string) int64 {
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()
@@ -397,21 +422,20 @@ func rootToolSpeedExtended(ctx context.Context, outbound adapter.Outbound, threa
 	}
 
 	loadClient, actualProto := rootSpeedToolHTTPClientWithRouter(outbound, p.Proto, threads, router)
-	if p.Proto == "h3" && rootSpeedToolProbe(ctx, loadClient, target.latencyURL) == 0 {
-		// HTTP/3 not reachable through this outbound: fall back to HTTP/2.
-		loadClient, actualProto = rootSpeedToolHTTPClient(outbound, "h2", threads)
+	if p.Proto == "h3" {
+		// HTTP/3 not reachable through this outbound: close the QUIC transport and fall back to HTTP/2.
+		reachable := rootSpeedToolProbe(ctx, loadClient, target.latencyURL) != 0
+		loadClient, actualProto = rootSpeedToolPreferReachable(loadClient, actualProto, reachable, func() (*http.Client, string) {
+			return rootSpeedToolHTTPClient(outbound, "h2", threads)
+		})
 	}
 	probeClient, _ := rootSpeedToolHTTPClient(outbound, "h2", threads)
 	if p.Proto == "h1" {
 		probeClient, _ = rootSpeedToolHTTPClient(outbound, "h1", threads)
 	}
 	defer func() {
-		if tr, ok := loadClient.Transport.(interface{ CloseIdleConnections() }); ok {
-			tr.CloseIdleConnections()
-		}
-		if tr, ok := probeClient.Transport.(interface{ CloseIdleConnections() }); ok {
-			tr.CloseIdleConnections()
-		}
+		rootSpeedToolRelease(loadClient)
+		rootSpeedToolRelease(probeClient)
 	}()
 
 	idleCtx, idleCancel := context.WithTimeout(ctx, 2*time.Second)

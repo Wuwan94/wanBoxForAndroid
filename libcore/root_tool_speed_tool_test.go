@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package libcore
 
-import "testing"
+import (
+	"errors"
+	"net/http"
+	"testing"
+)
 
 func TestParseRootSpeedToolParamsWhitelist(t *testing.T) {
 	for _, raw := range []string{
@@ -44,4 +48,49 @@ func TestRootSpeedToolMedian(t *testing.T) {
 	if rpm := int(60000 / rootSpeedToolMedianMs([]int64{200})); rpm != 300 {
 		t.Fatalf("rpm=%d", rpm)
 	}
+}
+
+// closeRecordingTransport 模拟 http3.Transport：实现 io.Closer 与 CloseIdleConnections。
+type closeRecordingTransport struct {
+	closed, idleClosed int
+}
+
+func (c *closeRecordingTransport) RoundTrip(*http.Request) (*http.Response, error) {
+	return nil, errors.New("unreachable")
+}
+func (c *closeRecordingTransport) Close() error          { c.closed++; return nil }
+func (c *closeRecordingTransport) CloseIdleConnections() { c.idleClosed++ }
+
+// preview.9 复审 P2-5：HTTP/3 探活失败回退 h2 时必须显式关闭 h3 Transport。
+func TestRootSpeedToolH3FallbackClosesTransport(t *testing.T) {
+	h3 := &closeRecordingTransport{}
+	h2 := &closeRecordingTransport{}
+	client, proto := rootSpeedToolPreferReachable(&http.Client{Transport: h3}, "h3", false, func() (*http.Client, string) {
+		return &http.Client{Transport: h2}, "h2"
+	})
+	if proto != "h2" || client.Transport != h2 {
+		t.Fatalf("expected h2 fallback, got %s", proto)
+	}
+	if h3.closed != 1 {
+		t.Fatalf("h3 transport must be closed exactly once on fallback, closed=%d", h3.closed)
+	}
+
+	kept := &closeRecordingTransport{}
+	client, proto = rootSpeedToolPreferReachable(&http.Client{Transport: kept}, "h3", true, func() (*http.Client, string) {
+		t.Fatal("reachable h3 must not build a fallback")
+		return nil, ""
+	})
+	if proto != "h3" || client.Transport != kept || kept.closed != 0 {
+		t.Fatalf("reachable h3 must be kept open: proto=%s closed=%d", proto, kept.closed)
+	}
+}
+
+func TestRootSpeedToolReleaseClosesClosableTransports(t *testing.T) {
+	h3 := &closeRecordingTransport{}
+	rootSpeedToolRelease(&http.Client{Transport: h3})
+	if h3.closed != 1 {
+		t.Fatalf("closable transport must be closed on release, closed=%d", h3.closed)
+	}
+	rootSpeedToolRelease(nil)
+	rootSpeedToolRelease(&http.Client{Transport: &http.Transport{}})
 }
