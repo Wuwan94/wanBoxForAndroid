@@ -1,6 +1,6 @@
-# v3.0.21-preview.9 发行说明（候选）
+# v3.0.21-preview.9 发行说明
 
-**状态：未发布的稳定性预览版候选。** 正式版为 [v3.0.19](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.19)；最近已发布预览为 [v3.0.21-preview.8](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.21-preview.8)。
+**状态：已发布的稳定性预览版。** 正式版为 [v3.0.19](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.19)；最近已发布预览为 [v3.0.21-preview.8](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.21-preview.8)。
 
 本版收录 `v3.0.21-preview.8` 发布后合入 `main` 的 OwnBox v26.12.12 五专题同步（PR #183–#187）；PR #182 先区分已发布内核与下一候选内核口径。纯 Root 架构保持不变。
 

@@ -4,8 +4,11 @@
 
 ## wanBox 3.0.x 发布记录
 
-### v3.0.21-preview.9（候选，未发布）
+### v3.0.21-preview.9（已发布预览）
 
+<!-- wanbox:published-preview-changelog:v3.0.21-preview.9:begin -->
+- 发布：[GitHub Release v3.0.21-preview.9](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.21-preview.9) 由 `Preview Build` [run `49660645789`](https://github.com/Wuwan94/wanBoxForAndroid/actions/runs/49660645789) 于 Wed 2026-12-16 6:13 AM CST (UTC+08:00) 发布；tag 与 `APPROVED_SHA` 同为 `92f7ffbdba0da8d9d6066df40d72a9c6cca4edad`。四件套：APK `6760429` B / `9ecef794…3d38798f`、普通 Root ZIP `20421950` B / `ee1a6f88…5742a99a`、合一 ZIP `26428861` B / `47349e83…03aa33ac`、`SHA256SUMS` `412` B / `71ad3082…ddec564f`。APK + 普通模块合计 `27182379` B（25.92 MiB），低于 26 MiB 上限 `27262976` B。
+<!-- wanbox:published-preview-changelog:v3.0.21-preview.9:end -->
 - 状态：版本元数据 `3.0.21-preview.9 / 2050`，派生 APK `versionCode=10259`；未创建 tag 或 GitHub Release。公开发布前必须审阅候选构件、SHA-256、体积与验证结果。
 - 内容：收录 OwnBox v26.12.12 五专题同步：PR #183（合并提交 `403faac28240b353a1a75372a68420969940f1b9`，sing-box beta.1 与协议兼容性）、PR #184（合并提交 `71b0ae4e58f04c079a27afa07f793347b2426473`，AmneziaWG 适配）、PR #185（合并提交 `14f9d1e2f5e9db2ba2d3ffc8fbdd73708cd7e838`，路由匹配与策略组/节点拓扑）、PR #186（合并提交 `fe605b7015957c8fa0054d9333a2796f0f0a5499`，出口诊断、局域网设备与隐私加固）、PR #187（合并提交 `87e41b52ab10edf1f530a312c00a75472c19e811`，工具箱诊断、测速与关于页）。已发布 preview.8 的内核仍为 `v1.15.0-alpha.17`，候选主线内核为 `v1.15.0-beta.1`。
 - 验证边界：PR #186、#187 合入前 CI run `49624294098`、`49633339951` 全绿；Root 真机未测，真实设备验收仍未完成；候选资产须在升版合入后的精确 `main` SHA 上构建并核对体积、SHA-256 与签名/版本信息。
