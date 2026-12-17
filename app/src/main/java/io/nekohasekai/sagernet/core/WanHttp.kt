@@ -85,6 +85,8 @@ class WanHttpRequest internal constructor(private val owner: WanHttpClient) {
     private val headers = LinkedHashMap<String, String>()
     private var insecure: Boolean = false
     private var callTimeout: Pair<Long, TimeUnit>? = null
+    private var httpsOnly: Boolean = false
+    private var maxBodyBytes: Long = WanHttpClient.MAX_BODY_BYTES
 
     fun setURL(url: String) = apply { this.url = url }
 
@@ -103,8 +105,18 @@ class WanHttpRequest internal constructor(private val owner: WanHttpClient) {
         callTimeout = timeout to unit
     }
 
+    /** @author 雾晚: refuse cleartext URLs and any redirect that would downgrade https to http. */
+    fun httpsOnly() = apply { httpsOnly = true }
+
+    /** @author 雾晚: lower the streaming body cap for this request (never above the client-wide cap). */
+    fun setMaxBodyBytes(limit: Long) = apply {
+        require(limit > 0)
+        maxBodyBytes = minOf(limit, WanHttpClient.MAX_BODY_BYTES)
+    }
+
     private fun buildCall(): Call {
         require(url.isNotBlank()) { "empty url" }
+        if (httpsOnly) require(url.startsWith("https://", ignoreCase = true)) { "https only" }
         val builder = Request.Builder().url(url)
         userAgent?.let { builder.header("User-Agent", it) }
         headers.forEach { (k, v) -> builder.header(k, v) }
@@ -113,7 +125,7 @@ class WanHttpRequest internal constructor(private val owner: WanHttpClient) {
             "HEAD" -> builder.head()
             else -> builder.method(method, body?.toRequestBody(null))
         }
-        val client = owner.buildClient(insecure, callTimeout)
+        val client = owner.buildClient(insecure, callTimeout, httpsOnly)
         return client.newCall(builder.build())
     }
 
@@ -147,13 +159,13 @@ class WanHttpRequest internal constructor(private val owner: WanHttpClient) {
         }
         val respBody = response.body
         val declared = respBody?.contentLength() ?: -1L
-        if (declared > WanHttpClient.MAX_BODY_BYTES) {
+        if (declared > maxBodyBytes) {
             throw WanHttpException.ResponseTooLarge(declared)
         }
         val bytes = respBody?.source()?.let { source ->
             val buffer = okio.Buffer()
             while (source.read(buffer, 64 * 1024L) != -1L) {
-                if (buffer.size > WanHttpClient.MAX_BODY_BYTES) {
+                if (buffer.size > maxBodyBytes) {
                     throw WanHttpException.ResponseTooLarge(null)
                 }
             }
@@ -220,11 +232,12 @@ class WanHttpClient {
      * The old code mutated a shared Builder, so after one "allow insecure" request the
      * normal client silently trusted every certificate and skipped hostname checks.
      */
-    internal fun buildClient(insecure: Boolean, callTimeout: Pair<Long, TimeUnit>? = null): OkHttpClient {
+    internal fun buildClient(insecure: Boolean, callTimeout: Pair<Long, TimeUnit>? = null, httpsOnly: Boolean = false): OkHttpClient {
         val versions = if (tls13Only) arrayOf(TlsVersion.TLS_1_3) else arrayOf(TlsVersion.TLS_1_3, TlsVersion.TLS_1_2)
         val proxyPort = loopbackProxyPort
-        if (!insecure && !tls13Only && callTimeout == null && proxyPort == null) return shared
+        if (!insecure && !tls13Only && callTimeout == null && proxyPort == null && !httpsOnly) return shared
         val builder = shared.newBuilder()
+        if (httpsOnly) builder.followSslRedirects(false)
         if (proxyPort != null) {
             builder.proxy(Proxy(Proxy.Type.HTTP, InetSocketAddress("127.0.0.1", proxyPort)))
             val authorization = proxyAuthorization

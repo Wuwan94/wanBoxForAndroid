@@ -1963,7 +1963,7 @@ fun buildConfig(
                         // PR-3: RuleSetCatalog.resolveEntry 三元组（catalog 名/直连 URL/local: 本地文件，
                         // 兼容旧 rsip:/rssite: 前缀）；preferredTag 保 catalog tag 稳定。
                         val (url, isIPRuleset, preferredTag) = io.nekohasekai.sagernet.route.RuleSetCatalog.resolveEntry(origUrl)
-                        val tag = generateRemoteRuleSet(url, ruleSets, DataStore.rulesUpdateInterval, preferredTag)
+                        val tag = generateRemoteRuleSet(url, ruleSets, DataStore.rulesUpdateInterval, preferredTag, downloadDetour = mainProxyTag)
                         rulesetTags.add(Pair(tag, isIPRuleset))
                     }
                 }

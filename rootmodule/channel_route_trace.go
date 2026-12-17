@@ -28,15 +28,28 @@ func (cs *channelServer) serveRouteTrace(w http.ResponseWriter, req *http.Reques
 		return
 	}
 	query, err := url.ParseQuery(req.URL.RawQuery)
-	if err != nil || (len(query) != 3 && (len(query) != 4 || len(query["mode"]) != 1)) || len(query["target"]) != 1 || len(query["network"]) != 1 || len(query["port"]) != 1 {
+	// preview.9 P1-2：group-pin 额外携带一个 member（目标成员 tag，空串 = 解除锁定）。
+	_, hasMember := query["member"]
+	expected := 3
+	if _, hasMode := query["mode"]; hasMode {
+		expected++
+	}
+	if hasMember {
+		expected++
+	}
+	if err != nil || len(query) != expected || len(query["mode"]) > 1 || len(query["member"]) > 1 || len(query["target"]) != 1 || len(query["network"]) != 1 || len(query["port"]) != 1 {
 		w.WriteHeader(http.StatusBadRequest)
 		return
 	}
 	target, network := strings.TrimSpace(query.Get("target")), query.Get("network")
-	mode := query.Get("mode")
+	mode, member := query.Get("mode"), query.Get("member")
 	switch mode {
-	case "", "trace", "rulesets", "dns-a", "dns-aaaa", "dns-cname", "dns-mx", "dns-ns", "dns-txt", "dns-soa", "speed-direct", "speed-default", "speed-upload-direct", "speed-upload-default", "core-info", "speed-tool":
+	case "", "trace", "rulesets", "dns-a", "dns-aaaa", "dns-cname", "dns-mx", "dns-ns", "dns-txt", "dns-soa", "speed-direct", "speed-default", "speed-upload-direct", "speed-upload-default", "core-info", "speed-tool", "group-snapshot", "group-check", "group-pin":
 	default:
+		w.WriteHeader(http.StatusBadRequest)
+		return
+	}
+	if hasMember && (mode != "group-pin" || len(member) > 255) {
 		w.WriteHeader(http.StatusBadRequest)
 		return
 	}
@@ -60,6 +73,9 @@ func (cs *channelServer) serveRouteTrace(w http.ResponseWriter, req *http.Reques
 	budget := 2 * time.Second
 	if mode == "speed-tool" {
 		budget = 25 * time.Second
+	} else if mode == "group-check" {
+		// 与 libcore manualCheckTimeout 的 60 秒上限对齐，再留 2 秒回写余量。
+		budget = 62 * time.Second
 	} else if strings.HasPrefix(mode, "speed-") {
 		budget = 8 * time.Second
 	}
@@ -80,7 +96,8 @@ func (cs *channelServer) serveRouteTrace(w http.ResponseWriter, req *http.Reques
 		Network string `json:"network"`
 		Port    uint64 `json:"port"`
 		Mode    string `json:"mode"`
-	}{target, network, port, mode}
+		Member  string `json:"member,omitempty"`
+	}{target, network, port, mode, member}
 	if json.NewEncoder(c).Encode(payload) != nil {
 		w.WriteHeader(http.StatusServiceUnavailable)
 		return

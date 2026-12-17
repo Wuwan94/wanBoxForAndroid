@@ -64,34 +64,65 @@ object StrategySnapshotHelper {
     fun resolveActiveStrategy(proxy: ProxyInstance): ActiveStrategyContext? {
         if (!proxy.isInitialized()) return null
         val config = proxy.config
-        if (config.activeStrategyKind == "group" && config.activeStrategyTag.isNotBlank()) {
-            val gid = config.activeStrategyId
+        val curProfile = proxy.profile
+        return resolveActiveStrategy(
+            profileId = curProfile.id,
+            profileType = curProfile.type,
+            profileDisplayName = { curProfile.displayName() },
+            activeStrategyKind = config.activeStrategyKind,
+            activeStrategyId = config.activeStrategyId,
+            activeStrategyTag = config.activeStrategyTag,
+            balancerTagMap = config.balancerTagMap,
+        )
+    }
+
+    /** preview.9 P1-2：Root 构建按下发配置时记录的映射还原当前策略组。 */
+    fun resolveActiveStrategy(meta: RootStrategyMeta): ActiveStrategyContext? = resolveActiveStrategy(
+        profileId = meta.profileId,
+        profileType = meta.profileType,
+        profileDisplayName = { meta.profileName },
+        activeStrategyKind = meta.activeStrategyKind,
+        activeStrategyId = meta.activeStrategyId,
+        activeStrategyTag = meta.activeStrategyTag,
+        balancerTagMap = meta.balancerTagMap,
+    )
+
+    private fun resolveActiveStrategy(
+        profileId: Long,
+        profileType: Int,
+        profileDisplayName: () -> String,
+        activeStrategyKind: String,
+        activeStrategyId: Long,
+        activeStrategyTag: String,
+        balancerTagMap: Map<Long, String>,
+    ): ActiveStrategyContext? {
+        if (activeStrategyKind == "group" && activeStrategyTag.isNotBlank()) {
+            val gid = activeStrategyId
             val grp = if (gid > 0L) runCatching { SagerDatabase.groupDao.getById(gid) }.getOrNull() else null
             return ActiveStrategyContext(
-                strategyTag = config.activeStrategyTag.ifBlank { TAG_PROXY },
+                strategyTag = activeStrategyTag.ifBlank { TAG_PROXY },
                 strategyKey = "group_$gid",
                 kind = "group",
                 strategyId = gid,
                 editProfileId = 0L,
                 editGroupId = gid,
-                displayGroupName = grp?.displayName() ?: config.activeStrategyTag,
+                displayGroupName = grp?.displayName() ?: activeStrategyTag,
             )
         }
-        val curProfile = proxy.profile
         val resolved = resolveBalancerStrategyTag(
-            currentProfileId = curProfile.id,
-            currentProfileType = curProfile.type,
-            configActiveStrategyKind = config.activeStrategyKind,
-            configActiveStrategyId = config.activeStrategyId,
-            configActiveStrategyTag = config.activeStrategyTag,
-            balancerTagMap = config.balancerTagMap,
+            currentProfileId = profileId,
+            currentProfileType = profileType,
+            configActiveStrategyKind = activeStrategyKind,
+            configActiveStrategyId = activeStrategyId,
+            configActiveStrategyTag = activeStrategyTag,
+            balancerTagMap = balancerTagMap,
         ) ?: return null
         val (balancerId, tag) = resolved
-        val displayName = if (curProfile.type == ProxyEntity.TYPE_BALANCER) {
-            curProfile.displayName()
+        val displayName = if (profileType == ProxyEntity.TYPE_BALANCER) {
+            profileDisplayName()
         } else {
             val balancerName = runCatching { SagerDatabase.proxyDao.getById(balancerId)?.displayName() }.getOrNull()
-            balancerName?.takeIf { it.isNotBlank() } ?: curProfile.displayName()
+            balancerName?.takeIf { it.isNotBlank() } ?: profileDisplayName()
         }
         return ActiveStrategyContext(
             strategyTag = tag,
@@ -103,6 +134,65 @@ object StrategySnapshotHelper {
             displayGroupName = displayName,
         )
     }
+
+    /** 策略组控制面：App 进程 box（全功能构建）或 Root 模块 route-trace 通道（thin）。 */
+    internal interface StrategyGroupOps {
+        fun snapshot(tag: String): String
+        fun check(tag: String): String
+        fun pin(tag: String, member: String): Boolean
+    }
+
+    private class BoxOps(private val proxy: BoxInstance) : StrategyGroupOps {
+        override fun snapshot(tag: String) = runCatching { proxy.box.getGroupSnapshotJSON(tag) }.getOrNull().orEmpty()
+        override fun check(tag: String) = runCatching { proxy.box.checkGroupOutboundsJSON(tag) }.getOrNull().orEmpty()
+        override fun pin(tag: String, member: String) = runCatching { proxy.box.pinGroupOutbound(tag, member) }.getOrDefault(false)
+    }
+
+    /**
+     * Root 模块通道：fetch(mode, groupTag, member) 返回 route-trace JSON 或 null（模块不支持/失败）。
+     * 只接受 outcome 与请求模式一致、且带 snapshot 对象的应答。
+     */
+    private class RootOps(private val fetch: (String, String, String?) -> String?) : StrategyGroupOps {
+        private fun call(mode: String, tag: String, member: String?): String {
+            val raw = runCatching { fetch(mode, tag, member) }.getOrNull() ?: return ""
+            val root = runCatching { JSONObject(raw) }.getOrNull() ?: return ""
+            if (root.optString("outcome") != mode) return ""
+            return root.optJSONObject("snapshot")?.toString().orEmpty()
+        }
+        override fun snapshot(tag: String) = call("group-snapshot", tag, null)
+        override fun check(tag: String) = call("group-check", tag, null)
+        override fun pin(tag: String, member: String) = call("group-pin", tag, member).isNotBlank()
+    }
+
+    private fun usableMeta(meta: RootStrategyMeta?, runningRevision: String): RootStrategyMeta? =
+        meta?.takeIf { runningRevision.isNotBlank() && it.revision == runningRevision }
+
+    /** preview.9 P1-2：thin Root 下的快照/手动检测。meta 缺失或与运行中 revision 不符时返回空。 */
+    fun rootSnapshotJson(
+        meta: RootStrategyMeta?,
+        runningRevision: String,
+        forceCheck: Boolean,
+        fetch: (String, String, String?) -> String?,
+    ): String {
+        val usable = usableMeta(meta, runningRevision) ?: return ""
+        val ctx = resolveActiveStrategy(usable) ?: return ""
+        return snapshotWith(ctx, usable.tags, RootOps(fetch), forceCheck)
+    }
+
+    /** preview.9 P1-2：thin Root 下的严格锁定/恢复自动/清空学习。persistPin 仅在模块确认后调用。 */
+    fun rootPinJson(
+        meta: RootStrategyMeta?,
+        runningRevision: String,
+        memberProfileId: Long,
+        fetch: (String, String, String?) -> String?,
+        persistPin: (String, Long) -> Unit,
+    ): String {
+        val usable = usableMeta(meta, runningRevision) ?: return ""
+        val ctx = resolveActiveStrategy(usable) ?: return ""
+        return pinWith(ctx, usable.tags, RootOps(fetch), memberProfileId, persistPin)
+    }
+
+    private fun BoxInstance.tagMaps() = StrategyTagMaps(config.outboundTagProfileMap, config.profileTagMap)
 
     fun applyPersistedPin(proxy: BoxInstance) {
         val ctx = (proxy as? ProxyInstance)?.let { resolveActiveStrategy(it) } ?: run {
@@ -135,65 +225,79 @@ object StrategySnapshotHelper {
 
     fun getOrCheckSnapshotJson(proxy: ProxyInstance, forceCheck: Boolean): String {
         val ctx = resolveActiveStrategy(proxy) ?: return ""
-        val raw = runCatching {
-            if (forceCheck) {
-                proxy.box.checkGroupOutboundsJSON(ctx.strategyTag)
-            } else {
-                proxy.box.getGroupSnapshotJSON(ctx.strategyTag)
-            }
-        }.getOrNull().orEmpty()
-        if (raw.isBlank()) return ""
-        return enrichSnapshotJson(raw, proxy, ctx)
+        return snapshotWith(ctx, proxy.tagMaps(), BoxOps(proxy), forceCheck)
     }
 
     fun pinMemberAndSnapshotJson(data: BaseService.Data, memberProfileId: Long): String {
         val proxy = data.proxy ?: return ""
         val ctx = resolveActiveStrategy(proxy) ?: return ""
+        return pinWith(ctx, proxy.tagMaps(), BoxOps(proxy), memberProfileId) { key, id ->
+            DataStore.setStrategyPinnedProfileId(key, id)
+        }
+    }
+
+    private fun snapshotWith(
+        ctx: ActiveStrategyContext,
+        maps: StrategyTagMaps,
+        ops: StrategyGroupOps,
+        forceCheck: Boolean,
+    ): String {
+        val raw = if (forceCheck) ops.check(ctx.strategyTag) else ops.snapshot(ctx.strategyTag)
+        if (raw.isBlank()) return ""
+        return enrichSnapshotJson(raw, maps, ctx)
+    }
+
+    private fun pinWith(
+        ctx: ActiveStrategyContext,
+        maps: StrategyTagMaps,
+        ops: StrategyGroupOps,
+        memberProfileId: Long,
+        persistPin: (String, Long) -> Unit,
+    ): String {
         when {
             memberProfileId == ACTION_CLEAR_LEARNED -> {
-                val cleared = runCatching {
-                    proxy.box.pinGroupOutbound(ctx.strategyTag, StrategySnapshot.CLEAR_LEARNED_TAG)
-                }.getOrDefault(false)
-                if (!cleared) return ""
-                return getOrCheckSnapshotJson(proxy, forceCheck = false)
+                if (!ops.pin(ctx.strategyTag, StrategySnapshot.CLEAR_LEARNED_TAG)) return ""
+                return snapshotWith(ctx, maps, ops, forceCheck = false)
             }
 
             memberProfileId <= 0L -> {
-                val unpinned = runCatching { proxy.box.pinGroupOutbound(ctx.strategyTag, "") }
-                    .getOrDefault(false)
-                if (!unpinned) return ""
-                DataStore.setStrategyPinnedProfileId(ctx.strategyKey, 0L)
+                if (!ops.pin(ctx.strategyTag, "")) return ""
+                persistPin(ctx.strategyKey, 0L)
             }
 
             else -> {
-                val rawBefore = runCatching { proxy.box.getGroupSnapshotJSON(ctx.strategyTag) }.getOrNull().orEmpty()
-                val targetTag = findMemberTagInRawSnapshot(rawBefore, proxy, memberProfileId)
-                    ?: return enrichSnapshotJson(rawBefore, proxy, ctx)
-                val ok = runCatching { proxy.box.pinGroupOutbound(ctx.strategyTag, targetTag) }.getOrDefault(false)
-                if (!ok) {
-                    return if (rawBefore.isBlank()) "" else enrichSnapshotJson(rawBefore, proxy, ctx)
+                val rawBefore = ops.snapshot(ctx.strategyTag)
+                val targetTag = findMemberTagInRawSnapshot(rawBefore, maps, memberProfileId)
+                    ?: return enrichSnapshotJson(rawBefore, maps, ctx)
+                if (!ops.pin(ctx.strategyTag, targetTag)) {
+                    return if (rawBefore.isBlank()) "" else enrichSnapshotJson(rawBefore, maps, ctx)
                 }
-                DataStore.setStrategyPinnedProfileId(ctx.strategyKey, memberProfileId)
+                persistPin(ctx.strategyKey, memberProfileId)
             }
         }
 
         // PR-3 Root 适配（偏差，如实标注）：上游此处经 ActiveOutboundTracker（370 行叶子跟踪版）
         // 与 LiveStatsRecorder 更新通知/统计；wan 的 ActiveOutboundTracker 是 55 行会话级名称
-        // 映射类、LiveStatsRecorder 不存在，且 Root 主路径下 app 进程无 box、守护进程无组快照
-        // 端点——pin 仅在 app 进程 box 已初始化（非 Root/测试实例）时经 Go 端生效；Root 模式
-        // getOrCheckSnapshotJson 返回空快照，UI 显示不可用，不冒充已连接快照/实时叶子。
-        return getOrCheckSnapshotJson(proxy, forceCheck = false)
+        // 映射类、LiveStatsRecorder 不存在。preview.9 P1-2 起 thin Root 经模块 route-trace
+        // 通道（group-snapshot/check/pin）走同一套逻辑；核心重启后的锁定恢复仍只在 App 进程 box 路径生效。
+        return snapshotWith(ctx, maps, ops, forceCheck = false)
     }
 
     internal fun findMemberTagInRawSnapshot(
         rawJson: String,
         proxy: BoxInstance,
         memberProfileId: Long,
+    ): String? = findMemberTagInRawSnapshot(rawJson, proxy.tagMaps(), memberProfileId)
+
+    internal fun findMemberTagInRawSnapshot(
+        rawJson: String,
+        maps: StrategyTagMaps,
+        memberProfileId: Long,
     ): String? {
         if (memberProfileId <= 0L || rawJson.isBlank()) return null
         val root = runCatching { JSONObject(rawJson) }.getOrNull() ?: return null
         val members = root.optJSONArray("members") ?: return null
-        val tagProfileMap = proxy.config.outboundTagProfileMap
+        val tagProfileMap = maps.outboundTagProfileMap
         for (i in 0 until members.length()) {
             val item = members.optJSONObject(i) ?: continue
             val tag = item.optString("tag")
@@ -201,7 +305,7 @@ object StrategySnapshotHelper {
                 return tag
             }
         }
-        val fallbackTag = proxy.config.profileTagMap[memberProfileId]
+        val fallbackTag = maps.profileTagMap[memberProfileId]
         if (!fallbackTag.isNullOrBlank()) {
             for (i in 0 until members.length()) {
                 val item = members.optJSONObject(i) ?: continue
@@ -217,11 +321,17 @@ object StrategySnapshotHelper {
         rawJson: String,
         proxy: BoxInstance,
         ctx: ActiveStrategyContext,
+    ): String = enrichSnapshotJson(rawJson, proxy.tagMaps(), ctx)
+
+    internal fun enrichSnapshotJson(
+        rawJson: String,
+        maps: StrategyTagMaps,
+        ctx: ActiveStrategyContext,
     ): String {
         val raw = runCatching { JSONObject(rawJson) }.getOrNull() ?: return ""
         val rawMembers = raw.optJSONArray("members") ?: JSONArray()
-        val tagProfileMap = proxy.config.outboundTagProfileMap
-        val reverseProfileTagMap = proxy.config.profileTagMap.entries
+        val tagProfileMap = maps.outboundTagProfileMap
+        val reverseProfileTagMap = maps.profileTagMap.entries
             .filter { it.key > 0L }
             .associate { it.value to it.key }
 

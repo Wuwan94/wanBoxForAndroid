@@ -199,7 +199,8 @@ fun generateRemoteRuleSet(
     url: String,
     ruleSets: MutableList<RuleSet>,
     updateInterval: String,
-    preferredTag: String? = null
+    preferredTag: String? = null,
+    downloadDetour: String = "proxy",
 ): String {
     // PR-3: OwnBox v26.12.12 升级版——local: 本地文件走 type=local，
     // 远程走 Cloudflare 镜像 + download_detour=proxy，preferredTag 保 catalog 名 tag。
@@ -229,7 +230,9 @@ fun generateRemoteRuleSet(
                 format = if (isJson) "source" else "binary"
                 this.url = effectiveUrl
                 update_interval = normalizedInterval
-                download_detour = "proxy"
+                // @author 雾晚: preview.9 P2-6 — 跟随实际主出站 tag（单节点时为节点 tag）。
+                // sing-box remote rule_set 只接受单一 url，镜像失败后回退原始 GitHub URL 无法在配置层表达。
+                download_detour = downloadDetour
             })
         }
     }

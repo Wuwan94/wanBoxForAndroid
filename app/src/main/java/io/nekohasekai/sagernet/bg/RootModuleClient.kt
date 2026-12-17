@@ -368,8 +368,8 @@ object RootModuleClient {
         closed to requested
     }
 
-    internal suspend fun routeTrace(target: String, network: String, port: Int, mode: String): String? =
-        withScopedChannel { RootModuleChannelTransport.routeTrace(it, target, network, port, mode) }
+    internal suspend fun routeTrace(target: String, network: String, port: Int, mode: String, member: String? = null): String? =
+        withScopedChannel { RootModuleChannelTransport.routeTrace(it, target, network, port, mode, member) }
 
     internal suspend fun exitLookup(provider: ExitLookupProvider, ip: String? = null): String? =
         withScopedChannel { RootModuleChannelTransport.exitLookup(it, provider, ip) }
@@ -745,6 +745,8 @@ object RootModuleClient {
                 file.writeText(RootModuleSnapshot(instance, expectedRevision).build().toString())
                 if (file.length() > 192L * 1024 * 1024) throw IOException("snapshot_too_large")
                 val applied = call("config apply", file)
+                // preview.9 P1-2：记录本代策略组映射，供 thin Root 策略统计按 revision 解释快照。
+                RootStrategyBridge.record(instance, applied.revision)
                 // Apply owns active-core restart/rollback; passive edits never start a stopped module.
                 if (startIfStopped) {
                     call("autostart ${if (DataStore.persistAcrossReboot) "on" else "off"}")

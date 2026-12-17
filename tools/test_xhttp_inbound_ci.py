@@ -13,7 +13,8 @@ class XHTTPInboundCI(unittest.TestCase):
                 text = (ROOT / ".github/workflows" / file_name).read_text()
                 commands = [line for line in text.splitlines() if "cd libcore && go test " in line]
                 pkg = "./protocol/vless/xhttp"
-                self.assertTrue(any(pkg in line and "-race" not in line for line in commands))
+                # `./protocol/...` 覆盖 xhttp 在内的全部协议包（preview.9 复审 CI 项）。
+                self.assertTrue(any((pkg in line or "./protocol/...)" in line) and "-race" not in line for line in commands))
                 self.assertTrue(any(pkg in line and "-race" in line for line in commands))
                 self.assertTrue(any(f"-race {TAGS} .)" in line for line in commands))
 

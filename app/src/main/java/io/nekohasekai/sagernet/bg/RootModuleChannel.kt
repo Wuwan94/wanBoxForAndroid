@@ -210,9 +210,15 @@ internal object RootModuleChannelTransport {
         return read(info, target, 0, readTimeoutMs = 7_500)
     }
 
-    suspend fun routeTrace(info: RootModuleChannelInfo, target: String, network: String, port: Int, mode: String): String {
-        return read(info, routeTraceUrl(info, target, network, port, mode),
-            0, readTimeoutMs = if (mode == "speed-tool") 30_000 else if (mode.startsWith("speed-")) 9_500 else 3_000)
+    suspend fun routeTrace(info: RootModuleChannelInfo, target: String, network: String, port: Int, mode: String, member: String? = null): String {
+        // group-check 对齐模块侧 62 秒预算（libcore manualCheckTimeout 上限 60 秒）。
+        return read(info, routeTraceUrl(info, target, network, port, mode, member),
+            0, readTimeoutMs = when {
+                mode == "speed-tool" -> 30_000
+                mode == "group-check" -> 65_000
+                mode.startsWith("speed-") -> 9_500
+                else -> 3_000
+            })
     }
 
     private suspend fun read(
@@ -271,7 +277,9 @@ internal object RootModuleChannelTransport {
     }
 }
 
-internal fun routeTraceUrl(info: RootModuleChannelInfo, target: String, network: String, port: Int, mode: String): String {
+internal fun routeTraceUrl(info: RootModuleChannelInfo, target: String, network: String, port: Int, mode: String, member: String? = null): String {
     fun query(value: String): String = URLEncoder.encode(value, "UTF-8")
-    return "http://127.0.0.1:${info.port}/v1/route-trace?target=${query(target)}&network=${query(network)}&port=$port&mode=${query(mode)}"
+    val base = "http://127.0.0.1:${info.port}/v1/route-trace?target=${query(target)}&network=${query(network)}&port=$port&mode=${query(mode)}"
+    // preview.9 P1-2：只有 group-pin 携带 member（空串 = 解除锁定），模块对其余模式的 member 一律 400。
+    return if (member != null && mode == "group-pin") "$base&member=${query(member)}" else base
 }

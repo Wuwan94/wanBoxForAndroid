@@ -505,6 +505,12 @@ func manualCheckTimeout(memberCount int) time.Duration {
 }
 
 func (b *BoxInstance) CheckGroupOutboundsJSON(groupTag string) string {
+	return b.CheckGroupOutboundsJSONContext(context.Background(), groupTag)
+}
+
+// CheckGroupOutboundsJSONContext 与 CheckGroupOutboundsJSON 相同，但随调用方取消
+// （Root trace socket 对端断开时立即停止检测）。gomobile 不导出带 context 的方法。
+func (b *BoxInstance) CheckGroupOutboundsJSONContext(parent context.Context, groupTag string) string {
 	ctrl := b.resolveStrategyController(groupTag)
 	if ctrl == nil {
 		return ""
@@ -514,7 +520,7 @@ func (b *BoxInstance) CheckGroupOutboundsJSON(groupTag string) string {
 	if initialSnap.TotalCount > memberCount {
 		memberCount = initialSnap.TotalCount
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), manualCheckTimeout(memberCount))
+	ctx, cancel := context.WithTimeout(parent, manualCheckTimeout(memberCount))
 	defer cancel()
 	snap := ctrl.CheckAndSnapshot(ctx)
 	data, err := json.Marshal(snap)

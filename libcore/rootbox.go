@@ -211,6 +211,8 @@ func RunRootBox(configPath, assetsPath, pidPath, readyPath, stopPath string, sup
 			return rootRulesetLookup(input, "tun-in", traceInbound, traceTags, instance.Router())
 		case "dns-a", "dns-aaaa", "dns-cname", "dns-mx", "dns-ns", "dns-txt", "dns-soa":
 			return rootToolDNS(requestCtx, input, "tun-in", traceInbound, service.FromContext[adapter.DNSRouter](ctx))
+		case "group-snapshot", "group-check", "group-pin":
+			return rootStrategyGroup(requestCtx, input, stats)
 		case "core-info":
 			return rootTraceResult{Outcome: "core-info", Records: strings.Split(VersionBox(), "\n")}, nil
 		case "speed-direct", "speed-default", "speed-upload-direct", "speed-upload-default":

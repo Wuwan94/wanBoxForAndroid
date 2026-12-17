@@ -416,6 +416,15 @@ object DataStore : OnPreferenceDataStoreChangeListener {
     var balancerTierRules by profileCacheStore.string("balancerTierRules") { "" }
     var balancerPriorityOrder by profileCacheStore.string("balancerPriorityOrder") { "" }
     var balancerPriorityExcluded by profileCacheStore.string("balancerPriorityExcluded") { "" }
+    // preview.9 P1-4：自动择优（autoselect）编辑草稿，随 serialize() 经 BalancerAutoSelectForm 写回 BalancerBean。
+    var balancerSelectionMode by profileCacheStore.string("balancerSelectionMode") { "legacy" }
+    var balancerBalanceEnabled by profileCacheStore.boolean("balancerBalanceEnabled")
+    var balancerBalanceMode by profileCacheStore.string("balancerBalanceMode") { "timed_rotation" }
+    var balancerBalanceIntervalSec by profileCacheStore.stringToInt("balancerBalanceIntervalSec") { 30 }
+    var balancerInterruptOnSwitch by profileCacheStore.boolean("balancerInterruptOnSwitch")
+    var balancerLearnFromConnections by profileCacheStore.boolean("balancerLearnFromConnections") { true }
+    var balancerFallbackAutoRevert by profileCacheStore.boolean("balancerFallbackAutoRevert") { true }
+    var balancerFallbackMaxFails by profileCacheStore.stringToInt("balancerFallbackMaxFails") { 2 }
     var groupName by profileCacheStore.string(Key.GROUP_NAME)
     var groupType by profileCacheStore.stringToInt(Key.GROUP_TYPE)
     var groupOrder by profileCacheStore.stringToInt(Key.GROUP_ORDER)

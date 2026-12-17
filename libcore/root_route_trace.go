@@ -26,6 +26,8 @@ type rootTraceInput struct {
 	Mode    string `json:"mode"`
 	Network string `json:"network"`
 	Port    uint16 `json:"port"`
+	// Member 只用于 group-pin：目标成员 tag；空串 = 解除锁定。
+	Member string `json:"member,omitempty"`
 }
 
 type rootTraceStep struct {
@@ -56,6 +58,8 @@ type rootTraceResult struct {
 	Samples         []float64       `json:"samples,omitempty"`
 	DownloadBps     int64           `json:"downloadBps,omitempty"`
 	UploadBps       int64           `json:"uploadBps,omitempty"`
+	// Snapshot 是 group-* 模式的策略组快照原文（BoxInstance.GetGroupSnapshotJSON 形状）。
+	Snapshot json.RawMessage `json:"snapshot,omitempty"`
 }
 
 func traceRootRules(input rootTraceInput, inbound, inboundType string, rules []adapter.Rule, defaultTag string) (rootTraceResult, error) {
@@ -236,6 +240,9 @@ func startRootTraceSocket(ctx context.Context, path string, trace func(context.C
 				if json.NewDecoder(io.LimitReader(conn, 1024)).Decode(&input) == nil {
 					if input.Mode == "speed-tool" {
 						_ = conn.SetDeadline(time.Now().Add(30 * time.Second))
+					} else if input.Mode == "group-check" {
+						// 手动检测上限 manualCheckTimeout = 60 秒。
+						_ = conn.SetDeadline(time.Now().Add(65 * time.Second))
 					}
 					requestCtx, cancel := context.WithCancel(ctx)
 					peerDone := make(chan struct{})

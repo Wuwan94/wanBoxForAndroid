@@ -178,19 +178,21 @@ class AboutFragment : ToolbarFragment(R.layout.layout_about) {
         }
         if (avatarUrl.isNullOrBlank()) return
         viewLifecycleOwner.lifecycleScope.launch {
+            // @author 雾晚: preview.9 P1-5 — https only, 5 s call timeout, 256 KiB streaming cap,
+            // at most 4 downloads at once, bounds checked before decoding, 7-day cache TTL.
             val bitmap = withContext(Dispatchers.IO) {
                 val cacheFile = java.io.File(context.cacheDir, "contributor_avatars/${
                     name.filter { it.isLetterOrDigit() || it == '_' }.take(32) }.jpg")
-                runCatching {
-                    if (cacheFile.isFile && cacheFile.length() > 0) {
-                        android.graphics.BitmapFactory.decodeFile(cacheFile.absolutePath)
-                    } else {
-                        val bytes = java.net.URL(avatarUrl).openConnection().getInputStream().use { it.readBytes() }
+                val cached = if (ContributorAvatars.isCacheFresh(cacheFile, System.currentTimeMillis())) {
+                    runCatching { cacheFile.readBytes() }.getOrNull()
+                } else null
+                val bytes = cached ?: ContributorAvatars.download(avatarUrl)?.also { fresh ->
+                    runCatching {
                         cacheFile.parentFile?.mkdirs()
-                        cacheFile.writeBytes(bytes)
-                        android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                        cacheFile.writeBytes(fresh)
                     }
-                }.getOrNull()
+                } ?: return@withContext null
+                ContributorAvatars.decode(bytes, dp2px(42))
             }
             if (bitmap != null && isAdded) image.setImageBitmap(toCircleBitmap(bitmap))
         }
