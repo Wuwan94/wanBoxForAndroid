@@ -5,9 +5,9 @@
 ## 当前基线与不可变约束
 
 - Android 12+ / minSdk 31 / arm64-v8a / targetSdk 35 / JDK 17 / Build Tools 35.0.1；Gradle 8.13 / AGP 8.11.1 / Kotlin 2.2.21 / KSP 2.2.21-2.0.4 / compileSdk 36 / Room 2.7.2。
-- 内核：正式版 `v3.0.19` 为 `reF1nd/sing-box v1.15.0-alpha.13-reF1nd`；已发布预览 `v3.0.21-preview.9` 与主线 `main` 为官方 `v1.15.0-beta.1`（随 PR #183 合入）加仓库内可复核兼容补丁；上一已发布预览 preview.8 为 `v1.15.0-alpha.17`（`fcb5e9cd`）。
+- 内核：正式版 `v3.0.19` 为 `reF1nd/sing-box v1.15.0-alpha.13-reF1nd`；已发布预览 `v3.0.22-preview.1`、上一已发布预览 `v3.0.21-preview.9` 与主线 `main` 为官方 `v1.15.0-beta.1`（随 PR #183 合入）加仓库内可复核兼容补丁。
 - 模块拥有代理生命周期；管理器为瘦 APK，不引入多内核、不恢复 VPN、不重做 UI。不删除或改名设置键、不改默认值；TLS 默认证书验证；日志不得含备份内容、节点凭据、订阅原文。
-- 本版元数据：正式线 `3.0.19 / 2044`（APK `10220`、模块 `2044`）；最近已发布预览 `3.0.21-preview.9 / 2050`（APK `10259`、模块 `2050`）；当前源码预览线 `3.0.22-preview.1 / 2052`（未发布候选，派生 APK `10261`、模块 `2052`）；正式线 `SINGBOX_VERSION` 口径不变。
+- 本版元数据：正式线 `3.0.19 / 2044`（APK `10220`、模块 `2044`）；已发布预览与当前源码预览线均为 `3.0.22-preview.1 / 2052`（APK `10261`、模块 `2052`）；正式线 `SINGBOX_VERSION` 口径不变。
 
 ## 版本规则（`nb4a.properties`）
 
@@ -15,7 +15,7 @@
 |---|---|---|
 | `VERSION_NAME` | `3.0.19` | tag 必须严格等于 `v$VERSION_NAME` → `v3.0.19` |
 | `VERSION_CODE` | `2044` | APK `versionCode = 2044 × 5 = 10220`；Root 模块码 `2044` |
-| `PRE_VERSION_NAME` | `3.0.22-preview.1` | 未发布候选源码线；派生预览 APK `versionCode=10261` |
+| `PRE_VERSION_NAME` | `3.0.22-preview.1` | 已发布预览源码线；预览 APK `versionCode=10261` |
 | `PRE_VERSION_CODE` | `2052` | 必须 `> VERSION_CODE`（`preview.yml` 硬断言）；模块码 `2052` |
 | `SINGBOX_VERSION` | `v1.15.0-alpha.13-reF1nd`（正式版 `v3.0.19`） | 与 v3.0.14 一致；已发布预览与主线均为 `v1.15.0-beta.1` |
 
@@ -62,15 +62,15 @@ S6 收尾 PR：把 run ID、实测字节与 SHA-256 回填到本清单与版本�
 - 阶段一候选 run `46145795043` 四作业全 success（`Publish Release` skipped）；候选 `SHA256SUMS` 自身 SHA-256 `0d9a403d…6fe0c0`（315 B），APK `6384919` B + 模块 `18333487` B = 23.57 MiB < 26 MiB。
 - 阶段二 run `46147428482`（带 `candidate_run_id` 与 `expected_checksums_sha256`），2026-11-28T13:25:53Z 上架；回读 `prerelease=false`、四处同源 `40a493b`、`v3.0.17 / v3.0.14 / v3.0.11` 保留。真机矩阵仍未执行。
 
-## 当前源码预览候选（v3.0.22-preview.1）
+## 已发布预览线（v3.0.22-preview.1）
 
 - 来源：preview.9 发布后合入 `main` 的复审修复 [PR #191](https://github.com/Wuwan94/wanBoxForAndroid/pull/191)（合并提交 `ed6599cc74b404bfa7c5fb553beac46cb172ca42`）：CI 补测协议包、thin Root 策略组统计接通（P1-2 方案 A）、拓扑探测明示不支持（P1-3 方案 B）、自动择优编辑项（P1-4）、关于页头像安全加载（P1-5）、P2-1/2/3/5/6 与 GeoSite 固定版本 `20261216034132`。内核仍为 `v1.15.0-beta.1`。
 - 版本：`PRE_VERSION_NAME=3.0.22-preview.1` / `PRE_VERSION_CODE=2052`，APK `versionCode=10261`（严格高于 preview.9 的 `10259`），Root 模块码 `2052`（高于 `2050`）；新 APK 依赖本版模块的 route-trace 策略组模式，不得跨版本拼装 APK 与模块。
 - 验证：PR #191 合入前 CI run `49881890858` 全绿，体积门禁合计 `26954386` B；真实设备验证仍待完成，Root 真机未测。
-- 候选构建：本升版 PR 合入 `main` 后，在此次合并产生的精确 `main` SHA 上运行 `Preview Build`（`publish_release=false`），`approved_sha` 填完整 40 位 SHA；不得沿用 PR #191 的合并 SHA `ed6599cc74b404bfa7c5fb553beac46cb172ca42`（不含本版元数据）。
-- 资产核验与审批：同 preview.9 流程，逐项核对四件套字节、SHA-256（含 `SHA256SUMS` 自身）、签名/版本与 26 MiB 门禁后再发布。
+- 发布：升版 [PR #192](https://github.com/Wuwan94/wanBoxForAndroid/pull/192) 合并提交 `11fe639ed9582625f8ac46cefd55c7e90bec70e1`（CI run `50021653520`）；候选 run `50029962371` → [Preview Build run `50035290994`](https://github.com/Wuwan94/wanBoxForAndroid/actions/runs/50035290994) 发布，tag 与批准提交同为该 SHA。
+- 发布资产回读：APK `6774199` B、普通 Root ZIP `20427173` B、合一 ZIP `26450648` B；APK + 普通模块 `27201372` B（25.94 MiB），低于 26 MiB（余 `61604` B）。签名证书 SHA-256 `80ecee1c42d861d59cdc460447335fc4bfdf80103d6225a17c1bdf83a33521f6`；`module.prop` 为 `3.0.22-preview.1` / `2052`。发布校验值见[版本对照](./current-version.zh-CN.md)。
 
-## 已发布预览线（v3.0.21-preview.9）
+## 上一已发布预览线（v3.0.21-preview.9，已由 v3.0.22-preview.1 取代）
 
 - 来源：preview.8 发布后合入 `main` 的 OwnBox v26.12.12 五专题同步：[PR #183](https://github.com/Wuwan94/wanBoxForAndroid/pull/183)（合并提交 `403faac28240b353a1a75372a68420969940f1b9`，同步 sing-box beta.1 与协议兼容性）、[PR #184](https://github.com/Wuwan94/wanBoxForAndroid/pull/184)（合并提交 `71b0ae4e58f04c079a27afa07f793347b2426473`，AmneziaWG 适配）、[PR #185](https://github.com/Wuwan94/wanBoxForAndroid/pull/185)（合并提交 `14f9d1e2f5e9db2ba2d3ffc8fbdd73708cd7e838`，路由匹配与策略组/节点拓扑）、[PR #186](https://github.com/Wuwan94/wanBoxForAndroid/pull/186)（合并提交 `fe605b7015957c8fa0054d9333a2796f0f0a5499`，出口诊断、局域网设备与隐私加固）、[PR #187](https://github.com/Wuwan94/wanBoxForAndroid/pull/187)（合并提交 `87e41b52ab10edf1f530a312c00a75472c19e811`，工具箱诊断、测速与关于页）。
 - 版本：`PRE_VERSION_NAME=3.0.21-preview.9` / `PRE_VERSION_CODE=2050`，APK `versionCode=10259`（严格高于 preview.8 的 `10258`），Root 模块码 `2050`；不得跨版本拼装 APK 与模块。
