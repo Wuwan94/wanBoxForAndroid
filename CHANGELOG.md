@@ -4,6 +4,13 @@
 
 ## wanBox 3.0.x 发布记录
 
+### v3.0.22-preview.1（候选，未发布）
+
+- 状态：版本元数据 `3.0.22-preview.1 / 2052`，派生 APK `versionCode=10261`、Root 模块码 `2052`；未创建 tag 或 GitHub Release。公开发布前必须审阅候选构件、SHA-256、体积与验证结果。
+- 内容：收录 [PR #191](https://github.com/Wuwan94/wanBoxForAndroid/pull/191)（合并提交 `ed6599cc74b404bfa7c5fb553beac46cb172ca42`）preview.9 复审修复：CI 测试 `./protocol/...` 并对 autoselect 跑 `-race`；P1-2 thin Root 策略组统计经 `/v1/route-trace` 的 `group-snapshot` / `group-check` / `group-pin` 模式接通；P1-3 thin 构建拓扑探测明示不支持（方案 B）；P1-4 策略组编辑补齐自动择优 selectionMode 等参数；P1-5 关于页头像安全加载；P2-1 模块 README 内核口径、P2-2 日志脱敏、P2-3 规则集 Fail-Closed、P2-5 h3 Transport 释放、P2-6 `download_detour` 跟随主出站；GeoSite 固定版本前移至 `20261216034132`。内核仍为 `v1.15.0-beta.1`。新 APK 须搭配本版 Root 模块。
+- 未完成：P1-3 方案 A（Root 侧拓扑探测）未做；P2-6 镜像失败回退原始 URL 因 sing-box remote rule_set 只接受单一 `url` 不可行；未做真机验证。
+- 验证边界：PR #191 合入前 CI run `49881890858` 全绿（体积门禁合计 `26954386` B）；候选资产须在本升版 PR 合入后的精确 `main` SHA 上构建并核对体积、SHA-256 与签名/版本信息。
+
 ### v3.0.21-preview.9（已发布预览）
 
 <!-- wanbox:published-preview-changelog:v3.0.21-preview.9:begin -->
