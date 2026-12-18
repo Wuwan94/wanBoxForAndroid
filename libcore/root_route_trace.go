@@ -236,7 +236,19 @@ func startRootTraceSocket(ctx context.Context, path string, trace func(context.C
 		}
 		requestCtx, cancel := context.WithCancel(ctx)
 		peerDone := make(chan struct{})
-		go func() { defer close(peerDone); var b [1]byte; _, _ = conn.Read(b[:]); cancel() }()
+		// 只在对端真正断开（Read 出错/EOF）时取消：请求 JSON 后的换行符
+		// 可能未被 Decoder 消费，若读到杂字节就 cancel，长检测（group-check）
+		// 会被误杀且不回结果。杂字节直接丢弃，继续等断开。
+		go func() {
+			defer close(peerDone)
+			var b [1]byte
+			for {
+				if _, err := conn.Read(b[:]); err != nil {
+					cancel()
+					return
+				}
+			}
+		}()
 		if result, err := trace(requestCtx, input); err == nil && requestCtx.Err() == nil {
 			_ = json.NewEncoder(conn).Encode(result)
 		}
