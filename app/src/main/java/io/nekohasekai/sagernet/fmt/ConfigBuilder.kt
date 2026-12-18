@@ -62,6 +62,7 @@ import kotlinx.coroutines.launch
 // @author 雾晚
 import io.nekohasekai.sagernet.route.RouteRuleEditor
 import io.nekohasekai.sagernet.route.RouteRulePriority
+import io.nekohasekai.sagernet.route.resolveRuleSetEntries
 
 /**
  * @author 雾晚 (B 路线)
@@ -149,6 +150,34 @@ internal fun resolveChainHopTag(
 
 internal fun RouteOptions.ensureMainRouteFinal(mainProxyTag: String) {
     if (final_.isNullOrBlank()) final_ = mainProxyTag
+}
+
+/** preview.1 复审 P2-6：主链 → 顶层 selector → route.final 的接线结果。 */
+internal data class MainProxyWiring(
+    val selectorMembers: List<String>,
+    val finalTag: String,
+    val activeStrategyTag: String,
+)
+
+/**
+ * 主链选择结果到顶层 selector 成员与 route.final 的纯判定（行为与抽取前一致）：
+ * 任一顶层开关（selector/autoselect/loadbalance）开启时 final 走 TAG_PROXY 且
+ * selector 成员为全部链 tag；否则 final 直接走主链 tag，无顶层 selector。
+ */
+internal fun planMainProxyWiring(
+    mainChainTag: String?,
+    selectorMembers: List<String>,
+    activeStrategyTag: String,
+    buildSelector: Boolean,
+    useAutoSelect: Boolean,
+    useLoadBalance: Boolean,
+): MainProxyWiring {
+    val topLevelSelector = buildSelector || useAutoSelect || useLoadBalance
+    return MainProxyWiring(
+        selectorMembers = if (topLevelSelector) selectorMembers else emptyList(),
+        finalTag = if (topLevelSelector) TAG_PROXY else mainChainTag ?: TAG_PROXY,
+        activeStrategyTag = activeStrategyTag,
+    )
 }
 
 internal fun buildSelectorOutbound(defaultTag: String?, memberTags: List<String>, customTag: String? = null) =
@@ -1827,7 +1856,15 @@ fun buildConfig(
             policyGroupTargetTags[gid] = tag
         }
 
-        val mainProxyTag = (if (buildSelector || useAutoSelect || useLoadBalance) TAG_PROXY else tagMap[proxy.id]) ?: TAG_PROXY
+        val mainProxyWiring = planMainProxyWiring(
+            mainChainTag = tagMap[proxy.id],
+            selectorMembers = tagMap.values.toList(),
+            activeStrategyTag = balancerTagMap[proxy.id] ?: "",
+            buildSelector = buildSelector,
+            useAutoSelect = useAutoSelect,
+            useLoadBalance = useLoadBalance,
+        )
+        val mainProxyTag = mainProxyWiring.finalTag
 
         if (!forTest) {
             // 关键安全隔离：本地回环、多播与链路本地地址强制直连，
@@ -1958,13 +1995,32 @@ fun buildConfig(
                 // 存储ruleset标签和类型信息: Pair(tag, isIPRuleset)
                 val rulesetTags = mutableListOf<Pair<String, Boolean>>()
                 if (rule.ruleset.isNotBlank()) {
-                    val rulesetUrls = rule.ruleset.listByLineOrComma()
-                    rulesetUrls.forEach { origUrl ->
-                        // PR-3: RuleSetCatalog.resolveEntry 三元组（catalog 名/直连 URL/local: 本地文件，
-                        // 兼容旧 rsip:/rssite: 前缀）；preferredTag 保 catalog tag 稳定。
-                        val (url, isIPRuleset, preferredTag) = io.nekohasekai.sagernet.route.RuleSetCatalog.resolveEntry(origUrl)
-                        val tag = generateRemoteRuleSet(url, ruleSets, DataStore.rulesUpdateInterval, preferredTag, downloadDetour = mainProxyTag)
-                        rulesetTags.add(Pair(tag, isIPRuleset))
+                    // PR-3: RuleSetCatalog.resolveEntry 三元组（catalog 名/直连 URL/local: 本地文件，
+                    // 兼容旧 rsip:/rssite: 前缀）；preferredTag 保 catalog tag 稳定。
+                    // preview.1 复审 P2-3：经 resolveRuleSetEntries 逐条收口，无法识别的
+                    // 条目跳过并本地化提示，不再抛英文异常拖垮整份配置。
+                    val (resolvedEntries, failedEntries) = resolveRuleSetEntries(
+                        ruleId = rule.id,
+                        ruleName = rule.displayName(),
+                        raw = rule.ruleset,
+                    ) { entry -> io.nekohasekai.sagernet.route.RuleSetCatalog.resolveEntry(entry) }
+                    for (resolved in resolvedEntries) {
+                        val tag = generateRemoteRuleSet(resolved.url, ruleSets, DataStore.rulesUpdateInterval, resolved.preferredTag, downloadDetour = mainProxyTag)
+                        rulesetTags.add(Pair(tag, resolved.isIPRuleset))
+                    }
+                    if (failedEntries.isNotEmpty()) {
+                        for (failure in failedEntries) {
+                            // 日志不打印可能含凭据的 URL 查询串。
+                            Logs.w("RuleSet entry skipped rule=${rule.id} entry=${failure.entry.substringBefore('?').take(120)}")
+                        }
+                        showToastOnMain(
+                            SagerNet.application.getString(
+                                R.string.route_ruleset_entry_unrecognized,
+                                rule.displayName(),
+                                failedEntries.joinToString(", ") { it.entry },
+                            ),
+                            Toast.LENGTH_LONG
+                        )
                     }
                 }
 

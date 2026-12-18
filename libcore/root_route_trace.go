@@ -226,6 +226,36 @@ func startRootTraceSocket(ctx context.Context, path string, trace func(context.C
 		_ = listener.Close()
 		return nil, err
 	}
+	handle := func(conn net.Conn, input rootTraceInput) {
+		defer conn.Close()
+		if input.Mode == "speed-tool" {
+			_ = conn.SetDeadline(time.Now().Add(30 * time.Second))
+		} else if input.Mode == "group-check" {
+			// 手动检测上限 manualCheckTimeout = 60 秒。
+			_ = conn.SetDeadline(time.Now().Add(65 * time.Second))
+		}
+		requestCtx, cancel := context.WithCancel(ctx)
+		peerDone := make(chan struct{})
+		// 只在对端真正断开（Read 出错/EOF）时取消：请求 JSON 后的换行符
+		// 可能未被 Decoder 消费，若读到杂字节就 cancel，长检测（group-check）
+		// 会被误杀且不回结果。杂字节直接丢弃，继续等断开。
+		go func() {
+			defer close(peerDone)
+			var b [1]byte
+			for {
+				if _, err := conn.Read(b[:]); err != nil {
+					cancel()
+					return
+				}
+			}
+		}()
+		if result, err := trace(requestCtx, input); err == nil && requestCtx.Err() == nil {
+			_ = json.NewEncoder(conn).Encode(result)
+		}
+		cancel()
+		_ = conn.Close()
+		<-peerDone
+	}
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
@@ -235,27 +265,25 @@ func startRootTraceSocket(ctx context.Context, path string, trace func(context.C
 				return
 			}
 			_ = conn.SetDeadline(time.Now().Add(9 * time.Second))
-			if ctx.Err() == nil {
-				var input rootTraceInput
-				if json.NewDecoder(io.LimitReader(conn, 1024)).Decode(&input) == nil {
-					if input.Mode == "speed-tool" {
-						_ = conn.SetDeadline(time.Now().Add(30 * time.Second))
-					} else if input.Mode == "group-check" {
-						// 手动检测上限 manualCheckTimeout = 60 秒。
-						_ = conn.SetDeadline(time.Now().Add(65 * time.Second))
-					}
-					requestCtx, cancel := context.WithCancel(ctx)
-					peerDone := make(chan struct{})
-					go func() { defer close(peerDone); var b [1]byte; _, _ = conn.Read(b[:]); cancel() }()
-					if result, err := trace(requestCtx, input); err == nil && requestCtx.Err() == nil {
-						_ = json.NewEncoder(conn).Encode(result)
-					}
-					cancel()
-					_ = conn.Close()
-					<-peerDone
-				}
+			if ctx.Err() != nil {
+				_ = conn.Close()
+				continue
 			}
-			_ = conn.Close()
+			var input rootTraceInput
+			if json.NewDecoder(io.LimitReader(conn, 1024)).Decode(&input) != nil {
+				_ = conn.Close()
+				continue
+			}
+			// preview.1 复审 P2-2：长请求（group-check/speed-*）起 goroutine，
+			// accept 循环立即继续，短查询（group-snapshot/core-info 等）不再
+			// 被最长 65s 的检测挡在 accept 队列里；短请求照旧串行处理。
+			// stop 关闭 listener 后不等待在途长请求，ctx 会取消它们。
+			if input.Mode == "group-check" || input.Mode == "speed-tool" ||
+				strings.HasPrefix(input.Mode, "speed-") {
+				go handle(conn, input)
+			} else {
+				handle(conn, input)
+			}
 		}
 	}()
 	return func() { _ = listener.Close(); <-done }, nil

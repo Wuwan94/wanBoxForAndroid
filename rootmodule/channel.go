@@ -176,6 +176,9 @@ type channelServer struct {
 	once      sync.Once
 	exitSlots chan struct{}
 	traceSlot chan struct{}
+	// groupCheckSlot 单独承载最长 62s 的 group-check，避免长检测占满
+	// traceSlot 后把 group-snapshot/core-info 等短查询全部挡成 429。
+	groupCheckSlot chan struct{}
 }
 
 // startChannelServer binds 127.0.0.1 on a kernel-assigned port, publishes
@@ -194,11 +197,12 @@ func (r *Runtime) startChannelServer(ctx context.Context) *channelServer {
 		return nil
 	}
 	cs := &channelServer{
-		runtime:   r,
-		token:     hex.EncodeToString(raw),
-		file:      r.path("channel.json"),
-		exitSlots: make(chan struct{}, 8),
-		traceSlot: make(chan struct{}, 1),
+		runtime:        r,
+		token:          hex.EncodeToString(raw),
+		file:           r.path("channel.json"),
+		exitSlots:      make(chan struct{}, 8),
+		traceSlot:      make(chan struct{}, 1),
+		groupCheckSlot: make(chan struct{}, 1),
 	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("/v1/status", func(w http.ResponseWriter, req *http.Request) {

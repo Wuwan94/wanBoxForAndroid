@@ -26,13 +26,13 @@ class ConfigBuilderToastScopeContractTest {
     }
 
     @Test
-    fun configBuilderPostsAllThreeWarningsOnTheApplicationScope() {
+    fun configBuilderPostsAllWarningsOnTheApplicationScope() {
         val builder = source("fmt/ConfigBuilder.kt")
         assertTrue(builder.contains("applicationScope.launch(Dispatchers.Main.immediate)"))
         // Count call sites only; the `private fun showToastOnMain(` declaration
         // line does not start with the call.
         val calls = builder.lines().count { it.trimStart().startsWith("showToastOnMain(") }
-        assertEquals(3, calls)
+        assertEquals(4, calls) // P2-3 新增规则集条目跳过提示一处
     }
 
     @Test

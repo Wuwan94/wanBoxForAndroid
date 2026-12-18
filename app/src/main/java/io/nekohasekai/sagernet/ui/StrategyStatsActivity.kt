@@ -26,6 +26,7 @@ import io.nekohasekai.sagernet.bg.StrategyGroupSnapshot
 import io.nekohasekai.sagernet.bg.StrategyMemberSnapshot
 import io.nekohasekai.sagernet.bg.StrategySnapshot
 import io.nekohasekai.sagernet.bg.StrategySnapshotHelper
+import io.nekohasekai.sagernet.bg.strategyEmptyHeadlineRes
 import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.database.SagerDatabase
 import io.nekohasekai.sagernet.databinding.ActivityStrategyStatsBinding
@@ -370,10 +371,10 @@ class StrategyStatsActivity : ThemedActivity(), SagerConnection.Callback {
         }
     }
 
-    private fun renderEmpty() {
+    private fun renderEmpty(serviceStarted: Boolean = DataStore.serviceState.started) {
         currentSnapshot = null
         supportActionBar?.subtitle = null
-        binding.textStrategyHeadline.setText(R.string.strategy_not_running)
+        binding.textStrategyHeadline.setText(strategyEmptyHeadlineRes(serviceStarted))
         binding.textStrategyCounts.text = ""
         binding.textStrategyCounts.visibility = View.GONE
         binding.textStrategySubtitle.text = ""

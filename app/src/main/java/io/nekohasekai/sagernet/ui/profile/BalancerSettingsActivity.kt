@@ -581,7 +581,7 @@ class BalancerSettingsActivity : ProfileSettingsActivity<BalancerBean>(R.layout.
         val strategyStatsPref = Preference(this@BalancerSettingsActivity).apply {
             key = "balancerStrategyStats"
             title = getString(R.string.strategy_stats_title)
-            summary = getString(R.string.strategy_not_running)
+            summary = getString(R.string.strategy_stats_entry_summary)
         }
         preferenceScreen.addPreference(strategyStatsPref)
         strategyStatsPref.setOnPreferenceClickListener {
