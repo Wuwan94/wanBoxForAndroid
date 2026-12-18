@@ -114,24 +114,44 @@ class RuleSetCatalog(entries: List<Pair<String, String>>) {
             }
         }
 
+        /**
+         * preview.1 复审 P2-4：剥离本地规则集前缀（`local:` / `local-ip:` /
+         * `local-domain:`）。后两者是显式类型声明，剥离后同一文件的
+         * tag 与路径解析与旧 `local:` 完全一致，不漂移。
+         */
+        private fun stripLocalPrefix(pathOrName: String): String {
+            val trimmed = pathOrName.trim()
+            return when {
+                trimmed.startsWith("local-ip:") -> trimmed.removePrefix("local-ip:").trim()
+                trimmed.startsWith("local-domain:") -> trimmed.removePrefix("local-domain:").trim()
+                else -> trimmed.removePrefix("local:").trim()
+            }
+        }
+
         fun localRuleSetTag(pathOrName: String): String {
-            val clean = pathOrName.trim().removePrefix("local:").trim()
+            val clean = stripLocalPrefix(pathOrName)
             val file = File(clean)
             val base = file.nameWithoutExtension.ifEmpty { file.name }
             return "local-" + base.replace(Regex("[^a-zA-Z0-9_-]"), "_")
         }
 
+        /**
+         * preview.1 复审 P2-5：白名单只剩两个 rulesets/ 子目录。不再放行
+         * filesDir 根与 externalFilesDir 根——rootbox 以 root 读取，
+         * local: 不应能指向订阅缓存、模块备份等任意内部文件。
+         * 曾把本地规则集放在内部存储根目录的条目会 Fail-Closed 报错，
+         * 需移入 rulesets/ 目录（规则编辑页提示已明示）。
+         */
         fun localRuleSetDirs(context: Context = SagerNet.application): List<File> {
             val raw = listOf(
-                File(context.getExternalFilesDir("rulesets") ?: context.filesDir, "rulesets"),
-                context.getExternalFilesDir(null) ?: context.filesDir,
-                context.filesDir
+                File(context.getExternalFilesDir(null) ?: context.filesDir, "rulesets"),
+                File(context.filesDir, "rulesets"),
             )
             return raw.distinctBy { runCatching { it.canonicalPath }.getOrElse { _ -> it.absolutePath } }
         }
 
         fun findLocalRuleSetFile(pathOrName: String, candidateDirs: List<File>): File? {
-            val clean = pathOrName.trim().removePrefix("local:").trim()
+            val clean = stripLocalPrefix(pathOrName)
             if (clean.isEmpty()) return null
             val direct = File(clean)
             if (direct.isAbsolute) return direct.takeIf { it.isFile }
@@ -142,7 +162,7 @@ class RuleSetCatalog(entries: List<Pair<String, String>>) {
             findLocalRuleSetFile(pathOrName, localRuleSetDirs(context))
 
         fun resolveLocalRuleSetFile(pathOrName: String, candidateDirs: List<File>): File {
-            val clean = pathOrName.trim().removePrefix("local:").trim()
+            val clean = stripLocalPrefix(pathOrName)
             findLocalRuleSetFile(clean, candidateDirs)?.let { return it }
             val direct = File(clean)
             if (direct.isAbsolute || candidateDirs.isEmpty()) return direct
@@ -189,11 +209,19 @@ class RuleSetCatalog(entries: List<Pair<String, String>>) {
             catalog: RuleSetCatalog,
         ): Triple<String, Boolean, String> {
             val trimmed = origEntry.trim()
-            if (trimmed.startsWith("local:")) {
-                val pathOrName = trimmed.removePrefix("local:").trim()
+            // preview.1 复审 P2-4：local-ip:/local-domain: 显式声明类型，
+            // 覆盖文件名启发式（自定义命名的 my-ip.srs 不再被静默当域名集）；
+            // 旧 local: 仍按 geoip- 前缀启发式，不改变旧数据解释。
+            val forcedIp: Boolean? = when {
+                trimmed.startsWith("local-ip:") -> true
+                trimmed.startsWith("local-domain:") -> false
+                else -> null
+            }
+            if (forcedIp != null || trimmed.startsWith("local:")) {
+                val pathOrName = stripLocalPrefix(trimmed)
                 require(pathOrName.isNotEmpty()) { "empty local rule-set" }
                 val file = requireInsideRuleSetDirs(resolveLocalRuleSetFile(pathOrName, localDirs), localDirs)
-                return Triple(file.path, isGeoIpName(file.name), localRuleSetTag(pathOrName))
+                return Triple(file.path, forcedIp ?: isGeoIpName(file.name), localRuleSetTag(pathOrName))
             }
             val candidateFile = findLocalRuleSetFile(trimmed, localDirs)
                 ?.let { runCatching { requireInsideRuleSetDirs(it, localDirs) }.getOrNull() }
@@ -224,7 +252,7 @@ class RuleSetCatalog(entries: List<Pair<String, String>>) {
             }
             // 旧实现在此拼 `rs-${abs(hashCode)}` 并把原文当作远程 URL 下发（abs(Int.MIN_VALUE)
             // 仍为负）；现在无法识别即抛错，该回落连同 safeTag 一并移除。
-            throw IllegalArgumentException("unrecognized rule-set entry")
+            throw IllegalArgumentException("unrecognized rule-set entry: " + trimmed.take(120))
         }
 
         /**
@@ -287,7 +315,8 @@ class RuleSetCatalog(entries: List<Pair<String, String>>) {
             for (rule in rules) {
                 rule.ruleset.listByLineOrComma().forEach { raw ->
                     val t = raw.trim()
-                    if (t.isNotEmpty() && !t.startsWith("local:") && findLocalRuleSetFile(t) == null) {
+                    if (t.isNotEmpty() && !t.startsWith("local:") && !t.startsWith("local-ip:") &&
+                        !t.startsWith("local-domain:") && findLocalRuleSetFile(t) == null) {
                         entries.add(t)
                     }
                 }

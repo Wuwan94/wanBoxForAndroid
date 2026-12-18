@@ -667,6 +667,8 @@
     <string name="ruleset_update_interval">RuleSet 更新间隔</string>
     <string name="ruleset_update_interval_summary">远程 RuleSet 自动更新的时间间隔。例如：1h、30m、3600s。设为 0 表示禁用自动更新</string>
     <string name="ruleset_prefix_error">Ruleset格式错误: 必须以rsip:或rssite:开头</string>
+    <string name="route_ruleset_entry_unrecognized">规则「%1$s」中的规则集条目无法识别，已跳过：%2$s</string>
+    <string name="ruleset_local_type_hint">本地规则集默认按域名规则加载；IP 规则集请使用 local-ip: 前缀，或让文件名以 geoip- 开头。本地规则集文件请放在 rulesets/ 目录。</string>
     <string name="clear_cache">清理缓存</string>
     <string name="clear_cache_summary">清理应用缓存文件，解决一些异常问题</string>
     <string name="clear_cache_confirm">确定要清理缓存吗？</string>
@@ -1669,6 +1671,8 @@
 <string name="strategy_mode_round_robin">轮询</string>
 <string name="strategy_mode_stable">最稳定</string>
 <string name="strategy_not_running">当前没有正在运行的策略组</string>
+<string name="strategy_stats_entry_summary">查看策略组成员、延迟与手动锁定</string>
+<string name="strategy_snapshot_unavailable">暂时无法读取策略组状态</string>
 <string name="strategy_stats_title">自动选择统计</string>
 <string name="strategy_overview_running">正在运行：%1$s (%2$s)</string>
 <string name="strategy_pin_applied">已锁定节点：%s（将死守该节点直到恢复自动）</string>

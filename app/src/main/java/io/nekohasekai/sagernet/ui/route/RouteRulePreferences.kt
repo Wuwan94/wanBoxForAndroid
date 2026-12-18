@@ -54,6 +54,11 @@ class RouteRulePreferences(private val fragment: PreferenceFragmentCompat) {
             true
         }
         pref("rr_picker").setOnPreferenceClickListener { showRuleSets(); true }
+        // preview.1 复审 P2-4：规则集编辑框里明示本地规则集的类型判定方式，
+        // 避免自定义命名的 IP 集被静默按域名集加载而无从知晓。
+        (pref(Key.ROUTE_RULESET) as? EditTextPreference)?.dialogMessage =
+            context.getString(R.string.rr_lines) + "\n" +
+                context.getString(R.string.ruleset_local_type_hint)
         refresh()
     }
     fun refresh() {

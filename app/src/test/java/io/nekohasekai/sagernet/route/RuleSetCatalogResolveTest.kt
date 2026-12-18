@@ -25,6 +25,7 @@ class RuleSetCatalogResolveTest {
         rulesDir = File(root, "rulesets").apply { mkdirs() }
         File(rulesDir, "clip.srs").writeBytes(byteArrayOf(1))
         File(rulesDir, "geoip-lan.srs").writeBytes(byteArrayOf(1))
+        File(rulesDir, "my-ip.srs").writeBytes(byteArrayOf(1))
         File(root, "outside.srs").writeBytes(byteArrayOf(1))
     }
 
@@ -66,5 +67,50 @@ class RuleSetCatalogResolveTest {
     @Test fun absolutePathOutsideDirectoriesIsNotTreatedAsLocalFile() {
         // 未带 local: 前缀的绝对路径同样不能越出规则集目录；无法识别即 Fail-Closed。
         assertThrows(IllegalArgumentException::class.java) { resolve(File(root, "outside.srs").absolutePath) }
+    }
+
+    @Test fun explicitLocalTypePrefixesOverrideFilenameHeuristic() {
+        // preview.1 复审 P2-4：显式类型前缀优先于文件名启发式；
+        // 旧 local: 语义不变（my-ip.srs 仍按域名规则集，遗留行为明示）。
+        assertTrue(resolve("local-ip:my-ip.srs").second)
+        assertFalse(resolve("local-domain:geoip-lan.srs").second)
+        assertFalse(resolve("local:my-ip.srs").second)
+    }
+
+    @Test fun explicitLocalTypePrefixesKeepSameTag() {
+        val legacy = resolve("local:geoip-lan.srs").third
+        assertEquals(legacy, resolve("local-ip:geoip-lan.srs").third)
+        assertEquals(legacy, resolve("local-domain:geoip-lan.srs").third)
+        assertEquals("local-geoip-lan", legacy)
+    }
+
+    @Test fun explicitLocalTypePrefixesStillFailClosed() {
+        assertThrows(IllegalArgumentException::class.java) { resolve("local-ip:../outside.srs") }
+        assertThrows(IllegalArgumentException::class.java) { resolve("local-domain:/etc/hosts") }
+        assertThrows(IllegalArgumentException::class.java) { resolve("local-ip:") }
+        assertThrows(IllegalArgumentException::class.java) { resolve("local-domain:") }
+    }
+
+    @Test fun filesDirRootFilesAreOutsideTheWhitelist() {
+        // preview.1 复审 P2-5：白名单只有 rulesets/ 子目录，
+        // filesDir 根目录下的文件（订阅缓存、备份等）一律拒绝。
+        assertThrows(IllegalArgumentException::class.java) {
+            RuleSetCatalog.requireInsideRuleSetDirs(File(root, "outside.srs"), listOf(rulesDir))
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            RuleSetCatalog.requireInsideRuleSetDirs(rulesDir, listOf(rulesDir))
+        }
+        val inside = RuleSetCatalog.requireInsideRuleSetDirs(
+            File(rulesDir, "clip.srs"), listOf(rulesDir)
+        )
+        assertEquals(File(rulesDir, "clip.srs").canonicalPath, inside.path)
+    }
+
+    @Test fun nestedTraversalOutOfRulesetsDirIsRejected() {
+        assertThrows(IllegalArgumentException::class.java) {
+            resolve("local:sub/../../outside.srs")
+        }
+        // rulesets/ 子目录内的文件仍可正常解析。
+        assertEquals(false, resolve("local:clip.srs").second)
     }
 }

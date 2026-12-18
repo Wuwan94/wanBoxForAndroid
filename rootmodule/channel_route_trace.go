@@ -58,10 +58,17 @@ func (cs *channelServer) serveRouteTrace(w http.ResponseWriter, req *http.Reques
 		w.WriteHeader(http.StatusBadRequest)
 		return
 	}
+	// preview.1 复审 P2-2：长检测与短查询分槽。group-check 最长占槽 62s，
+	// 若与短查询共用 traceSlot，期间统计页刷新/关于页内核信息全被挡成 429。
+	slot := cs.traceSlot
+	if mode == "group-check" {
+		slot = cs.groupCheckSlot
+	}
 	select {
-	case cs.traceSlot <- struct{}{}:
-		defer func() { <-cs.traceSlot }()
+	case slot <- struct{}{}:
+		defer func() { <-slot }()
 	default:
+		w.Header().Set("Retry-After", "1")
 		w.WriteHeader(http.StatusTooManyRequests)
 		return
 	}

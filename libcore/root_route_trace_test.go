@@ -97,3 +97,79 @@ func TestRootTraceSocketPrivateAndCancelsOnPeerClose(t *testing.T) {
 		t.Fatal("peer closure did not cancel the request")
 	}
 }
+
+// preview.1 复审 P2-2：阻塞中的 group-check（长请求走 goroutine）
+// 不得挡住后续 group-snapshot（短请求照旧串行处理）。
+func TestRootTraceSocketLongGroupCheckDoesNotBlockSnapshot(t *testing.T) {
+	if os.PathSeparator != '/' {
+		t.Skip("requires Unix socket permissions")
+	}
+	path := filepath.Join(t.TempDir(), "trace.sock")
+	entered := make(chan struct{})
+	release := make(chan struct{})
+	stop, err := startRootTraceSocket(context.Background(), path,
+		func(ctx context.Context, input rootTraceInput) (rootTraceResult, error) {
+			if input.Mode == "group-check" {
+				close(entered)
+				select {
+				case <-release:
+				case <-ctx.Done():
+					return rootTraceResult{}, ctx.Err()
+				}
+			}
+			return rootTraceResult{Outcome: input.Mode}, nil
+		})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stop()
+
+	checkConn, err := net.DialTimeout("unix", path, time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer checkConn.Close()
+	if err := json.NewEncoder(checkConn).Encode(rootTraceInput{
+		Target: "proxy", Network: "tcp", Port: 1, Mode: "group-check",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-entered:
+	case <-time.After(time.Second):
+		t.Fatal("group-check did not reach callback")
+	}
+
+	snapConn, err := net.DialTimeout("unix", path, time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer snapConn.Close()
+	if err := snapConn.SetDeadline(time.Now().Add(time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	if err := json.NewEncoder(snapConn).Encode(rootTraceInput{
+		Target: "proxy", Network: "tcp", Port: 1, Mode: "group-snapshot",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	var snapResult rootTraceResult
+	if err := json.NewDecoder(snapConn).Decode(&snapResult); err != nil {
+		t.Fatalf("group-snapshot blocked behind group-check: %v", err)
+	}
+	if snapResult.Outcome != "group-snapshot" {
+		t.Fatalf("group-snapshot outcome %q", snapResult.Outcome)
+	}
+
+	close(release)
+	if err := checkConn.SetDeadline(time.Now().Add(time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	var checkResult rootTraceResult
+	if err := json.NewDecoder(checkConn).Decode(&checkResult); err != nil {
+		t.Fatalf("group-check did not return after release: %v", err)
+	}
+	if checkResult.Outcome != "group-check" {
+		t.Fatalf("group-check outcome %q", checkResult.Outcome)
+	}
+}

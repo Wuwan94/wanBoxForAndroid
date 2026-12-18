@@ -61,6 +61,14 @@ data class StrategyGroupSnapshot(
     val canEdit: Boolean get() = editProfileId > 0L || editGroupId > 0L
 }
 
+/**
+ * preview.1 复审 P2-1：统计页空状态标题。未连接时如实说没有策略组在运行；
+ * 已连接但快照取数失败（429/超时/旧模块）时只能说暂时读不到，不能与事实相反。
+ */
+internal fun strategyEmptyHeadlineRes(serviceStarted: Boolean): Int =
+    if (serviceStarted) R.string.strategy_snapshot_unavailable
+    else R.string.strategy_not_running
+
 object StrategySnapshot {
 
     const val CLEAR_LEARNED_TAG = ":clear_learned"

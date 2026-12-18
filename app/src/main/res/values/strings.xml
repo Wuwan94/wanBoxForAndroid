@@ -803,6 +803,8 @@
     <string name="ruleset_update_interval">RuleSet Update Interval</string>
     <string name="ruleset_update_interval_summary">Time between updates of remote RuleSets. Examples: 1h, 30m, 3600s. Set to 0 to disable automatic updates</string>
     <string name="ruleset_prefix_error">Ruleset format error: must start with rsip: or rssite:</string>
+    <string name="route_ruleset_entry_unrecognized">Rule “%1$s”: rule-set entry not recognized and skipped: %2$s</string>
+    <string name="ruleset_local_type_hint">Local rule-sets load as domain rule-sets by default; for IP rule-sets use the local-ip: prefix (or a filename starting with geoip-). Put local rule-set files in the rulesets/ folder.</string>
     <string name="clear_cache">Clear Cache</string>
     <string name="clear_cache_summary">Clear application cache files to fix some abnormal issues</string>
     <string name="clear_cache_confirm">Are you sure you want to clear the cache?</string>
@@ -1783,6 +1785,8 @@
 <string name="strategy_mode_round_robin">Round Robin</string>
 <string name="strategy_mode_stable">Most Stable</string>
 <string name="strategy_not_running">No strategy group is currently running.</string>
+<string name="strategy_stats_entry_summary">View strategy group members, latency and manual lock</string>
+<string name="strategy_snapshot_unavailable">Strategy status is temporarily unavailable</string>
 <string name="strategy_stats_title">Strategy Group Stats</string>
 <string name="strategy_overview_running">Running: %1$s (%2$s)</string>
 <string name="strategy_pin_applied">Locked to %s (will hold strictly until restored)</string>
