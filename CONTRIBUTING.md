@@ -28,8 +28,8 @@ wanBox 是一套面向已 Root 设备的系统级 Android 代理管理器与核�
    - 管理器与 Root 模块必须由同一官方 Release 流水线使用同一私钥签发。
    - 瘦管理器与模块严格成套使用，严禁跨版本混用。
 
-5. **26 MiB 总包体积预算**：
-   - 双产物（瘦 APK + 完整 Root 模块 ZIP）必须严格受控在 26 MiB（27,262,976 字节，`tools/size_budget.py` 的 `LIMIT`）绝对预算之内。
+5. **30 MiB 总包体积预算**：
+   - 双产物（瘦 APK + 完整 Root 模块 ZIP）必须严格受控在 30 MiB（31,457,280 字节，`tools/size_budget.py` 的 `LIMIT`）绝对预算之内。
 
 ---
 

@@ -30,7 +30,7 @@ Published releases: stable v3.0.19 and preview v3.0.22-preview.1.
 
 ---
 
-| ≈6 MiB | 0 个 | 5 秒 | 26 MiB |
+| ≈6 MiB | 0 个 | 5 秒 | 30 MiB |
 |:--:|:--:|:--:|:--:|
 | 管理器 APK，不含原生核心 | VPN 权限，不碰 VpnService | Canary 观察窗，失败回滚 | 双产物硬门禁，APK + 模块 |
 
@@ -55,7 +55,7 @@ wanBox 把「界面」和「代理本体」拆开：管理器只是一个薄的 
 - **🚧 Fail-Closed，绝不静默直连**：更新检查与测速只走 `127.0.0.1` 本地入口，代理没起来就直接失败并如实提示，不泄露真实 IP。
 - **⚡ 5 秒 Canary + 黑洞守卫**：切换前挂瞬态黑洞，切换后观察 5 秒，探测不过自动回滚；退出与卸载净空规则，不留断网孤儿。
 - **📡 4 秒状态通道**：只读回环通道带 token 鉴权、状态快照缓存 4 秒，界面刷新不再频繁 fork `su`。
-- **🧮 内存与体积门禁**：守护进程驻入专属 cgroup 并限制内存上限；双产物 26 MiB 硬门禁，Python / Go / Android 单测随 CI 全量把关。
+- **🧮 内存与体积门禁**：守护进程驻入专属 cgroup 并限制内存上限；双产物 30 MiB 硬门禁，Python / Go / Android 单测随 CI 全量把关。
 
 ## 架构速览
 
@@ -205,7 +205,7 @@ wanBox 不走 <code>VpnService</code>：Root 模块在 Linux 内核层建立 TUN
   - **Root-owned data plane:** the Magisk / KernelSU / APatch module holds the sing-box process, the TUN interface and `auto_route` policy routing — no `VpnService`, no VPN key icon, and the connection survives the manager being killed.
   - **Fail-Closed by default:** update checks and latency probes go strictly through `127.0.0.1`; nothing silently falls back to a direct connection.
   - **5-second canary:** a transient blackhole covers the switch gap, and a failed post-switch probe rolls back automatically.
-  - **Gated by CI:** a 26 MiB budget covers the APK plus the module ZIP, enforced with the Python, Go and Android test suites.
+  - **Gated by CI:** a 30 MiB budget covers the APK plus the module ZIP, enforced with the Python, Go and Android test suites.
 
   ### Requirements
 

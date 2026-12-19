@@ -150,7 +150,7 @@ def check_candidate(folder, source_sha, run_id, tag, aapt, apksigner):
     plain = next(a["size"] for a in report["assets"] if a["name"] == "wanbox-root-module-arm64-v8a.zip")
     apk = next(a["size"] for a in report["assets"] if a["name"].endswith(".apk"))
     if plain + apk > LIMIT:
-        raise ValueError("candidate exceeds 26 MiB download budget")
+        raise ValueError("candidate exceeds 30 MiB download budget")
     return report
 
 

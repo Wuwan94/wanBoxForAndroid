@@ -24,7 +24,7 @@ docs/
 | 文档名称 | 主要内容与规约说明 | 状态 / 作用 |
 |---|---|---|
 | [**current-version.zh-CN.md**](./current-version.zh-CN.md) | **发布、源码与版本对照**：正式版（当前 v3.0.19）、当前已发布预览（v3.0.22-preview.1）与未发布源码候选（v3.0.22-preview.2）的 Git 提交、版本码向量、四件套发布资产 SHA-256 镜像与核验记录。 | 核心维护 |
-| [**release-checklist.zh-CN.md**](./release-checklist.zh-CN.md) | **分阶段发布检查清单**：预览分阶段门槛与 v3.0.19 正式版发布清单（G1–G13 门禁基线、候选构建→核对→正式上架两阶段流程）；不可动兼容性约束、Fail-Closed 本地代理策略、26 MiB 体积门禁与自动化实跑证据要求。 | 核心维护 |
+| [**release-checklist.zh-CN.md**](./release-checklist.zh-CN.md) | **分阶段发布检查清单**：预览分阶段门槛与 v3.0.19 正式版发布清单（G1–G13 门禁基线、候选构建→核对→正式上架两阶段流程）；不可动兼容性约束、Fail-Closed 本地代理策略、30 MiB 体积门禁与自动化实跑证据要求。 | 核心维护 |
 | [**release-notes-next.zh-CN.md**](./release-notes-next.zh-CN.md) | **当前预览发行说明**：与仓库根目录 [PREVIEW_NOTES.md](../PREVIEW_NOTES.md) 同源同步，链接换成本目录相对路径；只写当前版本，历史归档统一放 [版本对照](./current-version.zh-CN.md) 与 [CHANGELOG.md](../CHANGELOG.md)。 | 核心维护 |
 | [**release-evidence/v3.0.20-preview.1.json**](./release-evidence/v3.0.20-preview.1.json) | **发布证据快照**：发布流程回读的 tag、批准提交、四件套字节与 SHA-256 机器可读记录，供文档回填与事后核对。 | 发布证据 |
 | [**project-positioning.zh-CN.md**](./project-positioning.zh-CN.md) | **项目定位与工程原则**：明确独立分支维护路线、瘦管理器架构、Root 模块承载核心与免 VPN 运行原则。 | 基础规范 |
@@ -82,9 +82,9 @@ wanBox 严守「证据驱动」与「Fail-Closed」原则，所有关键改动�
 - [**preview3-validation.zh-CN.md**](./preview3-validation.zh-CN.md)：preview.3 阶段性自动化单测与静态分析数据。
 - [**preview12-efficiency.zh-CN.md**](./preview12-efficiency.zh-CN.md) / [**preview13-routing-stability.zh-CN.md**](./preview13-routing-stability.zh-CN.md)：早期稳定性预览版专项实测记录。
 
-### 2. 26 MiB 体积硬门禁与代码尺寸分析
+### 2. 30 MiB 体积硬门禁与代码尺寸分析
 - [**apk-size-report-20261028.md**](./apk-size-report-20261028.md)：内核符号裁剪依据（`.gopclntab` 切字节分析与真实 Deflate-9 压缩实测）。
-- [**size-report-final.md**](./size-report-final.md)：双产物（瘦 APK + Root 模块 ZIP）体积核算报告（报告按当时 25 MiB 上限核算；现行门禁为 26 MiB / 27,262,976 字节，以 `tools/size_budget.py` 为准）。
+- [**size-report-final.md**](./size-report-final.md)：双产物（瘦 APK + Root 模块 ZIP）体积核算报告（报告按当时 25 MiB 上限核算；现行门禁为 30 MiB / 31,457,280 字节，以 `tools/size_budget.py` 为准）。
 
 ### 3. 安全、备份与工具链审计
 - [**audit-security-lifecycle.md**](./audit-security-lifecycle.md)：Android 最终 Manifest 导出组件白名单扫描与生命周期安全。
@@ -127,6 +127,6 @@ wanBox 严守「证据驱动」与「Fail-Closed」原则，所有关键改动�
 
 | 文档名称 | 主要内容与规约说明 | 状态 / 作用 |
 |---|---|---|
-| [**CONTRIBUTING.md**](../CONTRIBUTING.md) | **开发者贡献指南**：架构不可动红线（瘦身解耦、Fail-Closed）、26 MiB 严格体积门禁、本地自动化单测与 Conventional Commits 提交约定。 | 贡献标准 |
+| [**CONTRIBUTING.md**](../CONTRIBUTING.md) | **开发者贡献指南**：架构不可动红线（瘦身解耦、Fail-Closed）、30 MiB 严格体积门禁、本地自动化单测与 Conventional Commits 提交约定。 | 贡献标准 |
 | [**SECURITY.md**](../SECURITY.md) | **安全策略与漏洞报告**：支持渠道、威胁模型（流量防泄露、Root 权限边界）与 Private Vulnerability Reporting 私密披露机制。 | 安全保障 |
 | [**PULL_REQUEST_TEMPLATE.md**](../.github/PULL_REQUEST_TEMPLATE.md) | **PR 审查模板**：自动化验收与架构安全自查 Checklist。 | 协作守卫 |

@@ -1,6 +1,6 @@
 #!/bin/bash
 # @author 雾晚 (size-budget)
-# 体积账本一键实测脚本：APK + root 模块 zip 合计（对照 26MB 预算口径）。
+# 体积账本一键实测脚本：APK + root 模块 zip 合计（对照 30 MiB 预算口径）。
 # 前置：需要可访问 proxy.golang.org / maven.google.com / services.gradle.org 的网络，
 #       以及 ~/tools/{jdk17,go-sdk}、~/Android/Sdk(platforms;35, build-tools;35.0.0, ndk;25.0.8775105)、
 #       ~/go/bin/{gomobile-matsuri,gobind-matsuri}（libcore/init.sh 已执行）。

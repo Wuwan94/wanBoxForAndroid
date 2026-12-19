@@ -9,7 +9,7 @@ import (
 	"time"
 
 	// D1：Android 上 tzdata 不在 Go 默认搜索路径（/usr/share/zoneinfo 等），
-	// time.LoadLocation 会失败。嵌入一份兜底，代价约 414 KB，仍在 26 MiB 预算内。
+	// time.LoadLocation 会失败。嵌入一份兜底，代价约 414 KB，仍在 30 MiB 预算内。
 	_ "time/tzdata"
 )
 

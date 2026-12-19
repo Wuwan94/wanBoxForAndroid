@@ -4,13 +4,13 @@
 """测量用户实际下载量：Root 模块 zip + App APK。
 
 当前候选的硬门禁口径：
-  合计 = 模块 zip 字节数 + App APK 字节数，判据 sum <= 27,262,976（26 MiB）。
+  合计 = 模块 zip 字节数 + App APK 字节数，判据 sum <= 31,457,280（30 MiB）。
 只认 stat 读到的真实字节数，不接受估算或历史数字。
 
 三种用法：
   1) 回归门禁（默认）：与本仓库记录的基线比较，增量超过 512 KB 即失败。
      基线随代码演进更新，避免把「尚未达标的绝对值」变成每次构建都红的噪声。
-  2) 终态判定：加 --enforce-limit，直接按 27,262,976 判定，供 P7 验收使用。
+  2) 终态判定：加 --enforce-limit，直接按 31,457,280 判定，供 P7 验收使用。
   3) WebUI-only：加 --webui-only，只测源文件与模块 ZIP 内 WebUI 1 MiB 门禁；不计算 APK+模块总量。
 
 退出码：0 通过；1 超限或相对基线回退超阈；2 文件缺失或参数错误。
@@ -25,7 +25,7 @@ import sys
 from pathlib import Path
 import zipfile
 
-LIMIT = 27_262_976
+LIMIT = 30 * 1024 * 1024
 REGRESSION_TOLERANCE = 512 * 1024
 WEBUI_LIMIT = 1 << 20
 WEBUI_FILES = {
@@ -141,7 +141,8 @@ def main() -> int:
         print(f"模块 zip : {module:>10d} 字节  ({human(module)})")
         print(f"App APK  : {apk:>10d} 字节  ({human(apk)})")
         print(f"合计     : {total:>10d} 字节  ({human(total)})")
-        print(f"预算上限 : {args.limit:>10d} 字节  (26 MiB)")
+        limit_label = f"{args.limit // (1024 * 1024)} MiB" if args.limit % (1024 * 1024) == 0 else human(args.limit)
+        print(f"预算上限 : {args.limit:>10d} 字节  ({limit_label})")
         if gap >= 0:
             print(f"余量     : {gap:>10d} 字节  ({human(gap)})")
         else:

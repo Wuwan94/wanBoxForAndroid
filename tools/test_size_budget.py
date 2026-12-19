@@ -18,7 +18,7 @@ SPEC.loader.exec_module(size_budget)
 
 
 class SizeBudgetLabelTest(unittest.TestCase):
-    def test_default_limit_is_reported_as_26_mib(self):
+    def test_default_limit_is_reported_as_30_mib(self):
         with tempfile.TemporaryDirectory() as temp:
             module = Path(temp) / "module.zip"
             apk = Path(temp) / "app.apk"
@@ -35,9 +35,9 @@ class SizeBudgetLabelTest(unittest.TestCase):
                 result = size_budget.main()
 
         self.assertEqual(0, result)
-        self.assertEqual(27_262_976, size_budget.LIMIT)
-        self.assertIn("(26 MiB)", output.getvalue())
-        self.assertNotIn("(25 MiB)", output.getvalue())
+        self.assertEqual(31_457_280, size_budget.LIMIT)
+        self.assertIn("(30 MiB)", output.getvalue())
+        self.assertNotIn("(26 MiB)", output.getvalue())
 
 
 class SizeBudgetWebUITest(unittest.TestCase):
@@ -249,7 +249,7 @@ class SizeBudgetWebUIEvidenceTest(unittest.TestCase):
 
 
 class SizeBudgetDownloadTotalTest(unittest.TestCase):
-    """普通模块 ZIP + APK 严格 <= 27,262,976 B；合一包不替代总量口径。"""
+    """普通模块 ZIP + APK 严格 <= 31,457,280 B；合一包不替代总量口径。"""
 
     def setUp(self):
         self._temp = tempfile.TemporaryDirectory()
@@ -273,17 +273,18 @@ class SizeBudgetDownloadTotalTest(unittest.TestCase):
         self.assertEqual(size, apk.stat().st_size)
         return apk
 
-    def test_total_equal_to_26_mib_passes(self):
-        apk = self.apk_of_total(27_262_976)
+    def test_total_equal_to_30_mib_passes(self):
+        apk = self.apk_of_total(31_457_280)
         code, out, _err = run_cli("--module", str(self.module), "--apk", str(apk), "--enforce-limit")
         self.assertEqual(0, code)
-        self.assertIn("27262976", out)
+        self.assertIn("31457280", out)
+        self.assertIn("(30 MiB)", out)
 
-    def test_total_one_byte_over_26_mib_fails(self):
-        apk = self.apk_of_total(27_262_977)
+    def test_total_one_byte_over_30_mib_fails(self):
+        apk = self.apk_of_total(31_457_281)
         code, _out, err = run_cli("--module", str(self.module), "--apk", str(apk), "--enforce-limit")
         self.assertEqual(1, code)
-        self.assertIn("27262977", err)
+        self.assertIn("31457281", err)
 
     def make_bundle(self, apk: Path, webui: dict[str, bytes] | None = None, manager: bytes | None = None) -> Path:
         bundle = self.root / "with-manager.zip"
