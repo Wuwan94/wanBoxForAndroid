@@ -7,6 +7,12 @@ import moe.matsuri.nb4a.utils.listByLineOrComma
 /** preview.1 复审 P2-3：一条无法识别的规则集条目（已跳过，不生成规则集）。 */
 internal data class RuleSetEntryFailure(val ruleName: String, val entry: String)
 
+internal data class RuleSetFailureDigest(
+    val text: String,
+    val shownCount: Int,
+    val omittedCount: Int,
+)
+
 /** preview.1 复审 P2-3：一条成功解析的规则集条目，字段与 resolveEntry 三元组对应。 */
 internal data class RuleSetEntrySuccess(
     val ruleId: Long?,
@@ -49,3 +55,13 @@ internal fun resolveRuleSetEntries(
     }
     return successes to failures
 }
+
+internal fun redactRuleSetEntryForLog(entry: String, maxLength: Int = 120): String =
+    entry.take(maxLength.coerceAtLeast(0))
+
+internal fun digestRuleSetFailures(
+    failures: List<RuleSetEntryFailure>,
+    maxItems: Int = 2,
+    maxEntryChars: Int = 60,
+    maxTextChars: Int = 200,
+): RuleSetFailureDigest = RuleSetFailureDigest("", 0, failures.size)

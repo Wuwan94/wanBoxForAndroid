@@ -172,6 +172,19 @@ internal enum class ExitLookupProvider(val wire: String) {
     IPPURE("ippure"), SCAMALYTICS("scamalytics"), PROXYCHECK("proxycheck"),
 }
 
+internal class ChannelHttpException(
+    val statusCode: Int,
+    val retryAfterMs: Long? = null,
+) : IOException("channel_http_rejected")
+
+internal fun parseRetryAfterMillis(
+    header: String?,
+    defaultMs: Long = 200L,
+    maxMs: Long = 1_000L,
+): Long = defaultMs
+
+internal fun isLongRouteTraceMode(mode: String): Boolean = false
+
 internal object RootModuleChannelTransport {
     private const val CONNECT_TIMEOUT_MS = 2_000
     private const val READ_TIMEOUT_MS = 2_000
