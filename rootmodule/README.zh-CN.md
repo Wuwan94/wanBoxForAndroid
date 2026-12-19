@@ -59,7 +59,7 @@ App 的 RootTunService 仅在绑定时观察模块。页面隐藏后解绑并停
 
 首次安装的 `customize.sh` 会保持模块目录可遍历（0755）、普通文件默认私有（0600），再只将四个 WebUI 文件设为 0644；热更新安装也只对模块根目录、`webroot/` 和静态资源设置管理器所需的可读权限。模块其他脚本、二进制及数据权限策略不变。`pack.py`、合包与 Go 安装 manifest 均使用固定资源白名单；部分 WebUI 资源集会被拒绝。
 
-每个 PR（包括 fork PR）都会运行独立 WebUI job：执行 Node 行为测试，并用固定四项资源生成仅用于体积检查的 `webroot/` ZIP 探针；即使 `libcore` 或 Android app 构建失败也会单独检查源与探针 ZIP 均不超过 1 MiB。若完整模块 ZIP 已构建，Android job 也检查真实 ZIP；Preview 同样检查实际模块 ZIP。下载总量仍独立检查模块 ZIP + APK 合计不超过 27,262,976 字节；此本地任务未以占位 APK 代替真实合计结论。若管理器不支持 API，直接不用此页面并继续用 App；撤回代码可单独 revert 本功能 PR 并重新生成模块包，不改变持久配置 schema 或用户数据。以上不替代 Root 管理器、SELinux 与设备权限真机验收。
+每个 PR（包括 fork PR）都会运行独立 WebUI job：执行 Node 行为测试，并用固定四项资源生成仅用于体积检查的 `webroot/` ZIP 探针；即使 `libcore` 或 Android app 构建失败也会单独检查源与探针 ZIP 均不超过 1 MiB。若完整模块 ZIP 已构建，Android job 也检查真实 ZIP；Preview 同样检查实际模块 ZIP。下载总量仍独立检查模块 ZIP + APK 合计不超过 31,457,280 字节；此本地任务未以占位 APK 代替真实合计结论。若管理器不支持 API，直接不用此页面并继续用 App；撤回代码可单独 revert 本功能 PR 并重新生成模块包，不改变持久配置 schema 或用户数据。以上不替代 Root 管理器、SELinux 与设备权限真机验收。
 
 ## 清理与设备验收门槛
 

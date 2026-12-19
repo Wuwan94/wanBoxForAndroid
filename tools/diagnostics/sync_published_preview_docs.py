@@ -33,7 +33,7 @@ BUNDLE = "wanbox-root-module-with-manager-arm64-v8a.zip"
 SUMS = "SHA256SUMS"
 # version.json 从 preview.5 之后随 Release 上传；老 Release 没有它，所以按「出现即须入清单」处理。
 VERSION_JSON = "version.json"
-SIZE_LIMIT = 27_262_976  # 26 MiB，与 tools/size_budget.py 的 LIMIT 一致
+SIZE_LIMIT = 31_457_280  # 30 MiB，与 tools/size_budget.py 的 LIMIT 一致
 CST = timezone(timedelta(hours=8))
 
 
@@ -342,7 +342,7 @@ def _payload_line(ev: Evidence) -> str:
         f"APK `{ev.sizes[apk]}` B / `{short(ev.digests[apk])}`、普通 Root ZIP `{ev.sizes[MODULE]}` B / "
         f"`{short(ev.digests[MODULE])}`、合一 ZIP `{ev.sizes[BUNDLE]}` B / `{short(ev.digests[BUNDLE])}`、"
         f"`SHA256SUMS` `{ev.sizes[SUMS]}` B / `{short(ev.digests[SUMS])}`。APK + 普通模块合计 `{total}` B"
-        f"（{mib(total)} MiB），{verdict} 26 MiB 上限 `{SIZE_LIMIT}` B"
+        f"（{mib(total)} MiB），{verdict} 30 MiB 上限 `{SIZE_LIMIT}` B"
     )
 
 

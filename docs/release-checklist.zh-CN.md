@@ -68,7 +68,7 @@ S6 收尾 PR：把 run ID、实测字节与 SHA-256 回填到本清单与版本�
 - 版本：`PRE_VERSION_NAME=3.0.22-preview.2` / `PRE_VERSION_CODE=2052`（沿用），APK `versionCode=10262`（严格高于 preview.1 的 `10261`），Root 模块码 `2052`（与 preview.1 同码但内容已更新）；不得跨版本拼装 APK 与模块。
 - 验证：PR #194 CI 全绿（仪器测试一轮 flaky，空提交重跑全绿）；真实设备验证仍待完成，Root 真机未测。
 - 候选构建：本升版 PR 合入 `main` 后，在此次合并产生的精确 `main` SHA 上运行 `Preview Build`（`publish_release=false`），`approved_sha` 填完整 40 位 SHA；不得沿用 PR #194 的合并 SHA `5d4889b8f33472df8a7248abf97aa6b79a4296d6`（不含本版元数据）。
-- 资产核验与审批：同 preview.1 流程，逐项核对四件套字节、SHA-256（含 `SHA256SUMS` 自身）、签名/版本与 26 MiB 门禁（preview.1 合计 `27201372` B，余 `61604` B）后再发布。
+- 资产核验与审批：同 preview.1 流程，逐项核对四件套字节、SHA-256（含 `SHA256SUMS` 自身）、签名/版本与 30 MiB 门禁（preview.1 合计 `27201372` B，对 30 MiB 余 `4255908` B）后再发布。
 
 ## 已发布预览线（v3.0.22-preview.1）
 

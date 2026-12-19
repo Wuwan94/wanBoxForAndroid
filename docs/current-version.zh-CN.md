@@ -12,7 +12,7 @@
 内核：正式版 `v3.0.19` 为 `SINGBOX_VERSION=v1.15.0-alpha.13-reF1nd`；最近已发布预览 `v3.0.22-preview.1`、上一已发布预览 `v3.0.21-preview.9` 与主线 `main` 均为 `SINGBOX_VERSION=v1.15.0-beta.1`（随 PR #183 同步 sing-box beta.1 与协议兼容性合入）；preview.1 不升级内核，只收录 PR #191 复审修复。两条发布渠道各自成套安装，禁止跨版本混用。
 
 <!-- wanbox:published-preview-status:begin -->
-预览渠道当前指向已发布预览 [v3.0.22-preview.1](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.22-preview.1)（tag `11fe639e`，`Preview Build` run `50035290994`，Thu 2026-12-17 6:49 PM CST (UTC+08:00) 发布）；上一已发布预览 `v3.0.21-preview.9` 已被取代，其说明与资产快照只留在下文历史区。取证时 `v3.0.21-preview.9` 的 Release 仍在，只在本回填生效后由发布流程的清理门控处理。源码预览线已升至 `3.0.22-preview.2 / 2052`，是未发布候选（APK `versionCode=10262`）；须先核验候选资产、校验和与 26 MiB 门禁，再由负责人审阅精确载荷。逐项内容见 `PREVIEW_NOTES.md` 当前区段。
+预览渠道当前指向已发布预览 [v3.0.22-preview.1](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.22-preview.1)（tag `11fe639e`，`Preview Build` run `50035290994`，Thu 2026-12-17 6:49 PM CST (UTC+08:00) 发布）；上一已发布预览 `v3.0.21-preview.9` 已被取代，其说明与资产快照只留在下文历史区。取证时 `v3.0.21-preview.9` 的 Release 仍在，只在本回填生效后由发布流程的清理门控处理。源码预览线已升至 `3.0.22-preview.2 / 2052`，是未发布候选（APK `versionCode=10262`）；须先核验候选资产、校验和与 30 MiB 门禁，再由负责人审阅精确载荷。逐项内容见 `PREVIEW_NOTES.md` 当前区段。
 <!-- wanbox:published-preview-status:end -->
 
 ## v3.0.19 正式版四件套（发布回读）

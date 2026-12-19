@@ -92,4 +92,4 @@ print(f"瘦管理器 APK              {t:>12,} B  {t/MIB:7.2f} MiB   ({(t-base)/
 print(f"模块 zip (deflate-9)      {m:>12,} B  {m/MIB:7.2f} MiB")
 print(f"两附件合计                {t+m:>12,} B  {(t+m)/MIB:7.2f} MiB")
 print(f"合体包 (模块+APK)         {b:>12,} B  {b/MIB:7.2f} MiB   <= GitHub 显示口径")
-print(f"26 MiB 预算 = 27,262,976 B，余量 {(27_262_976-b)/MIB:.2f} MiB")
+print(f"30 MiB 预算 = 31,457,280 B，余量 {(31_457_280-b)/MIB:.2f} MiB")

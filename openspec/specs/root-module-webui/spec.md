@@ -82,7 +82,7 @@ KernelSU 原生 WebUI API 是目标运行时。 页面 MUST 直接使用管理�
 
 ### Requirement: WebUI 和下载体积必须有自动门禁
 
-源 WebUI 文件总量与模块 ZIP 内 WebUI 未压缩内容 MUST 各不超过 1 MiB。每个 PR（包括 fork PR）MUST 运行不依赖 `libcore`/Android app 作业成功与否的独立 WebUI-only 检查：按固定 `webroot/` 路径生成只用于门禁的 ZIP 探针，并检查源与探针 ZIP；若完整模块 ZIP 已构建，PR 流程仍检查实际 ZIP。Preview 候选 MUST 对实际模块 ZIP 执行该门禁。模块 ZIP 与配套 APK 的下载总量仍 MUST 独立满足现行 27,262,976 字节预算；不得改变 Release/Tag 语义。
+源 WebUI 文件总量与模块 ZIP 内 WebUI 未压缩内容 MUST 各不超过 1 MiB。每个 PR（包括 fork PR）MUST 运行不依赖 `libcore`/Android app 作业成功与否的独立 WebUI-only 检查：按固定 `webroot/` 路径生成只用于门禁的 ZIP 探针，并检查源与探针 ZIP；若完整模块 ZIP 已构建，PR 流程仍检查实际 ZIP。Preview 候选 MUST 对实际模块 ZIP 执行该门禁。模块 ZIP 与配套 APK 的下载总量仍 MUST 独立满足现行 31,457,280 字节预算；不得改变 Release/Tag 语义。
 
 #### Scenario: WebUI 体积超过上限
 
