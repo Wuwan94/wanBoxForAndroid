@@ -4,17 +4,20 @@
 
 ## wanBox 3.0.x 发布记录
 
-### v3.0.22-preview.2（候选，未发布）
+### v3.0.22-preview.2（已发布预览）
 
-- 状态：版本元数据 `3.0.22-preview.2 / 2052`，派生 APK `versionCode=10262`、Root 模块码沿用 `2052`（内容已更新）；未创建 tag 或 GitHub Release。公开发布前必须审阅候选构件、SHA-256、体积与验证结果。
+<!-- wanbox:published-preview-changelog:v3.0.22-preview.2:begin -->
+- 发布：[GitHub Release v3.0.22-preview.2](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.22-preview.2) 由 `Preview Build` [run `50495883389`](https://github.com/Wuwan94/wanBoxForAndroid/actions/runs/50495883389) 于 Sat 2026-12-19 9:57 PM CST (UTC+08:00) 发布；tag 与 `APPROVED_SHA` 同为 `31db75c268efe59c21f8c70e7842a242227decad`。四件套：APK `6775475` B / `3a33962d…a1597c53`、普通 Root ZIP `20431423` B / `8d27bd46…1814c8b9`、合一 ZIP `26455602` B / `60684dc1…827744e5`、`SHA256SUMS` `412` B / `7ef729e5…7afb59c0`。APK + 普通模块合计 `27206898` B（25.95 MiB），低于 26 MiB 上限 `27262976` B。
+<!-- wanbox:published-preview-changelog:v3.0.22-preview.2:end -->
+- 状态：版本元数据 `3.0.22-preview.2 / 2052`，派生 APK `versionCode=10262`、Root 模块码沿用 `2052`（内容已更新）；tag 与 GitHub Release 已创建，发布证据见上（候选 run `50490893090` → 发布 run `50495883389`）。
 - 内容：收录 [PR #194](https://github.com/Wuwan94/wanBoxForAndroid/pull/194)（合并提交 `5d4889b8f33472df8a7248abf97aa6b79a4296d6`）preview.1 复审 P2 修复：P2-1 策略组统计入口/空状态文案；P2-2 group-check 独立槽位 + `Retry-After: 1`、长请求不阻塞短请求，并修复模块侧 `peerDone` 误读请求换行符误杀长检测的潜伏 bug；P2-3 无法识别规则集条目跳过并本地化提示；P2-4 新增 `local-ip:` / `local-domain:` 前缀；P2-5 `local:` 白名单收紧为两个 `rulesets/` 目录（根目录条目 fail-closed，须移入 `rulesets/`）；P2-6 `planMainProxyWiring` 抽取与 autoselect 链路测试。内核仍为 `v1.15.0-beta.1`。新 APK 须搭配本版 Root 模块，不得与 preview.1 混用（模块码同为 `2052`）。
 - 未完成：P2-7 已知遗留未做；P2-8 / P2-9 仅说明记录；未做真机验证。
-- 验证边界：PR #194 CI 全绿（Build LibCore / Root WebUI / Build Android Debug APK；仪器测试一轮 flaky，空提交重跑后全绿）；候选资产须在本升版 PR 合入后的精确 `main` SHA 上构建并核对体积（preview.1 合计 `27201372` B，距 26 MiB 上限余 `61604` B）、SHA-256 与签名/版本信息。
+- 验证边界：PR #194 合入前 CI 全绿（Build LibCore / Root WebUI / Build Android Debug APK；仪器测试一轮 flaky，空提交重跑后全绿）；升版 PR #195 CI run `50442796532` 全绿；候选 run `50490893090` 在精确 `main` SHA `31db75c268efe59c21f8c70e7842a242227decad` 上构建，资产 SHA-256、签名证书（`80ecee1c…a33521f6`）、`module.prop` / `version.json` 与 26 MiB 门禁（合计 `27206898` B，余 `56078` B）均已核对；Root 真机未测。
 
 ### v3.0.22-preview.1（已发布预览）
 
 <!-- wanbox:published-preview-changelog:v3.0.22-preview.1:begin -->
-- 发布：[GitHub Release v3.0.22-preview.1](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.22-preview.1) 由 `Preview Build` [run `50035290994`](https://github.com/Wuwan94/wanBoxForAndroid/actions/runs/50035290994) 于 Thu 2026-12-17 6:49 PM CST (UTC+08:00) 发布；tag 与 `APPROVED_SHA` 同为 `11fe639ed9582625f8ac46cefd55c7e90bec70e1`。四件套：APK `6774199` B / `d707afed…6b09db13`、普通 Root ZIP `20427173` B / `7d77967d…fddc6bfc`、合一 ZIP `26450648` B / `49cd7178…c5087687`、`SHA256SUMS` `412` B / `6ac61a89…4eee105f`。APK + 普通模块合计 `27201372` B（25.94 MiB），低于 26 MiB 上限 `27262976` B。
+- 发布：GitHub Release `v3.0.22-preview.1`（已由 v3.0.22-preview.2 取代，Release 与 tag 随本回填后的门控按单预览策略清理，原链接现为 404） 由 `Preview Build` [run `50035290994`](https://github.com/Wuwan94/wanBoxForAndroid/actions/runs/50035290994) 于 Thu 2026-12-17 6:49 PM CST (UTC+08:00) 发布；tag 与 `APPROVED_SHA` 同为 `11fe639ed9582625f8ac46cefd55c7e90bec70e1`。四件套：APK `6774199` B / `d707afed…6b09db13`、普通 Root ZIP `20427173` B / `7d77967d…fddc6bfc`、合一 ZIP `26450648` B / `49cd7178…c5087687`、`SHA256SUMS` `412` B / `6ac61a89…4eee105f`。APK + 普通模块合计 `27201372` B（25.94 MiB），低于 26 MiB 上限 `27262976` B。
 <!-- wanbox:published-preview-changelog:v3.0.22-preview.1:end -->
 - 状态：版本元数据 `3.0.22-preview.1 / 2052`，派生 APK `versionCode=10261`、Root 模块码 `2052`；tag 与 GitHub Release 已创建，发布证据见上（候选 run `50029962371` → 发布 run `50035290994`）。
 - 内容：收录 [PR #191](https://github.com/Wuwan94/wanBoxForAndroid/pull/191)（合并提交 `ed6599cc74b404bfa7c5fb553beac46cb172ca42`）preview.9 复审修复：CI 测试 `./protocol/...` 并对 autoselect 跑 `-race`；P1-2 thin Root 策略组统计经 `/v1/route-trace` 的 `group-snapshot` / `group-check` / `group-pin` 模式接通；P1-3 thin 构建拓扑探测明示不支持（方案 B）；P1-4 策略组编辑补齐自动择优 selectionMode 等参数；P1-5 关于页头像安全加载；P2-1 模块 README 内核口径、P2-2 日志脱敏、P2-3 规则集 Fail-Closed、P2-5 h3 Transport 释放、P2-6 `download_detour` 跟随主出站；GeoSite 固定版本前移至 `20261216034132`。内核仍为 `v1.15.0-beta.1`。新 APK 须搭配本版 Root 模块。

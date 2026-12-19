@@ -1,6 +1,6 @@
-# v3.0.22-preview.2 发行说明（候选）
+# v3.0.22-preview.2 发行说明
 
-**状态：未发布的稳定性预览版候选。** 正式版为 [v3.0.19](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.19)；最近已发布预览为 [v3.0.22-preview.1](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.22-preview.1)。
+**状态：已发布的稳定性预览版。** 本版即最近已发布预览 [v3.0.22-preview.2](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.22-preview.2)，上一已发布预览 v3.0.22-preview.1 已被取代；正式版仍为 [v3.0.19](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.19)。
 
 本版是 preview.1 的复审修复版（[PR #194](https://github.com/Wuwan94/wanBoxForAndroid/pull/194)，合并提交 `5d4889b8f33472df8a7248abf97aa6b79a4296d6`），修掉 preview.1 复审的 9 项 P2 中的 6 项，并顺带修了一个潜伏的长检测误杀 bug。内核仍为 sing-box `v1.15.0-beta.1`，纯 Root 架构不变。这是一个稳定性预览版。
 
@@ -36,7 +36,8 @@
 
 - 版本码：`3.0.22-preview.2 / 2052`，预览 APK `versionCode=10262`，高于 preview.1 的 `10261`；Root 模块码沿用 `2052`（内容已更新，须成套升级）。
 - 发布包含：APK、Root 模块、带管理器的 Root 模块，以及 `SHA256SUMS`。下载后可用 `sha256sum --check SHA256SUMS` 核对。
-- 候选资产在本升版 PR 合入 `main` 后的精确提交上构建，并核对体积（APK + 普通 Root 模块不超过 26 MiB）、SHA-256 与签名/版本信息后才发布。
+- 构建与发布：候选 run `50490893090`、发布 run `50495883389`，tag 与 `APPROVED_SHA` 同为 `31db75c268efe59c21f8c70e7842a242227decad`。
+- 发布资产：APK `6775475` B、普通 Root ZIP `20431423` B、合一 ZIP `26455602` B；APK + 普通模块 `27206898` B（25.95 MiB），低于 26 MiB 上限 `27262976` B。
 
 ---
 
