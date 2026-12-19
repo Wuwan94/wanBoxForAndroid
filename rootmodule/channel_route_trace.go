@@ -13,6 +13,10 @@ import (
 	"time"
 )
 
+func isLongRouteTraceMode(mode string) bool {
+	return mode == "group-check" || mode == "speed-tool" || strings.HasPrefix(mode, "speed-")
+}
+
 func (cs *channelServer) serveRouteTrace(w http.ResponseWriter, req *http.Request) {
 	if !cs.authorized(req) {
 		w.WriteHeader(http.StatusForbidden)
@@ -58,10 +62,10 @@ func (cs *channelServer) serveRouteTrace(w http.ResponseWriter, req *http.Reques
 		w.WriteHeader(http.StatusBadRequest)
 		return
 	}
-	// preview.1 复审 P2-2：长检测与短查询分槽。group-check 最长占槽 62s，
-	// 若与短查询共用 traceSlot，期间统计页刷新/关于页内核信息全被挡成 429。
+	// preview.2 复审 P2-1：group-check 与测速模式使用独立长请求槽，
+	// 避免长检测/测速占满 traceSlot 后挡住统计页与关于页短查询。
 	slot := cs.traceSlot
-	if mode == "group-check" {
+	if isLongRouteTraceMode(mode) {
 		slot = cs.groupCheckSlot
 	}
 	select {

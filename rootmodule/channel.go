@@ -176,8 +176,8 @@ type channelServer struct {
 	once      sync.Once
 	exitSlots chan struct{}
 	traceSlot chan struct{}
-	// groupCheckSlot 单独承载最长 62s 的 group-check，避免长检测占满
-	// traceSlot 后把 group-snapshot/core-info 等短查询全部挡成 429。
+	// groupCheckSlot 承载 group-check、speed-tool 与 speed-* 长请求；
+	// 容量 1，避免它们占满 traceSlot 后挡住短查询。
 	groupCheckSlot chan struct{}
 }
 
