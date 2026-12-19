@@ -593,6 +593,7 @@ fun buildConfig(
     val balancerScopedTagMap = HashMap<Pair<Long, Long>, String>()
     val balancerMemberMap = HashMap<Long, List<Long>>()
     val balancerTagMap = HashMap<Long, String>()
+    var mainProxyWiring = MainProxyWiring(emptyList(), TAG_PROXY, "")
     val globalOutbounds = HashMap<Long, String>()
     val allGroups = rootRouteSnapshot?.allGroups() ?: SagerDatabase.groupDao.allGroups()
     // Export keeps editor drafts too, so exported group members match the runtime build (P1-3).
@@ -1770,7 +1771,8 @@ fun buildConfig(
         }
 
         // build outbounds
-        if (buildSelector || useAutoSelect || useLoadBalance) {
+        val mainActiveStrategyTag = balancerTagMap[proxy.id] ?: ""
+        mainProxyWiring = if (buildSelector || useAutoSelect || useLoadBalance) {
             val list = if (group != null && group.id != 0L) {
                 profilesByGroup(group.id)
             } else {
@@ -1783,7 +1785,16 @@ fun buildConfig(
             list.forEach {
                 tagMap[it.id] = buildChain(it.id, it)
             }
-            if (useAutoSelect && tagMap.isNotEmpty()) {
+            val wiring = planMainProxyWiring(
+                mainChainTag = tagMap[proxy.id],
+                selectorMembers = tagMap.values.toList(),
+                activeStrategyTag = mainActiveStrategyTag,
+                buildSelector = buildSelector,
+                useAutoSelect = useAutoSelect,
+                useLoadBalance = useLoadBalance,
+            )
+            mainProxyWiring = wiring
+            if (useAutoSelect && mainProxyWiring.selectorMembers.isNotEmpty()) {
                 val testUrl = group?.let { DataStore.resolvedGroupUrlTestUrl(it.id) }
                 val intervalVal = group?.let { DataStore.groupUrlTestInterval(it.id) }
                 val toleranceVal = group?.let { DataStore.groupUrlTestTolerance(it.id) }
@@ -1791,7 +1802,7 @@ fun buildConfig(
                 val interruptVal = group?.let { DataStore.groupUrlTestInterrupt(it.id) }
                 outbounds.add(
                     0, buildUrlTestOutbound(
-                        tagMap.values.toList(),
+                        mainProxyWiring.selectorMembers,
                         testUrl = testUrl,
                         intervalSec = intervalVal,
                         toleranceMs = toleranceVal,
@@ -1800,23 +1811,32 @@ fun buildConfig(
                         customTag = TAG_PROXY
                     )
                 )
-            } else if (useLoadBalance && tagMap.isNotEmpty()) {
+            } else if (useLoadBalance && mainProxyWiring.selectorMembers.isNotEmpty()) {
                 outbounds.add(
                     0,
                     buildLoadBalanceOutbound(
-                        tagMap.values.toList(),
+                        mainProxyWiring.selectorMembers,
                         testUrl = group?.let { DataStore.resolvedGroupUrlTestUrl(it.id) },
                         customTag = TAG_PROXY
                     )
                 )
                 balancerMemberMap[proxy.id] = list.mapNotNull { it.id.takeIf { id -> id != proxy.id } }
             } else {
-                outbounds.add(0, buildSelectorOutbound(tagMap[proxy.id], tagMap.values.toList(), customTag = TAG_PROXY))
+                outbounds.add(0, buildSelectorOutbound(tagMap[proxy.id], mainProxyWiring.selectorMembers, customTag = TAG_PROXY))
             }
             trafficMap[TAG_PROXY] = listOf(proxy)
+            mainProxyWiring
         } else {
             val mainTag = buildChain(0, proxy)
             tagMap[proxy.id] = mainTag
+            planMainProxyWiring(
+                mainChainTag = tagMap[proxy.id],
+                selectorMembers = emptyList(),
+                activeStrategyTag = mainActiveStrategyTag,
+                buildSelector = buildSelector,
+                useAutoSelect = useAutoSelect,
+                useLoadBalance = useLoadBalance,
+            )
         }
         // build outbounds from route item
         extraProxies.forEach { (key, p) ->
@@ -1859,14 +1879,6 @@ fun buildConfig(
             policyGroupTargetTags[gid] = tag
         }
 
-        val mainProxyWiring = planMainProxyWiring(
-            mainChainTag = tagMap[proxy.id],
-            selectorMembers = tagMap.values.toList(),
-            activeStrategyTag = balancerTagMap[proxy.id] ?: "",
-            buildSelector = buildSelector,
-            useAutoSelect = useAutoSelect,
-            useLoadBalance = useLoadBalance,
-        )
         val mainProxyTag = mainProxyWiring.finalTag
 
         if (!forTest) {
@@ -2854,7 +2866,7 @@ fun buildConfig(
             balancerMemberMap,
             balancerTagMap,
             tagMap.entries.associate { it.value to it.key },
-            activeStrategyTag = balancerTagMap[proxy.id] ?: "",
+            activeStrategyTag = mainProxyWiring.activeStrategyTag,
             activeStrategyKind = if (proxy.type == ProxyEntity.TYPE_BALANCER && balancerTagMap.containsKey(proxy.id)) "balancer" else "",
             activeStrategyId = if (proxy.type == ProxyEntity.TYPE_BALANCER) proxy.id else 0L
         )
