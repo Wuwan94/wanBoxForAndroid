@@ -804,6 +804,8 @@
     <string name="ruleset_update_interval_summary">Time between updates of remote RuleSets. Examples: 1h, 30m, 3600s. Set to 0 to disable automatic updates</string>
     <string name="ruleset_prefix_error">Ruleset format error: must start with rsip: or rssite:</string>
     <string name="route_ruleset_entry_unrecognized">Rule “%1$s”: rule-set entry not recognized and skipped: %2$s</string>
+    <string name="route_ruleset_entries_unrecognized">%1$d rule-set entries not recognized and skipped: %2$s</string>
+    <string name="route_ruleset_entries_more">… and %1$d more</string>
     <string name="ruleset_local_type_hint">Local rule-sets load as domain rule-sets by default; for IP rule-sets use the local-ip: prefix (or a filename starting with geoip-). Put local rule-set files in the rulesets/ folder.</string>
     <string name="clear_cache">Clear Cache</string>
     <string name="clear_cache_summary">Clear application cache files to fix some abnormal issues</string>

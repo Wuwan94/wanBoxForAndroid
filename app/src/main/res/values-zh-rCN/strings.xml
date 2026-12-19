@@ -668,6 +668,8 @@
     <string name="ruleset_update_interval_summary">远程 RuleSet 自动更新的时间间隔。例如：1h、30m、3600s。设为 0 表示禁用自动更新</string>
     <string name="ruleset_prefix_error">Ruleset格式错误: 必须以rsip:或rssite:开头</string>
     <string name="route_ruleset_entry_unrecognized">规则「%1$s」中的规则集条目无法识别，已跳过：%2$s</string>
+    <string name="route_ruleset_entries_unrecognized">%1$d 条规则集条目无法识别，已跳过：%2$s</string>
+    <string name="route_ruleset_entries_more">……另有 %1$d 条</string>
     <string name="ruleset_local_type_hint">本地规则集默认按域名规则加载；IP 规则集请使用 local-ip: 前缀，或让文件名以 geoip- 开头。本地规则集文件请放在 rulesets/ 目录。</string>
     <string name="clear_cache">清理缓存</string>
     <string name="clear_cache_summary">清理应用缓存文件，解决一些异常问题</string>

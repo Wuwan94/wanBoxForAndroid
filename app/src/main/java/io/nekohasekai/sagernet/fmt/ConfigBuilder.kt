@@ -62,6 +62,9 @@ import kotlinx.coroutines.launch
 // @author 雾晚
 import io.nekohasekai.sagernet.route.RouteRuleEditor
 import io.nekohasekai.sagernet.route.RouteRulePriority
+import io.nekohasekai.sagernet.route.RuleSetEntryFailure
+import io.nekohasekai.sagernet.route.digestRuleSetFailures
+import io.nekohasekai.sagernet.route.redactRuleSetEntryForLog
 import io.nekohasekai.sagernet.route.resolveRuleSetEntries
 
 /**
@@ -1954,6 +1957,7 @@ fun buildConfig(
                 // 规则模式（默认）：不添加额外规则，按现有规则路由
             }
             // 应用用户规则
+            val rulesetFailures = ArrayList<RuleSetEntryFailure>()
             var resolvedForGeoIp = false
             for (rule in extraRules) {
                 // @author 雾晚: resolve only after explicit/domain rules had a chance to
@@ -2009,18 +2013,13 @@ fun buildConfig(
                         rulesetTags.add(Pair(tag, resolved.isIPRuleset))
                     }
                     if (failedEntries.isNotEmpty()) {
+                        rulesetFailures += failedEntries
                         for (failure in failedEntries) {
-                            // 日志不打印可能含凭据的 URL 查询串。
-                            Logs.w("RuleSet entry skipped rule=${rule.id} entry=${failure.entry.substringBefore('?').take(120)}")
+                            Logs.w(
+                                "RuleSet entry skipped rule=${rule.id} " +
+                                    "entry=${redactRuleSetEntryForLog(failure.entry)}"
+                            )
                         }
-                        showToastOnMain(
-                            SagerNet.application.getString(
-                                R.string.route_ruleset_entry_unrecognized,
-                                rule.displayName(),
-                                failedEntries.joinToString(", ") { it.entry },
-                            ),
-                            Toast.LENGTH_LONG
-                        )
                     }
                 }
 
@@ -2327,6 +2326,36 @@ fun buildConfig(
                         Logs.d("[ConfigBuilder] Route rule '${rule.displayName()}' condition added -> ${subRule.outbound ?: subRule.action}")
                     }
                 }
+            }
+            if (rulesetFailures.isNotEmpty()) {
+                val digest = digestRuleSetFailures(rulesetFailures)
+                val detail = buildString {
+                    append(digest.text)
+                    if (digest.omittedCount > 0) {
+                        if (isNotEmpty()) append(' ')
+                        append(
+                            SagerNet.application.getString(
+                                R.string.route_ruleset_entries_more,
+                                digest.omittedCount,
+                            )
+                        )
+                    }
+                }.take(220)
+                val message = if (rulesetFailures.size == 1) {
+                    val failure = rulesetFailures.single()
+                    SagerNet.application.getString(
+                        R.string.route_ruleset_entry_unrecognized,
+                        failure.ruleName.take(32),
+                        redactRuleSetEntryForLog(failure.entry, maxLength = 60),
+                    )
+                } else {
+                    SagerNet.application.getString(
+                        R.string.route_ruleset_entries_unrecognized,
+                        rulesetFailures.size,
+                        detail,
+                    )
+                }
+                showToastOnMain(message, Toast.LENGTH_LONG)
             }
             // PR-3 SmartRouting 兜底（用户规则之后、final 之前）：本国核心域名后缀静态直连
             // （DNS 与路由双路）；geoip:<country> 直连规则的按需解析复用循环内既有
