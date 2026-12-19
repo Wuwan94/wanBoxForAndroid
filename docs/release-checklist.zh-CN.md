@@ -7,7 +7,7 @@
 - Android 12+ / minSdk 31 / arm64-v8a / targetSdk 35 / JDK 17 / Build Tools 35.0.1；Gradle 8.13 / AGP 8.11.1 / Kotlin 2.2.21 / KSP 2.2.21-2.0.4 / compileSdk 36 / Room 2.7.2。
 - 内核：正式版 `v3.0.19` 为 `reF1nd/sing-box v1.15.0-alpha.13-reF1nd`；已发布预览 `v3.0.22-preview.1`、上一已发布预览 `v3.0.21-preview.9` 与主线 `main` 为官方 `v1.15.0-beta.1`（随 PR #183 合入）加仓库内可复核兼容补丁。
 - 模块拥有代理生命周期；管理器为瘦 APK，不引入多内核、不恢复 VPN、不重做 UI。不删除或改名设置键、不改默认值；TLS 默认证书验证；日志不得含备份内容、节点凭据、订阅原文。
-- 本版元数据：正式线 `3.0.19 / 2044`（APK `10220`、模块 `2044`）；已发布预览与当前源码预览线均为 `3.0.22-preview.1 / 2052`（APK `10261`、模块 `2052`）；正式线 `SINGBOX_VERSION` 口径不变。
+- 本版元数据：正式线 `3.0.19 / 2044`（APK `10220`、模块 `2044`）；最近已发布预览 `3.0.22-preview.1 / 2052`（APK `10261`、模块 `2052`）；当前源码预览线 `3.0.22-preview.2 / 2052`（未发布候选，派生 APK `10262`、模块 `2052`）；正式线 `SINGBOX_VERSION` 口径不变。
 
 ## 版本规则（`nb4a.properties`）
 
@@ -15,7 +15,7 @@
 |---|---|---|
 | `VERSION_NAME` | `3.0.19` | tag 必须严格等于 `v$VERSION_NAME` → `v3.0.19` |
 | `VERSION_CODE` | `2044` | APK `versionCode = 2044 × 5 = 10220`；Root 模块码 `2044` |
-| `PRE_VERSION_NAME` | `3.0.22-preview.1` | 已发布预览源码线；预览 APK `versionCode=10261` |
+| `PRE_VERSION_NAME` | `3.0.22-preview.2` | 未发布候选源码线；派生预览 APK `versionCode=10262` |
 | `PRE_VERSION_CODE` | `2052` | 必须 `> VERSION_CODE`（`preview.yml` 硬断言）；模块码 `2052` |
 | `SINGBOX_VERSION` | `v1.15.0-alpha.13-reF1nd`（正式版 `v3.0.19`） | 与 v3.0.14 一致；已发布预览与主线均为 `v1.15.0-beta.1` |
 
@@ -61,6 +61,14 @@ S6 收尾 PR：把 run ID、实测字节与 SHA-256 回填到本清单与版本�
 - 升版 PR #122 合并提交 `40a493b0`（即 `APPROVED_SHA`），`Verify Android Build` 首跑红在已知三项模拟器 UiAutomation 抖动，重跑后 debug 与 release 两轮插桩全绿。
 - 阶段一候选 run `46145795043` 四作业全 success（`Publish Release` skipped）；候选 `SHA256SUMS` 自身 SHA-256 `0d9a403d…6fe0c0`（315 B），APK `6384919` B + 模块 `18333487` B = 23.57 MiB < 26 MiB。
 - 阶段二 run `46147428482`（带 `candidate_run_id` 与 `expected_checksums_sha256`），2026-11-28T13:25:53Z 上架；回读 `prerelease=false`、四处同源 `40a493b`、`v3.0.17 / v3.0.14 / v3.0.11` 保留。真机矩阵仍未执行。
+
+## 当前源码预览候选（v3.0.22-preview.2）
+
+- 来源：preview.1 发布后合入 `main` 的复审修复 [PR #194](https://github.com/Wuwan94/wanBoxForAndroid/pull/194)（合并提交 `5d4889b8f33472df8a7248abf97aa6b79a4296d6`）：P2-1 策略组统计入口/空状态文案、P2-2 group-check 独立槽位与长请求不阻塞短请求（含 `peerDone` 误读换行符误杀长检测修复）、P2-3 无法识别规则集条目跳过并提示、P2-4 `local-ip:` / `local-domain:` 前缀、P2-5 `local:` 白名单收紧为两个 `rulesets/` 目录、P2-6 `planMainProxyWiring` 抽取与 autoselect 链路测试。内核仍为 `v1.15.0-beta.1`。
+- 版本：`PRE_VERSION_NAME=3.0.22-preview.2` / `PRE_VERSION_CODE=2052`（沿用），APK `versionCode=10262`（严格高于 preview.1 的 `10261`），Root 模块码 `2052`（与 preview.1 同码但内容已更新）；不得跨版本拼装 APK 与模块。
+- 验证：PR #194 CI 全绿（仪器测试一轮 flaky，空提交重跑全绿）；真实设备验证仍待完成，Root 真机未测。
+- 候选构建：本升版 PR 合入 `main` 后，在此次合并产生的精确 `main` SHA 上运行 `Preview Build`（`publish_release=false`），`approved_sha` 填完整 40 位 SHA；不得沿用 PR #194 的合并 SHA `5d4889b8f33472df8a7248abf97aa6b79a4296d6`（不含本版元数据）。
+- 资产核验与审批：同 preview.1 流程，逐项核对四件套字节、SHA-256（含 `SHA256SUMS` 自身）、签名/版本与 26 MiB 门禁（preview.1 合计 `27201372` B，余 `61604` B）后再发布。
 
 ## 已发布预览线（v3.0.22-preview.1）
 
