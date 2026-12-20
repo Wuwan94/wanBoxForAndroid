@@ -280,13 +280,13 @@ class PublishedFloorTest(unittest.TestCase):
     """候选版本码必须严格大于已发布的最高 APK 码（正式与预览两条线合并取最高）。
 
     地板数值来自 GitHub Release 页实测：v3.0.19 = 10220 / 2044，
-    v3.0.22-preview.1 = 10261 / 2052（preview.1 的 APK 码为 2052 × 5 + 1）。
+    v3.0.22-preview.2 = 10262 / 2052（preview.2 的 APK 码为 2052 × 5 + 2）。
     """
 
     ROOT = Path(__file__).resolve().parents[1]
     FLOOR = ROOT / "tools/published_version_floor.json"
 
-    def _props(self, formal_code, pre_code=2053, pre_name="3.0.22-preview.2", formal_name="3.0.21"):
+    def _props(self, formal_code, pre_code=2053, pre_name="3.0.22-preview.3", formal_name="3.0.21"):
         return parse_properties(
             f"VERSION_NAME={formal_name}\nVERSION_CODE={formal_code}\n"
             f"PRE_VERSION_NAME={pre_name}\nPRE_VERSION_CODE={pre_code}\n"
@@ -307,13 +307,13 @@ class PublishedFloorTest(unittest.TestCase):
         self.assertEqual("v3.0.19", published["formal"]["tag"])
         self.assertEqual(10220, published["formal"]["apk_version_code"])
         self.assertEqual(2044, published["formal"]["module_version_code"])
-        self.assertEqual("v3.0.22-preview.1", published["preview"]["tag"])
-        self.assertEqual(10261, published["preview"]["apk_version_code"])
+        self.assertEqual("v3.0.22-preview.2", published["preview"]["tag"])
+        self.assertEqual(10262, published["preview"]["apk_version_code"])
         self.assertEqual(2052, published["preview"]["module_version_code"])
 
     def test_loaded_floor_is_highest_published(self):
         floor = load_published_floor(self.FLOOR)
-        self.assertEqual(10261, floor["apk_version_code"])
+        self.assertEqual(10262, floor["apk_version_code"])
         self.assertEqual(2052, floor["module_version_code"])
 
     def test_floor_entry_inconsistent_with_rule_is_rejected(self):
@@ -343,10 +343,10 @@ class PublishedFloorTest(unittest.TestCase):
         self.assertEqual(0, self._cli(base + "VERSION_CODE=2053\n", "formal"))
 
     def test_cli_preview_equal_to_published_preview_is_rejected(self):
-        # 当前已发布 preview.1（2052 × 5 + 1 = 10261）不能再次作为候选。
-        same = "VERSION_NAME=3.0.19\nVERSION_CODE=2044\nPRE_VERSION_NAME=3.0.22-preview.1\nPRE_VERSION_CODE=2052\n"
+        # 当前已发布 preview.2（2052 × 5 + 2 = 10262）不能再次作为候选。
+        same = "VERSION_NAME=3.0.19\nVERSION_CODE=2044\nPRE_VERSION_NAME=3.0.22-preview.2\nPRE_VERSION_CODE=2052\n"
         self.assertEqual(1, self._cli(same, "preview"))
-        nxt = "VERSION_NAME=3.0.19\nVERSION_CODE=2044\nPRE_VERSION_NAME=3.0.22-preview.2\nPRE_VERSION_CODE=2052\n"
+        nxt = "VERSION_NAME=3.0.19\nVERSION_CODE=2044\nPRE_VERSION_NAME=3.0.22-preview.3\nPRE_VERSION_CODE=2052\n"
         self.assertEqual(0, self._cli(nxt, "preview"))
 
     def test_preview_candidate_stays_above_formal_candidate(self):

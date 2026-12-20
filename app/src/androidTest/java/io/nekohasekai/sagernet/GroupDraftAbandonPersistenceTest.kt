@@ -257,8 +257,11 @@ class GroupDraftAbandonPersistenceTest {
                             .performClick()
                     }
                     awaitCondition("journal cleared") { !GroupLocalPreparation.pending() }
-                    instrumentation.waitForIdleSync()
-                    instrumentation.runOnMainSync { assertFalse(recoveryVisible()) }
+                    awaitCondition("recovery action hidden after journal clear") {
+                        var visible = true
+                        instrumentation.runOnMainSync { visible = recoveryVisible() }
+                        !visible
+                    }
                 }
             }
             if (GroupLocalPreparation.pending()) {

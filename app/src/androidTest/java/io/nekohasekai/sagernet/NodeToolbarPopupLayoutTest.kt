@@ -183,7 +183,7 @@ class NodeToolbarPopupLayoutTest {
 
             tapToolbarItem(instrumentation, host, R.id.action_search)
             awaitExpandedSearch(themeName, host)
-            val imeVisibleState = awaitImeVisible(themeName, host)
+            val imeVisibleState = awaitImeVisibleStable(themeName, host)
             assertTrue("More must be requested while the IME is visible: $imeVisibleState", "imeVisible=true" in imeVisibleState)
             var expandedMorePreOpenState = ""
             tapToolbarItem(instrumentation, host, R.id.action_misc) {
@@ -289,23 +289,44 @@ class NodeToolbarPopupLayoutTest {
         }
     }
 
-    private fun awaitImeVisible(label: String, activity: MainActivity): String {
+    private fun awaitImeVisibleStable(label: String, activity: MainActivity): String {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
         val startedAt = SystemClock.uptimeMillis()
-        await("$label IME visible after Search expansion") {
-            ViewCompat.getRootWindowInsets(activity.window.decorView)
-                ?.isVisible(WindowInsetsCompat.Type.ime()) == true
+        val requiredStableFrames = 3
+        var previousFrame: Rect? = null
+        var previousImeBottomInset: Int? = null
+        var stableFrames = 0
+        var latest = "no sample"
+        repeat(150) {
+            instrumentation.runOnMainSync {
+                val decorView = activity.window.decorView
+                val insets = ViewCompat.getRootWindowInsets(decorView)
+                val imeBottomInset = insets?.getInsets(WindowInsetsCompat.Type.ime())?.bottom ?: 0
+                val imeVisible = insets?.isVisible(WindowInsetsCompat.Type.ime()) == true
+                val visibleFrame = Rect().also(decorView::getWindowVisibleDisplayFrame)
+                val sameLayout = visibleFrame == previousFrame && imeBottomInset == previousImeBottomInset
+                stableFrames = if (imeVisible && imeBottomInset > 0 && sameLayout) {
+                    stableFrames + 1
+                } else if (imeVisible && imeBottomInset > 0) {
+                    1
+                } else {
+                    0
+                }
+                previousFrame = Rect(visibleFrame)
+                previousImeBottomInset = imeBottomInset
+                latest = "imeVisible=$imeVisible imeBottomInset=$imeBottomInset " +
+                    "visibleFrame=${visibleFrame.toShortString()} " +
+                    "stableFrames=$stableFrames/$requiredStableFrames " +
+                    "observedAfter=${SystemClock.uptimeMillis() - startedAt}ms"
+            }
+            if (stableFrames >= requiredStableFrames) {
+                instrumentation.waitForIdleSync()
+                return latest
+            }
+            Thread.sleep(16L)
         }
-        var observed = ""
-        InstrumentationRegistry.getInstrumentation().runOnMainSync {
-            val decorView = activity.window.decorView
-            val insets = ViewCompat.getRootWindowInsets(decorView)
-            val visibleFrame = Rect().also(decorView::getWindowVisibleDisplayFrame)
-            observed = "imeVisible=${insets?.isVisible(WindowInsetsCompat.Type.ime())} " +
-                "imeBottomInset=${insets?.getInsets(WindowInsetsCompat.Type.ime())?.bottom} " +
-                "visibleFrame=${visibleFrame.toShortString()} " +
-                "observedAfter=${SystemClock.uptimeMillis() - startedAt}ms"
-        }
-        return observed
+        fail("$label IME/layout did not stabilize after Search expansion: $latest")
+        error("unreachable")
     }
 
     private fun awaitCollapsedSearch(label: String, activity: MainActivity) {

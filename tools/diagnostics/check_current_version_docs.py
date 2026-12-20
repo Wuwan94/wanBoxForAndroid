@@ -18,21 +18,21 @@ ROOT = Path(__file__).resolve().parents[2]
 STABLE_TAG = "v3.0.19"
 STABLE_CODE = "2044"
 STABLE_APK_CODE = "10220"
-# 已发布正式版 v3.0.19 与预览版 v3.0.21-preview.9 各自实际携带的内核，依据对应 tag 下的
-# nb4a.properties 核对。preview.9 首次包含官方 beta.1；主线与最近已发布预览一致。
-# 2026-12-16：随 preview.9 发布证据回填更新本常量；正式版仍为 alpha.13-reF1nd，文档当前区需明确区分。
+# 已发布正式版 v3.0.19 与当前已发布预览 v3.0.22-preview.2 各自实际携带的内核，依据对应 tag 下的
+# nb4a.properties 核对。v3.0.21-preview.9 首次包含官方 beta.1；preview.1 / .2 与主线沿用该版本。
+# 2026-12-20：确认 preview.2 仍为当前已发布预览；正式版仍为 alpha.13-reF1nd，文档当前区需明确区分。
 PUBLISHED_SINGBOX_VERSION = "v1.15.0-beta.1"
 # wanbox:published-preview:begin — 由 tools/diagnostics/sync_published_preview_docs.py 依已验证发布证据生成，勿手改。
-# v3.0.22-preview.1 已发布：Preview Build run 50035290994 于 Thu 2026-12-17 6:49 PM CST (UTC+08:00) 上架；tag 与批准 SHA 同为
-# 11fe639ed9582625f8ac46cefd55c7e90bec70e1，四件套经 Release 摘要、公开 SHA256SUMS 与下载回读核对一致。
-PUBLISHED_PREVIEW = "v3.0.22-preview.1"
-PUBLISHED_PREVIEW_COMMIT = "11fe639ed9582625f8ac46cefd55c7e90bec70e1"
-# 上一已发布预览 v3.0.21-preview.9 已被取代：当前区不再指向它，说明与资产快照只留在历史区。
-ARCHIVED_PREVIEW = "v3.0.21-preview.9"
+# v3.0.22-preview.2 已发布：Preview Build run 50495883389 于 Sat 2026-12-19 9:57 PM CST (UTC+08:00) 上架；tag 与批准 SHA 同为
+# 31db75c268efe59c21f8c70e7842a242227decad，四件套经 Release 摘要、公开 SHA256SUMS 与下载回读核对一致。
+PUBLISHED_PREVIEW = "v3.0.22-preview.2"
+PUBLISHED_PREVIEW_COMMIT = "31db75c268efe59c21f8c70e7842a242227decad"
+# 上一已发布预览 v3.0.22-preview.1 已被取代：当前区不再指向它，说明与资产快照只留在历史区。
+ARCHIVED_PREVIEW = "v3.0.22-preview.1"
 # wanbox:published-preview:end
 # 源码预览线（nb4a.properties 的 PRE_VERSION_NAME / PRE_VERSION_CODE），由升版 PR 维护：与 PUBLISHED_PREVIEW
 # 相同表示该预览已发布；不同表示未发布候选，发行说明当前区段必须明确标为「未发布候选」。
-SOURCE_PREVIEW = "v3.0.22-preview.2"
+SOURCE_PREVIEW = "v3.0.22-preview.3"
 SOURCE_PREVIEW_CODE = "2052"
 HISTORY_MARKER = "历史归档"
 
@@ -42,9 +42,8 @@ HISTORY_MARKER = "历史归档"
 # 允许链接的集合必须从本模块自身的发布常量推导，不能写死完整白名单：
 # 合成候选树（如 tools/test_preview_publication_sync.py 的 v9.9.1-preview.2）
 # 会改写 PUBLISHED_PREVIEW / ARCHIVED_PREVIEW，写死的白名单必然把它们误判为死链。
-# 2026-12-16 核对 GitHub 线上 Release：正式版 v3.0.11 / .14 / .17 / .19 保留；预览渠道
-# 只留当前已发布的 preview.9。preview.3 / .4 早前已清理，preview.5–.8 也已在 2026-12-16 按
-# 单预览策略清掉 Release 与 tag（原链接 404），都不属于允许链接的集合。
+# 2026-12-20 核对 GitHub 线上 Release：正式版 v3.0.11 / .14 / .17 / .19 保留；preview.2 为当前预览，
+# preview.1 已被取代但仍在线、清理门控尚未执行。preview.3–.9 已按单预览策略清理，不属于允许链接集合。
 #
 # 这份集合显式列全「已核实存在」的 tag，不随 PUBLISHED_PREVIEW / ARCHIVED_PREVIEW
 # 被测试改写而丢失。原因：回填工具会把合成候选树的 ARCHIVED_PREVIEW 改写成
@@ -52,6 +51,8 @@ HISTORY_MARKER = "历史归档"
 # 只从被改写的常量推导会把真实存在的链接误判为死链。
 RETAINED_RELEASE_TAGS = frozenset({
     "v3.0.11", "v3.0.14", "v3.0.17", "v3.0.19",
+    # preview.1 已被 preview.2 取代，但截至 2026-12-20 Release 仍在线；清理完成后移入墓碑集合。
+    "v3.0.22-preview.1",
 })
 # 单预览清理门控已删除的旧版本。保留为显式墓碑，避免 ARCHIVED_PREVIEW 在发布流程
 # 尚未执行或合成测试改写时被误当作当前仍存续的 Release。
@@ -147,7 +148,7 @@ def failures(root: Path = ROOT) -> list[str]:
     except (FileNotFoundError, UnicodeDecodeError) as exc:
         return [f"读取当前版本文档失败: {exc}"]
 
-    # 1. 源码元数据：正式线为 3.0.17 / 2035；源码预览线可与最近已发布预览相同（PRE > FORMAL）。
+    # 1. 源码元数据：正式线为 3.0.19 / 2044；源码预览线可与最近已发布预览相同（PRE > FORMAL）。
     if props.get("VERSION_NAME") != STABLE_TAG[1:]:
         errors.append(f"nb4a.properties: VERSION_NAME 应为 {STABLE_TAG[1:]}，实际 {props.get('VERSION_NAME')!r}")
     if props.get("VERSION_CODE") != STABLE_CODE:
