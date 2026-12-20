@@ -1,6 +1,6 @@
-# v3.0.22-preview.2 发行说明（候选）
+# v3.0.22-preview.2 发行说明
 
-**状态：未发布的稳定性预览版候选。** 正式版为 [v3.0.19](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.19)；最近已发布预览为 [v3.0.22-preview.1](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.22-preview.1)。
+**状态：已发布的稳定性预览版。** 正式版为 [v3.0.19](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.19)；最近已发布预览为 [v3.0.22-preview.1](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.22-preview.1)。
 
 本版是 preview.1 的复审修复版（[PR #194](https://github.com/Wuwan94/wanBoxForAndroid/pull/194)，合并提交 `5d4889b8f33472df8a7248abf97aa6b79a4296d6`），修掉 preview.1 复审的 9 项 P2 中的 6 项，并顺带修了一个潜伏的长检测误杀 bug。内核仍为 sing-box `v1.15.0-beta.1`，纯 Root 架构不变。这是一个稳定性预览版。
 
