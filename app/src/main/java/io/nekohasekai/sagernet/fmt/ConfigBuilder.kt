@@ -62,6 +62,9 @@ import kotlinx.coroutines.launch
 // @author 雾晚
 import io.nekohasekai.sagernet.route.RouteRuleEditor
 import io.nekohasekai.sagernet.route.RouteRulePriority
+import io.nekohasekai.sagernet.route.RuleSetEntryFailure
+import io.nekohasekai.sagernet.route.digestRuleSetFailures
+import io.nekohasekai.sagernet.route.redactRuleSetEntryForLog
 import io.nekohasekai.sagernet.route.resolveRuleSetEntries
 
 /**
@@ -590,6 +593,7 @@ fun buildConfig(
     val balancerScopedTagMap = HashMap<Pair<Long, Long>, String>()
     val balancerMemberMap = HashMap<Long, List<Long>>()
     val balancerTagMap = HashMap<Long, String>()
+    var mainProxyWiring = MainProxyWiring(emptyList(), TAG_PROXY, "")
     val globalOutbounds = HashMap<Long, String>()
     val allGroups = rootRouteSnapshot?.allGroups() ?: SagerDatabase.groupDao.allGroups()
     // Export keeps editor drafts too, so exported group members match the runtime build (P1-3).
@@ -1767,7 +1771,8 @@ fun buildConfig(
         }
 
         // build outbounds
-        if (buildSelector || useAutoSelect || useLoadBalance) {
+        val mainActiveStrategyTag = balancerTagMap[proxy.id] ?: ""
+        mainProxyWiring = if (buildSelector || useAutoSelect || useLoadBalance) {
             val list = if (group != null && group.id != 0L) {
                 profilesByGroup(group.id)
             } else {
@@ -1780,7 +1785,16 @@ fun buildConfig(
             list.forEach {
                 tagMap[it.id] = buildChain(it.id, it)
             }
-            if (useAutoSelect && tagMap.isNotEmpty()) {
+            val wiring = planMainProxyWiring(
+                mainChainTag = tagMap[proxy.id],
+                selectorMembers = tagMap.values.toList(),
+                activeStrategyTag = mainActiveStrategyTag,
+                buildSelector = buildSelector,
+                useAutoSelect = useAutoSelect,
+                useLoadBalance = useLoadBalance,
+            )
+            mainProxyWiring = wiring
+            if (useAutoSelect && mainProxyWiring.selectorMembers.isNotEmpty()) {
                 val testUrl = group?.let { DataStore.resolvedGroupUrlTestUrl(it.id) }
                 val intervalVal = group?.let { DataStore.groupUrlTestInterval(it.id) }
                 val toleranceVal = group?.let { DataStore.groupUrlTestTolerance(it.id) }
@@ -1788,7 +1802,7 @@ fun buildConfig(
                 val interruptVal = group?.let { DataStore.groupUrlTestInterrupt(it.id) }
                 outbounds.add(
                     0, buildUrlTestOutbound(
-                        tagMap.values.toList(),
+                        mainProxyWiring.selectorMembers,
                         testUrl = testUrl,
                         intervalSec = intervalVal,
                         toleranceMs = toleranceVal,
@@ -1797,23 +1811,32 @@ fun buildConfig(
                         customTag = TAG_PROXY
                     )
                 )
-            } else if (useLoadBalance && tagMap.isNotEmpty()) {
+            } else if (useLoadBalance && mainProxyWiring.selectorMembers.isNotEmpty()) {
                 outbounds.add(
                     0,
                     buildLoadBalanceOutbound(
-                        tagMap.values.toList(),
+                        mainProxyWiring.selectorMembers,
                         testUrl = group?.let { DataStore.resolvedGroupUrlTestUrl(it.id) },
                         customTag = TAG_PROXY
                     )
                 )
                 balancerMemberMap[proxy.id] = list.mapNotNull { it.id.takeIf { id -> id != proxy.id } }
             } else {
-                outbounds.add(0, buildSelectorOutbound(tagMap[proxy.id], tagMap.values.toList(), customTag = TAG_PROXY))
+                outbounds.add(0, buildSelectorOutbound(tagMap[proxy.id], mainProxyWiring.selectorMembers, customTag = TAG_PROXY))
             }
             trafficMap[TAG_PROXY] = listOf(proxy)
+            mainProxyWiring
         } else {
             val mainTag = buildChain(0, proxy)
             tagMap[proxy.id] = mainTag
+            planMainProxyWiring(
+                mainChainTag = tagMap[proxy.id],
+                selectorMembers = emptyList(),
+                activeStrategyTag = mainActiveStrategyTag,
+                buildSelector = buildSelector,
+                useAutoSelect = useAutoSelect,
+                useLoadBalance = useLoadBalance,
+            )
         }
         // build outbounds from route item
         extraProxies.forEach { (key, p) ->
@@ -1856,14 +1879,6 @@ fun buildConfig(
             policyGroupTargetTags[gid] = tag
         }
 
-        val mainProxyWiring = planMainProxyWiring(
-            mainChainTag = tagMap[proxy.id],
-            selectorMembers = tagMap.values.toList(),
-            activeStrategyTag = balancerTagMap[proxy.id] ?: "",
-            buildSelector = buildSelector,
-            useAutoSelect = useAutoSelect,
-            useLoadBalance = useLoadBalance,
-        )
         val mainProxyTag = mainProxyWiring.finalTag
 
         if (!forTest) {
@@ -1954,6 +1969,7 @@ fun buildConfig(
                 // 规则模式（默认）：不添加额外规则，按现有规则路由
             }
             // 应用用户规则
+            val rulesetFailures = ArrayList<RuleSetEntryFailure>()
             var resolvedForGeoIp = false
             for (rule in extraRules) {
                 // @author 雾晚: resolve only after explicit/domain rules had a chance to
@@ -2009,18 +2025,13 @@ fun buildConfig(
                         rulesetTags.add(Pair(tag, resolved.isIPRuleset))
                     }
                     if (failedEntries.isNotEmpty()) {
+                        rulesetFailures += failedEntries
                         for (failure in failedEntries) {
-                            // 日志不打印可能含凭据的 URL 查询串。
-                            Logs.w("RuleSet entry skipped rule=${rule.id} entry=${failure.entry.substringBefore('?').take(120)}")
+                            Logs.w(
+                                "RuleSet entry skipped rule=${rule.id} " +
+                                    "entry=${redactRuleSetEntryForLog(failure.entry)}"
+                            )
                         }
-                        showToastOnMain(
-                            SagerNet.application.getString(
-                                R.string.route_ruleset_entry_unrecognized,
-                                rule.displayName(),
-                                failedEntries.joinToString(", ") { it.entry },
-                            ),
-                            Toast.LENGTH_LONG
-                        )
                     }
                 }
 
@@ -2327,6 +2338,36 @@ fun buildConfig(
                         Logs.d("[ConfigBuilder] Route rule '${rule.displayName()}' condition added -> ${subRule.outbound ?: subRule.action}")
                     }
                 }
+            }
+            if (rulesetFailures.isNotEmpty()) {
+                val digest = digestRuleSetFailures(rulesetFailures)
+                val detail = buildString {
+                    append(digest.text)
+                    if (digest.omittedCount > 0) {
+                        if (isNotEmpty()) append(' ')
+                        append(
+                            SagerNet.application.getString(
+                                R.string.route_ruleset_entries_more,
+                                digest.omittedCount,
+                            )
+                        )
+                    }
+                }.take(220)
+                val message = if (rulesetFailures.size == 1) {
+                    val failure = rulesetFailures.single()
+                    SagerNet.application.getString(
+                        R.string.route_ruleset_entry_unrecognized,
+                        failure.ruleName.take(32),
+                        redactRuleSetEntryForLog(failure.entry, maxLength = 60),
+                    )
+                } else {
+                    SagerNet.application.getString(
+                        R.string.route_ruleset_entries_unrecognized,
+                        rulesetFailures.size,
+                        detail,
+                    )
+                }
+                showToastOnMain(message, Toast.LENGTH_LONG)
             }
             // PR-3 SmartRouting 兜底（用户规则之后、final 之前）：本国核心域名后缀静态直连
             // （DNS 与路由双路）；geoip:<country> 直连规则的按需解析复用循环内既有
@@ -2825,7 +2866,7 @@ fun buildConfig(
             balancerMemberMap,
             balancerTagMap,
             tagMap.entries.associate { it.value to it.key },
-            activeStrategyTag = balancerTagMap[proxy.id] ?: "",
+            activeStrategyTag = mainProxyWiring.activeStrategyTag,
             activeStrategyKind = if (proxy.type == ProxyEntity.TYPE_BALANCER && balancerTagMap.containsKey(proxy.id)) "balancer" else "",
             activeStrategyId = if (proxy.type == ProxyEntity.TYPE_BALANCER) proxy.id else 0L
         )

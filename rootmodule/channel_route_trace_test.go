@@ -40,6 +40,67 @@ func TestRouteTraceChannelGuards(t *testing.T) {
 	}
 }
 
+func TestRouteTraceLongSpeedModesShareLongSlotWithoutBlockingShortQueries(t *testing.T) {
+	const token = "0123456789abcdef0123456789abcdef"
+	newServer := func() *channelServer {
+		return &channelServer{
+			runtime:        New(t.TempDir(), t.TempDir()),
+			token:          token,
+			traceSlot:      make(chan struct{}, 1),
+			groupCheckSlot: make(chan struct{}, 1),
+		}
+	}
+	do := func(cs *channelServer, mode string) (int, string) {
+		req := httptest.NewRequest(http.MethodGet,
+			"/v1/route-trace?target=proxy&network=tcp&port=1&mode="+mode, nil)
+		req.Header.Set("X-Wanbox-Token", token)
+		w := httptest.NewRecorder()
+		cs.serveRouteTrace(w, req)
+		return w.Code, w.Header().Get("Retry-After")
+	}
+
+	t.Run("long slot rejects long modes but admits short queries", func(t *testing.T) {
+		cs := newServer()
+		cs.groupCheckSlot <- struct{}{}
+		for _, mode := range []string{"speed-tool", "speed-upload-direct"} {
+			if code, retry := do(cs, mode); code != http.StatusTooManyRequests || retry != "1" {
+				t.Errorf("%s with occupied long slot: got %d Retry-After %q, want 429/1", mode, code, retry)
+			}
+		}
+		for _, mode := range []string{"group-snapshot", "core-info"} {
+			if code, _ := do(cs, mode); code == http.StatusTooManyRequests {
+				t.Errorf("%s blocked by long slot: got 429, want it to enter (503 without live exit)", mode)
+			}
+		}
+	})
+
+	t.Run("trace slot rejects short queries but admits long modes", func(t *testing.T) {
+		cs := newServer()
+		cs.traceSlot <- struct{}{}
+		for _, mode := range []string{"group-snapshot", "core-info"} {
+			if code, retry := do(cs, mode); code != http.StatusTooManyRequests || retry != "1" {
+				t.Errorf("%s with occupied trace slot: got %d Retry-After %q, want 429/1", mode, code, retry)
+			}
+		}
+		for _, mode := range []string{"speed-tool", "speed-upload-direct"} {
+			if code, _ := do(cs, mode); code == http.StatusTooManyRequests {
+				t.Errorf("%s blocked by trace slot: got 429, want it to enter (503 without live exit)", mode)
+			}
+		}
+	})
+
+	t.Run("both slots enforce independent capacity", func(t *testing.T) {
+		cs := newServer()
+		cs.traceSlot <- struct{}{}
+		cs.groupCheckSlot <- struct{}{}
+		for _, mode := range []string{"group-check", "speed-tool", "speed-upload-direct", "group-snapshot"} {
+			if code, retry := do(cs, mode); code != http.StatusTooManyRequests || retry != "1" {
+				t.Errorf("%s with both slots occupied: got %d Retry-After %q, want 429/1", mode, code, retry)
+			}
+		}
+	})
+}
+
 // preview.1 复审 P2-2：group-check（最长 62s）与短查询分槽，互不阻塞。
 // 本地无存活 exit 时通过槽位检查的请求在 exitStillCurrent 处返回 503，
 // 以此证明它没有被对方槽位挡成 429（真机存活时即 200）。

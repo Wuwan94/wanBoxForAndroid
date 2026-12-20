@@ -7,7 +7,8 @@ import com.google.gson.JsonParser
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.supervisorScope
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -172,6 +173,26 @@ internal enum class ExitLookupProvider(val wire: String) {
     IPPURE("ippure"), SCAMALYTICS("scamalytics"), PROXYCHECK("proxycheck"),
 }
 
+internal class ChannelHttpException(
+    val statusCode: Int,
+    val retryAfterMs: Long? = null,
+) : IOException("channel_http_rejected")
+
+internal fun parseRetryAfterMillis(
+    header: String?,
+    defaultMs: Long = 200L,
+    maxMs: Long = 1_000L,
+): Long {
+    val max = maxMs.coerceAtLeast(0L)
+    val fallback = defaultMs.coerceIn(0L, max)
+    val seconds = header?.trim()?.toLongOrNull()?.takeIf { it >= 0L } ?: return fallback
+    if (seconds > max / 1_000L) return max
+    return (seconds * 1_000L).coerceAtMost(max)
+}
+
+internal fun isLongRouteTraceMode(mode: String): Boolean =
+    mode == "group-check" || mode == "speed-tool" || mode.startsWith("speed-")
+
 internal object RootModuleChannelTransport {
     private const val CONNECT_TIMEOUT_MS = 2_000
     private const val READ_TIMEOUT_MS = 2_000
@@ -218,27 +239,41 @@ internal object RootModuleChannelTransport {
                 mode == "group-check" -> 65_000
                 mode.startsWith("speed-") -> 9_500
                 else -> 3_000
-            })
+            }, retryOn429 = !isLongRouteTraceMode(mode))
     }
 
     private suspend fun read(
         info: RootModuleChannelInfo, url: String, waitSeconds: Int, method: String = "GET",
         readTimeoutMs: Int? = null,
-    ): String = coroutineScope {
-        val connection = open(info, url, waitSeconds).apply {
-            requestMethod = method
-            if (readTimeoutMs != null) readTimeout = readTimeoutMs
+        retryOn429: Boolean = false,
+    ): String = supervisorScope {
+        for (attempt in 0..1) {
+            val connection = open(info, url, waitSeconds).apply {
+                requestMethod = method
+                if (readTimeoutMs != null) readTimeout = readTimeoutMs
+            }
+            var retryDelayMs = 200L
+            try {
+                val deferred = async(Dispatchers.IO) { readBody(connection) }
+                try {
+                    return@supervisorScope deferred.await()
+                } catch (e: CancellationException) {
+                    connection.disconnect()
+                    deferred.cancel()
+                    throw e
+                }
+            } catch (e: ChannelHttpException) {
+                if (e.statusCode == 429 && retryOn429 && attempt == 0) {
+                    retryDelayMs = e.retryAfterMs ?: 200L
+                } else {
+                    throw e
+                }
+            } finally {
+                connection.disconnect()
+            }
+            delay(retryDelayMs)
         }
-        val deferred = async(Dispatchers.IO) { readBody(connection) }
-        try {
-            deferred.await()
-        } catch (e: CancellationException) {
-            connection.disconnect()
-            deferred.cancel()
-            throw e
-        } finally {
-            connection.disconnect()
-        }
+        throw IOException("channel_http_rejected")
     }
 
     private fun open(
@@ -262,7 +297,14 @@ internal object RootModuleChannelTransport {
 
     private fun readBody(connection: HttpURLConnection): String {
         val code = connection.responseCode
-        if (code != HttpURLConnection.HTTP_OK) throw IOException("channel_http_rejected")
+        if (code != HttpURLConnection.HTTP_OK) {
+            val retryAfterMs = if (code == 429) {
+                parseRetryAfterMillis(connection.getHeaderField("Retry-After"))
+            } else {
+                null
+            }
+            throw ChannelHttpException(code, retryAfterMs)
+        }
         return connection.inputStream.use { stream ->
             val buffer = ByteArrayOutputStream()
             val chunk = ByteArray(8192)

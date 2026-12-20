@@ -9,6 +9,7 @@ import moe.matsuri.nb4a.SingBoxOptions.RouteOptions
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 /**
  * preview.1 复审 P2-6：锁住 balancer → 顶层 selector → route.final 的静态链路。
@@ -73,6 +74,7 @@ class ConfigBuilderAutoSelectChainTest {
         route.ensureMainRouteFinal(wiring.finalTag)
         assertEquals(TAG_PROXY, route.final_)
         assertEquals(balancerTag, wiring.activeStrategyTag)
+        assertEquals(listOf(balancerTag, "other-node"), wiring.selectorMembers)
     }
 
     @Test
@@ -80,21 +82,23 @@ class ConfigBuilderAutoSelectChainTest {
         val plain = planMainProxyWiring(
             mainChainTag = "node-a",
             selectorMembers = listOf("node-a"),
-            activeStrategyTag = "",
+            activeStrategyTag = "direct-strategy",
             buildSelector = false,
             useAutoSelect = false,
             useLoadBalance = false,
         )
         assertEquals("node-a", plain.finalTag)
         assertTrue(plain.selectorMembers.isEmpty())
+        assertEquals("direct-strategy", plain.activeStrategyTag)
 
         for (wiring in listOf(
-            planMainProxyWiring("node-a", listOf("node-a"), "", true, false, false),
-            planMainProxyWiring("node-a", listOf("node-a"), "", false, true, false),
-            planMainProxyWiring("node-a", listOf("node-a"), "", false, false, true),
+            planMainProxyWiring("node-a", listOf("node-a"), "strategy", true, false, false),
+            planMainProxyWiring("node-a", listOf("node-a"), "strategy", false, true, false),
+            planMainProxyWiring("node-a", listOf("node-a"), "strategy", false, false, true),
         )) {
             assertEquals(TAG_PROXY, wiring.finalTag)
             assertEquals(listOf("node-a"), wiring.selectorMembers)
+            assertEquals("strategy", wiring.activeStrategyTag)
         }
 
         val missingChain = planMainProxyWiring(
@@ -106,5 +110,19 @@ class ConfigBuilderAutoSelectChainTest {
             useLoadBalance = false,
         )
         assertEquals(TAG_PROXY, missingChain.finalTag)
+    }
+
+    @Test
+    fun configBuilderConsumesEveryMainProxyWiringOutputFromTheTopLevelSnapshot() {
+        val builder = File("src/main/java/io/nekohasekai/sagernet/fmt/ConfigBuilder.kt").readText()
+        assertTrue(builder.contains("mainProxyWiring.selectorMembers"))
+        assertTrue(builder.contains("activeStrategyTag = mainProxyWiring.activeStrategyTag"))
+        assertEquals(1, builder.split("balancerTagMap[proxy.id] ?: \"\"").size - 1)
+        assertTrue(
+            builder.contains(
+                "buildSelectorOutbound(tagMap[proxy.id], mainProxyWiring.selectorMembers",
+            ),
+        )
+        assertTrue(!builder.contains("buildSelectorOutbound(tagMap[proxy.id], tagMap.values.toList()"))
     }
 }

@@ -3,6 +3,7 @@
 package io.nekohasekai.sagernet.route
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -81,5 +82,73 @@ class RuleSetEntryResolverTest {
         ).readText()
         assertTrue(builder.contains("resolveRuleSetEntries("))
         assertTrue(!builder.contains("RuleSetCatalog.resolveEntry(origUrl)"))
+    }
+
+    @Test
+    fun redactionRemovesUrlCredentialsQueryAndFragmentWithoutThrowing() {
+        val redacted = redactRuleSetEntryForLog(
+            "https://user:pass@example.com/a.srs?token=secret#frag",
+        )
+        assertTrue(redacted.contains("https://example.com/a.srs"))
+        for (secret in listOf("user", "pass", "token", "secret", "frag")) {
+            assertFalse("redacted value leaked $secret", redacted.contains(secret))
+        }
+
+        val userOnly = redactRuleSetEntryForLog("https://user@example.com/path?x=1")
+        assertFalse(userOnly.contains("user@"))
+        assertFalse(userOnly.contains("x=1"))
+
+        val malformed = redactRuleSetEntryForLog("https://user:pass @example.com/path?token=secret#frag")
+        assertFalse(malformed.contains("user:pass"))
+        assertFalse(malformed.contains("token=secret"))
+        assertFalse(malformed.contains("#frag"))
+
+        assertEquals("local:my.srs", redactRuleSetEntryForLog("local:my.srs"))
+        assertEquals(5, redactRuleSetEntryForLog("local:" + "x".repeat(50), maxLength = 5).length)
+    }
+
+    @Test
+    fun failureDigestIsBoundedAndCountsOmittedEntries() {
+        val empty = digestRuleSetFailures(emptyList())
+        assertEquals("", empty.text)
+        assertEquals(0, empty.shownCount)
+        assertEquals(0, empty.omittedCount)
+
+        val single = digestRuleSetFailures(listOf(RuleSetEntryFailure("Rule A", "local:one.srs")))
+        assertEquals("Rule A: local:one.srs", single.text)
+        assertEquals(1, single.shownCount)
+        assertEquals(0, single.omittedCount)
+
+        val failures = listOf(
+            RuleSetEntryFailure("Rule A", "https://user:pass@example.com/" + "a".repeat(100) + "?token=secret#frag"),
+            RuleSetEntryFailure("Rule B", "local:bad.srs"),
+            RuleSetEntryFailure("Rule C", "local:third.srs"),
+            RuleSetEntryFailure("Rule D", "local:fourth.srs"),
+            RuleSetEntryFailure("Rule E", "local:fifth.srs"),
+        )
+        val digest = digestRuleSetFailures(failures, maxItems = 2, maxEntryChars = 30, maxTextChars = 100)
+        assertEquals(2, digest.shownCount)
+        assertEquals(3, digest.omittedCount)
+        assertTrue(digest.text.length <= 100)
+        assertTrue(digest.text.contains("Rule A"))
+        assertTrue(digest.text.contains("Rule B"))
+        assertFalse(digest.text.contains("Rule C"))
+        for (secret in listOf("user", "pass", "token", "secret", "frag")) {
+            assertFalse("digest leaked $secret", digest.text.contains(secret))
+        }
+
+        val oneLongEntry = digestRuleSetFailures(
+            listOf(RuleSetEntryFailure("A", "https://example.com/" + "z".repeat(500))),
+            maxTextChars = 20,
+        )
+        assertTrue(oneLongEntry.text.length <= 20)
+    }
+
+    @Test
+    fun configBuilderAggregatesRuleSetFailuresAndUsesRedactedLogValues() {
+        val builder = File("src/main/java/io/nekohasekai/sagernet/fmt/ConfigBuilder.kt").readText()
+        assertTrue(builder.contains("rulesetFailures"))
+        assertFalse(builder.contains("failedEntries.joinToString"))
+        assertTrue(builder.contains("redactRuleSetEntryForLog("))
     }
 }
