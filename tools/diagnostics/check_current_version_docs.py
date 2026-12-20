@@ -61,8 +61,6 @@ CLEANED_RELEASE_TAGS = frozenset({
     "v3.0.21-preview.7", "v3.0.21-preview.8",
     # 2026-12-17：v3.0.22-preview.1 发布回填合入后，由清理门控删除 preview.9 的 Release 与 tag。
     "v3.0.21-preview.9",
-    # 2026-12-20：v3.0.22-preview.2 发布回填合入后，由清理门控删除 preview.1 的 Release 与 tag。
-    "v3.0.22-preview.1",
 })
 RELEASE_LINK = re.compile(r"releases/(?:tag|download)/(v[0-9][0-9A-Za-z.\-]*)")
 CLEANED_NOTE = "原链接现为 404"

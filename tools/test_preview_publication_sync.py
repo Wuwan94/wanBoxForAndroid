@@ -192,6 +192,15 @@ def make_candidate_tree(tag: str = "v9.9.1-preview.2", code: int = 9902) -> tupl
     checker_path = root / CHECKER_REL
     text = checker_path.read_text(encoding="utf-8")
     published = re.search(r'^PUBLISHED_PREVIEW = "([^"]+)"$', text, re.M)[1]
+    archived = re.search(r'^ARCHIVED_PREVIEW = "([^"]+)"$', text, re.M)[1]
+    # 真实树里 archived 预览的 Release 链接在清理后会被去链；合成树前移一代后它不再是
+    # archived，链接会变死链。复制时先按清理口径去链，模拟回填+清理完成后的文档状态。
+    for rel in TREE_FILES:
+        path = root / rel
+        body = path.read_text(encoding="utf-8")
+        body = re.sub(r"\[([^\]]+)\]\([^)]*releases/(?:tag|download)/" + re.escape(archived) + r"[^)]*\)",
+                      r"\1（原链接现为 404）", body)
+        path.write_text(body, encoding="utf-8")
     text = re.sub(r'^SOURCE_PREVIEW = "[^"]+"$', f'SOURCE_PREVIEW = "{tag}"', text, flags=re.M)
     text = re.sub(r'^SOURCE_PREVIEW_CODE = "[^"]+"$', f'SOURCE_PREVIEW_CODE = "{code}"', text, flags=re.M)
     checker_path.write_text(text, encoding="utf-8")

@@ -7,7 +7,7 @@
 - Android 12+ / minSdk 31 / arm64-v8a / targetSdk 35 / JDK 17 / Build Tools 35.0.1；Gradle 8.13 / AGP 8.11.1 / Kotlin 2.2.21 / KSP 2.2.21-2.0.4 / compileSdk 36 / Room 2.7.2。
 - 内核：正式版 `v3.0.19` 为 `reF1nd/sing-box v1.15.0-alpha.13-reF1nd`；已发布预览 `v3.0.22-preview.2`、上一已发布预览 `v3.0.22-preview.1` 与主线 `main` 为官方 `v1.15.0-beta.1`（随 PR #183 合入）加仓库内可复核兼容补丁。
 - 模块拥有代理生命周期；管理器为瘦 APK，不引入多内核、不恢复 VPN、不重做 UI。不删除或改名设置键、不改默认值；TLS 默认证书验证；日志不得含备份内容、节点凭据、订阅原文。
-- 本版元数据：正式线 `3.0.19 / 2044`（APK `10220`、模块 `2044`）；已发布预览与当前源码预览线均为 `3.0.22-preview.2 / 2052`（APK `10262`、模块 `2052`）；正式线 `SINGBOX_VERSION` 口径不变。
+- 本版元数据：正式线 `3.0.19 / 2044`（APK `10220`、模块 `2044`）；最近已发布预览 `3.0.22-preview.2 / 2052`（APK `10262`、模块 `2052`）；当前源码预览线 `3.0.22-preview.2 / 2052`（已发布，派生 APK `10262`、模块 `2052`）；正式线 `SINGBOX_VERSION` 口径不变。
 
 ## 版本规则（`nb4a.properties`）
 
@@ -15,7 +15,7 @@
 |---|---|---|
 | `VERSION_NAME` | `3.0.19` | tag 必须严格等于 `v$VERSION_NAME` → `v3.0.19` |
 | `VERSION_CODE` | `2044` | APK `versionCode = 2044 × 5 = 10220`；Root 模块码 `2044` |
-| `PRE_VERSION_NAME` | `3.0.22-preview.2` | 已发布预览源码线；预览 APK `versionCode=10262` |
+| `PRE_VERSION_NAME` | `3.0.22-preview.2` | 已发布预览源码线；派生预览 APK `versionCode=10262` |
 | `PRE_VERSION_CODE` | `2052` | 必须 `> VERSION_CODE`（`preview.yml` 硬断言）；模块码 `2052` |
 | `SINGBOX_VERSION` | `v1.15.0-alpha.13-reF1nd`（正式版 `v3.0.19`） | 与 v3.0.14 一致；已发布预览与主线均为 `v1.15.0-beta.1` |
 
@@ -66,9 +66,9 @@ S6 收尾 PR：把 run ID、实测字节与 SHA-256 回填到本清单与版本�
 
 - 来源：preview.1 发布后合入 `main` 的复审修复 [PR #194](https://github.com/Wuwan94/wanBoxForAndroid/pull/194)（合并提交 `5d4889b8f33472df8a7248abf97aa6b79a4296d6`）：P2-1 策略组统计入口/空状态文案、P2-2 group-check 独立槽位与长请求不阻塞短请求（含 `peerDone` 误读换行符误杀长检测修复）、P2-3 无法识别规则集条目跳过并提示、P2-4 `local-ip:` / `local-domain:` 前缀、P2-5 `local:` 白名单收紧为两个 `rulesets/` 目录、P2-6 `planMainProxyWiring` 抽取与 autoselect 链路测试。内核仍为 `v1.15.0-beta.1`。
 - 版本：`PRE_VERSION_NAME=3.0.22-preview.2` / `PRE_VERSION_CODE=2052`（沿用），APK `versionCode=10262`（严格高于 preview.1 的 `10261`），Root 模块码 `2052`（与 preview.1 同码但内容已更新）；不得跨版本拼装 APK 与模块。
-- 验证：PR #194 CI 全绿（仪器测试一轮 flaky，空提交重跑全绿）；升版 PR #195 CI run `50442796532` 全绿；真实设备验证仍待完成，Root 真机未测。
-- 发布：升版 [PR #195](https://github.com/Wuwan94/wanBoxForAndroid/pull/195) 合并提交 `31db75c268efe59c21f8c70e7842a242227decad`（CI run `50442796532`）；候选 run `50490893090` → [Preview Build run `50495883389`](https://github.com/Wuwan94/wanBoxForAndroid/actions/runs/50495883389) 发布，tag 与批准提交同为该 SHA。
-- 发布资产回读：APK `6775475` B、普通 Root ZIP `20431423` B、合一 ZIP `26455602` B；APK + 普通模块 `27206898` B（25.95 MiB），低于 26 MiB（余 `56078` B）。签名证书 SHA-256 `80ecee1c42d861d59cdc460447335fc4bfdf80103d6225a17c1bdf83a33521f6`（v1 / v2 / v3 签名全验）；`module.prop` 为 `3.0.22-preview.2` / `2052`。发布校验值见[版本对照](./current-version.zh-CN.md)。
+- 验证：PR #194 CI 全绿（仪器测试一轮 flaky，空提交重跑全绿）；真实设备验证仍待完成，Root 真机未测。
+- 发布：升版 [PR #195](https://github.com/Wuwan94/wanBoxForAndroid/pull/195) 合并提交 `31db75c268efe59c21f8c70e7842a242227decad`；候选 run `50490893090` → [Preview Build run `50495883389`](https://github.com/Wuwan94/wanBoxForAndroid/actions/runs/50495883389) 发布，tag 与批准提交同为该 SHA，2026-12-19T13:57:48Z 上架。
+- 发布资产回读：APK `6775475` B、普通 Root ZIP `20431423` B、合一 ZIP `26455602` B；APK + 普通模块 `27206898` B（25.95 MiB），低于 26 MiB（余 `56078` B）。`SHA256SUMS` `412` B，自身 SHA-256 `7ef729e5961a118374d5ec1360ba9d1810982e226cf7d5a78b6a69cd7afb59c0`；`module.prop` 为 `3.0.22-preview.2` / `2052`。发布校验值见[版本对照](./current-version.zh-CN.md)。
 
 ## 上一已发布预览线（v3.0.22-preview.1，已由 v3.0.22-preview.2 取代）
 

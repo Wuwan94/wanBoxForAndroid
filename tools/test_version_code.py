@@ -343,7 +343,7 @@ class PublishedFloorTest(unittest.TestCase):
         self.assertEqual(0, self._cli(base + "VERSION_CODE=2053\n", "formal"))
 
     def test_cli_preview_equal_to_published_preview_is_rejected(self):
-        # 当前已发布 preview.2（2052 × 5 + 2 = 10262）不能再次作为候选，preview.3 可。
+        # 当前已发布 preview.2（2052 × 5 + 2 = 10262）不能再次作为候选。
         same = "VERSION_NAME=3.0.19\nVERSION_CODE=2044\nPRE_VERSION_NAME=3.0.22-preview.2\nPRE_VERSION_CODE=2052\n"
         self.assertEqual(1, self._cli(same, "preview"))
         nxt = "VERSION_NAME=3.0.19\nVERSION_CODE=2044\nPRE_VERSION_NAME=3.0.22-preview.3\nPRE_VERSION_CODE=2052\n"
