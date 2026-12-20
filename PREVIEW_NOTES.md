@@ -1,69 +1,56 @@
-# v3.0.22-preview.2 发行说明（候选）
+# v3.0.22-preview.3 发行说明（候选）
 
-**状态：未发布的稳定性预览版候选。** 正式版为 [v3.0.19](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.19)；最近已发布预览为 [v3.0.22-preview.1](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.22-preview.1)。
+**状态：未发布的稳定性预览版候选。** 正式版为 [v3.0.19](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.19)；最近已发布预览为 [v3.0.22-preview.2](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.22-preview.2)。
 
-本版是 preview.1 的复审修复版（[PR #194](https://github.com/Wuwan94/wanBoxForAndroid/pull/194)，合并提交 `5d4889b8f33472df8a7248abf97aa6b79a4296d6`），修掉 preview.1 复审的 9 项 P2 中的 6 项，并顺带修了一个潜伏的长检测误杀 bug。内核仍为 sing-box `v1.15.0-beta.1`，纯 Root 架构不变。这是一个稳定性预览版。
+本版收录 [PR #198](https://github.com/Wuwan94/wanBoxForAndroid/pull/198)（合并提交 `2ce9634a9939892a1472d46ad6282a68422c98a4`），针对 preview.2 复审的 P2-1～P2-4 做稳定性修复。内核仍为 sing-box `v1.15.0-beta.1`，纯 Root 架构不变。
 
 ### 【升级前先看】
 
-- **APK 与 Root 模块必须一起升级，不要与 preview.1 混用。** 本版模块码与 preview.1 同为 `2052`，但模块内容已更新（长检测修复在模块侧）；新 APK（`versionCode=10262`）请搭配本版 Root 模块成套下载。
-- **本地规则集路径收紧**：`local:` 条目只允许指向两个 `rulesets/` 目录内；以前放在根目录的 `local:` 条目现在会被拒绝（fail-closed），升级前请把这类文件移入 `rulesets/` 并改好引用。
-- 可直接覆盖安装，签名不变，配置与数据保留。
+- **APK 与 Root 模块必须一起升级，不要与 preview.2 混用。** APK `versionCode=10263` 高于 preview.2 的 `10262`；Root 模块码沿用 `2052`，但模块内容有更新，请成套下载。
+- 正式线、应用包名和代理内核版本不变；候选 APK 的发布签名与最终资产需在候选构建中核验。
 
-### 【策略组检测：长检测不再被误杀】
+### 【测速与策略组：长请求不再堵住短查询】
 
-- 修掉一个潜伏 bug：模块侧探测「对端断开」的协程会把请求 JSON 后面的换行符误读成断开信号，策略组检测（group-check）这类长请求会被立即取消、连接直接关闭不回结果。短请求跑得快通常抢在取消前返回，所以一直没暴露；本版改为只在连接真正断开时才取消。
-- group-check 改走独立槽位，长检测进行中不再阻塞统计快照等短请求；忙时返回 `Retry-After: 1`，客户端稍后重试即可。测速等长请求同样不再堵住短请求。
-- 策略组统计的入口与空状态文案更正，不再给出误导提示。
+- `group-check` 与测速类长请求使用独立并发槽位；长请求运行时，统计快照等短查询仍可处理。
+- Root 模块忙碌时以 HTTP 429 和 `Retry-After` 表示。短 route-trace 查询最多自动重试一次，等待时间上限为 1 秒；长请求不自动重试。
 
-### 【规则集：认不出的条目跳过并提示】
+### 【规则集：失败集中提示并脱敏】
 
-- 以前规则集里出现无法识别的条目会直接报错；现在跳过该条目并给出本地化提示，其余条目照常生效。
-- 新增 `local-ip:` / `local-domain:` 前缀，可明确指定本地 IP / 域名规则集。
-- `local:` 白名单收紧为两个 `rulesets/` 目录（见【升级前先看】）。
+- 无法解析的规则集条目汇总为一次限长提示，其他可用规则继续处理。
+- 日志中的规则集条目会移除 URL 用户信息、查询参数和片段，避免把凭据或敏感参数写入日志。
 
-### 【内部整理】
+### 【主代理：生产配置使用同一选择器快照】
 
-- 主代理接线逻辑抽取为 `planMainProxyWiring` 并补齐自动择优链路测试，行为不变。
+- 主代理 wiring 从顶层选择器快照读取并传递 active strategy，避免生产配置遗漏当前策略状态。
 
-### 【尚未完成】
+### 【验证范围与尚未完成】
 
-- 复审 P2-7 为已知遗留，本版未做；P2-8 / P2-9 仅作说明记录。
-- 节点拓扑的 Root 侧探测（方案 A）仍未做，瘦管理器下只能提示不支持。
-- **未做真机验证**：本版改动只在单元测试与 CI 模拟器上验证过，Root 真机尚未实测。
+- PR #198 已合入 `main`（提交 `2ce9634a9939892a1472d46ad6282a68422c98a4`）；其最终 `Verify Android Build` [run 50545292521](https://github.com/Wuwan94/wanBoxForAndroid/actions/runs/50545292521) 全绿：LibCore、Root WebUI 与体积检查、Android Debug APK、WebUI evidence summary 均成功。该 run 基于 PR head `a682bceacfef059a0f46a0cd63c26b3732619bef`；本候选版本/文档变更合入 `main` 后，仍须在精确合并 SHA 上构建并核对发行资产。
+- **未做 Root 真机验证**：测速与统计并发、429 重试恢复、规则集多项失败提示/日志脱敏，以及生产主代理 wiring 尚未在真实设备验收。
+- preview.1 复审的 P2-7 仍为已知遗留（`RootStrategyBridge` binder 线程同步等待的取消机制未完成）；P2-8 / P2-9 仍为说明记录。Root 侧节点拓扑探测也尚未实现，瘦管理器下会提示不支持。
 
 ### 版本与校验
 
-- 版本码：`3.0.22-preview.2 / 2052`，预览 APK `versionCode=10262`，高于 preview.1 的 `10261`；Root 模块码沿用 `2052`（内容已更新，须成套升级）。
-- 发布包含：APK、Root 模块、带管理器的 Root 模块，以及 `SHA256SUMS`。下载后可用 `sha256sum --check SHA256SUMS` 核对。
-- 候选资产在本升版 PR 合入 `main` 后的精确提交上构建，并核对体积（APK + 普通 Root 模块不超过 30 MiB）、SHA-256 与签名/版本信息后才发布。
+- 版本码：`3.0.22-preview.3 / 2052`，预览 APK `versionCode=10263`；Root 模块码 `2052`。候选 APK 高于已发布 preview.2 的 `10262`。
+- 发布资产计划包含 APK、Root 模块、带管理器的 Root 模块、`SHA256SUMS` 与 `version.json`。
+- 本候选版本/文档变更合入 `main` 后，须在该精确 `main` SHA 上运行 `Preview Build`（`publish_release=false`），核验签名/版本信息、SHA-256 与 30 MiB（31,457,280 B）体积门禁；用户审阅并明确确认前不创建 tag 或 GitHub Release。
 
 ---
 
 ## 历史归档
 
+### v3.0.22-preview.2 已发布说明
+
+`3.0.22` 预览线第二版，于 2026-12-19 发布（APK `versionCode=10262` / Root 模块码 `2052`）。收录 [PR #194](https://github.com/Wuwan94/wanBoxForAndroid/pull/194) 的 preview.1 复审修复与本地规则集约束更新；发布 run、tag、资产与 SHA-256 见[版本对照](docs/current-version.zh-CN.md)。已由 preview.3 取代。
+
 ### v3.0.22-preview.1 已发布说明
 
-`3.0.22` 预览线第一版（2026-12-17，APK `10261` / 模块 `2052`）：preview.9 复审修复（PR #191），thin Root 策略组统计经 route-trace 新模式接通、拓扑探测明示不支持、自动择优编辑项、关于页头像安全加载与日志脱敏补全，内核仍为 `v1.15.0-beta.1`。已由本版取代；资产与 SHA-256 见[版本对照](./docs/current-version.zh-CN.md)。
+`3.0.22` 预览线第一版（2026-12-17，APK `10261` / 模块 `2052`）：preview.9 复审修复（PR #191），thin Root 策略组统计经 route-trace 新模式接通、拓扑探测明示不支持、自动择优编辑项、关于页头像安全加载与日志脱敏补全，内核仍为 `v1.15.0-beta.1`。已由 preview.2 取代；资产与 SHA-256 见[版本对照](docs/current-version.zh-CN.md)。
 
 ### v3.0.21-preview.9 已发布说明
 
-`3.0.21` 预览线第九版（2026-12-16，APK `10259` / 模块 `2050`）：收录 OwnBox v26.12.12 五专题同步（PR #183–#187），内核由 `v1.15.0-alpha.17` 升至 `v1.15.0-beta.1`；路由规则多条件改为「满足其一」，新增自动择优策略组、AmneziaWG、出口诊断、局域网设备管理与完整测速。已由本版取代；资产与 SHA-256 见[版本对照](./docs/current-version.zh-CN.md)。
+`3.0.21` 预览线第九版（2026-12-16，APK `10259` / 模块 `2050`）：收录 OwnBox v26.12.12 五专题同步（PR #183–#187），内核由 `v1.15.0-alpha.17` 升至 `v1.15.0-beta.1`；路由规则多条件改为「满足其一」，新增自动择优策略组、AmneziaWG、出口诊断、局域网设备管理与完整测速。其预览 Release 已由后续清理门控移除；历史资产快照见版本对照文档。
 
-### v3.0.21-preview.8 已发布说明
+### 更早预览
 
-`3.0.21` 预览线第八版（2026-12-12，APK `10258` / 模块 `2050`）：节点页「更多」菜单弹窗遮挡修复，内核仍为 `v1.15.0-alpha.17`。Release 已按单预览策略清理（原链接现为 404）；原资产、SHA-256 与下载量记录见[版本对照](./docs/current-version.zh-CN.md)。
-
-### v3.0.21-preview.7 已发布说明
-
-`3.0.21` 预览线第七版（2026-12-09，APK `10257` / 模块 `2050`）：升级官方 sing-box 至 `v1.15.0-alpha.17` 并精简「高级设置」（PR #173 / #174）。Release 已按单预览策略清理（原链接现为 404）；原资产、SHA-256 与下载量记录见[版本对照](./docs/current-version.zh-CN.md)。
-
-### v3.0.21-preview.6 已发布说明
-
-`3.0.21` 预览线第六版（2026-12-06，APK `10256` / 模块 `2050`）：在 preview.5 之上做稳定性与安全收尾，内核为 `v1.15.0-alpha.16`。已由 preview.7 取代，Release 已按单预览策略清理（原链接现为 404）；资产与 SHA-256 见[版本对照](./docs/current-version.zh-CN.md)。
-
-### v3.0.21-preview.5 已发布说明
-
-`3.0.21` 预览线第五版（2026-12-05，APK `10255` / 模块 `2050`）：订阅拉取安全加固、看门狗与节点身份修复、流量按本地时区分日、扫码与 ZIP 导入修复。已由 preview.6 取代，Release 已按单预览策略清理（原链接现为 404）。
-
-更早的预览（preview.4 及以前、`3.0.20` 线）只留索引，版本码与清理状态见[版本对照](./docs/current-version.zh-CN.md)与 [CHANGELOG](./CHANGELOG.md)。
+`v3.0.21-preview.8` 及更早版本、`3.0.20` 线仅保留历史记录；版本状态和资产快照见[版本对照](docs/current-version.zh-CN.md)与 [CHANGELOG](CHANGELOG.md)。
