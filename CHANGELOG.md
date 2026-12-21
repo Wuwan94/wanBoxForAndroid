@@ -4,9 +4,18 @@
 
 ## wanBox 3.0.x 发布记录
 
-### v3.0.22-preview.3（未发布候选，待候选构建）
+### v3.0.22-preview.4（未发布候选）
 
-- 状态：代码修复 [PR #198](https://github.com/Wuwan94/wanBoxForAndroid/pull/198) 已于 `2ce9634a9939892a1472d46ad6282a68422c98a4` 合入 `main`；本候选版本/文档变更仍待审阅与合入。`PRE_VERSION_NAME=3.0.22-preview.3` / `PRE_VERSION_CODE=2052`，派生 APK `versionCode=10263`、Root 模块码 `2052`；高于已发布 preview.2 的 APK `10262`，模块码相同但内容更新。tag 与 GitHub Release 均尚未创建。
+- 状态：内核升级 [PR #201](https://github.com/Wuwan94/wanBoxForAndroid/pull/201) 已于 `dd3b34d82c5d653f8c428efbf30658e3039badef` 合入 `main`；本候选版本/文档变更待合入。`PRE_VERSION_NAME=3.0.22-preview.4` / `PRE_VERSION_CODE=2052`，派生 APK `versionCode=10264`、Root 模块码 `2052`；高于已发布 preview.3 的 APK `10263`，模块码相同但内容更新（新内核）。tag 与 GitHub Release 均尚未创建。
+- 内容：sing-box 内核由官方 `v1.15.0-beta.1` 升级到 `v1.15.0-beta.4`（pin commit `cabe4b2386ce26fac20e9309bc1e59d45e84170d`），兼容补丁重建（379 文件，约 1.7 MB），适配 beta.2～beta.4 接口与配置变更；管理器配置生成同步适配。纯 Root 架构不变。
+- 验证边界：Root 真机未测。本候选合入 `main` 后须在精确合并 SHA 上运行 `Preview Build`（`publish_release=false`），核对资产、签名、版本码、SHA-256 和 30 MiB 门禁；公开发布等待用户确认。
+
+### v3.0.22-preview.3（已发布预览）
+
+<!-- wanbox:published-preview-changelog:v3.0.22-preview.3:begin -->
+- 发布：[GitHub Release v3.0.22-preview.3](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.22-preview.3) 由 `Preview Build` [run `50735150781`](https://github.com/Wuwan94/wanBoxForAndroid/actions/runs/50735150781) 于 Mon 2026-12-21 1:26 PM CST (UTC+08:00) 发布；tag 与 `APPROVED_SHA` 同为 `408e2701ba94c2bfc33d6d3fcbea3e237c5836cb`。四件套：APK `6777361` B / `3ea61003…d0c7cb2c`、普通 Root ZIP `20431362` B / `33bcbb4e…f477f0c5`、合一 ZIP `26457545` B / `fbbac927…a500f9e2`、`SHA256SUMS` `412` B / `bf6a9b9e…06582781`。APK + 普通模块合计 `27208723` B（25.95 MiB），低于 30 MiB 上限 `31457280` B。
+<!-- wanbox:published-preview-changelog:v3.0.22-preview.3:end -->
+- 状态：代码修复 [PR #198](https://github.com/Wuwan94/wanBoxForAndroid/pull/198) 已于 `2ce9634a9939892a1472d46ad6282a68422c98a4` 合入 `main`；`PRE_VERSION_NAME=3.0.22-preview.3` / `PRE_VERSION_CODE=2052`，派生 APK `versionCode=10263`、Root 模块码 `2052`；高于已发布 preview.2 的 APK `10262`，模块码相同但内容更新。
 - 内容：收录 [PR #198](https://github.com/Wuwan94/wanBoxForAndroid/pull/198)（合并提交 `2ce9634a9939892a1472d46ad6282a68422c98a4`）针对 preview.2 复审 P2-1～P2-4 的修复：测速与 group-check 长请求隔离短请求槽位；短 route-trace 遇 HTTP 429 最多重试一次（遵守 `Retry-After`，最多等待 1 秒），长请求不重试；规则集错误集中提示并对日志内容脱敏；生产主代理 wiring 使用完整 selector 快照及 `activeStrategyTag`。sing-box 仍为 `v1.15.0-beta.1`。
 - 验证边界：PR #198 最终 `Verify Android Build` run `50545292521` 全绿（PR head `a682bceacfef059a0f46a0cd63c26b3732619bef`）；真实 Root 设备未测。本候选版本/文档变更合入 `main` 后，须在精确合并 SHA 上运行 `Preview Build`（`publish_release=false`），核对资产、签名、版本码、SHA-256 和 30 MiB 门禁；公开发布等待用户审阅确切载荷并明确确认。
 

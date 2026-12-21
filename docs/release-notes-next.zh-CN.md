@@ -1,6 +1,37 @@
-# v3.0.22-preview.3 发行说明（候选）
+# v3.0.22-preview.4 发行说明（候选）
 
-**状态：未发布的稳定性预览版候选。** 正式版为 [v3.0.19](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.19)；最近已发布预览为 [v3.0.22-preview.2](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.22-preview.2)。
+**状态：未发布的稳定性预览版候选。** 正式版为 [v3.0.19](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.19)；最近已发布预览为 [v3.0.22-preview.3](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.22-preview.3)。
+
+本版收录 [PR #201](https://github.com/Wuwan94/wanBoxForAndroid/pull/201)（合并提交 `dd3b34d82c5d653f8c428efbf30658e3039badef`）：代理内核 sing-box 由官方 `v1.15.0-beta.1` 升级到官方 `v1.15.0-beta.4`，仓库内兼容补丁随之重建并适配 beta.2～beta.4 的接口与配置变更。纯 Root 架构不变，正式线与应用包名不变。
+
+### 【升级前先看】
+
+- **APK 与 Root 模块必须一起升级，不要与 preview.3 混用。** APK `versionCode=10264` 高于 preview.3 的 `10263`；Root 模块码沿用 `2052`，但模块内含新内核，请成套下载、成套安装。
+- 这是内核大版本跟进：beta.4 相对 beta.1 有上游行为变化，如遇节点连接、规则集或测速异常，请先回退 preview.3 成套版本并反馈。
+
+### 【内核：sing-box v1.15.0-beta.1 → v1.15.0-beta.4】
+
+- 内核 pin 到官方 tag `v1.15.0-beta.4`（commit `cabe4b2386ce26fac20e9309bc1e59d45e84170d`）。
+- 兼容补丁重建为 `sing-box-beta4-wanbox-compat.patch`（约 1.7 MB，379 个文件），在干净 beta.4 源码上可完整应用；上游已迁移或重写的部分（文档、Windows 守护、部分上游测试）取 beta.4 原版，不再携带旧补丁。
+- 管理器侧配置生成（`ConfigBuilder`）已适配 beta.4 的配置变更，现有订阅与设置无需迁移。
+
+### 【验证范围与尚未完成】
+
+- **未做 Root 真机验证**：新内核下的节点连接、规则集、测速与策略组行为尚未在真实设备验收。
+- preview.1 复审的 P2-7 仍为已知遗留；P2-8 / P2-9 仍为说明记录。Root 侧节点拓扑探测尚未实现，瘦管理器下会提示不支持。
+
+### 版本与校验
+
+- 版本码：`3.0.22-preview.4 / 2052`，预览 APK `versionCode=10264`；Root 模块码 `2052`。
+- 发布资产包含 APK、Root 模块、带管理器的 Root 模块、`SHA256SUMS` 与 `version.json`；体积门禁为 30 MiB（31,457,280 B），以候选构建核验为准。
+
+---
+
+## 历史归档
+
+### v3.0.22-preview.3 已发布说明
+
+**状态：已发布的稳定性预览版。** 正式版为 [v3.0.19](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.19)；上一已发布预览为 [v3.0.22-preview.2](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.22-preview.2)。
 
 本版收录 [PR #198](https://github.com/Wuwan94/wanBoxForAndroid/pull/198)（合并提交 `2ce9634a9939892a1472d46ad6282a68422c98a4`），针对 preview.2 复审的 P2-1～P2-4 做稳定性修复。内核仍为 sing-box `v1.15.0-beta.1`，纯 Root 架构不变。
 
@@ -36,8 +67,6 @@
 - 本候选版本/文档变更合入 `main` 后，须在该精确 `main` SHA 上运行 `Preview Build`（`publish_release=false`），核验签名/版本信息、SHA-256 与 30 MiB（31,457,280 B）体积门禁；用户审阅并明确确认前不创建 tag 或 GitHub Release。
 
 ---
-
-## 历史归档
 
 ### v3.0.22-preview.2 已发布说明
 
