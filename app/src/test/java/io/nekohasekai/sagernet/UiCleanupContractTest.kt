@@ -2,6 +2,7 @@
 package io.nekohasekai.sagernet
 
 import java.io.File
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -15,9 +16,17 @@ class UiCleanupContractTest {
         val block = fragment.substringAfter("val sectionKeys").substringBefore("// Old restored navigation")
         val xmlKeys = Regex("app:key=\"([^\"]+)\"").findAll(source("res/xml/global_preferences.xml"))
             .map { it.groupValues[1] }.toSet()
-        val sectionNames = setOf("appearance", "root", "dns", "network")
+        // Phase 2：section 名从源码推导（"x" to listOf/emptyList），不再硬编码，
+        // 否则新增的 connection/core/security/testing/maintenance 会被当成 key。
+        val sectionNames = Regex("\"([A-Za-z0-9_]+)\" to (?:listOf|emptyList)").findAll(block)
+            .map { it.groupValues[1] }.toSet()
+        assertEquals(
+            setOf("connection", "core", "dns", "network", "security", "testing", "appearance", "maintenance"),
+            sectionNames,
+        )
+        // categoryKey 是运行时折叠组的稳定 key，不是 XML 叶子 key（XML 容器 key 不参与归属）。
         val keys = Regex("\"([A-Za-z0-9_]+)\"").findAll(block).map { it.groupValues[1] }
-            .filter { it !in sectionNames }.toList()
+            .filter { it !in sectionNames && !it.startsWith("category") }.toList()
         assertTrue(keys.isNotEmpty())
         keys.forEach { assertTrue("section key missing from XML: $it", it in xmlKeys) }
         // 旧实现按已不存在的分组 key 过滤，导致子页空白

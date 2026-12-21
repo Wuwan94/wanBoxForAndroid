@@ -630,6 +630,8 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat(), OnPreferenceDataS
 
         // 恢复默认设置功能
         val resetSettings = findPreference<Preference>("resetSettings")!!
+        // Phase 2 §4.4：破坏性操作整行用 error 语义（图标着色仍在 tintPreferenceIcons）。
+        resetSettings.layoutResource = R.layout.preference_wanbox_row_destructive
         resetSettings.setOnPreferenceClickListener {
             MaterialAlertDialogBuilder(requireContext()).apply {
                 setTitle(R.string.confirm)
@@ -713,100 +715,126 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat(), OnPreferenceDataS
             }
             preferenceScreen.addPreference(colors)
         }
-        if (section == "root") {
-            // v3.0.15: module status row follows hot updates live — the
-            // versionCode comes from RootModuleClient.moduleVersionFlow,
-            // which jumps when a no-reboot switch commits.
-            val moduleStatus = Preference(requireContext()).apply {
-                key = "hotUpdateModuleStatus"
-                title = getString(R.string.minimal_root)
-                summary = "—"
-                order = -1
-                isSelectable = false
-                applyIcon(this, R.drawable.ic_minimal_memory)
-            }
-            preferenceScreen.addPreference(moduleStatus)
-            val diagnosticPreferences = mutableListOf<Preference>()
-            fun renderDiagnostics(status: io.nekohasekai.sagernet.bg.RootModuleClient.Status) {
-                diagnosticPreferences.forEach { preferenceScreen.removePreference(it) }
-                diagnosticPreferences.clear()
-                val dateFormat = java.text.DateFormat.getDateTimeInstance()
-                ModuleDiagnostics.format(status).forEachIndexed { index, line ->
-                    val label = when (line.kind) {
-                        ModuleDiagnostics.Kind.HEALTH -> R.string.module_diagnostics_health
-                        ModuleDiagnostics.Kind.EXIT_REASON -> R.string.module_diagnostics_exit_reason
-                        ModuleDiagnostics.Kind.EXIT_CODE -> R.string.module_diagnostics_exit_code
-                        ModuleDiagnostics.Kind.EXIT_TIME -> R.string.module_diagnostics_exit_time
-                        ModuleDiagnostics.Kind.RETRY_COUNT -> R.string.module_diagnostics_retry_count
-                        ModuleDiagnostics.Kind.EVENT -> R.string.module_diagnostics_event
-                    }
-                    val time = if (line.epochSeconds > 0L) {
-                        // Clamp malformed timestamps before converting protocol seconds to milliseconds.
-                        dateFormat.format(java.util.Date(line.epochSeconds.coerceAtMost(Long.MAX_VALUE / 1000) * 1000))
-                    } else ""
-                    val preference = Preference(requireContext()).apply {
-                        key = "moduleDiagnostic$index"
-                        setTitle(label)
-                        summary = listOf(time, line.value).filter { it.isNotEmpty() }.joinToString(" · ")
-                        order = index
-                        isSelectable = false
-                        isPersistent = false
-                        applyIcon(this, R.drawable.ic_minimal_info)
-                    }
-                    diagnosticPreferences += preference
-                    preferenceScreen.addPreference(preference)
-                }
-            }
-            var stateText = "—"
-            fun renderModuleStatus() {
-                val code = io.nekohasekai.sagernet.bg.RootModuleClient.moduleVersionFlow.value
-                moduleStatus.summary = if (code > 0) "$stateText · 模块版本码 $code" else stateText
-            }
-            lifecycleScope.launch {
-                stateText = try {
-                    val module = io.nekohasekai.sagernet.bg.RootModuleClient.call("status")
-                    renderDiagnostics(module)
-                    getString(if (module.connected) R.string.service_state_connected else R.string.service_state_idle)
-                } catch (e: kotlinx.coroutines.CancellationException) { throw e }
-                  catch (e: Exception) { io.nekohasekai.sagernet.bg.RootModuleErrors.message(requireContext(), e) }
-                renderModuleStatus()
-            }
-            lifecycleScope.launch {
-                io.nekohasekai.sagernet.bg.RootModuleClient.moduleVersionFlow.collect {
-                    renderModuleStatus()
-                    try {
-                        renderDiagnostics(io.nekohasekai.sagernet.bg.RootModuleClient.callFreshStatus())
-                    } catch (e: kotlinx.coroutines.CancellationException) { throw e }
-                      catch (_: Exception) { /* Keep the last successful diagnostics on status failure. */ }
-                }
-            }
-            addHealthCheckPreferences()
-            addModuleActionPreferences()
-            // B5（N2）：脱敏诊断包一键导出。目标为系统 Download 目录，
-            // 导出前用 design.md §10 原句确认残留风险。
-            val exportDiagnostics = Preference(requireContext()).apply {
-                key = "exportDiagnostics"
-                title = getString(R.string.export_diagnostics)
-                order = 100
-                isSelectable = true
-                isPersistent = false
-                applyIcon(this, R.drawable.ic_minimal_download)
-            }
-            exportDiagnostics.setOnPreferenceClickListener {
-                MaterialAlertDialogBuilder(requireContext()).apply {
-                    setTitle(R.string.export_diagnostics)
-                    setMessage(R.string.export_diagnostics_confirm)
-                    setNegativeButton(android.R.string.cancel, null)
-                    setPositiveButton(R.string.export_diagnostics) { _, _ ->
-                        exportDiagnosticsPackage()
-                    }
-                }.show()
-                true
-            }
-            preferenceScreen.addPreference(exportDiagnostics)
-        }
+        if (section == "connection") bindAutoStartPreference()
+        if (section == "core") addCoreSection()
     }
 
+    /** Phase 2 §4.3：core 页三组动态行（模块状态与诊断 / 健康检查 / 模块操作），order 10000/20000/30000 段。
+     *  静态 key 归 connection/dns/network 等页，这里只挂动态行；slim 与 full 两种构建都显示。 */
+    private fun addCoreSection() {
+        val ctx = requireContext()
+        val statusCategory = PreferenceCategory(ctx).apply {
+            key = "categoryCoreStatus"
+            setTitle(R.string.core_module_status)
+            order = 10000
+            isIconSpaceReserved = false
+        }.also { preferenceScreen.addPreference(it) }
+        val healthCategory = PreferenceCategory(ctx).apply {
+            key = "categoryCoreHealth"
+            setTitle(R.string.health_check_title)
+            order = 20000
+            isIconSpaceReserved = false
+        }.also { preferenceScreen.addPreference(it) }
+        val actionsCategory = PreferenceCategory(ctx).apply {
+            key = "categoryCoreActions"
+            setTitle(R.string.core_module_actions)
+            order = 30000
+            isIconSpaceReserved = false
+        }.also { preferenceScreen.addPreference(it) }
+
+        // v3.0.15: module status row follows hot updates live — the
+        // versionCode comes from RootModuleClient.moduleVersionFlow,
+        // which jumps when a no-reboot switch commits.
+        val moduleStatus = Preference(ctx).apply {
+            key = "hotUpdateModuleStatus"
+            setTitle(R.string.core_module_status)
+            summary = "—"
+            order = 10010
+            isSelectable = false
+            applyIcon(this, R.drawable.ic_minimal_memory)
+        }
+        statusCategory.addPreference(moduleStatus)
+        val diagnosticPreferences = mutableListOf<Preference>()
+        fun renderDiagnostics(status: io.nekohasekai.sagernet.bg.RootModuleClient.Status) {
+            diagnosticPreferences.forEach { statusCategory.removePreference(it) }
+            diagnosticPreferences.clear()
+            val dateFormat = java.text.DateFormat.getDateTimeInstance()
+            ModuleDiagnostics.format(status).forEachIndexed { index, line ->
+                val label = when (line.kind) {
+                    ModuleDiagnostics.Kind.HEALTH -> R.string.module_diagnostics_health
+                    ModuleDiagnostics.Kind.EXIT_REASON -> R.string.module_diagnostics_exit_reason
+                    ModuleDiagnostics.Kind.EXIT_CODE -> R.string.module_diagnostics_exit_code
+                    ModuleDiagnostics.Kind.EXIT_TIME -> R.string.module_diagnostics_exit_time
+                    ModuleDiagnostics.Kind.RETRY_COUNT -> R.string.module_diagnostics_retry_count
+                    ModuleDiagnostics.Kind.EVENT -> R.string.module_diagnostics_event
+                }
+                val time = if (line.epochSeconds > 0L) {
+                    // Clamp malformed timestamps before converting protocol seconds to milliseconds.
+                    dateFormat.format(java.util.Date(line.epochSeconds.coerceAtMost(Long.MAX_VALUE / 1000) * 1000))
+                } else ""
+                val preference = Preference(ctx).apply {
+                    key = "moduleDiagnostic$index"
+                    setTitle(label)
+                    summary = listOf(time, line.value).filter { it.isNotEmpty() }.joinToString(" · ")
+                    order = 10020 + index
+                    isSelectable = false
+                    isPersistent = false
+                    applyIcon(this, R.drawable.ic_minimal_info)
+                }
+                diagnosticPreferences += preference
+                statusCategory.addPreference(preference)
+            }
+        }
+        var stateText = "—"
+        fun renderModuleStatus() {
+            val code = io.nekohasekai.sagernet.bg.RootModuleClient.moduleVersionFlow.value
+            moduleStatus.summary = if (code > 0) {
+                "$stateText · ${getString(R.string.module_version_code, code)}"
+            } else stateText
+        }
+        lifecycleScope.launch {
+            stateText = try {
+                val module = io.nekohasekai.sagernet.bg.RootModuleClient.call("status")
+                renderDiagnostics(module)
+                getString(if (module.connected) R.string.service_state_connected else R.string.service_state_idle)
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+              catch (e: Exception) { io.nekohasekai.sagernet.bg.RootModuleErrors.message(requireContext(), e) }
+            renderModuleStatus()
+        }
+        lifecycleScope.launch {
+            io.nekohasekai.sagernet.bg.RootModuleClient.moduleVersionFlow.collect {
+                renderModuleStatus()
+                try {
+                    renderDiagnostics(io.nekohasekai.sagernet.bg.RootModuleClient.callFreshStatus())
+                } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                  catch (_: Exception) { /* Keep the last successful diagnostics on status failure. */ }
+            }
+        }
+        addHealthCheckPreferences(healthCategory)
+        addModuleActionPreferences(actionsCategory)
+        // B5（N2）：脱敏诊断包一键导出。目标为系统 Download 目录，
+        // 导出前用 design.md §10 原句确认残留风险。
+        val exportDiagnostics = Preference(ctx).apply {
+            key = "exportDiagnostics"
+            title = getString(R.string.export_diagnostics)
+            order = 30030
+            isSelectable = true
+            isPersistent = false
+            applyIcon(this, R.drawable.ic_minimal_download)
+        }
+        exportDiagnostics.setOnPreferenceClickListener {
+            MaterialAlertDialogBuilder(requireContext()).apply {
+                setTitle(R.string.export_diagnostics)
+                setMessage(R.string.export_diagnostics_confirm)
+                setNegativeButton(android.R.string.cancel, null)
+                setPositiveButton(R.string.export_diagnostics) { _, _ ->
+                    exportDiagnosticsPackage()
+                }
+            }.show()
+            true
+        }
+        actionsCategory.addPreference(exportDiagnostics)
+    }
     // B5（N2）：导出脱敏诊断包到系统 Download 目录，成功/失败均以 Toast 反馈。
     private fun exportDiagnosticsPackage() {
         val context = requireContext()
@@ -847,7 +875,7 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat(), OnPreferenceDataS
     }
 
     /** phase2: node health check policy (module side reads files/health_check.json) + one-tap failover. */
-    private fun addHealthCheckPreferences() {
+    private fun addHealthCheckPreferences(parent: PreferenceGroup) {
         val ctx = requireContext()
         val modes = arrayOf("notify", "auto", "off")
         val summaries = arrayOf(R.string.health_check_summary_notify, R.string.health_check_summary_auto, R.string.health_check_summary_off)
@@ -861,20 +889,20 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat(), OnPreferenceDataS
             setDefaultValue("notify")
             value = DataStore.healthCheckMode.takeIf { it in modes } ?: "notify"
             summary = summaryOf(value)
-            order = 100
+            order = 20010
             setOnPreferenceChangeListener { pref, newValue ->
                 pref.summary = summaryOf(newValue as String)
                 needReload()
                 true
             }
         }
-        preferenceScreen.addPreference(list)
-        preferenceScreen.addPreference(Preference(ctx).apply {
+        parent.addPreference(list)
+        parent.addPreference(Preference(ctx).apply {
             key = "healthCheckFailoverNow"
             setTitle(R.string.home_failover)
             applyIcon(this, R.drawable.ic_line_swap, IconTone.EMPHASIS)
             isPersistent = false
-            order = 101
+            order = 20020
             setOnPreferenceClickListener {
                 val activity = requireActivity()
                 SagerNet.application.applicationScope.launch(Dispatchers.Default) {
@@ -953,7 +981,7 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat(), OnPreferenceDataS
     /** UI 对齐模块：给模块已有但 App 没入口的动作补按钮——重启核心、
      * 回滚到上一版配置；并给恢复的开机自启 XML 开关补即时下发。
      * 全部走 RootModuleClient 既有命令，不新增模块侧能力。 */
-    private fun addModuleActionPreferences() {
+    private fun addModuleActionPreferences(parent: PreferenceGroup) {
         val ctx = requireContext()
         suspend fun report(activity: android.app.Activity, error: Exception?, doneText: String) {
             onMainDispatcher {
@@ -963,24 +991,13 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat(), OnPreferenceDataS
                     else io.nekohasekai.sagernet.bg.RootModuleErrors.message(activity, error), android.widget.Toast.LENGTH_LONG).show()
             }
         }
-        findPreference<SwitchPreference>(Key.PERSIST_ACROSS_REBOOT)?.apply {
-            moduleAutoStart = this
-            autoStartDefaultSummary = summary
-            // 只由协调器在回读成功后写入，Preference 不自行落库。
-            isPersistent = false
-            isChecked = DataStore.persistAcrossReboot
-            setOnPreferenceChangeListener { _, _ ->
-                AutoStartSettings.toggle()
-                false
-            }
-        }
         // 重启核心：模块 restart/reload 早已实现且在 App 白名单内，此前零调用方。
-        preferenceScreen.addPreference(Preference(ctx).apply {
+        parent.addPreference(Preference(ctx).apply {
             key = "moduleRestartCore"
             setTitle(R.string.restart_core_title)
             applyIcon(this, R.drawable.ic_minimal_refresh)
             isPersistent = false
-            order = 103
+            order = 30010
             setOnPreferenceClickListener {
                 MaterialAlertDialogBuilder(ctx).apply {
                     setTitle(R.string.restart_core_title)
@@ -1002,12 +1019,12 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat(), OnPreferenceDataS
         })
         // 配置回滚：模块保留 previous generation 专门供回滚（核心起不来时的
         // 自救通道），此前 App 命令白名单不含 config rollback、UI 也无入口。
-        preferenceScreen.addPreference(Preference(ctx).apply {
+        parent.addPreference(Preference(ctx).apply {
             key = "moduleConfigRollback"
             setTitle(R.string.config_rollback_title)
             applyIcon(this, R.drawable.ic_line_undo, IconTone.DESTRUCTIVE)
             isPersistent = false
-            order = 104
+            order = 30020
             setOnPreferenceClickListener {
                 MaterialAlertDialogBuilder(ctx).apply {
                     setTitle(R.string.config_rollback_title)
@@ -1029,6 +1046,21 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat(), OnPreferenceDataS
         })
     }
 
+    /** Phase 2 §4.3：开机自启（isAutoConnect）已迁到 connection 页，这里补即时下发与回读绑定。 */
+    private fun bindAutoStartPreference() {
+        findPreference<SwitchPreference>(Key.PERSIST_ACROSS_REBOOT)?.apply {
+            moduleAutoStart = this
+            autoStartDefaultSummary = summary
+            // 只由协调器在回读成功后写入，Preference 不自行落库。
+            isPersistent = false
+            isChecked = DataStore.persistAcrossReboot
+            setOnPreferenceChangeListener { _, _ ->
+                AutoStartSettings.toggle()
+                false
+            }
+        }
+    }
+
     private fun collectLeaves(group: PreferenceGroup, out: MutableList<Preference>) {
         for (index in 0 until group.preferenceCount) {
             val preference = group.getPreference(index)
@@ -1036,25 +1068,35 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat(), OnPreferenceDataS
         }
     }
 
+    /** Phase 2 §4.3：按 sectionKeys 重排整页；order 分段 = groupIndex * 1000（标题）+ 10 + keyIndex（叶子）。 */
     private fun applySection(section: String) {
         val leaves = mutableListOf<Preference>().also { collectLeaves(preferenceScreen, it) }
         val byKey = leaves.associateBy { it.key }
         leaves.forEach { it.parent?.removePreference(it) }
         preferenceScreen.removeAll()
-        var order = 0
-        for (group in SettingsSections.sectionKeys.getValue(section)) {
-            if (group.requiresCore && !CoreRuntime.available) continue
-            val parent = group.title?.let { title ->
-                val categoryOrder = if (section == "root") Int.MAX_VALUE - 1 else order++
-                PreferenceCategory(requireContext()).apply {
-                    setTitle(title)
-                    this.order = categoryOrder
+        SettingsSections.sectionKeys.getValue(section).forEachIndexed { groupIndex, group ->
+            if (group.requiresCore && !CoreRuntime.available) return@forEachIndexed
+            val orderBase = groupIndex * 1000
+            val parent: PreferenceGroup = when {
+                group.collapsedByDefault -> ExpandablePreferenceCategory(requireContext()).apply {
+                    // 先收拢默认态再赋 key：setKey() 会按静态 map 恢复上次的展开状态。
+                    setExpanded(false)
+                    key = group.categoryKey ?: "category_${section}_$groupIndex"
+                    group.title?.let { setTitle(it) }
+                    order = orderBase
                     isIconSpaceReserved = false
                 }.also { preferenceScreen.addPreference(it) }
-            } ?: preferenceScreen
-            for (key in group.keys) {
+                group.title != null -> PreferenceCategory(requireContext()).apply {
+                    group.title?.let { setTitle(it) }
+                    order = orderBase
+                    isIconSpaceReserved = false
+                }.also { preferenceScreen.addPreference(it) }
+                else -> preferenceScreen
+            }
+            group.keys.forEachIndexed { keyIndex, key ->
                 val preference = byKey.getValue(key)
-                preference.order = order++
+                preference.order = orderBase + 10 + keyIndex
+                // 先置可见再挂载：折叠组的 addPreference 会按当前展开态隐藏子项。
                 preference.isVisible = true
                 parent.addPreference(preference)
             }

@@ -112,11 +112,13 @@
         <SwitchPreference
             app:icon="@drawable/ic_minimal_sliders"
             app:key="bypassLan"
+            app:summary="@string/bypass_lan_summary"
             app:title="@string/route_opt_bypass_lan" />
 
         <SwitchPreference
             app:key="bypassLanInCore"
             app:icon="@drawable/ic_minimal_wifi"
+            app:summary="@string/bypass_lan_in_core_summary"
             app:title="@string/bypass_lan_in_core" />
 
         <SwitchPreference
@@ -193,9 +195,10 @@
         app:key="categoryAdvancedGroup"
         app:title="@string/settings_group_advanced">
         <!-- B6（N3）：统一「按网络」规则表，取代 F1 独立规则编辑入口；单开关、单规则表。 -->
-        <SwitchPreference app:key="smartAutoStopEnabled" app:icon="@drawable/ic_minimal_wifi" app:defaultValue="false" app:title="@string/network_rules_title" app:summary="@string/network_rules_summary" />
-        <Preference app:key="networkRules" app:icon="@drawable/ic_line_list" app:title="@string/network_rules_title" app:summary="@string/network_rules_summary" app:persistent="false" />
-        <Preference app:key="smartAutoStopPermission" app:icon="@drawable/ic_line_lock" app:title="@string/smart_auto_stop_permission" app:persistent="false" />
+        <!-- Phase 2 §4.4：开关与规则表入口不再同名；权限项改「标题 + 长句摘要」 -->
+        <SwitchPreference app:key="smartAutoStopEnabled" app:icon="@drawable/ic_minimal_wifi" app:defaultValue="false" app:title="@string/smart_auto_stop_enabled_title" app:summary="@string/network_rules_toggle_summary" />
+        <Preference app:key="networkRules" app:icon="@drawable/ic_line_list" app:title="@string/network_rules_configure_title" app:summary="@string/network_rules_summary" app:persistent="false" />
+        <Preference app:key="smartAutoStopPermission" app:icon="@drawable/ic_line_lock" app:title="@string/smart_auto_stop_permission_title" app:summary="@string/smart_auto_stop_permission" app:persistent="false" />
 
         <!-- B6（N4）：共享网络接管（默认关闭，仅 eBPF 共享路径）。 -->
         <SwitchPreference app:key="sharedInterceptionEnabled" app:icon="@drawable/ic_line_share" app:defaultValue="false" app:title="@string/shared_interception_title" app:summary="@string/shared_interception_summary" />

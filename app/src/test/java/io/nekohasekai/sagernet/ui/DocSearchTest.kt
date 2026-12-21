@@ -22,7 +22,8 @@ class DocSearchTest {
         assertEquals(catalogs[0].keys, catalogs[1].keys)
         for (catalog in catalogs) {
             val titles = catalog.filterKeys { it.endsWith("_title") }.values
-            assertEquals(8, titles.size)
+            // Phase 2 §4.7：docs_dashboard_local_* 已随内置 YACD / Clash API 仪表盘文案一并删除（8 -> 7）。
+            assertEquals(7, titles.size)
             assertEquals(titles.size, titles.toSet().size)
             assertTrue(catalog.values.all { it.isNotBlank() })
         }
@@ -37,5 +38,23 @@ class DocSearchTest {
         assertTrue(DocSearch.matches("yacd", "Clash API", "YACD 9090"))
         assertTrue(DocSearch.matches("", "anything"))
         assertFalse(DocSearch.matches("ICMP", "HTTP handshake"))
+    }
+
+    /** Phase 2 §4.7：yacd 网页面板已整体移除，文档与资源不得再出现内置 YACD / Clash API 仪表盘文案。 */
+    @Test fun obsoleteDashboardTopicsAreRemoved() {
+        val source = sequenceOf(File("src/main/java/io/nekohasekai/sagernet/ui/DocsFragment.kt"),
+            File("app/src/main/java/io/nekohasekai/sagernet/ui/DocsFragment.kt")).first { it.isFile }.readText()
+        listOf("内置 YACD", "built-in YACD", "docs_dashboard_local", "侧边栏 Sing-box 仪表盘").forEach {
+            assertFalse("DocsFragment.kt must not mention $it", source.contains(it))
+        }
+        listOf("values", "values-zh-rCN").forEach { locale ->
+            val file = sequenceOf(File("src/main/res/$locale/strings.xml"),
+                File("app/src/main/res/$locale/strings.xml")).first { it.isFile }
+            val text = file.readText()
+            listOf("内置 YACD", "built-in YACD", "docs_dashboard_local", "dashboard_preset_yacd",
+                "enable_clash_api_summary", "dashboard_port_connected", "dashboard_port_disconnected").forEach {
+                assertFalse("$locale/strings.xml must not contain $it", text.contains(it))
+            }
+        }
     }
 }

@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Phase 2 §4.6：按网络规则页顶栏与内容区。
+  ThemedActivity 基主题是 NoActionBar，此前 supportActionBar 恒为 null：标题、返回与「添加规则」全部不可见。
+  这里自带 AppBarLayout + MaterialToolbar（@+id/toolbar），空态与列表用新 Token。
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/minimal_background"
+    android:orientation="vertical">
+
+    <com.google.android.material.appbar.AppBarLayout
+        android:id="@+id/appbar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@color/minimal_background"
+        app:elevation="0dp"
+        app:liftOnScroll="false">
+
+        <com.google.android.material.appbar.MaterialToolbar
+            android:id="@+id/toolbar"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="?attr/actionBarSize"
+            android:background="@android:color/transparent"
+            android:theme="?actionBarTheme"
+            app:contentInsetStart="20dp"
+            app:contentInsetEnd="12dp"
+            app:navigationIcon="@drawable/baseline_arrow_back_24"
+            app:navigationIconTint="?android:attr/textColorPrimary"
+            app:popupTheme="@style/ThemeOverlay.AppCompat.DayNight"
+            app:title="@string/network_rules_title"
+            app:titleTextAppearance="@style/TextAppearance.WanBox.Minimal.Title"
+            app:titleTextColor="?android:attr/textColorPrimary" />
+
+    </com.google.android.material.appbar.AppBarLayout>
+
+    <TextView
+        android:id="@+id/network_rules_empty"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingStart="@dimen/ui_page_horizontal"
+        android:paddingTop="@dimen/space_l"
+        android:paddingEnd="@dimen/ui_page_horizontal"
+        android:paddingBottom="@dimen/space_m"
+        android:text="@string/network_rules_empty"
+        android:textAppearance="@style/TextAppearance.WanBox.Body" />
+
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/network_rules_list"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:clipToPadding="false"
+        android:paddingStart="@dimen/ui_page_horizontal"
+        android:paddingTop="@dimen/space_m"
+        android:paddingEnd="@dimen/ui_page_horizontal"
+        android:paddingBottom="@dimen/ui_page_bottom" />
+
+</LinearLayout>
