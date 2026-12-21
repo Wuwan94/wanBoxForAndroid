@@ -10,6 +10,8 @@ import (
 	C "github.com/sagernet/sing-box/constant"
 	"github.com/sagernet/sing-box/option"
 	"github.com/sagernet/sing/service"
+
+	customVless "libcore/protocol/vless"
 )
 
 func tlsMigrationContext() context.Context {
@@ -25,12 +27,12 @@ func tlsMigrationContext() context.Context {
 	return service.ContextWithDefaultRegistry(ctx)
 }
 
-func parseTLSMigrationConfig(config string) (*option.VLESSOutboundOptions, error) {
+func parseTLSMigrationConfig(config string) (*customVless.VLESSOutboundOptions, error) {
 	var options option.Options
 	if err := options.UnmarshalJSONContext(tlsMigrationContext(), []byte(config)); err != nil {
 		return nil, err
 	}
-	outbound, ok := options.Outbounds[0].Options.(*option.VLESSOutboundOptions)
+	outbound, ok := options.Outbounds[0].Options.(*customVless.VLESSOutboundOptions)
 	if !ok {
 		return nil, fmt.Errorf("unexpected outbound options type %T", options.Outbounds[0].Options)
 	}
