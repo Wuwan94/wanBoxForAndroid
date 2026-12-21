@@ -16,6 +16,7 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import io.nekohasekai.sagernet.R
 import io.nekohasekai.sagernet.SagerNet
@@ -44,52 +45,37 @@ class NetworkRulesActivity : ThemedActivity() {
         rules = NetworkRules.parse(DataStore.networkRulesJson).getOrDefault(NetworkRules.emptyPolicy())
             .rules.toMutableList()
 
-        supportActionBar?.apply {
-            setTitle(R.string.network_rules_title)
-            setDisplayHomeAsUpEnabled(true)
-            setHomeAsUpIndicator(R.drawable.ic_navigation_close)
+        // Phase 2 §4.6：ThemedActivity 基主题为 NoActionBar，supportActionBar 恒为 null，
+        // 标题、返回与「添加规则」此前全部不可见；改用布局自带的 MaterialToolbar。
+        setContentView(R.layout.layout_network_rules)
+        val toolbar = findViewById<MaterialToolbar>(R.id.toolbar)
+        toolbar.setTitle(R.string.network_rules_title)
+        toolbar.setNavigationOnClickListener { finish() }
+        toolbar.menu.add(Menu.NONE, MENU_ADD, Menu.NONE, R.string.network_rules_add)
+            .setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM)
+        toolbar.setOnMenuItemClickListener { item ->
+            if (item.itemId == MENU_ADD) {
+                addRule()
+                true
+            } else {
+                false
+            }
         }
 
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutParams = ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
-            )
-        }
-        emptyView = TextView(this).apply {
-            setText(R.string.network_rules_empty)
-            setPadding(dp2px(16), dp2px(16), dp2px(16), dp2px(16))
-            visibility = if (rules.isEmpty()) View.VISIBLE else View.GONE
-        }
-        list = RecyclerView(this).apply {
-            layoutManager = LinearLayoutManager(this@NetworkRulesActivity)
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
-            )
-        }
+        emptyView = findViewById(R.id.network_rules_empty)
+        list = findViewById(R.id.network_rules_list)
+        list.layoutManager = LinearLayoutManager(this)
         adapter = RulesAdapter()
         list.adapter = adapter
-        root.addView(emptyView)
-        root.addView(list)
-        setContentView(root)
+        refresh()
     }
 
-    override fun onCreateOptionsMenu(menu: Menu): Boolean {
-        menu.add(Menu.NONE, MENU_ADD, Menu.NONE, R.string.network_rules_add)
-            .setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM)
-        return true
-    }
-
-    override fun onOptionsItemSelected(item: MenuItem): Boolean {
-        if (item.itemId == MENU_ADD) {
-            if (rules.size >= NetworkRules.MAX_RULES) {
-                Toast.makeText(this, R.string.network_rules_too_many, Toast.LENGTH_LONG).show()
-                return true
-            }
-            showEditDialog(null)
-            return true
+    private fun addRule() {
+        if (rules.size >= NetworkRules.MAX_RULES) {
+            Toast.makeText(this, R.string.network_rules_too_many, Toast.LENGTH_LONG).show()
+            return
         }
-        return super.onOptionsItemSelected(item)
+        showEditDialog(null)
     }
 
     private fun refresh() {
@@ -137,7 +123,7 @@ class NetworkRulesActivity : ThemedActivity() {
 
     private inner class RulesAdapter : RecyclerView.Adapter<RuleViewHolder>() {
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RuleViewHolder {
-            val view = layoutInflater.inflate(android.R.layout.simple_list_item_2, parent, false)
+            val view = layoutInflater.inflate(R.layout.layout_network_rules_item, parent, false)
             return RuleViewHolder(view)
         }
 
@@ -152,8 +138,8 @@ class NetworkRulesActivity : ThemedActivity() {
     }
 
     private class RuleViewHolder(view: View) : RecyclerView.ViewHolder(view) {
-        val title: TextView = view.findViewById(android.R.id.text1)
-        val subtitle: TextView = view.findViewById(android.R.id.text2)
+        val title: TextView = view.findViewById(R.id.rule_title)
+        val subtitle: TextView = view.findViewById(R.id.rule_summary)
     }
 
     private fun showEditDialog(position: Int?) {

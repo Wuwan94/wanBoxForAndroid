@@ -388,6 +388,10 @@
         <activity
             android:name="io.nekohasekai.sagernet.ui.RouteSettingsActivity"
             android:configChanges="uiMode" />
+        <!-- Phase 2 §4.6：按网络规则页此前未注册，点击「配置网络规则」直接 ActivityNotFoundException -->
+        <activity
+            android:name="io.nekohasekai.sagernet.ui.NetworkRulesActivity"
+            android:configChanges="uiMode" />
         <activity
             android:name="io.nekohasekai.sagernet.ui.AssetsActivity"
             android:configChanges="uiMode" />

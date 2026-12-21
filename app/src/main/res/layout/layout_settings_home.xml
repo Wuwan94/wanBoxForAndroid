@@ -1,441 +1,1007 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- @author 雾晚 -->
+<!-- Phase 2 §4.1：设置首页 = 4 张带标题卡片 + 底部版本号，共 17 个 settings_* id。
+     id 顺序由 SettingsHierarchyContractTest.settingsHomeLinksDirectlyToFocusedPages() 逐项断言：
+     分组标题（home_group_*）与行内子视图不得使用 settings_ 前缀。
+     每行：24dp 线性图标 + 标题 + 1~2 行摘要 + 20dp chevron，整行可点（ripple），最小高度 ui_list_row_min_height。 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:orientation="vertical"
-    android:background="@color/minimal_background">
-    <include layout="@layout/layout_appbar" />
+    android:background="@color/minimal_background"
+    android:orientation="vertical">
+
+    <include
+        layout="@layout/layout_appbar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content" />
+
     <ScrollView
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
         android:clipToPadding="false"
-        android:fillViewport="true">
+        android:fillViewport="true"
+        android:scrollbars="none">
+
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:paddingHorizontal="@dimen/ui_page_horizontal"
+            android:paddingStart="@dimen/ui_page_horizontal"
             android:paddingTop="@dimen/ui_page_top"
+            android:paddingEnd="@dimen/ui_page_horizontal"
             android:paddingBottom="@dimen/ui_page_bottom">
             <com.google.android.material.card.MaterialCardView
                 style="@style/Widget.WanBox.Minimal.GroupedCard"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="@dimen/ui_card_spacing">
+
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical">
-                    <LinearLayout
-                        android:id="@+id/settings_apps"
+
+                    <TextView
+                        android:id="@+id/home_group_connection"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:minHeight="@dimen/ui_list_row_min_height"
-                        android:orientation="horizontal"
-                        android:gravity="center_vertical"
-                        android:paddingHorizontal="@dimen/ui_form_padding"
-                        android:paddingVertical="@dimen/ui_space_medium"
-                        android:background="?attr/selectableItemBackground"
-                        android:clickable="true"
-                        android:focusable="true">
-                        <ImageView
-                            android:layout_width="24dp"
-                            android:layout_height="24dp"
-                            android:layout_marginEnd="@dimen/ui_form_padding"
-                            android:src="@drawable/ic_minimal_apps"
-                            android:contentDescription="@null" />
-                        <LinearLayout
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:orientation="vertical">
-                            <TextView
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:text="@string/per_app_proxy"
-                                android:textColor="@color/minimal_text"
-                                android:textAppearance="@style/TextAppearance.WanBox.RowTitle" android:textStyle="bold" />
-                            <TextView
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="@dimen/ui_space_small"
-                                android:text="@string/per_app_proxy_summary"
-                                android:textColor="@color/minimal_secondary"
-                                android:textAppearance="@style/TextAppearance.WanBox.Caption" />
-                        </LinearLayout>
-                        <ImageView
-                            android:layout_width="20dp"
-                            android:layout_height="20dp"
-                            android:layout_marginStart="@dimen/ui_space_medium"
-                            android:src="@drawable/ic_minimal_chevron"
-                            android:contentDescription="@null" />
-                    </LinearLayout>
+                        android:paddingStart="@dimen/ui_card_padding"
+                        android:paddingTop="@dimen/space_l"
+                        android:paddingEnd="@dimen/ui_card_padding"
+                        android:paddingBottom="@dimen/space_xs"
+                        android:text="@string/settings_group_connection"
+                        android:textAppearance="@style/TextAppearance.WanBox.Section" />
+            <LinearLayout
+                android:id="@+id/settings_root"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="?attr/selectableItemBackground"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center_vertical"
+                android:minHeight="@dimen/ui_list_row_min_height"
+                android:orientation="horizontal"
+                android:paddingStart="@dimen/ui_card_padding"
+                android:paddingTop="@dimen/space_m"
+                android:paddingEnd="@dimen/ui_card_padding"
+                android:paddingBottom="@dimen/space_m">
+
+                <ImageView
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:layout_marginEnd="@dimen/space_l"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_minimal_connections"
+                    app:tint="?attr/colorOnSurfaceVariant" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/minimal_connection"
+                        android:textAppearance="@style/TextAppearance.WanBox.RowTitle" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/space_xs"
+                        android:ellipsize="end"
+                        android:maxLines="2"
+                        android:text="@string/settings_row_connection_summary"
+                        android:textAppearance="@style/TextAppearance.WanBox.RowSummary" />
+
                 </LinearLayout>
+
+                <ImageView
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:layout_marginStart="@dimen/space_m"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_minimal_chevron"
+                    app:tint="?attr/colorOnSurfaceVariant" />
+
+            </LinearLayout>            <LinearLayout
+                android:id="@+id/settings_apps"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="?attr/selectableItemBackground"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center_vertical"
+                android:minHeight="@dimen/ui_list_row_min_height"
+                android:orientation="horizontal"
+                android:paddingStart="@dimen/ui_card_padding"
+                android:paddingTop="@dimen/space_m"
+                android:paddingEnd="@dimen/ui_card_padding"
+                android:paddingBottom="@dimen/space_m">
+
+                <ImageView
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:layout_marginEnd="@dimen/space_l"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_minimal_apps"
+                    app:tint="?attr/colorOnSurfaceVariant" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/per_app_proxy"
+                        android:textAppearance="@style/TextAppearance.WanBox.RowTitle" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/space_xs"
+                        android:ellipsize="end"
+                        android:maxLines="2"
+                        android:text="@string/per_app_proxy_summary"
+                        android:textAppearance="@style/TextAppearance.WanBox.RowSummary" />
+
+                </LinearLayout>
+
+                <ImageView
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:layout_marginStart="@dimen/space_m"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_minimal_chevron"
+                    app:tint="?attr/colorOnSurfaceVariant" />
+
+            </LinearLayout>            <LinearLayout
+                android:id="@+id/settings_route"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="?attr/selectableItemBackground"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center_vertical"
+                android:minHeight="@dimen/ui_list_row_min_height"
+                android:orientation="horizontal"
+                android:paddingStart="@dimen/ui_card_padding"
+                android:paddingTop="@dimen/space_m"
+                android:paddingEnd="@dimen/ui_card_padding"
+                android:paddingBottom="@dimen/space_m">
+
+                <ImageView
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:layout_marginEnd="@dimen/space_l"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_line_route"
+                    app:tint="?attr/colorOnSurfaceVariant" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/menu_route"
+                        android:textAppearance="@style/TextAppearance.WanBox.RowTitle" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/space_xs"
+                        android:ellipsize="end"
+                        android:maxLines="2"
+                        android:text="@string/settings_row_route_summary"
+                        android:textAppearance="@style/TextAppearance.WanBox.RowSummary" />
+
+                </LinearLayout>
+
+                <ImageView
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:layout_marginStart="@dimen/space_m"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_minimal_chevron"
+                    app:tint="?attr/colorOnSurfaceVariant" />
+
+            </LinearLayout>            <LinearLayout
+                android:id="@+id/settings_core"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="?attr/selectableItemBackground"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center_vertical"
+                android:minHeight="@dimen/ui_list_row_min_height"
+                android:orientation="horizontal"
+                android:paddingStart="@dimen/ui_card_padding"
+                android:paddingTop="@dimen/space_m"
+                android:paddingEnd="@dimen/ui_card_padding"
+                android:paddingBottom="@dimen/space_m">
+
+                <ImageView
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:layout_marginEnd="@dimen/space_l"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_minimal_root"
+                    app:tint="?attr/colorOnSurfaceVariant" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/minimal_core"
+                        android:textAppearance="@style/TextAppearance.WanBox.RowTitle" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/space_xs"
+                        android:ellipsize="end"
+                        android:maxLines="2"
+                        android:text="@string/settings_row_core_summary"
+                        android:textAppearance="@style/TextAppearance.WanBox.RowSummary" />
+
+                </LinearLayout>
+
+                <ImageView
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:layout_marginStart="@dimen/space_m"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_minimal_chevron"
+                    app:tint="?attr/colorOnSurfaceVariant" />
+
+            </LinearLayout>                </LinearLayout>
+
             </com.google.android.material.card.MaterialCardView>
             <com.google.android.material.card.MaterialCardView
                 style="@style/Widget.WanBox.Minimal.GroupedCard"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="@dimen/ui_card_spacing">
+
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical">
-                    <LinearLayout
-                        android:id="@+id/settings_root"
+
+                    <TextView
+                        android:id="@+id/home_group_network"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:minHeight="@dimen/ui_list_row_min_height"
-                        android:orientation="horizontal"
-                        android:gravity="center_vertical"
-                        android:paddingHorizontal="@dimen/ui_form_padding"
-                        android:paddingVertical="@dimen/ui_space_medium"
-                        android:background="?attr/selectableItemBackground"
-                        android:clickable="true"
-                        android:focusable="true">
-                        <ImageView
-                            android:layout_width="24dp"
-                            android:layout_height="24dp"
-                            android:layout_marginEnd="@dimen/ui_form_padding"
-                            android:src="@drawable/ic_minimal_root"
-                            android:contentDescription="@null" />
-                        <LinearLayout
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:orientation="vertical">
-                            <TextView
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:text="@string/minimal_root"
-                                android:textColor="@color/minimal_text"
-                                android:textAppearance="@style/TextAppearance.WanBox.RowTitle" />
-                        </LinearLayout>
-                        <ImageView
-                            android:layout_width="20dp"
-                            android:layout_height="20dp"
-                            android:layout_marginStart="@dimen/ui_space_medium"
-                            android:src="@drawable/ic_minimal_chevron"
-                            android:contentDescription="@null" />
-                    </LinearLayout>
-                    <View
-                        android:layout_width="match_parent"
-                        android:layout_height="1dp"
-                        android:layout_marginStart="56dp"
-                        android:layout_marginEnd="@dimen/ui_form_padding"
-                        android:background="@color/minimal_line" />
-                    <LinearLayout
-                        android:id="@+id/settings_dns"
+                        android:paddingStart="@dimen/ui_card_padding"
+                        android:paddingTop="@dimen/space_l"
+                        android:paddingEnd="@dimen/ui_card_padding"
+                        android:paddingBottom="@dimen/space_xs"
+                        android:text="@string/settings_group_network"
+                        android:textAppearance="@style/TextAppearance.WanBox.Section" />
+            <LinearLayout
+                android:id="@+id/settings_dns"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="?attr/selectableItemBackground"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center_vertical"
+                android:minHeight="@dimen/ui_list_row_min_height"
+                android:orientation="horizontal"
+                android:paddingStart="@dimen/ui_card_padding"
+                android:paddingTop="@dimen/space_m"
+                android:paddingEnd="@dimen/ui_card_padding"
+                android:paddingBottom="@dimen/space_m">
+
+                <ImageView
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:layout_marginEnd="@dimen/space_l"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_minimal_globe"
+                    app:tint="?attr/colorOnSurfaceVariant" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:minHeight="@dimen/ui_list_row_min_height"
-                        android:orientation="horizontal"
-                        android:gravity="center_vertical"
-                        android:paddingHorizontal="@dimen/ui_form_padding"
-                        android:paddingVertical="@dimen/ui_space_medium"
-                        android:background="?attr/selectableItemBackground"
-                        android:clickable="true"
-                        android:focusable="true">
-                        <ImageView
-                            android:layout_width="24dp"
-                            android:layout_height="24dp"
-                            android:layout_marginEnd="@dimen/ui_form_padding"
-                            android:src="@drawable/ic_minimal_globe"
-                            android:contentDescription="@null" />
-                        <LinearLayout
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:orientation="vertical">
-                            <TextView
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:text="@string/minimal_dns"
-                                android:textColor="@color/minimal_text"
-                                android:textAppearance="@style/TextAppearance.WanBox.RowTitle" />
-                        </LinearLayout>
-                        <ImageView
-                            android:layout_width="20dp"
-                            android:layout_height="20dp"
-                            android:layout_marginStart="@dimen/ui_space_medium"
-                            android:src="@drawable/ic_minimal_chevron"
-                            android:contentDescription="@null" />
-                    </LinearLayout>
-                    <View
-                        android:layout_width="match_parent"
-                        android:layout_height="1dp"
-                        android:layout_marginStart="56dp"
-                        android:layout_marginEnd="@dimen/ui_form_padding"
-                        android:background="@color/minimal_line" />
-                    <LinearLayout
-                        android:id="@+id/settings_network"
+                        android:text="@string/minimal_dns"
+                        android:textAppearance="@style/TextAppearance.WanBox.RowTitle" />
+
+                    <TextView
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:minHeight="@dimen/ui_list_row_min_height"
-                        android:orientation="horizontal"
-                        android:gravity="center_vertical"
-                        android:paddingHorizontal="@dimen/ui_form_padding"
-                        android:paddingVertical="@dimen/ui_space_medium"
-                        android:background="?attr/selectableItemBackground"
-                        android:clickable="true"
-                        android:focusable="true">
-                        <ImageView
-                            android:layout_width="24dp"
-                            android:layout_height="24dp"
-                            android:layout_marginEnd="@dimen/ui_form_padding"
-                            android:src="@drawable/ic_minimal_wifi"
-                            android:contentDescription="@null" />
-                        <LinearLayout
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:orientation="vertical">
-                            <TextView
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:text="@string/minimal_network"
-                                android:textColor="@color/minimal_text"
-                                android:textAppearance="@style/TextAppearance.WanBox.RowTitle" />
-                        </LinearLayout>
-                        <ImageView
-                            android:layout_width="20dp"
-                            android:layout_height="20dp"
-                            android:layout_marginStart="@dimen/ui_space_medium"
-                            android:src="@drawable/ic_minimal_chevron"
-                            android:contentDescription="@null" />
-                    </LinearLayout>
-                    <View
-                        android:layout_width="match_parent"
-                        android:layout_height="1dp"
-                        android:layout_marginStart="56dp"
-                        android:layout_marginEnd="@dimen/ui_form_padding"
-                        android:background="@color/minimal_line" />
-                    <LinearLayout
-                        android:id="@+id/settings_route"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:minHeight="@dimen/ui_list_row_min_height"
-                        android:orientation="horizontal"
-                        android:gravity="center_vertical"
-                        android:paddingHorizontal="@dimen/ui_form_padding"
-                        android:paddingVertical="@dimen/ui_space_medium"
-                        android:background="?attr/selectableItemBackground"
-                        android:clickable="true"
-                        android:focusable="true">
-                        <ImageView
-                            android:layout_width="24dp"
-                            android:layout_height="24dp"
-                            android:layout_marginEnd="@dimen/ui_form_padding"
-                            android:src="@drawable/ic_minimal_connections"
-                            android:contentDescription="@null" />
-                        <LinearLayout
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:orientation="vertical">
-                            <TextView
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:text="@string/menu_route"
-                                android:textColor="@color/minimal_text"
-                                android:textAppearance="@style/TextAppearance.WanBox.RowTitle" />
-                        </LinearLayout>
-                        <ImageView
-                            android:layout_width="20dp"
-                            android:layout_height="20dp"
-                            android:layout_marginStart="@dimen/ui_space_medium"
-                            android:src="@drawable/ic_minimal_chevron"
-                            android:contentDescription="@null" />
-                    </LinearLayout>
+                        android:layout_marginTop="@dimen/space_xs"
+                        android:ellipsize="end"
+                        android:maxLines="2"
+                        android:text="@string/settings_row_dns_summary"
+                        android:textAppearance="@style/TextAppearance.WanBox.RowSummary" />
+
                 </LinearLayout>
+
+                <ImageView
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:layout_marginStart="@dimen/space_m"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_minimal_chevron"
+                    app:tint="?attr/colorOnSurfaceVariant" />
+
+            </LinearLayout>            <LinearLayout
+                android:id="@+id/settings_network"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="?attr/selectableItemBackground"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center_vertical"
+                android:minHeight="@dimen/ui_list_row_min_height"
+                android:orientation="horizontal"
+                android:paddingStart="@dimen/ui_card_padding"
+                android:paddingTop="@dimen/space_m"
+                android:paddingEnd="@dimen/ui_card_padding"
+                android:paddingBottom="@dimen/space_m">
+
+                <ImageView
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:layout_marginEnd="@dimen/space_l"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_minimal_wifi"
+                    app:tint="?attr/colorOnSurfaceVariant" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/minimal_network"
+                        android:textAppearance="@style/TextAppearance.WanBox.RowTitle" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/space_xs"
+                        android:ellipsize="end"
+                        android:maxLines="2"
+                        android:text="@string/settings_row_network_summary"
+                        android:textAppearance="@style/TextAppearance.WanBox.RowSummary" />
+
+                </LinearLayout>
+
+                <ImageView
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:layout_marginStart="@dimen/space_m"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_minimal_chevron"
+                    app:tint="?attr/colorOnSurfaceVariant" />
+
+            </LinearLayout>            <LinearLayout
+                android:id="@+id/settings_security"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="?attr/selectableItemBackground"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center_vertical"
+                android:minHeight="@dimen/ui_list_row_min_height"
+                android:orientation="horizontal"
+                android:paddingStart="@dimen/ui_card_padding"
+                android:paddingTop="@dimen/space_m"
+                android:paddingEnd="@dimen/ui_card_padding"
+                android:paddingBottom="@dimen/space_m">
+
+                <ImageView
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:layout_marginEnd="@dimen/space_l"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_line_shield"
+                    app:tint="?attr/colorOnSurfaceVariant" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/minimal_security"
+                        android:textAppearance="@style/TextAppearance.WanBox.RowTitle" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/space_xs"
+                        android:ellipsize="end"
+                        android:maxLines="2"
+                        android:text="@string/settings_row_security_summary"
+                        android:textAppearance="@style/TextAppearance.WanBox.RowSummary" />
+
+                </LinearLayout>
+
+                <ImageView
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:layout_marginStart="@dimen/space_m"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_minimal_chevron"
+                    app:tint="?attr/colorOnSurfaceVariant" />
+
+            </LinearLayout>            <LinearLayout
+                android:id="@+id/settings_testing"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="?attr/selectableItemBackground"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center_vertical"
+                android:minHeight="@dimen/ui_list_row_min_height"
+                android:orientation="horizontal"
+                android:paddingStart="@dimen/ui_card_padding"
+                android:paddingTop="@dimen/space_m"
+                android:paddingEnd="@dimen/ui_card_padding"
+                android:paddingBottom="@dimen/space_m">
+
+                <ImageView
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:layout_marginEnd="@dimen/space_l"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_line_gauge"
+                    app:tint="?attr/colorOnSurfaceVariant" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/minimal_testing"
+                        android:textAppearance="@style/TextAppearance.WanBox.RowTitle" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/space_xs"
+                        android:ellipsize="end"
+                        android:maxLines="2"
+                        android:text="@string/settings_row_testing_summary"
+                        android:textAppearance="@style/TextAppearance.WanBox.RowSummary" />
+
+                </LinearLayout>
+
+                <ImageView
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:layout_marginStart="@dimen/space_m"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_minimal_chevron"
+                    app:tint="?attr/colorOnSurfaceVariant" />
+
+            </LinearLayout>                </LinearLayout>
+
             </com.google.android.material.card.MaterialCardView>
             <com.google.android.material.card.MaterialCardView
                 style="@style/Widget.WanBox.Minimal.GroupedCard"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="@dimen/ui_card_spacing">
+
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical">
-                    <LinearLayout
-                        android:id="@+id/settings_appearance"
+
+                    <TextView
+                        android:id="@+id/home_group_appearance"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:minHeight="@dimen/ui_list_row_min_height"
-                        android:orientation="horizontal"
-                        android:gravity="center_vertical"
-                        android:paddingHorizontal="@dimen/ui_form_padding"
-                        android:paddingVertical="@dimen/ui_space_medium"
-                        android:background="?attr/selectableItemBackground"
-                        android:clickable="true"
-                        android:focusable="true">
-                        <ImageView
-                            android:layout_width="24dp"
-                            android:layout_height="24dp"
-                            android:layout_marginEnd="@dimen/ui_form_padding"
-                            android:src="@drawable/ic_minimal_brush"
-                            android:contentDescription="@null" />
-                        <LinearLayout
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:orientation="vertical">
-                            <TextView
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:text="@string/minimal_appearance"
-                                android:textColor="@color/minimal_text"
-                                android:textAppearance="@style/TextAppearance.WanBox.RowTitle" />
-                        </LinearLayout>
-                        <ImageView
-                            android:layout_width="20dp"
-                            android:layout_height="20dp"
-                            android:layout_marginStart="@dimen/ui_space_medium"
-                            android:src="@drawable/ic_minimal_chevron"
-                            android:contentDescription="@null" />
-                    </LinearLayout>
-                    <View
-                        android:layout_width="match_parent"
-                        android:layout_height="1dp"
-                        android:layout_marginStart="56dp"
-                        android:layout_marginEnd="@dimen/ui_form_padding"
-                        android:background="@color/minimal_line" />
-                    <LinearLayout
-                        android:id="@+id/settings_logs"
+                        android:paddingStart="@dimen/ui_card_padding"
+                        android:paddingTop="@dimen/space_l"
+                        android:paddingEnd="@dimen/ui_card_padding"
+                        android:paddingBottom="@dimen/space_xs"
+                        android:text="@string/settings_group_appearance"
+                        android:textAppearance="@style/TextAppearance.WanBox.Section" />
+            <LinearLayout
+                android:id="@+id/settings_appearance"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="?attr/selectableItemBackground"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center_vertical"
+                android:minHeight="@dimen/ui_list_row_min_height"
+                android:orientation="horizontal"
+                android:paddingStart="@dimen/ui_card_padding"
+                android:paddingTop="@dimen/space_m"
+                android:paddingEnd="@dimen/ui_card_padding"
+                android:paddingBottom="@dimen/space_m">
+
+                <ImageView
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:layout_marginEnd="@dimen/space_l"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_minimal_brush"
+                    app:tint="?attr/colorOnSurfaceVariant" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:minHeight="@dimen/ui_list_row_min_height"
-                        android:orientation="horizontal"
-                        android:gravity="center_vertical"
-                        android:paddingHorizontal="@dimen/ui_form_padding"
-                        android:paddingVertical="@dimen/ui_space_medium"
-                        android:background="?attr/selectableItemBackground"
-                        android:clickable="true"
-                        android:focusable="true">
-                        <ImageView
-                            android:layout_width="24dp"
-                            android:layout_height="24dp"
-                            android:layout_marginEnd="@dimen/ui_form_padding"
-                            android:src="@drawable/ic_minimal_info"
-                            android:contentDescription="@null" />
-                        <LinearLayout
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:orientation="vertical">
-                            <TextView
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:text="@string/minimal_logs"
-                                android:textColor="@color/minimal_text"
-                                android:textAppearance="@style/TextAppearance.WanBox.RowTitle" />
-                        </LinearLayout>
-                        <ImageView
-                            android:layout_width="20dp"
-                            android:layout_height="20dp"
-                            android:layout_marginStart="@dimen/ui_space_medium"
-                            android:src="@drawable/ic_minimal_chevron"
-                            android:contentDescription="@null" />
-                    </LinearLayout>
-                    <View
-                        android:layout_width="match_parent"
-                        android:layout_height="1dp"
-                        android:layout_marginStart="56dp"
-                        android:layout_marginEnd="@dimen/ui_form_padding"
-                        android:background="@color/minimal_line" />
-                    <LinearLayout
-                        android:id="@+id/settings_backup"
+                        android:text="@string/minimal_appearance"
+                        android:textAppearance="@style/TextAppearance.WanBox.RowTitle" />
+
+                    <TextView
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:minHeight="@dimen/ui_list_row_min_height"
-                        android:orientation="horizontal"
-                        android:gravity="center_vertical"
-                        android:paddingHorizontal="@dimen/ui_form_padding"
-                        android:paddingVertical="@dimen/ui_space_medium"
-                        android:background="?attr/selectableItemBackground"
-                        android:clickable="true"
-                        android:focusable="true">
-                        <ImageView
-                            android:layout_width="24dp"
-                            android:layout_height="24dp"
-                            android:layout_marginEnd="@dimen/ui_form_padding"
-                            android:src="@drawable/ic_minimal_database"
-                            android:contentDescription="@null" />
-                        <LinearLayout
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:orientation="vertical">
-                            <TextView
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:text="@string/minimal_backup"
-                                android:textColor="@color/minimal_text"
-                                android:textAppearance="@style/TextAppearance.WanBox.RowTitle" />
-                        </LinearLayout>
-                        <ImageView
-                            android:layout_width="20dp"
-                            android:layout_height="20dp"
-                            android:layout_marginStart="@dimen/ui_space_medium"
-                            android:src="@drawable/ic_minimal_chevron"
-                            android:contentDescription="@null" />
-                    </LinearLayout>
-                    <View
-                        android:layout_width="match_parent"
-                        android:layout_height="1dp"
-                        android:layout_marginStart="56dp"
-                        android:layout_marginEnd="@dimen/ui_form_padding"
-                        android:background="@color/minimal_line" />
-                    <LinearLayout
-                        android:id="@+id/settings_about"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:minHeight="@dimen/ui_list_row_min_height"
-                        android:orientation="horizontal"
-                        android:gravity="center_vertical"
-                        android:paddingHorizontal="@dimen/ui_form_padding"
-                        android:paddingVertical="@dimen/ui_space_medium"
-                        android:background="?attr/selectableItemBackground"
-                        android:clickable="true"
-                        android:focusable="true">
-                        <ImageView
-                            android:layout_width="24dp"
-                            android:layout_height="24dp"
-                            android:layout_marginEnd="@dimen/ui_form_padding"
-                            android:src="@drawable/ic_minimal_info"
-                            android:contentDescription="@null" />
-                        <LinearLayout
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:orientation="vertical">
-                            <TextView
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:text="@string/minimal_about"
-                                android:textColor="@color/minimal_text"
-                                android:textAppearance="@style/TextAppearance.WanBox.RowTitle" />
-                        </LinearLayout>
-                        <ImageView
-                            android:layout_width="20dp"
-                            android:layout_height="20dp"
-                            android:layout_marginStart="@dimen/ui_space_medium"
-                            android:src="@drawable/ic_minimal_chevron"
-                            android:contentDescription="@null" />
-                    </LinearLayout>
+                        android:layout_marginTop="@dimen/space_xs"
+                        android:ellipsize="end"
+                        android:maxLines="2"
+                        android:text="@string/settings_row_appearance_summary"
+                        android:textAppearance="@style/TextAppearance.WanBox.RowSummary" />
+
                 </LinearLayout>
+
+                <ImageView
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:layout_marginStart="@dimen/space_m"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_minimal_chevron"
+                    app:tint="?attr/colorOnSurfaceVariant" />
+
+            </LinearLayout>                </LinearLayout>
+
+            </com.google.android.material.card.MaterialCardView>
+            <com.google.android.material.card.MaterialCardView
+                style="@style/Widget.WanBox.Minimal.GroupedCard"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="@dimen/ui_card_spacing">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/home_group_system"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:paddingStart="@dimen/ui_card_padding"
+                        android:paddingTop="@dimen/space_l"
+                        android:paddingEnd="@dimen/ui_card_padding"
+                        android:paddingBottom="@dimen/space_xs"
+                        android:text="@string/settings_group_system"
+                        android:textAppearance="@style/TextAppearance.WanBox.Section" />
+            <LinearLayout
+                android:id="@+id/settings_backup"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="?attr/selectableItemBackground"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center_vertical"
+                android:minHeight="@dimen/ui_list_row_min_height"
+                android:orientation="horizontal"
+                android:paddingStart="@dimen/ui_card_padding"
+                android:paddingTop="@dimen/space_m"
+                android:paddingEnd="@dimen/ui_card_padding"
+                android:paddingBottom="@dimen/space_m">
+
+                <ImageView
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:layout_marginEnd="@dimen/space_l"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_minimal_database"
+                    app:tint="?attr/colorOnSurfaceVariant" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/minimal_backup"
+                        android:textAppearance="@style/TextAppearance.WanBox.RowTitle" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/space_xs"
+                        android:ellipsize="end"
+                        android:maxLines="2"
+                        android:text="@string/settings_row_backup_summary"
+                        android:textAppearance="@style/TextAppearance.WanBox.RowSummary" />
+
+                </LinearLayout>
+
+                <ImageView
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:layout_marginStart="@dimen/space_m"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_minimal_chevron"
+                    app:tint="?attr/colorOnSurfaceVariant" />
+
+            </LinearLayout>            <LinearLayout
+                android:id="@+id/settings_tools"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="?attr/selectableItemBackground"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center_vertical"
+                android:minHeight="@dimen/ui_list_row_min_height"
+                android:orientation="horizontal"
+                android:paddingStart="@dimen/ui_card_padding"
+                android:paddingTop="@dimen/space_m"
+                android:paddingEnd="@dimen/ui_card_padding"
+                android:paddingBottom="@dimen/space_m">
+
+                <ImageView
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:layout_marginEnd="@dimen/space_l"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_minimal_sliders"
+                    app:tint="?attr/colorOnSurfaceVariant" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/menu_tools"
+                        android:textAppearance="@style/TextAppearance.WanBox.RowTitle" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/space_xs"
+                        android:ellipsize="end"
+                        android:maxLines="2"
+                        android:text="@string/settings_row_tools_summary"
+                        android:textAppearance="@style/TextAppearance.WanBox.RowSummary" />
+
+                </LinearLayout>
+
+                <ImageView
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:layout_marginStart="@dimen/space_m"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_minimal_chevron"
+                    app:tint="?attr/colorOnSurfaceVariant" />
+
+            </LinearLayout>            <LinearLayout
+                android:id="@+id/settings_docs"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="?attr/selectableItemBackground"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center_vertical"
+                android:minHeight="@dimen/ui_list_row_min_height"
+                android:orientation="horizontal"
+                android:paddingStart="@dimen/ui_card_padding"
+                android:paddingTop="@dimen/space_m"
+                android:paddingEnd="@dimen/ui_card_padding"
+                android:paddingBottom="@dimen/space_m">
+
+                <ImageView
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:layout_marginEnd="@dimen/space_l"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_line_file"
+                    app:tint="?attr/colorOnSurfaceVariant" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/menu_documentation"
+                        android:textAppearance="@style/TextAppearance.WanBox.RowTitle" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/space_xs"
+                        android:ellipsize="end"
+                        android:maxLines="2"
+                        android:text="@string/settings_row_docs_summary"
+                        android:textAppearance="@style/TextAppearance.WanBox.RowSummary" />
+
+                </LinearLayout>
+
+                <ImageView
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:layout_marginStart="@dimen/space_m"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_minimal_chevron"
+                    app:tint="?attr/colorOnSurfaceVariant" />
+
+            </LinearLayout>            <LinearLayout
+                android:id="@+id/settings_traffic"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="?attr/selectableItemBackground"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center_vertical"
+                android:minHeight="@dimen/ui_list_row_min_height"
+                android:orientation="horizontal"
+                android:paddingStart="@dimen/ui_card_padding"
+                android:paddingTop="@dimen/space_m"
+                android:paddingEnd="@dimen/ui_card_padding"
+                android:paddingBottom="@dimen/space_m">
+
+                <ImageView
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:layout_marginEnd="@dimen/space_l"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_line_chart"
+                    app:tint="?attr/colorOnSurfaceVariant" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/settings_row_traffic_title"
+                        android:textAppearance="@style/TextAppearance.WanBox.RowTitle" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/space_xs"
+                        android:ellipsize="end"
+                        android:maxLines="2"
+                        android:text="@string/settings_row_traffic_summary"
+                        android:textAppearance="@style/TextAppearance.WanBox.RowSummary" />
+
+                </LinearLayout>
+
+                <ImageView
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:layout_marginStart="@dimen/space_m"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_minimal_chevron"
+                    app:tint="?attr/colorOnSurfaceVariant" />
+
+            </LinearLayout>            <LinearLayout
+                android:id="@+id/settings_logs"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="?attr/selectableItemBackground"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center_vertical"
+                android:minHeight="@dimen/ui_list_row_min_height"
+                android:orientation="horizontal"
+                android:paddingStart="@dimen/ui_card_padding"
+                android:paddingTop="@dimen/space_m"
+                android:paddingEnd="@dimen/ui_card_padding"
+                android:paddingBottom="@dimen/space_m">
+
+                <ImageView
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:layout_marginEnd="@dimen/space_l"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_line_list"
+                    app:tint="?attr/colorOnSurfaceVariant" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/minimal_logs"
+                        android:textAppearance="@style/TextAppearance.WanBox.RowTitle" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/space_xs"
+                        android:ellipsize="end"
+                        android:maxLines="2"
+                        android:text="@string/settings_row_logs_summary"
+                        android:textAppearance="@style/TextAppearance.WanBox.RowSummary" />
+
+                </LinearLayout>
+
+                <ImageView
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:layout_marginStart="@dimen/space_m"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_minimal_chevron"
+                    app:tint="?attr/colorOnSurfaceVariant" />
+
+            </LinearLayout>            <LinearLayout
+                android:id="@+id/settings_maintenance"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="?attr/selectableItemBackground"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center_vertical"
+                android:minHeight="@dimen/ui_list_row_min_height"
+                android:orientation="horizontal"
+                android:paddingStart="@dimen/ui_card_padding"
+                android:paddingTop="@dimen/space_m"
+                android:paddingEnd="@dimen/ui_card_padding"
+                android:paddingBottom="@dimen/space_m">
+
+                <ImageView
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:layout_marginEnd="@dimen/space_l"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_minimal_settings"
+                    app:tint="?attr/colorOnSurfaceVariant" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/minimal_maintenance"
+                        android:textAppearance="@style/TextAppearance.WanBox.RowTitle" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/space_xs"
+                        android:ellipsize="end"
+                        android:maxLines="2"
+                        android:text="@string/settings_row_maintenance_summary"
+                        android:textAppearance="@style/TextAppearance.WanBox.RowSummary" />
+
+                </LinearLayout>
+
+                <ImageView
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:layout_marginStart="@dimen/space_m"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_minimal_chevron"
+                    app:tint="?attr/colorOnSurfaceVariant" />
+
+            </LinearLayout>            <LinearLayout
+                android:id="@+id/settings_about"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="?attr/selectableItemBackground"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center_vertical"
+                android:minHeight="@dimen/ui_list_row_min_height"
+                android:orientation="horizontal"
+                android:paddingStart="@dimen/ui_card_padding"
+                android:paddingTop="@dimen/space_m"
+                android:paddingEnd="@dimen/ui_card_padding"
+                android:paddingBottom="@dimen/space_m">
+
+                <ImageView
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:layout_marginEnd="@dimen/space_l"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_minimal_info"
+                    app:tint="?attr/colorOnSurfaceVariant" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/minimal_about"
+                        android:textAppearance="@style/TextAppearance.WanBox.RowTitle" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/space_xs"
+                        android:ellipsize="end"
+                        android:maxLines="2"
+                        android:text="@string/settings_row_about_summary"
+                        android:textAppearance="@style/TextAppearance.WanBox.RowSummary" />
+
+                </LinearLayout>
+
+                <ImageView
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:layout_marginStart="@dimen/space_m"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_minimal_chevron"
+                    app:tint="?attr/colorOnSurfaceVariant" />
+
+            </LinearLayout>                </LinearLayout>
+
             </com.google.android.material.card.MaterialCardView>
             <TextView
                 android:id="@+id/settings_version"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_l"
                 android:gravity="center"
-                android:paddingTop="@dimen/ui_space_large"
-                android:paddingBottom="@dimen/ui_space_medium"
-                android:textColor="@color/minimal_secondary"
-                android:textAppearance="@style/TextAppearance.WanBox.Caption" />
+                android:textAppearance="@style/TextAppearance.WanBox.RowSummary" />
+
         </LinearLayout>
+
     </ScrollView>
+
 </LinearLayout>

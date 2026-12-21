@@ -21,8 +21,11 @@ class SettingsHierarchyContractTest {
                 (elements.item(it) as Element).getAttributeNS("http://schemas.android.com/apk/res/android", "id")
             }.filter { it.startsWith("@+id/settings_") }.map { it.substringAfter('/') }
         }
-        assertEquals(listOf("settings_apps", "settings_root", "settings_dns", "settings_network", "settings_route",
-            "settings_appearance", "settings_logs", "settings_backup", "settings_about", "settings_version"), ids)
+        assertEquals(listOf("settings_root", "settings_apps", "settings_route", "settings_core",
+            "settings_dns", "settings_network", "settings_security", "settings_testing",
+            "settings_appearance",
+            "settings_backup", "settings_tools", "settings_docs", "settings_traffic",
+            "settings_logs", "settings_maintenance", "settings_about", "settings_version"), ids)
     }
 
     @Test fun everyXmlLeafHasExactlyOneExplicitOwner() {

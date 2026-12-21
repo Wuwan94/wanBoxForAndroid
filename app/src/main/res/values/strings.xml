@@ -319,8 +319,8 @@
     <string name="clear_selections">Clear selections</string>
     <string name="bypass_apps">Bypass</string>
     <string name="show_system_apps">Show system apps</string>
-    <string name="auto_connect">Auto Connect</string>
-    <string name="auto_connect_summary">Enable proxy on startup/app update if it was running before</string>
+    <string name="auto_connect">Start on boot</string>
+    <string name="auto_connect_summary">The proxy reconnects automatically after the phone boots or updates</string>
     <string name="direct_boot_aware">Allow Toggling in Lock Screen</string>
     <string name="direct_boot_aware_summary">Your selected profile information will be less
         protected</string>
@@ -720,13 +720,9 @@
     <string name="is_outbound_only">The JSON set is outbound</string>
     <string name="save">Save</string>
     <string name="set_panel_url">Set panel URL</string>
-    <string name="dashboard_preset_zashboard">Zashboard (Modern &amp; Recommended)</string>
-    <string name="dashboard_preset_yacd">Built-in Yacd (Offline &amp; Fast)</string>
-    <string name="dashboard_preset_custom">Custom URL (Input or Paste)</string>
     <string name="dashboard_reset_default">Reset Default</string>
     <string name="dashboard_switched_toast">Dashboard updated and reloaded</string>
     <string name="log_level">Log Level</string>
-    <string name="enable_clash_api_summary">Provide clash api and yacd dashboard at 127.0.0.1:9090</string>
     <string name="xtls_flow">Flow (VLESS Sub-protocol)</string>
     <string name="ads">Ads</string>
     <string name="bypass_lan_in_core">Bypass LAN in Core</string>
@@ -764,7 +760,7 @@
     <string name="allow_insecure_on_request_sum">Disable certificate checking when updating
         subscriptions</string>
     <string name="global_allow_insecure">Always allow insecure</string>
-    <string name="fragment_settings">Fragment Settings</string>
+    <string name="fragment_settings">TLS fragmentation</string>
     <string name="enable_tls_fragment">Enable TLS Client Hello Fragment</string>
     <string name="fragment_length">Fragment Length (min-max)</string>
     <string name="fragment_interval">Fragment Interval (min-max)</string>
@@ -1144,8 +1140,6 @@
     <string name="dashboard_tab_connections">Connections</string>
     <string name="dashboard_tab_rules">Rules</string>
     <string name="dashboard_tab_logs">Logs</string>
-    <string name="dashboard_port_connected">127.0.0.1:9090 - Connected</string>
-    <string name="dashboard_port_disconnected">127.0.0.1:9090 - Disconnected</string>
     <string name="dashboard_tab_active">Active</string>
     <string name="dashboard_tab_closed">Closed</string>
     <string name="dashboard_tab_all">All</string>
@@ -1214,8 +1208,6 @@
     <string name="dashboard_enable_api">Enable Clash API in Advanced Settings, reconnect the service, then reload.</string>
     <string name="dashboard_auth_failed">Local Clash API authentication failed. Reconnect the service to synchronize its secret, then reload.</string>
     <string name="dashboard_api_unavailable">Local Clash API is unavailable or returned an invalid response. Check the service connection and Clash API in Advanced Settings, then reload.</string>
-    <string name="dashboard_html_unavailable">The API is available, but the bundled YACD page could not load. Reconnect the service and reload.</string>
-    <string name="dashboard_storage_unavailable">YACD settings could not be saved. Reload the dashboard and check WebView storage availability.</string>
     <!-- @author 雾晚 -->
     <string name="rr_basic">Rule and action</string>
     <string name="rr_common">Common matches</string>
@@ -1307,9 +1299,6 @@
     <string name="docs_android_apps_title">Android per-app routing</string>
     <string name="docs_android_apps_body">The VPN app list controls entry into the tunnel; package rules are a separate layer. Play, GMS and Download Manager may issue separate requests; inspect each explicitly. Root UID routing is not automatically equivalent to the VPN app list.</string>
     <string name="docs_android_apps_keywords">Android package Play GMS DownloadManager 应用 包名</string>
-    <string name="docs_dashboard_local_title">Local Clash API and dashboards</string>
-    <string name="docs_dashboard_local_body">Connect and enable the Clash API first. Built-in YACD uses 127.0.0.1:9090/ui with local-only credentials. An unauthorized root response is not an API health check. Remote HTTPS panels receive no local secret and may be blocked from accessing localhost HTTP. Do not weaken WebView security.</string>
-    <string name="docs_dashboard_local_keywords">YACD Zashboard Clash API 9090 Secret 仪表盘</string>
     <string name="docs_balance_actual_title">Balancing and actual active nodes</string>
     <string name="docs_balance_actual_body">Balancing strategies optimize different objectives and do not guarantee one member or lower latency. Notifications show the observed selection; concurrent balancing shows the most recently successful member, not the only active connection. Unknown members are not guessed.</string>
     <string name="docs_balance_actual_keywords">leastPing leastLoad roundRobin failover consistentHash 通知 活动 节点</string>
@@ -1366,7 +1355,7 @@
     <!-- preview.18 UI 改造：分应用代理入口 -->
     <string name="per_app_proxy">分应用代理</string>
     <string name="per_app_proxy_summary">为每个应用指定代理节点</string>
-    <string name="settings_group_appearance">Appearance</string>
+    <string name="settings_group_appearance">Appearance &amp; language</string>
     <string name="settings_group_runtime">Runtime</string>
     <string name="settings_group_maintenance">Maintenance &amp; Diagnostics</string>
     <string name="settings_group_advanced">Advanced</string>
@@ -1637,7 +1626,7 @@
     <string name="minimal_dns">DNS settings</string>
     <string name="minimal_network">Network settings</string>
     <string name="settings_section_network_rules">Network rules</string>
-    <string name="settings_section_shared_interception">Shared interception</string>
+    <string name="settings_section_shared_interception">Shared network takeover</string>
     <string name="settings_section_rule_sets">Rule sets</string>
     <string name="settings_section_security_subscription">Security &amp; subscriptions</string>
     <string name="settings_section_maintenance">Maintenance</string>
@@ -1818,4 +1807,56 @@
     <string name="lan_sharing_peer_no_sessions">No proxy sessions to close.</string>
     <string name="lan_sharing_peer_partial">Closed %1$d of %2$d sessions.</string>
     <string name="lan_sharing_peer_closed">Closed %1$d proxy session(s).</string>
+    <!-- Phase 2：设置页 IA 重组（子页标题 / 分组标题 / 首页行摘要 / 文案修正） -->
+    <string name="minimal_connection">Connection &amp; proxy</string>
+    <string name="minimal_core">Core &amp; module</string>
+    <string name="minimal_security">Rule sets &amp; subscription security</string>
+    <string name="minimal_testing">Speed test &amp; testing</string>
+    <string name="minimal_maintenance">Advanced &amp; reset</string>
+    <string name="settings_group_connection">Connection</string>
+    <string name="settings_group_network">Network &amp; rules</string>
+    <string name="settings_group_system">System</string>
+    <string name="settings_section_proxy_inbound">Proxy inbound</string>
+    <string name="settings_section_lan_sharing">LAN sharing</string>
+    <string name="settings_section_route_network">Route &amp; network</string>
+    <string name="settings_section_startup">Startup</string>
+    <string name="settings_section_dns_upstream">Upstream DNS</string>
+    <string name="settings_section_dns_policy">Domain strategy</string>
+    <string name="settings_section_dns_resolution">Resolution</string>
+    <string name="settings_section_probe_acceleration">Sniffing &amp; acceleration</string>
+    <string name="settings_section_subscription">Subscription connection</string>
+    <string name="settings_section_tls_security">TLS security</string>
+    <string name="settings_section_testing_endpoints">Test endpoints &amp; echo</string>
+    <string name="settings_section_speed_test">Speed test</string>
+    <string name="settings_section_appearance_base">Appearance</string>
+    <string name="settings_section_appearance_cards">Lists &amp; cards</string>
+    <string name="settings_section_appearance_interaction">Interaction &amp; confirmation</string>
+    <string name="settings_section_logging">Logging</string>
+    <string name="settings_section_advanced_config">Custom config</string>
+    <string name="settings_section_storage_reset">Storage &amp; reset</string>
+    <string name="core_module_status">Module status</string>
+    <string name="core_module_actions">Module actions</string>
+    <string name="module_version_code">Module version code %1$d</string>
+    <string name="settings_row_traffic_title">Traffic statistics</string>
+    <string name="settings_row_connection_summary">Port, auth, LAN sharing and routing</string>
+    <string name="settings_row_route_summary">Rule routing, order and policy groups</string>
+    <string name="settings_row_core_summary">Module status, health checks and diagnostics</string>
+    <string name="settings_row_dns_summary">Upstream DNS, domain strategy and FakeDNS</string>
+    <string name="settings_row_network_summary">Sniffing, per-network rules and advanced network</string>
+    <string name="settings_row_security_summary">Rule-set source, subscription connection and TLS security</string>
+    <string name="settings_row_testing_summary">Test URLs, UDP probe and speed test</string>
+    <string name="settings_row_appearance_summary">Theme, language, cards and interaction</string>
+    <string name="settings_row_backup_summary">Local backup and WebDAV sync</string>
+    <string name="settings_row_tools_summary">Network checks and custom icons</string>
+    <string name="settings_row_docs_summary">Guides, setting reference and FAQ</string>
+    <string name="settings_row_traffic_summary">View live and historical traffic statistics</string>
+    <string name="settings_row_logs_summary">View logs and log level</string>
+    <string name="settings_row_maintenance_summary">Custom config, clear cache and reset</string>
+    <string name="settings_row_about_summary">Version and open-source licenses</string>
+    <string name="smart_auto_stop_enabled_title">Pause on network rules</string>
+    <string name="network_rules_toggle_summary">Pause the core when the current network matches a rule. Rules are configured below.</string>
+    <string name="network_rules_configure_title">Configure network rules</string>
+    <string name="smart_auto_stop_permission_title">Notification permission</string>
+    <string name="bypass_lan_summary">Exclude private ranges (192.168.x.x etc.) from the system routing table and core routing, so routers, NAS and casting stay direct</string>
+    <string name="bypass_lan_in_core_summary">Route private ranges into the core first, then let the core rules (ip_is_private) send them direct. Enable only when system-level bypass is unavailable; traffic passes through the core.</string>
 </resources>

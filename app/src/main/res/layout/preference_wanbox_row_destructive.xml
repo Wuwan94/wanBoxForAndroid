@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Phase 2 §4.4：破坏性操作行（resetSettings）专用。
+  与 preference_wanbox_row.xml + preference_wanbox_row_inner.xml 结构一致，仅标题用 error 语义色；
+  必须保留 AndroidX Preference 识别的原生 id：@android:id/icon / title / summary / widget_frame，
+  以及 androidx 的 icon_frame 容器；widget_frame 必须是 LinearLayout。
+  改动共享行布局（preference_wanbox_row_inner.xml）时这里要同步。
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginStart="@dimen/ui_page_horizontal"
+    android:layout_marginEnd="@dimen/ui_page_horizontal"
+    android:layout_marginBottom="@dimen/ui_list_card_gap"
+    android:background="@drawable/bg_preference_row_card"
+    android:gravity="center_vertical"
+    android:orientation="vertical"
+    android:paddingStart="@dimen/ui_card_padding"
+    android:paddingEnd="@dimen/ui_card_padding"
+    android:paddingTop="@dimen/space_m"
+    android:paddingBottom="@dimen/space_m">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:minHeight="@dimen/ui_list_row_min_height"
+        android:baselineAligned="false"
+        android:clipToPadding="false"
+        android:gravity="center_vertical">
+
+        <LinearLayout
+            android:id="@+id/icon_frame"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:gravity="start|center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="0dp"
+            android:paddingLeft="0dp"
+            android:paddingEnd="@dimen/space_m"
+            android:paddingRight="@dimen/space_m">
+
+            <ImageView
+                android:id="@android:id/icon"
+                android:layout_width="24dp"
+                android:layout_height="24dp"
+                android:importantForAccessibility="no" />
+
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@android:id/title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:textAppearance="@style/TextAppearance.WanBox.RowTitle"
+                android:textColor="?attr/colorError" />
+
+            <TextView
+                android:id="@android:id/summary"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_xs"
+                android:ellipsize="end"
+                android:maxLines="2"
+                android:textAppearance="@style/TextAppearance.WanBox.RowSummary" />
+
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@android:id/widget_frame"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:gravity="end|center_vertical"
+            android:orientation="vertical"
+            android:paddingStart="@dimen/space_l"
+            android:paddingLeft="@dimen/space_l"
+            android:paddingEnd="0dp"
+            android:paddingRight="0dp" />
+
+    </LinearLayout>
+
+</LinearLayout>
