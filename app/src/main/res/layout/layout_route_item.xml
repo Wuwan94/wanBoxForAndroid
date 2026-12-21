@@ -3,7 +3,7 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/content"
-    style="@style/Widget.SagerNet.CardView.Elevated"
+    style="@style/Widget.WanBox.Card"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:layout_margin="4dp">
@@ -35,8 +35,7 @@
                     android:id="@+id/profile_name"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:textAppearance="?android:attr/textAppearanceSmall"
-                    android:textColor="?android:attr/textColorPrimary"
+                    android:textAppearance="@style/TextAppearance.WanBox.RowTitle"
                     android:textStyle="bold"
                     tools:text="@string/profile_name" />
             </LinearLayout>
@@ -111,8 +110,7 @@
                     android:id="@+id/profile_type"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:textAppearance="?android:attr/textAppearanceSmall"
-                    android:textColor="?android:textColorSecondary" />
+                    android:textAppearance="@style/TextAppearance.WanBox.RowSummary" />
 
                 <TextView
                     android:id="@+id/route_outbound"
@@ -120,15 +118,14 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
                     android:layout_marginBottom="8dp"
-                    android:textAppearance="?android:attr/textAppearanceSmall"
-                    android:textColor="?android:textColorSecondary" />
+                    android:textAppearance="@style/TextAppearance.WanBox.RowSummary" />
 
                 <TextView
                     android:id="@+id/outbound_error"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:textColor="@color/color_route_block"
-                    android:textAppearance="?android:attr/textAppearanceSmall"
+                    android:textAppearance="@style/TextAppearance.WanBox.RowSummary"
+                    android:textColor="@color/wb_error"
                     android:layout_marginBottom="8dp"
                     android:accessibilityLiveRegion="polite"
                     android:visibility="gone" />

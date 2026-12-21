@@ -4,7 +4,7 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/content"
-    style="@style/Widget.SagerNet.CardView.Tinted"
+    style="@style/Widget.WanBox.Card"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:layout_margin="4dp"
@@ -42,8 +42,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
-                android:textColor="?android:attr/textColorPrimary"
-                android:textSize="18sp"
+                android:textAppearance="@style/TextAppearance.WanBox.RowTitle"
                 tools:text="Package label" />
 
             <TextView
@@ -52,8 +51,8 @@
                 android:layout_height="wrap_content"
                 android:breakStrategy="high_quality"
                 android:ellipsize="end"
-                android:textColor="?android:attr/textColorSecondary"
-                android:textSize="12sp"
+                android:maxLines="2"
+                android:textAppearance="@style/TextAppearance.WanBox.RowSummary"
                 tools:text="com.package.name (10000)" />
 
         </LinearLayout>

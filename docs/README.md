@@ -62,7 +62,8 @@ docs/
 
 ## 🎨 三、界面交互与用户体验规范
 
-- [**ui-redesign/**](./ui-redesign/)：**UI 重构专栏**，记录从传统界面向现代 Material 3 原生架构演进的全过程。
+- [**ui-redesign-2026-12.zh-CN.md**](./ui-redesign-2026-12.zh-CN.md)：**2026-12 前端大改**（设计系统 Token、设置页 8 分区 IA、设置搜索、国际化收尾、无障碍与验收记录），当前界面以此为准。
+- [**ui-redesign/**](./ui-redesign/)：**UI 重构专栏**（历史），记录从传统界面向现代 Material 3 原生架构演进的全过程。
 - [**liquid-glass.zh-CN.md**](./liquid-glass.zh-CN.md)：**Liquid Glass 视觉规范**，现代半透明磨砂质感卡片与排版系统。
 - [**ui-consistency.zh-CN.md**](./ui-consistency.zh-CN.md)：原生控件行为一致性设计，避免自定义 View 带来的性能回退。
 - [**vless-xhttp-manual-create.zh-CN.md**](./vless-xhttp-manual-create.zh-CN.md)：手动新增 VLESS + XHTTP 节点的菜单入口、表单复用、初始值与验证边界。

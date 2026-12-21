@@ -70,9 +70,14 @@ class UiCleanupContractTest {
         val network = source("java/io/nekohasekai/sagernet/ui/NetworkFragment.kt")
         assertTrue(network.contains("viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO)"))
         assertTrue(network.contains("it.startsWith(\"198.18.\") || it.startsWith(\"198.19.\")"))
-        assertTrue(network.contains("不代表无 DNS 泄漏"))
+        // Phase 3 §P3.3：诊断文案迁到资源，源码不再硬编码中文；安全提示仍在，两种语言都保留语义。
+        assertTrue(network.contains("R.string.dns_trace_not_leak_proof"))
+        assertFalse(network.contains("不代表无 DNS 泄漏"))
         assertFalse(network.contains("getString(R.string.dns_safe)"))
+        val englishStrings = source("res/values/strings.xml")
+        assertTrue(englishStrings.contains("does not prove there is no DNS leak"))
         val chineseStrings = source("res/values-zh-rCN/strings.xml")
+        assertTrue(chineseStrings.contains("不代表无 DNS 泄漏"))
         assertTrue(chineseStrings.contains("不等同于完整 DNS 泄漏检测"))
         assertFalse(chineseStrings.contains("DNS 解析安全（无泄漏）"))
     }

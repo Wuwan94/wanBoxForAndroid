@@ -1,12 +1,18 @@
+// @author 雾晚
 package io.nekohasekai.sagernet.ui
 
 import android.content.Intent
 import android.os.Bundle
+import android.text.Editable
+import android.text.TextWatcher
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.EditText
 import android.widget.TextView
 import androidx.fragment.app.Fragment
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
 import io.nekohasekai.sagernet.BuildConfig
 import io.nekohasekai.sagernet.R
 
@@ -15,6 +21,8 @@ class SettingsFragment : ToolbarFragment() {
     private val section get() = arguments?.getString("section")?.let {
         if (it == "backup") it else SettingsSections.resolve(it)
     }
+    private val scrollKey get() = arguments?.getString(ARG_SCROLL_KEY)
+
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View =
         inflater.inflate(if (section == null) R.layout.layout_settings_home else R.layout.layout_config_settings, container, false)
 
@@ -44,6 +52,7 @@ class SettingsFragment : ToolbarFragment() {
             view.findViewById<View>(R.id.settings_traffic).setOnClickListener { TrafficChartDialog.show(host) }
             view.findViewById<View>(R.id.settings_logs).setOnClickListener { host.displayFragment(LogcatFragment()) }
             view.findViewById<View>(R.id.settings_about).setOnClickListener { host.displayFragment(AboutFragment()) }
+            bindSearch(view, host)
         } else {
             toolbar.setTitle(when (page) {
                 "connection" -> R.string.minimal_connection
@@ -61,18 +70,109 @@ class SettingsFragment : ToolbarFragment() {
             toolbar.setNavigationOnClickListener { host.displayFragmentWithId(R.id.nav_settings) }
             if (childFragmentManager.findFragmentById(R.id.settings) == null) {
                 val content: Fragment = if (page == "backup") BackupFragment() else SettingsPreferenceFragment().apply {
-                    arguments = Bundle().apply { putString("section", page) }
+                    arguments = Bundle().apply {
+                        putString("section", page)
+                        scrollKey?.let { putString(ARG_SCROLL_KEY, it) }
+                    }
                 }
                 childFragmentManager.beginTransaction().replace(R.id.settings, content).commit()
             }
         }
     }
+
+    /** Phase 3 §P3.2：首页本地搜索。空查询恢复卡片列表；命中首页行执行原点击动作，
+     *  命中偏好项 / 核心动作则进入所在子页并滚动到该行。 */
+    private fun bindSearch(view: View, host: MainActivity) {
+        val input = view.findViewById<EditText>(R.id.home_search_input)
+        val results = view.findViewById<RecyclerView>(R.id.home_search_results)
+        val empty = view.findViewById<TextView>(R.id.home_search_empty)
+        val content = view.findViewById<View>(R.id.home_scroll)
+        val resolve: (Int) -> String = { id -> runCatching { getString(id) }.getOrDefault("") }
+        val adapter = SearchResultsAdapter { entry -> openSearchResult(entry, host) }
+        results.layoutManager = LinearLayoutManager(requireContext())
+        results.adapter = adapter
+        input.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+            override fun afterTextChanged(s: Editable?) {
+                val query = s?.toString().orEmpty()
+                val searching = query.isNotBlank()
+                val hits = SettingsSearchIndex.search(query, resolve)
+                content.visibility = if (searching) View.GONE else View.VISIBLE
+                results.visibility = if (searching && hits.isNotEmpty()) View.VISIBLE else View.GONE
+                empty.visibility = if (searching && hits.isEmpty()) View.VISIBLE else View.GONE
+                adapter.submit(hits, resolve)
+            }
+        })
+    }
+
+    private fun openSearchResult(entry: SettingsSearchIndex.Entry, host: MainActivity) {
+        if (entry.kind == SettingsSearchIndex.Kind.HOME_ROW) {
+            when (entry.homeTarget) {
+                SettingsSearchIndex.HomeTarget.SECTION ->
+                    host.displayFragment(forSection(entry.section ?: "connection"))
+                SettingsSearchIndex.HomeTarget.ROUTE -> host.displayFragment(RouteFragment())
+                SettingsSearchIndex.HomeTarget.TOOLS -> host.displayFragment(ToolsFragment())
+                SettingsSearchIndex.HomeTarget.DOCS -> host.displayFragment(DocsFragment())
+                SettingsSearchIndex.HomeTarget.TRAFFIC -> TrafficChartDialog.show(host)
+                SettingsSearchIndex.HomeTarget.LOGS -> host.displayFragment(LogcatFragment())
+                SettingsSearchIndex.HomeTarget.ABOUT -> host.displayFragment(AboutFragment())
+                SettingsSearchIndex.HomeTarget.APPS ->
+                    startActivity(Intent(requireContext(), AppManagerActivity::class.java))
+                null -> Unit
+            }
+            return
+        }
+        host.displayFragment(forSection(entry.section ?: "connection", entry.id))
+    }
+
     override fun onBackPressed(): Boolean {
         if (section == null) return false
         (activity as? MainActivity)?.displayFragmentWithId(R.id.nav_settings)
         return true
     }
+
+    private class SearchResultsAdapter(
+        private val onClick: (SettingsSearchIndex.Entry) -> Unit,
+    ) : RecyclerView.Adapter<SearchResultsAdapter.Holder>() {
+        private val items = mutableListOf<SettingsSearchIndex.Entry>()
+        private var resolve: (Int) -> String = { "" }
+
+        fun submit(entries: List<SettingsSearchIndex.Entry>, resolve: (Int) -> String) {
+            this.resolve = resolve
+            items.clear()
+            items.addAll(entries)
+            notifyDataSetChanged()
+        }
+
+        class Holder(view: View) : RecyclerView.ViewHolder(view) {
+            val title: TextView = view.findViewById(R.id.search_item_title)
+            val path: TextView = view.findViewById(R.id.search_item_path)
+        }
+
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder = Holder(
+            LayoutInflater.from(parent.context).inflate(R.layout.layout_settings_search_item, parent, false),
+        )
+
+        override fun getItemCount(): Int = items.size
+
+        override fun onBindViewHolder(holder: Holder, position: Int) {
+            val entry = items[position]
+            holder.title.text = entry.title(resolve)
+            holder.path.text = entry.path(resolve)
+            holder.itemView.setOnClickListener { onClick(entry) }
+        }
+    }
+
     companion object {
-        fun forSection(section: String) = SettingsFragment().apply { arguments = Bundle().apply { putString("section", section) } }
+        /** Phase 3 §P3.2：搜索命中偏好项 / 核心动作时，携带要滚动到的 preference key。 */
+        const val ARG_SCROLL_KEY = "scrollToKey"
+
+        fun forSection(section: String, scrollToKey: String? = null) = SettingsFragment().apply {
+            arguments = Bundle().apply {
+                putString("section", section)
+                scrollToKey?.let { putString(ARG_SCROLL_KEY, it) }
+            }
+        }
     }
 }

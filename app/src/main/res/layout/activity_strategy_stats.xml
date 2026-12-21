@@ -79,16 +79,14 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btn_toggle_sort"
-                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                style="@style/Widget.WanBox.Button.Outlined"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:minHeight="36dp"
                 android:paddingStart="12dp"
                 android:paddingEnd="12dp"
                 android:text="@string/strategy_sort_latency_asc"
                 android:textSize="12.5sp"
                 android:visibility="gone"
-                app:cornerRadius="18dp"
                 tools:visibility="visible" />
 
             <View
@@ -98,23 +96,20 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btn_restore_auto"
-                style="@style/Widget.MaterialComponents.Button.TextButton"
+                style="@style/Widget.WanBox.Button.Text"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:minHeight="36dp"
                 android:text="@string/strategy_restore_auto"
                 android:visibility="gone"
                 tools:visibility="visible" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btn_check_all"
-                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                style="@style/Widget.WanBox.Button.Outlined"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
-                android:minHeight="36dp"
-                android:text="@string/strategy_check_all"
-                app:cornerRadius="18dp" />
+                android:text="@string/strategy_check_all" />
 
         </LinearLayout>
 

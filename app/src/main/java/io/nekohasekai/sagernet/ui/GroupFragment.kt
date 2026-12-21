@@ -224,9 +224,9 @@ class GroupFragment : ToolbarFragment(R.layout.layout_group),
                         val failCount = results.count { !it }
                         onMainDispatcher {
                             val msg = if (failCount == 0) {
-                                "全部订阅更新完成（共 ${successCount} 个）"
+                                getString(R.string.subscriptions_update_all_done, successCount)
                             } else {
-                                "订阅更新完成：${successCount} 个成功，${failCount} 个失败"
+                                getString(R.string.subscriptions_update_partial, successCount, failCount)
                             }
                             safeSnackbar(msg)
                         }
@@ -239,14 +239,14 @@ class GroupFragment : ToolbarFragment(R.layout.layout_group),
 
     private fun updateSelectedSubscriptions() {
         if (selectedGroupIds.isEmpty()) {
-            safeSnackbar("请先选择要更新的订阅")
+            safeSnackbar(getString(R.string.subscriptions_select_first))
         } else {
             val selectedIds = selectedGroupIds.toSet()
             runOnDefaultDispatcher {
             val groups = SagerDatabase.groupDao.allGroups()
                 .filter { it.id in selectedIds && it.type == GroupType.SUBSCRIPTION }
             if (groups.isEmpty()) {
-                onMainDispatcher { safeSnackbar("选中的订阅中没有可更新的项") }
+                onMainDispatcher { safeSnackbar(getString(R.string.subscriptions_none_selected_updatable)) }
             } else {
                     supervisorScope {
                         val tasks = groups.map { group ->
@@ -259,9 +259,9 @@ class GroupFragment : ToolbarFragment(R.layout.layout_group),
                         val failCount = results.count { !it }
                         onMainDispatcher {
                             val msg = if (failCount == 0) {
-                                "选中订阅更新完成（共 ${successCount} 个）"
+                                getString(R.string.subscriptions_update_selected_done, successCount)
                             } else {
-                                "订阅更新完成：${successCount} 个成功，${failCount} 个失败"
+                                getString(R.string.subscriptions_update_partial, successCount, failCount)
                             }
                             safeSnackbar(msg)
                             clearSelection()

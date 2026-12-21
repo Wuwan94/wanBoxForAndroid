@@ -102,7 +102,7 @@ object OwnBoxWidgetHelper {
 
         val latencyText = when {
             currentProfile != null && currentProfile.status > 0 -> "🟢 ${currentProfile.status} ms"
-            currentProfile != null && currentProfile.status < 0 -> "🔴 失败"
+            currentProfile != null && currentProfile.status < 0 -> context.getString(io.nekohasekai.sagernet.R.string.widget_latency_failed)
             else -> "-- ms"
         }
 
@@ -116,9 +116,9 @@ object OwnBoxWidgetHelper {
         }
 
         val trafficTotalText = if (isConnected && speed != null && (speed.txTotal > 0 || speed.rxTotal > 0)) {
-            "总计: " + Formatter.formatFileSize(context, speed.txTotal + speed.rxTotal)
+            context.getString(io.nekohasekai.sagernet.R.string.widget_traffic_total, Formatter.formatFileSize(context, speed.txTotal + speed.rxTotal))
         } else {
-            "总流量: 0 B"
+            context.getString(io.nekohasekai.sagernet.R.string.widget_traffic_total_empty)
         }
 
         return WidgetCommonData(

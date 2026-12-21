@@ -54,11 +54,11 @@ class NetworkFragment : NamedFragment(R.layout.layout_network) {
 
                     val fakeIp = resolvedIps.firstOrNull { it.startsWith("198.18.") || it.startsWith("198.19.") }
                     if (fakeIp != null) {
-                        sb.append("• Fake-IP 状态: 已生效 ($fakeIp)\n")
+                        sb.append(getString(R.string.dns_diag_fakeip_active, fakeIp))
                     } else if (resolvedIps.isEmpty()) {
-                        sb.append("• DNS 解析: 失败\n")
+                        sb.append(getString(R.string.dns_diag_resolve_failed))
                     } else {
-                        sb.append("• 解析 IP: ${resolvedIps.joinToString()} (未检测到 Fake-IP)\n")
+                        sb.append(getString(R.string.dns_diag_resolved_ips, resolvedIps.joinToString()))
                     }
 
                     // 2. Check egress IP & resolver via public API
@@ -84,13 +84,14 @@ class NetworkFragment : NamedFragment(R.layout.layout_network) {
                         }
                         val ip = lines["ip"]
                         val loc = lines["loc"]
-                        sb.append("• 出口公网 IP: ${ip ?: "未知"} (${loc ?: "未知"})\n")
-                        sb.append("• Cloudflare trace: 可达（仅表示接口连通，不代表无 DNS 泄漏）\n")
+                        val unknown = getString(R.string.dns_diag_unknown)
+                        sb.append(getString(R.string.dns_diag_egress_ip, ip ?: unknown, loc ?: unknown))
+                        sb.append(getString(R.string.dns_trace_not_leak_proof))
                     } else {
-                        sb.append("• Cloudflare trace 未响应（无法据此判断 DNS 泄漏）\n")
+                        sb.append(getString(R.string.dns_trace_unreachable))
                     }
                 } catch (e: Exception) {
-                    sb.append("• 检测完成: ${e.message}")
+                    sb.append(getString(R.string.dns_diag_completed_error, e.message))
                 }
 
                 withContext(Dispatchers.Main.immediate) {

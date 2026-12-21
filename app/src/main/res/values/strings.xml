@@ -1318,9 +1318,9 @@
     <!-- @author 雾晚 -->
     <!-- @author 雾晚 -->
     <!-- preview.18 UI 改造：仪表盘服务状态 -->
-    <string name="service_state_connected">已连接</string>
-    <string name="service_state_connecting">启动中</string>
-    <string name="service_state_idle">未连接</string>
+    <string name="service_state_connected">Connected</string>
+    <string name="service_state_connecting">Starting</string>
+    <string name="service_state_idle">Not connected</string>
     <string name="tcp_rtt_udp_unavailable">TCP RTT is unavailable for UDP-only nodes; use the proxy channel test.</string>
     <string name="tcp_rtt_network_unavailable">Physical network is not ready. Retry after connecting.</string>
     <string name="default_group_test_url" translatable="false">http://connectivitycheck.gstatic.com/generate_204</string>
@@ -1332,29 +1332,29 @@
     <string name="preset_domestic_custom_config">A full custom configuration is active. Edit its routing or turn it off before applying this preset.</string>
     <string name="preset_domestic_failed">Could not save routing preset. Check available storage and retry.</string>
     <string name="node_switch_in_progress">Switching node, please wait…</string>
-    <string name="node_select_urltest_hint">该分组开启了自动优选，手动选择将完整重载，且自动优选可能再次切换节点</string>
+    <string name="node_select_urltest_hint">This group uses auto-select. Choosing manually reloads everything and auto-select may switch the node again.</string>
 
 
     <!-- preview.18 UI 改造：底部导航标题 -->
-    <string name="tab_dashboard">仪表盘</string>
-    <string name="tab_nodes">节点</string>
-    <string name="tab_subscriptions">订阅</string>
-    <string name="tab_settings">设置</string>
+    <string name="tab_dashboard">Dashboard</string>
+    <string name="tab_nodes">Nodes</string>
+    <string name="tab_subscriptions">Subscriptions</string>
+    <string name="tab_settings">Settings</string>
     <!-- preview.18 UI 改造：节点页显示设置 -->
-    <string name="node_display_settings">显示设置</string>
-    <string name="node_column_count">列数</string>
-    <string name="node_column_single">单列</string>
-    <string name="node_column_double">双列</string>
-    <string name="node_column_multi">多列</string>
-    <string name="node_name_text_size">节点名称字号</string>
-    <string name="node_card_spacing">卡片间距</string>
-    <string name="node_card_density">卡片大小</string>
-    <string name="node_card_small">小</string>
-    <string name="node_card_medium">中</string>
-    <string name="node_card_large">大</string>
+    <string name="node_display_settings">Display settings</string>
+    <string name="node_column_count">Columns</string>
+    <string name="node_column_single">Single</string>
+    <string name="node_column_double">Double</string>
+    <string name="node_column_multi">Multi</string>
+    <string name="node_name_text_size">Node name size</string>
+    <string name="node_card_spacing">Card spacing</string>
+    <string name="node_card_density">Card size</string>
+    <string name="node_card_small">Small</string>
+    <string name="node_card_medium">Medium</string>
+    <string name="node_card_large">Large</string>
     <!-- preview.18 UI 改造：分应用代理入口 -->
-    <string name="per_app_proxy">分应用代理</string>
-    <string name="per_app_proxy_summary">为每个应用指定代理节点</string>
+    <string name="per_app_proxy">Per-app proxy</string>
+    <string name="per_app_proxy_summary">Assign a proxy node to each app</string>
     <string name="settings_group_appearance">Appearance &amp; language</string>
     <string name="settings_group_runtime">Runtime</string>
     <string name="settings_group_maintenance">Maintenance &amp; Diagnostics</string>
@@ -1859,4 +1859,99 @@
     <string name="smart_auto_stop_permission_title">Notification permission</string>
     <string name="bypass_lan_summary">Exclude private ranges (192.168.x.x etc.) from the system routing table and core routing, so routers, NAS and casting stay direct</string>
     <string name="bypass_lan_in_core_summary">Route private ranges into the core first, then let the core rules (ip_is_private) send them direct. Enable only when system-level bypass is unavailable; traffic passes through the core.</string>
+    <!-- Phase 3 §P3.2：设置搜索 -->
+    <string name="settings_search_hint">Search settings</string>
+    <string name="settings_search_empty">No matching settings</string>
+    <!-- Phase 3 §P3.3：minimal_* 由 values/minimal.xml 迁入，默认英文、中文在 values-zh-rCN -->
+    <string name="minimal_landing_ip">Landing IP</string>
+    <string name="minimal_group_summary">%1$d nodes · %2$s</string>
+    <string name="minimal_minutes_ago">%1$d min ago</string>
+    <string name="minimal_logs">Logs &amp; diagnostics</string>
+    <string name="minimal_memory">Core memory</string>
+    <string name="minimal_hours_ago">%1$d h ago</string>
+    <string name="minimal_node_section">%1$s · %2$d nodes</string>
+    <string name="minimal_select_subscription">Select subscription %1$s</string>
+    <string name="minimal_subscriptions_title">Subscriptions</string>
+    <string name="minimal_about">About wanBox</string>
+    <string name="minimal_appearance">Theme &amp; appearance</string>
+    <string name="minimal_selected">Selected</string>
+    <string name="minimal_backup">Backup &amp; restore</string>
+    <string name="minimal_connections">Connections</string>
+    <string name="minimal_auto_update_hint">Each subscription can set its own update interval</string>
+    <string name="minimal_days_ago">%1$d d ago</string>
+    <string name="minimal_routing_mode">Routing mode</string>
+    <string name="minimal_direct">Direct</string>
+    <string name="minimal_just_updated">Just updated</string>
+    <string name="minimal_select">Select node</string>
+    <string name="minimal_upload">Upload</string>
+    <string name="minimal_settings_empty">No subscriptions yet. Use the top-right button to add one.</string>
+    <string name="minimal_never_updated">Never updated</string>
+    <string name="minimal_global">Global</string>
+    <string name="minimal_rule">Rule</string>
+    <string name="minimal_quick_check">Connection check</string>
+    <string name="minimal_download">Download</string>
+    <string name="minimal_update_subscription">Update subscription</string>
+    <string name="minimal_current_node">Current node</string>
+    <string name="minimal_display_hint">Long names are centered and ellipsized</string>
+    <string name="minimal_total">Total %1$s</string>
+    <string name="minimal_update_all">Update all</string>
+    <string name="minimal_connection_test">Connection test</string>
+    <string name="minimal_overview">%1$d subscriptions · %2$d nodes</string>
+    <string name="minimal_uptime">Uptime</string>
+    <string name="minimal_root">Connection &amp; core</string>
+    <string name="minimal_connection_toggle">Proxy service switch</string>
+    <string name="minimal_landing_ip_refresh">Refresh landing IP</string>
+    <string name="minimal_no_subscription">No subscriptions yet. Add one on the Subscriptions tab first.</string>
+    <string name="minimal_update_selected">Update selected (%1$d)</string>
+    <!-- Phase 3 §P3.3：Kotlin 界面硬编码文案资源化（默认英文） -->
+    <string name="subscriptions_update_all_done">All subscriptions updated (%1$d in total)</string>
+    <string name="subscriptions_update_partial">Subscription update finished: %1$d succeeded, %2$d failed</string>
+    <string name="subscriptions_update_selected_done">Selected subscriptions updated (%1$d in total)</string>
+    <string name="subscriptions_select_first">Select at least one subscription to update</string>
+    <string name="subscriptions_none_selected_updatable">None of the selected subscriptions can be updated</string>
+    <string name="connection_test_err_not_connected">Module not connected</string>
+    <string name="connection_test_err_switching">Switching node</string>
+    <string name="connection_test_err_switched">Confirming the current proxy egress</string>
+    <string name="connection_test_err_profile_missing">Node profile not found</string>
+    <string name="connection_test_err_proxy_entry">Local proxy entry unavailable</string>
+    <string name="connection_test_err_handshake_timeout">Proxy handshake timed out</string>
+    <string name="connection_test_err_dns_failed">DNS resolution failed</string>
+    <string name="connection_test_err_egress_unreachable">Network egress unreachable</string>
+    <string name="dns_diag_fakeip_active">• Fake-IP status: active (%1$s)\n</string>
+    <string name="dns_diag_resolve_failed">• DNS resolution: failed\n</string>
+    <string name="dns_diag_resolved_ips">• Resolved IPs: %1$s (no Fake-IP detected)\n</string>
+    <string name="dns_diag_egress_ip">• Public egress IP: %1$s (%2$s)\n</string>
+    <string name="dns_trace_not_leak_proof">• Cloudflare trace: reachable (only shows the endpoint responds; it does not prove there is no DNS leak)\n</string>
+    <string name="dns_trace_unreachable">• Cloudflare trace did not respond (DNS leak cannot be judged from this)\n</string>
+    <string name="dns_diag_completed_error">• Check finished: %1$s</string>
+    <string name="dns_diag_unknown">unknown</string>
+    <string name="config_dedupe_confirm_header">Found %1$d redundant duplicate nodes (the first copy of each is kept, only duplicates are removed). Delete them?\n</string>
+    <string name="config_search_no_match">No matching search results</string>
+    <string name="config_no_standard_link_nodes">No nodes support standard link export</string>
+    <string name="config_no_qr_nodes">No nodes support QR code export</string>
+    <string name="config_export_search_results">Exported %1$d search results to the clipboard</string>
+    <string name="config_export_all">Exported all %1$d profiles to the clipboard</string>
+    <string name="config_export_group">Exported %1$d profiles of this group to the clipboard</string>
+    <string name="config_qr_first_profile">Found %1$d nodes; showing the QR code of the first one</string>
+    <string name="assets_update_checking">Checking and updating %1$s...</string>
+    <string name="assets_update_success">%1$s updated successfully</string>
+    <string name="assets_update_up_to_date">%1$s is already up to date</string>
+    <string name="assets_update_failed">%1$s update failed: %2$s</string>
+    <string name="widget_latency_failed">🔴 Failed</string>
+    <string name="widget_traffic_total">Total: %1$s</string>
+    <string name="widget_traffic_total_empty">Total traffic: 0 B</string>
+    <!-- Phase 3 §P3.1：主页面残留硬编码文案资源化（默认英文） -->
+    <string name="search_docs_hint">Search docs, e.g. DNS, IPv6, routing, MTU...</string>
+    <string name="lan_sharing_host_label">Proxy host</string>
+    <string name="lan_sharing_copy_host">Copy host</string>
+    <string name="lan_sharing_copy_port">Copy port</string>
+    <string name="lan_sharing_hero_placeholder">Port 2080 · No auth</string>
+    <string name="lan_sharing_card_tutorial_title">💡 Xiaomi / Android setup and pitfall guide</string>
+    <string name="lan_sharing_card_tutorial_body">1. Turn on LAN sharing on this phone, enable the personal hotspot and connect to a node.\n2. On the target phone, join that hotspot, open the Wi-Fi details, find Proxy and change it from None to Manual.\n3. ⚠️ Pitfall: keep IP settings on the default DHCP. Do not switch to a static IP and do not enter the router IP.\n4. ✅ Enter 192.168.43.1 as the host (tap Copy above) and 2080 as the port.\nTap this card for the full step-by-step guide →</string>
+    <!-- Phase 3 §P3.3：文档卡片分区标题（默认英文） -->
+    <string name="docs_card_features_label">📘 Features</string>
+    <string name="docs_card_pros_cons_label">⚖️ Pros &amp; cons</string>
+    <string name="docs_card_recommendation_label">💡 Recommended setup (stability first)</string>
+    <!-- Phase 3 §P3.4：文档搜索空态（默认英文） -->
+    <string name="docs_search_empty">No matching topics</string>
 </resources>
