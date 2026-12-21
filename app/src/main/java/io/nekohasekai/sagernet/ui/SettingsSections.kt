@@ -84,11 +84,11 @@ internal object SettingsSections {
                 R.string.settings_section_rule_sets,
             ),
             Group(
-                listOf("subscriptionConnectionPolicy", "defaultSubscriptionUserAgent"),
+                listOf("defaultSubscriptionUserAgent", "subscriptionConnectionPolicy"),
                 R.string.settings_section_subscription,
             ),
             Group(
-                listOf("globalAllowInsecure", "allowInsecureOnRequest", "appTLSVersion"),
+                listOf("appTLSVersion", "globalAllowInsecure", "allowInsecureOnRequest"),
                 R.string.settings_section_tls_security,
                 collapsedByDefault = true,
                 categoryKey = "categoryTlsSecurity",
