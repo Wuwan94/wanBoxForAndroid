@@ -4,8 +4,11 @@
 
 ## wanBox 3.0.x 发布记录
 
-### v3.0.22-preview.4（未发布候选）
+### v3.0.22-preview.4（已发布预览）
 
+<!-- wanbox:published-preview-changelog:v3.0.22-preview.4:begin -->
+- 发布：[GitHub Release v3.0.22-preview.4](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.22-preview.4) 由 `Preview Build` [run `50782643955`](https://github.com/Wuwan94/wanBoxForAndroid/actions/runs/50782643955) 于 Mon 2026-12-21 6:41 PM CST (UTC+08:00) 发布；tag 与 `APPROVED_SHA` 同为 `6eb019856320881fac8fd065b6c7499e47738ce3`。四件套：APK `6777081` B / `10180406…ed5ff939`、普通 Root ZIP `20519971` B / `874ab7a5…dfc7f7d0`、合一 ZIP `26544149` B / `59a6c1a5…0ef7d523`、`SHA256SUMS` `412` B / `33e2e028…9080204c`。APK + 普通模块合计 `27297052` B（26.03 MiB），低于 30 MiB 上限 `31457280` B。
+<!-- wanbox:published-preview-changelog:v3.0.22-preview.4:end -->
 - 状态：内核升级 [PR #201](https://github.com/Wuwan94/wanBoxForAndroid/pull/201) 已于 `dd3b34d82c5d653f8c428efbf30658e3039badef` 合入 `main`；本候选版本/文档变更待合入。`PRE_VERSION_NAME=3.0.22-preview.4` / `PRE_VERSION_CODE=2052`，派生 APK `versionCode=10264`、Root 模块码 `2052`；高于已发布 preview.3 的 APK `10263`，模块码相同但内容更新（新内核）。tag 与 GitHub Release 均尚未创建。
 - 内容：sing-box 内核由官方 `v1.15.0-beta.1` 升级到 `v1.15.0-beta.4`（pin commit `cabe4b2386ce26fac20e9309bc1e59d45e84170d`），兼容补丁重建（379 文件，约 1.7 MB），适配 beta.2～beta.4 接口与配置变更；管理器配置生成同步适配。纯 Root 架构不变。
 - 验证边界：Root 真机未测。本候选合入 `main` 后须在精确合并 SHA 上运行 `Preview Build`（`publish_release=false`），核对资产、签名、版本码、SHA-256 和 30 MiB 门禁；公开发布等待用户确认。
