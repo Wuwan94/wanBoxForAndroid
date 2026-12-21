@@ -119,6 +119,7 @@ var (
 	_ adapter.OutboundWithMultiplex   = (*Outbound)(nil)
 	_ adapter.InterfaceUpdateListener = (*Outbound)(nil)
 	_ adapter.IdleConnectionKeeper    = (*Outbound)(nil)
+	_ adapter.IPOnlyOutbound          = (*Outbound)(nil)
 )
 
 type Outbound struct {
@@ -240,6 +241,14 @@ func NewOutbound(ctx context.Context, router adapter.Router, logger log.ContextL
 		return nil, err
 	}
 	return outbound, nil
+}
+
+// IPOnly implements adapter.IPOnlyOutbound: a plain UDP packet-address VLESS
+// outbound carries the destination IP inside the packet, so a resolved address
+// must be preserved for route_only resolve rules. XUDP, multiplex and TCP
+// outbounds can still forward the original domain.
+func (h *Outbound) IPOnly(metadata *adapter.InboundContext) bool {
+	return metadata != nil && metadata.Network == N.NetworkUDP && h.multiplexDialer == nil && h.packetAddr
 }
 
 func (h *Outbound) DialContext(ctx context.Context, network string, destination M.Socksaddr) (net.Conn, error) {
