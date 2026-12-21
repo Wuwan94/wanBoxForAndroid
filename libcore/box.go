@@ -162,6 +162,54 @@ func NewTestSingBoxInstance(config string, localTransport LocalDNSTransport) (b 
 	return newSingBoxInstance(config, localTransport, false)
 }
 
+// migrateLegacyTLS rewrites the pre-beta.2 TLS fragment representation
+// (`fragment: true` together with `record_fragment: true`) into the beta.2+
+// string method form. sing-box v1.15.0-beta.2 changed OutboundTLSOptions.Fragment
+// from bool to a string method and made `fragment` / `record_fragment` mutually
+// exclusive, so legacy exported configs would otherwise fail to parse.
+// Only the exact legacy pair is rewritten; everything else is returned as-is.
+func migrateLegacyTLS(config string) string {
+	if !strings.Contains(config, `"record_fragment"`) {
+		return config
+	}
+	decoder := json.NewDecoder(strings.NewReader(config))
+	decoder.UseNumber()
+	var root map[string]any
+	if err := decoder.Decode(&root); err != nil {
+		return config
+	}
+	outbounds, ok := root["outbounds"].([]any)
+	if !ok {
+		return config
+	}
+	changed := false
+	for _, item := range outbounds {
+		outbound, ok := item.(map[string]any)
+		if !ok {
+			continue
+		}
+		tls, ok := outbound["tls"].(map[string]any)
+		if !ok {
+			continue
+		}
+		fragment, _ := tls["fragment"].(bool)
+		recordFragment, _ := tls["record_fragment"].(bool)
+		if fragment && recordFragment {
+			tls["fragment"] = "segment"
+			delete(tls, "record_fragment")
+			changed = true
+		}
+	}
+	if !changed {
+		return config
+	}
+	migrated, err := json.Marshal(root)
+	if err != nil {
+		return config
+	}
+	return string(migrated)
+}
+
 func newSingBoxInstance(config string, localTransport LocalDNSTransport, platformLog bool) (b *BoxInstance, err error) {
 	defer device.DeferPanicToError("NewSingBoxInstance", func(err_ error) { err = err_ })
 	diagnosticID := boxInstanceSequence.Add(1)
@@ -188,7 +236,7 @@ func newSingBoxInstance(config string, localTransport LocalDNSTransport, platfor
 
 	// parse options
 	var options option.Options
-	err = options.UnmarshalJSONContext(ctx, []byte(config))
+	err = options.UnmarshalJSONContext(ctx, []byte(migrateLegacyTLS(config)))
 	if err != nil {
 		cancel()
 		if !platformLog {

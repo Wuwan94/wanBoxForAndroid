@@ -485,3 +485,80 @@ func TestRouteNewPacketConnectionPassiveLearning(t *testing.T) {
 		t.Fatalf("expected UDP site memory quic.example.net -> node-a, got %q", pref)
 	}
 }
+
+// udpIPOnlyPipe simulates a UDP packet-address outbound (plain VLESS with
+// packet_encoding): only UDP traffic needs the resolved destination IP.
+type udpIPOnlyPipe struct {
+	*routePipeOutbound
+}
+
+func newUDPIPOnlyPipe(tag string, payload []byte) *udpIPOnlyPipe {
+	return &udpIPOnlyPipe{routePipeOutbound: newRoutePipeOutbound(tag, payload)}
+}
+
+func (m *udpIPOnlyPipe) IPOnly(metadata *adapter.InboundContext) bool {
+	return metadata != nil && metadata.Network == N.NetworkUDP
+}
+
+// TestRouteOnlyPreservesIPForStrategyFallback: for `action: resolve, route_only: true`
+// the router drops DestinationAddresses unless the final outbound implements
+// adapter.IPOnlyOutbound and reports true. AutoSelect is not an OutboundGroup, so
+// it must expose IPOnly itself and keep the resolved IP whenever the pinned member
+// or any strategy fallback candidate needs it.
+func TestRouteOnlyPreservesIPForStrategyFallback(t *testing.T) {
+	ipOnlyNode := newUDPIPOnlyPipe("node-udp-iponly", []byte("OK"))
+	plainNode := newRoutePipeOutbound("node-plain", []byte("OK"))
+	tol := uint16(30)
+	g, _ := newTestAutoSelectWithRoute(t, AutoSelectOptions{
+		Outbounds: []string{"node-udp-iponly", "node-plain"},
+		Tolerance: &tol,
+	}, ipOnlyNode, plainNode)
+	defer g.Close()
+
+	now := time.Now()
+	g.scorer.recordSample("node-udp-iponly", 40, nil, now)
+	g.scorer.recordSample("node-plain", 120, nil, now)
+	g.scorer.evaluate(now, g.passive)
+
+	udpMeta := &adapter.InboundContext{
+		Network:                       N.NetworkUDP,
+		Domain:                        "example.com",
+		DestinationAddresses:          []netip.Addr{netip.MustParseAddr("93.184.216.34")},
+		DestinationAddressesRouteOnly: true,
+	}
+	tcpMeta := &adapter.InboundContext{
+		Network:                       N.NetworkTCP,
+		Domain:                        "example.com",
+		DestinationAddresses:          []netip.Addr{netip.MustParseAddr("93.184.216.34")},
+		DestinationAddressesRouteOnly: true,
+	}
+
+	var ob adapter.Outbound = g
+	ipOnly, ok := ob.(adapter.IPOnlyOutbound)
+	if !ok {
+		t.Fatal("AutoSelect must implement adapter.IPOnlyOutbound")
+	}
+	// A fallback candidate needs the resolved IP for UDP packet-address traffic.
+	if !ipOnly.IPOnly(udpMeta) {
+		t.Fatal("expected UDP route_only to preserve the resolved IP while an IP-only candidate exists")
+	}
+	if ipOnly.IPOnly(tcpMeta) {
+		t.Fatal("expected TCP route_only to drop the resolved IP")
+	}
+
+	// Pinning a plain member removes the strategy fallback: IP can be dropped.
+	if !g.PinOutbound("node-plain") {
+		t.Fatal("PinOutbound(node-plain) failed")
+	}
+	if ipOnly.IPOnly(udpMeta) {
+		t.Fatal("expected pinned plain member to release the resolved IP")
+	}
+
+	// Pinning the IP-only member: the resolved IP must be preserved.
+	if !g.PinOutbound("node-udp-iponly") {
+		t.Fatal("PinOutbound(node-udp-iponly) failed")
+	}
+	if !ipOnly.IPOnly(udpMeta) {
+		t.Fatal("expected pinned IP-only member to preserve the resolved IP")
+	}
+}

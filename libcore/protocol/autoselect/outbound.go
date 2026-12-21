@@ -30,6 +30,7 @@ var (
 	_ adapter.PacketConnectionHandler       = (*AutoSelect)(nil)
 	_ adapter.InterfaceUpdateListener       = (*AutoSelect)(nil)
 	_ adapter.Referrer                      = (*AutoSelect)(nil)
+	_ adapter.IPOnlyOutbound                = (*AutoSelect)(nil)
 	_ customUrltest.StrategyGroupController = (*AutoSelect)(nil)
 )
 
@@ -298,6 +299,49 @@ func (g *AutoSelect) outboundByTag(tag string) adapter.Outbound {
 		return loaded
 	}
 	return nil
+}
+
+// IPOnly implements adapter.IPOnlyOutbound for route_only resolve rules.
+// A resolved address is kept when the pinned member (if any) needs an IP
+// destination; otherwise any fallback candidate needing an IP keeps it.
+func (g *AutoSelect) IPOnly(metadata *adapter.InboundContext) bool {
+	if g == nil || metadata == nil {
+		return false
+	}
+	if pinned := g.PinnedOutbound(); pinned != "" {
+		return needsResolvedIP(g.outboundByTag(pinned), metadata, 0)
+	}
+	for _, tag := range g.tags {
+		if needsResolvedIP(g.outboundByTag(tag), metadata, 0) {
+			return true
+		}
+	}
+	return false
+}
+
+const maxIPOnlyDepth = 8
+
+// needsResolvedIP reports whether the outbound (following the selected member
+// of an outbound group) requires a resolved destination address instead of
+// forwarding the original domain.
+func needsResolvedIP(ob adapter.Outbound, metadata *adapter.InboundContext, depth int) bool {
+	if ob == nil || metadata == nil || depth >= maxIPOnlyDepth {
+		return false
+	}
+	if group, ok := ob.(adapter.OutboundGroup); ok {
+		selected := group.Selected(metadata.Network)
+		if selected == nil {
+			return false
+		}
+		return needsResolvedIP(selected, metadata, depth+1)
+	}
+	if _, ok := ob.(adapter.FlowOutbound); ok {
+		return true
+	}
+	if ipOnly, ok := ob.(adapter.IPOnlyOutbound); ok {
+		return ipOnly.IPOnly(metadata)
+	}
+	return false
 }
 
 func (g *AutoSelect) Start(stage adapter.StartStage, _ *adapter.Scope) error {

@@ -183,6 +183,32 @@ internal fun planMainProxyWiring(
     )
 }
 
+/** 把设置项 `fragmentInterval`（形如 "10-20"）转成 sing-box 的毫秒时长字符串。 */
+internal fun fragmentIntervalDelay(interval: String): String {
+    val first = interval.split("-").firstOrNull()?.trim()
+    val num = first?.toLongOrNull() ?: 20L
+    return "${num}ms"
+}
+
+/**
+ * 在已有 outbound `tls` map 上合并 TLS 分片设置，保留 `enabled` / `server_name` 等既有字段。
+ * sing-box v1.15.0-beta.2 起 `fragment` 为字符串（segment/disorder/record）且与 `record_fragment`
+ * 互斥：这里只在现有配置既没有 `fragment` 也没有 `record_fragment` 时写入 `"segment"`。
+ */
+internal fun applyTLSFragmentOptions(tlsOptions: Map<*, *>, delay: String): Map<String, Any?> {
+    val tlsMap = LinkedHashMap<String, Any?>()
+    for ((key, value) in tlsOptions) {
+        tlsMap[key.toString()] = value
+    }
+    if (tlsMap["fragment"] == null && tlsMap["record_fragment"] == null) {
+        tlsMap["fragment"] = "segment"
+    }
+    if (tlsMap["fragment_fallback_delay"] == null) {
+        tlsMap["fragment_fallback_delay"] = delay
+    }
+    return tlsMap
+}
+
 internal fun buildSelectorOutbound(defaultTag: String?, memberTags: List<String>, customTag: String? = null) =
     Outbound_SelectorOptions().apply {
         type = "selector"
@@ -1652,16 +1678,8 @@ fun buildConfig(
                         val outboundMap = currentOutbound.asMap()
                         val tlsOptions = outboundMap["tls"] as? Map<*, *>
                         if (tlsOptions?.get("enabled") == true) {
-                            val delay = DataStore.fragmentInterval.let {
-                                val first = it.split("-").firstOrNull()?.trim()
-                                val num = first?.toLongOrNull() ?: 20L
-                                "${num}ms"
-                            }
-                            currentOutbound._hack_config_map["tls"] = mapOf(
-                                "fragment" to true,
-                                "record_fragment" to true,
-                                "fragment_fallback_delay" to delay
-                            )
+                            val delay = fragmentIntervalDelay(DataStore.fragmentInterval)
+                            currentOutbound._hack_config_map["tls"] = applyTLSFragmentOptions(tlsOptions, delay)
                         }
                     }
                 }

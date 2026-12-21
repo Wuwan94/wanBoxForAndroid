@@ -53,6 +53,7 @@ var (
 	_ adapter.ConnectionHandler       = (*LoadBalance)(nil)
 	_ adapter.PacketConnectionHandler = (*LoadBalance)(nil)
 	_ adapter.Referrer                = (*LoadBalance)(nil)
+	_ adapter.IPOnlyOutbound          = (*LoadBalance)(nil)
 )
 
 type nodeStats struct {
@@ -960,4 +961,46 @@ func (s *LoadBalance) LastSelectedTag() string {
 		return ""
 	}
 	return s.tags[i]
+}
+
+// IPOnly implements adapter.IPOnlyOutbound for route_only resolve rules:
+// keep the resolved address when any available member needs an IP destination.
+func (s *LoadBalance) IPOnly(metadata *adapter.InboundContext) bool {
+	if s == nil || metadata == nil {
+		return false
+	}
+	s.access.Lock()
+	members := append([]adapter.Outbound(nil), s.outbounds...)
+	s.access.Unlock()
+	for _, member := range members {
+		if needsResolvedIP(member, metadata, 0) {
+			return true
+		}
+	}
+	return false
+}
+
+const maxIPOnlyDepth = 8
+
+// needsResolvedIP reports whether the outbound (following the selected member
+// of an outbound group) requires a resolved destination address instead of
+// forwarding the original domain.
+func needsResolvedIP(ob adapter.Outbound, metadata *adapter.InboundContext, depth int) bool {
+	if ob == nil || metadata == nil || depth >= maxIPOnlyDepth {
+		return false
+	}
+	if group, ok := ob.(adapter.OutboundGroup); ok {
+		selected := group.Selected(metadata.Network)
+		if selected == nil {
+			return false
+		}
+		return needsResolvedIP(selected, metadata, depth+1)
+	}
+	if _, ok := ob.(adapter.FlowOutbound); ok {
+		return true
+	}
+	if ipOnly, ok := ob.(adapter.IPOnlyOutbound); ok {
+		return ipOnly.IPOnly(metadata)
+	}
+	return false
 }
