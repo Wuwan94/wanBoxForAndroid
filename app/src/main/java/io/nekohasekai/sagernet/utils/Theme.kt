@@ -292,6 +292,14 @@ object Theme {
     fun isLightGrayTheme(): Boolean = DataStore.appTheme == LIGHT_GRAY
     fun isBlackTheme(): Boolean = DataStore.appTheme == BLACK
 
+    /**
+     * Chrome（工具栏 / 搜索框 / 菜单图标）文本与图标着色：纯黑主题强制纯白，
+     * 其余主题取 textColorPrimary。原先 ConfigurationFragment 里按主题逐个
+     * when 分支的写法全部收敛到这里，26 套预设 + 自定义 + 夜间下视觉等价。
+     */
+    fun chromeTextColor(context: Context): Int =
+        if (isBlackTheme()) Color.WHITE else context.getColorAttr(android.R.attr.textColorPrimary)
+
     fun getPrimaryColor(context: Context): Int {
         if (DataStore.appTheme == CUSTOM && !DataStore.useSystemTheme) return customPrimaryColor()
         if (isWhiteTheme()) {

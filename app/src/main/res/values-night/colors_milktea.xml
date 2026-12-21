@@ -52,6 +52,10 @@
     <color name="wb_state_connected">#8FD1B7</color>
     <color name="wb_state_warning">#E8C07A</color>
     <color name="wb_state_error">@color/milktea_error</color>
+    <!-- Phase 1 语义 role（设置页图标/状态语义色），随日夜自动解析 -->
+    <color name="wb_success">@color/wb_state_connected</color>
+    <color name="wb_warning">@color/wb_state_warning</color>
+    <color name="wb_error">@color/wb_state_error</color>
     <color name="wb_scrim">#66000000</color>
     <!-- phase2 小组件：RemoteViews 不能用主题属性，用成对颜色资源。
          ownbox 小组件底是浅/深玻璃 → 文字随模式反转；liquid 系列是透明底叠在壁纸上 → 两种模式都用白字+阴影（设计如此）。 -->

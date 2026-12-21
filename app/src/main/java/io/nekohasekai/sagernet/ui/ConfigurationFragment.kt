@@ -857,26 +857,8 @@ class ConfigurationFragment @JvmOverloads constructor(
 
     private fun styleSearchView(searchView: SearchView) {
         val ctx = context ?: return
-        val textColor: Int
-        val hintColor: Int
-        when {
-            Theme.isWhiteTheme() -> {
-                textColor = requireContext().getColorAttr(android.R.attr.textColorPrimary)
-                hintColor = requireContext().getColorAttr(android.R.attr.textColorSecondary)
-            }
-            Theme.isLightGrayTheme() -> {
-                textColor = requireContext().getColorAttr(android.R.attr.textColorPrimary)
-                hintColor = requireContext().getColorAttr(android.R.attr.textColorSecondary)
-            }
-            Theme.isBlackTheme() -> {
-                textColor = Color.WHITE
-                hintColor = requireContext().getColorAttr(android.R.attr.textColorSecondary)
-            }
-            else -> {
-                textColor = ctx.getColorAttr(android.R.attr.textColorPrimary)
-                hintColor = ctx.getColorAttr(android.R.attr.textColorSecondary)
-            }
-        }
+        val textColor = Theme.chromeTextColor(ctx)
+        val hintColor = ctx.getColorAttr(android.R.attr.textColorSecondary)
         val editText = searchView.findViewById<SearchView.SearchAutoComplete>(androidx.appcompat.R.id.search_src_text)
         editText?.setTextColor(textColor)
         editText?.setHintTextColor(hintColor)
@@ -1001,75 +983,33 @@ class ConfigurationFragment @JvmOverloads constructor(
             }
         }
 
-        when {
-            Theme.isWhiteTheme() -> {
-                view.findViewById<View>(R.id.appbar)?.setBackgroundColor(Color.WHITE)
-                toolbar.setBackgroundColor(Color.WHITE)
-                toolbar.setTitleTextColor(requireContext().getColorAttr(android.R.attr.textColorPrimary))
-                tabLayout.setBackgroundColor(Color.WHITE)
-                tabLayout.setSelectedTabIndicatorColor(requireContext().getColorAttr(android.R.attr.textColorPrimary))
-                tabLayout.setTabTextColors(requireContext().getColorAttr(android.R.attr.textColorSecondary), requireContext().getColorAttr(android.R.attr.textColorPrimary))
-                toolbar.navigationIcon?.let {
-                    val tinted = it.mutate()
-                    DrawableCompat.setTint(tinted, requireContext().getColorAttr(android.R.attr.textColorPrimary))
-                    toolbar.navigationIcon = tinted
-                }
-                toolbar.overflowIcon?.let {
-                    val tinted = it.mutate()
-                    DrawableCompat.setTint(tinted, requireContext().getColorAttr(android.R.attr.textColorPrimary))
-                    toolbar.overflowIcon = tinted
-                }
-                tintMenuIcons(toolbar.menu, requireContext().getColorAttr(android.R.attr.textColorPrimary))
+        // 纯白 / 浅灰 / 纯黑三套特殊主题：标题、Tab 与菜单图标统一走 chrome 文本色；
+        // 其余 26 套预设与自定义主题沿用各自的 tab attr。
+        // 背景一律由下方 UiChrome.apply / toolbar 透明 / bg_minimal_segment 接管，
+        // 这里的分支只负责前景色。
+        if (Theme.isWhiteTheme() || Theme.isLightGrayTheme() || Theme.isBlackTheme()) {
+            val textPrimary = Theme.chromeTextColor(requireContext())
+            val textSecondary = requireContext().getColorAttr(android.R.attr.textColorSecondary)
+            toolbar.setTitleTextColor(textPrimary)
+            tabLayout.setSelectedTabIndicatorColor(textPrimary)
+            tabLayout.setTabTextColors(textSecondary, textPrimary)
+            toolbar.navigationIcon?.let {
+                val tinted = it.mutate()
+                DrawableCompat.setTint(tinted, textPrimary)
+                toolbar.navigationIcon = tinted
             }
-            Theme.isLightGrayTheme() -> {
-                val bg = requireContext().getColor(R.color.minimal_background)
-                val textPrimary = requireContext().getColorAttr(android.R.attr.textColorPrimary)
-                val textSecondary = requireContext().getColorAttr(android.R.attr.textColorSecondary)
-                view.findViewById<View>(R.id.appbar)?.setBackgroundColor(bg)
-                toolbar.setBackgroundColor(bg)
-                toolbar.setTitleTextColor(textPrimary)
-                tabLayout.setBackgroundColor(bg)
-                tabLayout.setSelectedTabIndicatorColor(textPrimary)
-                tabLayout.setTabTextColors(textSecondary, textPrimary)
-                toolbar.navigationIcon?.let {
-                    val tinted = it.mutate()
-                    DrawableCompat.setTint(tinted, textPrimary)
-                    toolbar.navigationIcon = tinted
-                }
-                toolbar.overflowIcon?.let {
-                    val tinted = it.mutate()
-                    DrawableCompat.setTint(tinted, textPrimary)
-                    toolbar.overflowIcon = tinted
-                }
-                tintMenuIcons(toolbar.menu, textPrimary)
+            toolbar.overflowIcon?.let {
+                val tinted = it.mutate()
+                DrawableCompat.setTint(tinted, textPrimary)
+                toolbar.overflowIcon = tinted
             }
-            Theme.isBlackTheme() -> {
-                val bg = Color.BLACK
-                view.findViewById<View>(R.id.appbar)?.setBackgroundColor(bg)
-                toolbar.setBackgroundColor(bg)
-                toolbar.setTitleTextColor(Color.WHITE)
-                tabLayout.setBackgroundColor(bg)
-                tabLayout.setSelectedTabIndicatorColor(Color.WHITE)
-                tabLayout.setTabTextColors(requireContext().getColorAttr(android.R.attr.textColorSecondary), Color.WHITE)
-                toolbar.navigationIcon?.let {
-                    val tinted = it.mutate()
-                    DrawableCompat.setTint(tinted, Color.WHITE)
-                    toolbar.navigationIcon = tinted
-                }
-                toolbar.overflowIcon?.let {
-                    val tinted = it.mutate()
-                    DrawableCompat.setTint(tinted, Color.WHITE)
-                    toolbar.overflowIcon = tinted
-                }
-                tintMenuIcons(toolbar.menu, Color.WHITE)
-            }
-            else -> {
-                val tabIndicatorColor = requireContext().getColorAttr(R.attr.tabIndicatorColor)
-                val tabSelectedTextColor = requireContext().getColorAttr(R.attr.tabSelectedTextColor)
-                val tabUnselectedTextColor = requireContext().getColorAttr(R.attr.tabTextColor)
-                tabLayout.setSelectedTabIndicatorColor(tabIndicatorColor)
-                tabLayout.setTabTextColors(tabUnselectedTextColor, tabSelectedTextColor)
-            }
+            tintMenuIcons(toolbar.menu, textPrimary)
+        } else {
+            val tabIndicatorColor = requireContext().getColorAttr(R.attr.tabIndicatorColor)
+            val tabSelectedTextColor = requireContext().getColorAttr(R.attr.tabSelectedTextColor)
+            val tabUnselectedTextColor = requireContext().getColorAttr(R.attr.tabTextColor)
+            tabLayout.setSelectedTabIndicatorColor(tabIndicatorColor)
+            tabLayout.setTabTextColors(tabUnselectedTextColor, tabSelectedTextColor)
         }
 
         // @author 雾晚: share surface treatment while preserving the selected theme's tab/icon colors.
@@ -1093,12 +1033,7 @@ class ConfigurationFragment @JvmOverloads constructor(
                 // Show back navigation arrow on the toolbar for clear exit path
                 if (!select) {
                     toolbar.setNavigationIcon(R.drawable.baseline_arrow_back_24)
-                    val primaryColor = when {
-                        Theme.isWhiteTheme() -> requireContext().getColorAttr(android.R.attr.textColorPrimary)
-                        Theme.isLightGrayTheme() -> requireContext().getColorAttr(android.R.attr.textColorPrimary)
-                        Theme.isBlackTheme() -> Color.WHITE
-                        else -> requireContext().getColorAttr(android.R.attr.textColorPrimary)
-                    }
+                    val primaryColor = Theme.chromeTextColor(requireContext())
                     toolbar.navigationIcon?.let {
                         val tinted = it.mutate()
                         DrawableCompat.setTint(tinted, primaryColor)
@@ -4626,12 +4561,7 @@ class ConfigurationFragment @JvmOverloads constructor(
             toolbar.menu.findItem(R.id.action_add)?.isVisible = !select
             toolbar.title = getString(R.string.tab_nodes)
 
-            val primaryColor = when {
-                Theme.isWhiteTheme() -> requireContext().getColorAttr(android.R.attr.textColorPrimary)
-                Theme.isLightGrayTheme() -> requireContext().getColorAttr(android.R.attr.textColorPrimary)
-                Theme.isBlackTheme() -> Color.WHITE
-                else -> requireContext().getColorAttr(android.R.attr.textColorPrimary)
-            }
+            val primaryColor = Theme.chromeTextColor(requireContext())
 
             // @author 雾晚 (phase 2): the legacy drawer is gone; cancelling search
             // restores the plain title bar instead of a hamburger icon.

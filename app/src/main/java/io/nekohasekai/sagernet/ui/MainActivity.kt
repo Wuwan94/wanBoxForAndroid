@@ -8,7 +8,6 @@ import android.content.BroadcastReceiver
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.res.ColorStateList
-import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -28,7 +27,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.withContext
 import androidx.annotation.IdRes
-import androidx.core.graphics.ColorUtils
 import androidx.preference.PreferenceDataStore
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.snackbar.Snackbar
@@ -51,7 +49,6 @@ import io.nekohasekai.sagernet.database.ProxyGroup
 import io.nekohasekai.sagernet.database.SubscriptionBean
 import io.nekohasekai.sagernet.database.preference.OnPreferenceDataStoreChangeListener
 import io.nekohasekai.sagernet.databinding.LayoutMainBinding
-import io.nekohasekai.sagernet.utils.Theme
 import io.nekohasekai.sagernet.utils.LandingIpManager
 import io.nekohasekai.sagernet.widget.WindowInsetsPolicy
 import io.nekohasekai.sagernet.fmt.AbstractBean
@@ -60,7 +57,6 @@ import io.nekohasekai.sagernet.fmt.PluginEntry
 import io.nekohasekai.sagernet.group.GroupInterfaceAdapter
 import io.nekohasekai.sagernet.group.GroupUpdater
 import io.nekohasekai.sagernet.ktx.deduplicateProxies
-import io.nekohasekai.sagernet.ktx.getColorAttr
 import io.nekohasekai.sagernet.ktx.alert
 import io.nekohasekai.sagernet.ktx.deduplicateProxies
 import io.nekohasekai.sagernet.ktx.isPlay
@@ -153,25 +149,7 @@ class MainActivity : ThemedActivity(),
             includeHorizontal = false,
             includeBottom = true,
         )
-        // preview.19: 移除悬浮小飞机按钮，连接操作统一在仪表盘
-        val isNight = Theme.usingNightMode()
-        val fabBgColor = when {
-            Theme.isBlackTheme() -> Color.BLACK
-            Theme.isWhiteTheme() || Theme.isLightGrayTheme() -> getColorAttr(android.R.attr.textColorPrimary)
-            else -> {
-                val bg = getColorAttr(R.attr.fabColorBackground)
-                if (isNight && ColorUtils.calculateLuminance(bg) > 0.75) {
-                    val primary = getColorAttr(R.attr.colorPrimary)
-                    if (ColorUtils.calculateLuminance(primary) > 0.75) {
-                        getColor(R.color.milktea_inverse_surface)
-                    } else {
-                        primary
-                    }
-                } else {
-                    bg
-                }
-            }
-        }
+        // preview.19: 移除悬浮小飞机按钮，连接操作统一在仪表盘（原先的 FAB 配色分支随之删除）
 
         // preview.18 UI 改造：底部导航
         binding.bottomNav.setOnItemSelectedListener { item ->

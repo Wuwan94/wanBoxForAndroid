@@ -104,6 +104,9 @@
         <item name="bottomSheetDialogTheme">@style/ThemeOverlay.SagerNet.BottomSheetDialog</item>
         <item name="materialButtonStyle">@style/Widget.SagerNet.Button</item>
 
+        <!-- Phase 1：Preference 子页统一主题（26 套预设 + MONET + CUSTOM 都继承 Theme.SagerNet，自动生效） -->
+        <item name="preferenceTheme">@style/ThemeOverlay.WanBox.Preference</item>
+
     </style>
 
     <style name="Theme.SagerNet.Dialog" parent="Theme.Material3.DayNight.Dialog.Alert">
@@ -200,6 +203,9 @@
         <item name="android:dialogCornerRadius">@dimen/dialog_corner_radius</item>
 
         <item name="windowFixedHeightMajor" type="dimen">95%</item>
+
+        <!-- Phase 1：对话框内若承载 Preference（如设置弹窗）同样使用统一 Preference 主题 -->
+        <item name="preferenceTheme">@style/ThemeOverlay.WanBox.Preference</item>
 
     </style>
 

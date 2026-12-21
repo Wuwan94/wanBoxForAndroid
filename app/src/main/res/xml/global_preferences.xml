@@ -21,6 +21,7 @@
         <SwitchPreference
             app:defaultValue="true"
             app:key="profileTrafficStatistics"
+            app:icon="@drawable/ic_line_chart"
             app:summary="@string/profile_traffic_statistics_summary"
             app:title="@string/profile_traffic_statistics" />
 
@@ -41,6 +42,7 @@
         <SwitchPreference
             app:defaultValue="true"
             app:key="confirmProfileDelete"
+            app:icon="@drawable/ic_line_trash"
             app:title="@string/confirm_profile_delete" />
 
         <SwitchPreference
@@ -71,6 +73,7 @@
         <SwitchPreference
             app:defaultValue="true"
             app:key="hapticFeedback"
+            app:icon="@drawable/ic_line_vibrate"
             app:title="@string/haptic_feedback"
             app:summary="@string/haptic_feedback_summary" />
 
@@ -113,6 +116,7 @@
 
         <SwitchPreference
             app:key="bypassLanInCore"
+            app:icon="@drawable/ic_minimal_wifi"
             app:title="@string/bypass_lan_in_core" />
 
         <SwitchPreference
@@ -134,7 +138,7 @@
         <!-- @author 雾晚：2026-11-19 经作者决定恢复（原 Root 精简移除）：开机自启，模块 autostart 命令为底层 -->
         <SwitchPreference
             app:defaultValue="false"
-            app:icon="@drawable/ic_communication_phonelink_ring"
+            app:icon="@drawable/ic_minimal_power"
             app:key="isAutoConnect"
             app:summary="@string/auto_connect_summary"
             app:title="@string/auto_connect" />
@@ -155,6 +159,7 @@
 
         <EditTextPreference
             app:key="udpProbeServer"
+            app:icon="@drawable/ic_line_server"
             app:title="@string/udp_probe_server_title"
             app:summary="@string/udp_probe_server_summary" />
 
@@ -163,18 +168,21 @@
             app:entries="@array/speed_test_modes"
             app:entryValues="@array/speed_test_mode_values"
             app:key="speedTestMode"
+            app:icon="@drawable/ic_line_gauge"
             app:title="@string/speed_test_mode"
             app:useSimpleSummaryProvider="true" />
 
         <EditTextPreference
             app:defaultValue="@string/default_speed_test_timeout_ms"
             app:key="speedTestTimeoutMs"
+            app:icon="@drawable/ic_line_timer"
             app:title="@string/speed_test_timeout_ms"
             app:useSimpleSummaryProvider="true" />
 
         <EditTextPreference
             app:defaultValue="@string/default_simple_download_url"
             app:key="simpleDownloadURL"
+            app:icon="@drawable/ic_minimal_download"
             app:title="@string/simple_download_url"
             app:useSimpleSummaryProvider="true" />
 
@@ -185,20 +193,20 @@
         app:key="categoryAdvancedGroup"
         app:title="@string/settings_group_advanced">
         <!-- B6（N3）：统一「按网络」规则表，取代 F1 独立规则编辑入口；单开关、单规则表。 -->
-        <SwitchPreference app:key="smartAutoStopEnabled" app:defaultValue="false" app:title="@string/network_rules_title" app:summary="@string/network_rules_summary" />
-        <Preference app:key="networkRules" app:title="@string/network_rules_title" app:summary="@string/network_rules_summary" app:persistent="false" />
-        <Preference app:key="smartAutoStopPermission" app:title="@string/smart_auto_stop_permission" app:persistent="false" />
+        <SwitchPreference app:key="smartAutoStopEnabled" app:icon="@drawable/ic_minimal_wifi" app:defaultValue="false" app:title="@string/network_rules_title" app:summary="@string/network_rules_summary" />
+        <Preference app:key="networkRules" app:icon="@drawable/ic_line_list" app:title="@string/network_rules_title" app:summary="@string/network_rules_summary" app:persistent="false" />
+        <Preference app:key="smartAutoStopPermission" app:icon="@drawable/ic_line_lock" app:title="@string/smart_auto_stop_permission" app:persistent="false" />
 
         <!-- B6（N4）：共享网络接管（默认关闭，仅 eBPF 共享路径）。 -->
-        <SwitchPreference app:key="sharedInterceptionEnabled" app:defaultValue="false" app:title="@string/shared_interception_title" app:summary="@string/shared_interception_summary" />
-        <Preference app:key="sharedInterceptionInterfaces" app:title="@string/shared_interception_interfaces" app:summary="@string/shared_interception_interfaces_summary" app:persistent="false" />
-        <Preference app:key="sharedInterceptionDataPlane" app:title="@string/shared_interception_data_plane" app:persistent="false" />
-        <SwitchPreference app:key="sharedInterceptionDefaultInterface" app:defaultValue="false" app:title="@string/shared_interception_default_interface" app:summary="@string/shared_interception_default_interface_summary" />
-        <EditTextPreference app:key="sharedInterceptionUdpTimeout" app:defaultValue="300" app:title="@string/shared_interception_udp_timeout" app:persistent="false" />
-        <EditTextPreference app:key="sharedInterceptionIncludeCidr" app:defaultValue="" app:title="@string/shared_interception_include_cidr" app:summary="@string/shared_interception_filter_hint" app:persistent="false" />
-        <EditTextPreference app:key="sharedInterceptionExcludeCidr" app:defaultValue="" app:title="@string/shared_interception_exclude_cidr" app:summary="@string/shared_interception_filter_hint" app:persistent="false" />
-        <EditTextPreference app:key="sharedInterceptionIncludeMac" app:defaultValue="" app:title="@string/shared_interception_include_mac" app:summary="@string/shared_interception_filter_hint" app:persistent="false" />
-        <EditTextPreference app:key="sharedInterceptionExcludeMac" app:defaultValue="" app:title="@string/shared_interception_exclude_mac" app:summary="@string/shared_interception_filter_hint" app:persistent="false" />
+        <SwitchPreference app:key="sharedInterceptionEnabled" app:icon="@drawable/ic_line_share" app:defaultValue="false" app:title="@string/shared_interception_title" app:summary="@string/shared_interception_summary" />
+        <Preference app:key="sharedInterceptionInterfaces" app:icon="@drawable/ic_line_list" app:title="@string/shared_interception_interfaces" app:summary="@string/shared_interception_interfaces_summary" app:persistent="false" />
+        <Preference app:key="sharedInterceptionDataPlane" app:icon="@drawable/ic_minimal_layers" app:title="@string/shared_interception_data_plane" app:persistent="false" />
+        <SwitchPreference app:key="sharedInterceptionDefaultInterface" app:icon="@drawable/ic_minimal_check" app:defaultValue="false" app:title="@string/shared_interception_default_interface" app:summary="@string/shared_interception_default_interface_summary" />
+        <EditTextPreference app:key="sharedInterceptionUdpTimeout" app:icon="@drawable/ic_line_timer" app:defaultValue="300" app:title="@string/shared_interception_udp_timeout" app:persistent="false" />
+        <EditTextPreference app:key="sharedInterceptionIncludeCidr" app:icon="@drawable/ic_line_filter" app:defaultValue="" app:title="@string/shared_interception_include_cidr" app:summary="@string/shared_interception_filter_hint" app:persistent="false" />
+        <EditTextPreference app:key="sharedInterceptionExcludeCidr" app:icon="@drawable/ic_line_filter" app:defaultValue="" app:title="@string/shared_interception_exclude_cidr" app:summary="@string/shared_interception_filter_hint" app:persistent="false" />
+        <EditTextPreference app:key="sharedInterceptionIncludeMac" app:icon="@drawable/ic_line_filter" app:defaultValue="" app:title="@string/shared_interception_include_mac" app:summary="@string/shared_interception_filter_hint" app:persistent="false" />
+        <EditTextPreference app:key="sharedInterceptionExcludeMac" app:icon="@drawable/ic_line_filter" app:defaultValue="" app:title="@string/shared_interception_exclude_mac" app:summary="@string/shared_interception_filter_hint" app:persistent="false" />
 
         <EditTextPreference
             app:defaultValue="https://dns.google/dns-query"
@@ -212,6 +220,7 @@
             app:entries="@array/dns_network_select"
             app:entryValues="@array/dns_network_select"
             app:key="domain_strategy_for_remote"
+            app:icon="@drawable/ic_minimal_globe"
             app:title="@string/domain_strategy_for_remote"
             app:useSimpleSummaryProvider="true" />
 
@@ -227,6 +236,7 @@
             app:entries="@array/dns_network_select"
             app:entryValues="@array/dns_network_select"
             app:key="domain_strategy_for_direct"
+            app:icon="@drawable/ic_minimal_globe"
             app:title="@string/domain_strategy_for_direct"
             app:useSimpleSummaryProvider="true" />
 
@@ -235,6 +245,7 @@
             app:entries="@array/dns_network_select"
             app:entryValues="@array/dns_network_select"
             app:key="domain_strategy_for_server"
+            app:icon="@drawable/ic_minimal_globe"
             app:title="@string/domain_strategy_for_server"
             app:useSimpleSummaryProvider="true" />
 
@@ -315,12 +326,14 @@
         <EditTextPreference
             app:defaultValue="https://github.com/SagerNet/sing-geosite/releases/latest/download/geosite.db"
             app:key="rulesGeositeUrl"
+            app:icon="@drawable/ic_line_file"
             app:title="@string/rules_geosite_url"
             app:useSimpleSummaryProvider="true" />
 
         <EditTextPreference
             app:defaultValue="https://github.com/SagerNet/sing-geoip/releases/latest/download/geoip.db"
             app:key="rulesGeoipUrl"
+            app:icon="@drawable/ic_line_file"
             app:title="@string/rules_geoip_url"
             app:useSimpleSummaryProvider="true" />
 
@@ -338,17 +351,20 @@
 
             <SwitchPreference
                 app:key="enableTLSFragment"
+                app:icon="@drawable/ic_line_fragment"
                 app:title="@string/enable_tls_fragment" />
 
             <EditTextPreference
                 app:defaultValue="100-200"
                 app:key="fragmentLength"
+                app:icon="@drawable/ic_line_length"
                 app:title="@string/fragment_length"
                 app:useSimpleSummaryProvider="true" />
 
             <EditTextPreference
                 app:defaultValue="10-20"
                 app:key="fragmentInterval"
+                app:icon="@drawable/ic_line_timer"
                 app:title="@string/fragment_interval"
                 app:useSimpleSummaryProvider="true" />
 
@@ -375,6 +391,7 @@
 
         <SwitchPreference
             app:key="allowInsecureOnRequest"
+            app:icon="@drawable/ic_line_warning"
             app:title="@string/allow_insecure_on_request_sum" />
 
         <moe.matsuri.nb4a.ui.SimpleMenuPreference
@@ -382,6 +399,7 @@
             app:entries="@array/app_tls_version"
             app:entryValues="@array/app_tls_version"
             app:key="appTLSVersion"
+            app:icon="@drawable/ic_line_lock"
             app:title="@string/app_tls_version"
             app:useSimpleSummaryProvider="true" />
 

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Phase 1：Preference 分组标题（15sp medium / colorOnSurfaceVariant / 左 16dp / 上 20dp 下 8dp）。 -->
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/title"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:accessibilityHeading="true"
+    android:paddingStart="@dimen/ui_page_horizontal"
+    android:paddingEnd="@dimen/ui_page_horizontal"
+    android:paddingTop="@dimen/space_xl"
+    android:paddingBottom="@dimen/space_s"
+    android:textAppearance="@style/TextAppearance.WanBox.Section" />

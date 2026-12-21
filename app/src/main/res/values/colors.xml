@@ -2,10 +2,7 @@
 <!-- @author 雾晚 -->
 <resources xmlns:tools="http://schemas.android.com/tools">
 
-    <color name="wanbox_blue_primary">#0052D9</color>
-    <color name="wanbox_blue_primary_dark">#003FA8</color>
-    <color name="wanbox_blue_accent">#0A58F6</color>
-    <color name="wanbox_blue_selected">#1A0052D9</color>
+    <!-- wanbox_blue_* 已在 Phase 1 清理：全仓零引用（git grep 确认）。 -->
 
     <integer-array name="material_colors">
         <item>@color/material_red_500</item>

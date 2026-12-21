@@ -7,12 +7,15 @@
     <dimen name="ui_page_padding">12dp</dimen>
     <dimen name="ui_form_padding">16dp</dimen>
     <!-- FlClash-inspired layout tokens: semantic scale, not page-specific magic values. -->
-    <dimen name="ui_page_horizontal">20dp</dimen>
+    <!-- Phase 1：页面水平边距统一 16dp（与 ui_form_padding 对齐，原 20dp）。 -->
+    <dimen name="ui_page_horizontal">16dp</dimen>
     <dimen name="ui_page_top">4dp</dimen>
     <dimen name="ui_page_bottom">20dp</dimen>
     <dimen name="ui_section_gap">24dp</dimen>
     <dimen name="ui_space_large">16dp</dimen>
-    <dimen name="ui_card_spacing">8dp</dimen>
+    <!-- Phase 1：卡片内边距 16dp / 卡片间距 12dp（原 8dp）/ 分组间距 24dp / 行最小高度 56dp。 -->
+    <dimen name="ui_card_padding">16dp</dimen>
+    <dimen name="ui_card_spacing">12dp</dimen>
     <dimen name="ui_list_card_gap">8dp</dimen>
     <dimen name="ui_list_row_min_height">56dp</dimen>
     <dimen name="ui_text_page_title">24sp</dimen>
@@ -29,6 +32,43 @@
     <dimen name="ui_text_caption">12sp</dimen>
     <style name="TextAppearance.WanBox.Ui.Toolbar" parent="TextAppearance.MaterialComponents.Headline6">
         <item name="android:textSize">20sp</item>
+    </style>
+
+    <!-- Phase 1：全站唯一字体层级（工作词 §P1.2）。新代码只用这一套；旧 Minimal.* 样式保持兼容。 -->
+    <style name="TextAppearance.WanBox.Display" parent="TextAppearance.Material3.HeadlineSmall">
+        <item name="android:textSize">24sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textColor">?attr/colorOnSurface</item>
+    </style>
+    <style name="TextAppearance.WanBox.Title" parent="TextAppearance.Material3.TitleLarge">
+        <item name="android:textSize">20sp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textColor">?attr/colorOnSurface</item>
+    </style>
+    <style name="TextAppearance.WanBox.Section" parent="TextAppearance.Material3.TitleSmall">
+        <item name="android:textSize">15sp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textColor">?attr/colorOnSurfaceVariant</item>
+    </style>
+    <style name="TextAppearance.WanBox.RowTitle" parent="TextAppearance.Material3.BodyLarge">
+        <item name="android:textSize">15sp</item>
+        <item name="android:textColor">?attr/colorOnSurface</item>
+    </style>
+    <style name="TextAppearance.WanBox.RowSummary" parent="TextAppearance.Material3.BodySmall">
+        <item name="android:textSize">13sp</item>
+        <item name="android:textColor">?attr/colorOnSurfaceVariant</item>
+    </style>
+    <style name="TextAppearance.WanBox.Body" parent="TextAppearance.Material3.BodyMedium">
+        <item name="android:textSize">14sp</item>
+        <item name="android:textColor">?attr/colorOnSurface</item>
+    </style>
+    <style name="TextAppearance.WanBox.Caption" parent="TextAppearance.Material3.BodySmall">
+        <item name="android:textSize">12sp</item>
+        <item name="android:textColor">?attr/colorOnSurfaceVariant</item>
+    </style>
+    <style name="TextAppearance.WanBox.Numeric" parent="TextAppearance.Material3.BodyMedium">
+        <item name="android:fontFamily">@font/jetbrains_mono</item>
+        <item name="android:textColor">?attr/colorOnSurface</item>
     </style>
     <style name="Widget.WanBox.Ui.PrimaryButton" parent="Widget.SagerNet.Button">
         <item name="android:minHeight">@dimen/ui_touch_target</item>

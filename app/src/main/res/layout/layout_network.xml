@@ -11,36 +11,36 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:paddingHorizontal="16dp"
-        android:paddingTop="12dp">
+        android:paddingHorizontal="@dimen/space_l"
+        android:paddingTop="@dimen/space_m">
 
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginBottom="12dp"
+            android:layout_marginBottom="@dimen/space_m"
             android:accessibilityHeading="true"
             android:text="@string/tools_section_network"
             android:textColor="@color/minimal_secondary"
-            android:textSize="13sp" />
+            android:textAppearance="@style/TextAppearance.WanBox.RowSummary" />
 
         <com.google.android.material.card.MaterialCardView
             style="@style/Widget.WanBox.Minimal.Card"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginBottom="12dp">
+            android:layout_marginBottom="@dimen/space_m">
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:padding="16dp">
+                android:padding="@dimen/space_l">
 
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="@string/toolbox_ip_title"
                     android:textColor="@color/minimal_text"
-                    android:textSize="16sp"
+                    android:textAppearance="@style/TextAppearance.WanBox.RowTitle"
                     android:textStyle="bold" />
 
                 <TextView
@@ -49,7 +49,7 @@
                     android:layout_marginTop="6dp"
                     android:text="@string/toolbox_ip_privacy"
                     android:textColor="@color/minimal_secondary"
-                    android:textSize="13sp" />
+                    android:textAppearance="@style/TextAppearance.WanBox.RowSummary" />
 
                 <EditText
                     android:id="@+id/toolbox_ip_input"
@@ -86,20 +86,20 @@
             style="@style/Widget.WanBox.Minimal.Card"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginBottom="12dp">
+            android:layout_marginBottom="@dimen/space_m">
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:padding="16dp">
+                android:padding="@dimen/space_l">
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="@string/tools_dns_leak"
                     android:textColor="@color/minimal_text"
-                    android:textSize="16sp"
+                    android:textAppearance="@style/TextAppearance.WanBox.RowTitle"
                     android:textStyle="bold" />
 
                 <TextView
@@ -108,17 +108,17 @@
                     android:layout_marginTop="6dp"
                     android:text="@string/tools_dns_leak_summary"
                     android:textColor="@color/minimal_secondary"
-                    android:textSize="13sp" />
+                    android:textAppearance="@style/TextAppearance.WanBox.RowSummary" />
 
                 <TextView
                     android:id="@+id/dnsLeakResult"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
+                    android:layout_marginTop="@dimen/space_m"
                     android:lineSpacingExtra="4dp"
                     android:textColor="@color/minimal_text"
                     android:textIsSelectable="true"
-                    android:textSize="13sp"
+                    android:textAppearance="@style/TextAppearance.WanBox.RowSummary"
                     android:visibility="gone" />
 
                 <Button
@@ -127,7 +127,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_gravity="end"
-                    android:layout_marginTop="12dp"
+                    android:layout_marginTop="@dimen/space_m"
                     android:text="@string/start_dns_leak_test" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
@@ -136,19 +136,19 @@
             style="@style/Widget.WanBox.Minimal.Card"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginBottom="12dp">
+            android:layout_marginBottom="@dimen/space_m">
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:padding="16dp">
+                android:padding="@dimen/space_l">
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:accessibilityHeading="true"
                     android:text="@string/toolbox_trace_title"
                     android:textColor="@color/minimal_text"
-                    android:textSize="16sp"
+                    android:textAppearance="@style/TextAppearance.WanBox.RowTitle"
                     android:textStyle="bold" />
                 <TextView
                     android:layout_width="match_parent"
@@ -205,19 +205,19 @@
             style="@style/Widget.WanBox.Minimal.Card"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginBottom="12dp">
+            android:layout_marginBottom="@dimen/space_m">
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:padding="16dp">
+                android:padding="@dimen/space_l">
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:accessibilityHeading="true"
                     android:text="@string/toolbox_speed_title"
                     android:textColor="@color/minimal_text"
-                    android:textSize="16sp"
+                    android:textAppearance="@style/TextAppearance.WanBox.RowTitle"
                     android:textStyle="bold" />
                 <TextView
                     android:layout_width="match_parent"
@@ -302,20 +302,20 @@
             style="@style/Widget.WanBox.Minimal.Card"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginBottom="12dp">
+            android:layout_marginBottom="@dimen/space_m">
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:padding="16dp">
+                android:padding="@dimen/space_l">
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="@string/stun_test"
                     android:textColor="@color/minimal_text"
-                    android:textSize="16sp"
+                    android:textAppearance="@style/TextAppearance.WanBox.RowTitle"
                     android:textStyle="bold" />
 
                 <TextView
@@ -324,7 +324,7 @@
                     android:layout_marginTop="6dp"
                     android:text="@string/stun_test_summary"
                     android:textColor="@color/minimal_secondary"
-                    android:textSize="13sp" />
+                    android:textAppearance="@style/TextAppearance.WanBox.RowSummary" />
 
                 <Button
                     android:id="@+id/stunTest"
@@ -332,7 +332,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_gravity="end"
-                    android:layout_marginTop="12dp"
+                    android:layout_marginTop="@dimen/space_m"
                     android:text="@string/start" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
@@ -340,31 +340,31 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginBottom="12dp"
+            android:layout_marginBottom="@dimen/space_m"
             android:accessibilityHeading="true"
             android:text="@string/tools_section_support"
             android:textColor="@color/minimal_secondary"
-            android:textSize="13sp" />
+            android:textAppearance="@style/TextAppearance.WanBox.RowSummary" />
 
         <!-- 导出诊断日志 -->
         <com.google.android.material.card.MaterialCardView
             style="@style/Widget.WanBox.Minimal.Card"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginBottom="12dp">
+            android:layout_marginBottom="@dimen/space_m">
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:padding="16dp">
+                android:padding="@dimen/space_l">
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="@string/export_crash_log"
                     android:textColor="@color/minimal_text"
-                    android:textSize="16sp"
+                    android:textAppearance="@style/TextAppearance.WanBox.RowTitle"
                     android:textStyle="bold" />
 
                 <TextView
@@ -373,7 +373,7 @@
                     android:layout_marginTop="6dp"
                     android:text="@string/tools_crash_log_summary"
                     android:textColor="@color/minimal_secondary"
-                    android:textSize="13sp" />
+                    android:textAppearance="@style/TextAppearance.WanBox.RowSummary" />
 
                 <Button
                     android:id="@+id/exportCrashLog"
@@ -381,7 +381,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_gravity="end"
-                    android:layout_marginTop="12dp"
+                    android:layout_marginTop="@dimen/space_m"
                     android:text="@string/export_crash_log" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>

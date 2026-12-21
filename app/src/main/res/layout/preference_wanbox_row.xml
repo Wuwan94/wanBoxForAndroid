@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Phase 1：Preference 行（卡片版）。每个分组内的每一行都是一张 16dp 圆角 + 1dp 描边卡片，
+  行间距 8dp、页边距 16dp —— 这是工作词 §P1.3 允许的稳定降级方案（本机无模拟器，
+  单卡片 ItemDecoration 方案无法本地验证裁剪与点击态），PR 描述中已说明。
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginStart="@dimen/ui_page_horizontal"
+    android:layout_marginEnd="@dimen/ui_page_horizontal"
+    android:layout_marginBottom="@dimen/ui_list_card_gap"
+    android:background="@drawable/bg_preference_row_card"
+    android:gravity="center_vertical"
+    android:orientation="vertical"
+    android:paddingStart="@dimen/ui_card_padding"
+    android:paddingEnd="@dimen/ui_card_padding"
+    android:paddingTop="@dimen/space_m"
+    android:paddingBottom="@dimen/space_m">
+
+    <include layout="@layout/preference_wanbox_row_inner" />
+
+</LinearLayout>

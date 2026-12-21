@@ -2,15 +2,19 @@
 package io.nekohasekai.sagernet.ui
 
 import android.content.Intent
+import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.text.InputType
 import android.view.View
 import android.widget.EditText
+import androidx.appcompat.content.res.AppCompatResources
 import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
 import androidx.core.graphics.drawable.DrawableCompat
 import androidx.preference.*
+import com.google.android.material.color.MaterialColors
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import io.nekohasekai.sagernet.bg.AutoStartSettings
 import io.nekohasekai.sagernet.bg.AutoStartSync
@@ -205,19 +209,54 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat(), OnPreferenceDataS
     private var moduleAutoStart: SwitchPreference? = null
     private var autoStartDefaultSummary: CharSequence? = null
 
-    private fun tintPreferenceIcons(group: PreferenceGroup, color: Int) {
+    /** Phase 1（P1.4）：图标语义着色。默认 onSurfaceVariant；主要入口 primary；
+     *  破坏性操作 error；不安全/风险开关 warning。XML 行与动态行都走这里。 */
+    private enum class IconTone { NORMAL, EMPHASIS, DESTRUCTIVE, WARNING }
+
+    private fun toneColor(tone: IconTone): Int {
+        val context = requireContext()
+        return when (tone) {
+            IconTone.NORMAL -> MaterialColors.getColor(
+                context, com.google.android.material.R.attr.colorOnSurfaceVariant, Color.GRAY
+            )
+            IconTone.EMPHASIS -> Theme.getPrimaryColor(context)
+            IconTone.DESTRUCTIVE -> MaterialColors.getColor(
+                context, com.google.android.material.R.attr.colorError, Color.RED
+            )
+            IconTone.WARNING -> ContextCompat.getColor(context, R.color.wb_warning)
+        }
+    }
+
+    private fun iconToneOf(key: String?): IconTone = when (key) {
+        Key.NETWORK_RULES, "healthCheckMode", "healthCheckFailoverNow" -> IconTone.EMPHASIS
+        Key.CLEAR_CACHE, "confirmProfileDelete", "resetSettings", "moduleConfigRollback" -> IconTone.DESTRUCTIVE
+        Key.GLOBAL_ALLOW_INSECURE, Key.ALLOW_INSECURE_ON_REQUEST -> IconTone.WARNING
+        else -> IconTone.NORMAL
+    }
+
+    private fun tintPreferenceIcons(group: PreferenceGroup) {
         for (i in 0 until group.preferenceCount) {
             val pref = group.getPreference(i)
             if (pref is PreferenceGroup) {
-                tintPreferenceIcons(pref, color)
+                tintPreferenceIcons(pref)
             } else {
-                pref.icon?.let { icon ->
-                    val tinted = icon.mutate()
-                    DrawableCompat.setTint(tinted, color)
-                    pref.icon = tinted
-                }
+                tintIcon(pref, iconToneOf(pref.key))
             }
         }
+    }
+
+    private fun tintIcon(pref: Preference, tone: IconTone) {
+        val icon = pref.icon ?: return
+        val tinted = icon.mutate()
+        DrawableCompat.setTint(tinted, toneColor(tone))
+        pref.icon = tinted
+    }
+
+    /** 动态行（模块状态/诊断/动作）没有 XML 图标，这里按语义补齐并着色。 */
+    private fun applyIcon(pref: Preference, resId: Int, tone: IconTone = IconTone.NORMAL) {
+        val drawable = AppCompatResources.getDrawable(requireContext(), resId)?.mutate() ?: return
+        DrawableCompat.setTint(drawable, toneColor(tone))
+        pref.icon = drawable
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
@@ -323,8 +362,7 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat(), OnPreferenceDataS
         DataStore.initGlobal()
         addPreferencesFromResource(R.xml.global_preferences)
 
-        val iconColor = Theme.getPrimaryColor(requireContext())
-        tintPreferenceIcons(preferenceScreen, iconColor)
+        tintPreferenceIcons(preferenceScreen)
 
         setupSubscriptionConnectionPolicy()
 
@@ -663,6 +701,7 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat(), OnPreferenceDataS
                 key = "minimalThemePicker"
                 title = getString(R.string.theme)
                 order = -1
+                applyIcon(this, R.drawable.ic_minimal_brush)
                 setOnPreferenceChangeListener { _, value ->
                     val selection = value as ColorPickerPreference.Selection
                     selection.customColor?.let { DataStore.customThemeColor = it }
@@ -684,6 +723,7 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat(), OnPreferenceDataS
                 summary = "—"
                 order = -1
                 isSelectable = false
+                applyIcon(this, R.drawable.ic_minimal_memory)
             }
             preferenceScreen.addPreference(moduleStatus)
             val diagnosticPreferences = mutableListOf<Preference>()
@@ -711,6 +751,7 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat(), OnPreferenceDataS
                         order = index
                         isSelectable = false
                         isPersistent = false
+                        applyIcon(this, R.drawable.ic_minimal_info)
                     }
                     diagnosticPreferences += preference
                     preferenceScreen.addPreference(preference)
@@ -749,6 +790,7 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat(), OnPreferenceDataS
                 order = 100
                 isSelectable = true
                 isPersistent = false
+                applyIcon(this, R.drawable.ic_minimal_download)
             }
             exportDiagnostics.setOnPreferenceClickListener {
                 MaterialAlertDialogBuilder(requireContext()).apply {
@@ -813,7 +855,7 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat(), OnPreferenceDataS
         val list = androidx.preference.ListPreference(ctx).apply {
             key = "healthCheckMode"
             setTitle(R.string.health_check_title)
-            setIcon(R.drawable.ic_line_heart)
+            applyIcon(this, R.drawable.ic_line_heart, IconTone.EMPHASIS)
             entries = summaries.map { getString(it).substringBefore('：').substringBefore(':') }.toTypedArray()
             entryValues = modes
             setDefaultValue("notify")
@@ -830,7 +872,7 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat(), OnPreferenceDataS
         preferenceScreen.addPreference(Preference(ctx).apply {
             key = "healthCheckFailoverNow"
             setTitle(R.string.home_failover)
-            setIcon(R.drawable.ic_line_swap)
+            applyIcon(this, R.drawable.ic_line_swap, IconTone.EMPHASIS)
             isPersistent = false
             order = 101
             setOnPreferenceClickListener {
@@ -936,7 +978,7 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat(), OnPreferenceDataS
         preferenceScreen.addPreference(Preference(ctx).apply {
             key = "moduleRestartCore"
             setTitle(R.string.restart_core_title)
-            setIcon(R.drawable.ic_baseline_refresh_24)
+            applyIcon(this, R.drawable.ic_minimal_refresh)
             isPersistent = false
             order = 103
             setOnPreferenceClickListener {
@@ -963,6 +1005,7 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat(), OnPreferenceDataS
         preferenceScreen.addPreference(Preference(ctx).apply {
             key = "moduleConfigRollback"
             setTitle(R.string.config_rollback_title)
+            applyIcon(this, R.drawable.ic_line_undo, IconTone.DESTRUCTIVE)
             isPersistent = false
             order = 104
             setOnPreferenceClickListener {
