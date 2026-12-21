@@ -105,6 +105,7 @@ class DocsFragment : ToolbarFragment(R.layout.layout_docs) {
             }
         }
         adapter.notifyDataSetChanged()
+        binding.docsSearchEmpty.isVisible = query.isNotEmpty() && displayItems.isEmpty()
     }
 
     private fun initDocData() {

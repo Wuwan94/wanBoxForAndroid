@@ -40,6 +40,7 @@
                 android:paddingTop="56dp">
 
                 <com.google.android.material.card.MaterialCardView
+                    style="@style/Widget.WanBox.Card"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_margin="4dp">

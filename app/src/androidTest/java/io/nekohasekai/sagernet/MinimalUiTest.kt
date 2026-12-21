@@ -255,7 +255,10 @@ class MinimalUiTest {
             // D10c 已移除长按多选：「更新选中」在未选择时保持禁用
             instrumentation.runOnMainSync {
                 assertFalse(host.findViewById<View>(R.id.subscriptions_update_selected).isEnabled)
-                assertEquals("更新选中 (0)", host.findViewById<TextView>(R.id.subscriptions_update_selected).text.toString())
+                assertEquals(
+                    context.getString(R.string.minimal_update_selected, 0),
+                    host.findViewById<TextView>(R.id.subscriptions_update_selected).text.toString(),
+                )
             }
             captureScreen("03-subscriptions")
 

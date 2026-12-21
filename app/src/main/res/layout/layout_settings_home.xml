@@ -16,7 +16,30 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content" />
 
+    <!-- Phase 3 §P3.2：设置搜索入口。id 不用 settings_ 前缀，避免进入首页 id 顺序契约。 -->
+    <com.google.android.material.textfield.TextInputLayout
+        android:id="@+id/home_search_layout"
+        style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="@dimen/ui_page_horizontal"
+        android:layout_marginTop="@dimen/ui_page_top"
+        android:layout_marginEnd="@dimen/ui_page_horizontal"
+        android:layout_marginBottom="@dimen/ui_card_spacing"
+        android:hint="@string/settings_search_hint"
+        app:endIconMode="clear_text">
+
+        <com.google.android.material.textfield.TextInputEditText
+            android:id="@+id/home_search_input"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:imeOptions="actionSearch"
+            android:inputType="text"
+            android:maxLines="1" />
+    </com.google.android.material.textfield.TextInputLayout>
+
     <ScrollView
+        android:id="@+id/home_scroll"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
@@ -1003,5 +1026,29 @@
         </LinearLayout>
 
     </ScrollView>
+
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/home_search_results"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:clipToPadding="false"
+        android:paddingStart="@dimen/ui_page_horizontal"
+        android:paddingTop="@dimen/space_xs"
+        android:paddingEnd="@dimen/ui_page_horizontal"
+        android:paddingBottom="@dimen/ui_page_bottom"
+        android:visibility="gone" />
+
+    <TextView
+        android:id="@+id/home_search_empty"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:gravity="center"
+        android:paddingStart="@dimen/ui_page_horizontal"
+        android:paddingEnd="@dimen/ui_page_horizontal"
+        android:text="@string/settings_search_empty"
+        android:textAppearance="@style/TextAppearance.WanBox.RowSummary"
+        android:visibility="gone" />
 
 </LinearLayout>

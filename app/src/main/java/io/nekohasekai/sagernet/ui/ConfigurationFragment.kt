@@ -1737,7 +1737,7 @@ class ConfigurationFragment @JvmOverloads constructor(
                         } else {
                             val ctx = context ?: MessageStore.getCurrentActivity()
                             if (ctx != null) {
-                                val promptHeader = "已找到 ${toClear.size} 个冗余的重复节点（将保留对应首个节点，仅移除重复项），是否确认删除？\n"
+                                val promptHeader = ctx.getString(R.string.config_dedupe_confirm_header, toClear.size)
                                 MaterialAlertDialogBuilder(ctx).setTitle(R.string.confirm)
                                     .setMessage(
                                         promptHeader +
@@ -1796,7 +1796,7 @@ class ConfigurationFragment @JvmOverloads constructor(
                     val (profiles, _) = getProfilesForExport()
                     if (profiles.isEmpty()) {
                         onMainDispatcher {
-                            if (isSearching) safeSnackbar("未找到匹配的搜索结果") else safeSnackbar(R.string.no_proxies_found_in_subscription)
+                            if (isSearching) safeSnackbar(getString(R.string.config_search_no_match)) else safeSnackbar(R.string.no_proxies_found_in_subscription)
                         }
                         return@runOnDefaultDispatcher
                     }
@@ -1806,7 +1806,7 @@ class ConfigurationFragment @JvmOverloads constructor(
 
                     if (links.isBlank()) {
                         onMainDispatcher {
-                            safeSnackbar("当前没有支持标准链接导出的节点")
+                            safeSnackbar(getString(R.string.config_no_standard_link_nodes))
                         }
                         return@runOnDefaultDispatcher
                     }
@@ -1815,11 +1815,11 @@ class ConfigurationFragment @JvmOverloads constructor(
                         SagerNet.trySetPrimaryClip(links)
                         val count = profiles.size
                         val msg = if (isSearching) {
-                            "已将 $count 个搜索结果导出到剪贴板"
+                            getString(R.string.config_export_search_results, count)
                         } else if (isAll) {
-                            "已将全部 $count 个配置导出到剪贴板"
+                            getString(R.string.config_export_all, count)
                         } else {
-                            "已将本组 $count 个配置导出到剪贴板"
+                            getString(R.string.config_export_group, count)
                         }
                         safeSnackbar(msg)
                     }
@@ -1834,7 +1834,7 @@ class ConfigurationFragment @JvmOverloads constructor(
                     val (profiles, name) = getProfilesForExport()
                     if (profiles.isEmpty()) {
                         onMainDispatcher {
-                            if (isSearching) safeSnackbar("未找到匹配的搜索结果") else safeSnackbar(R.string.no_proxies_found_in_subscription)
+                            if (isSearching) safeSnackbar(getString(R.string.config_search_no_match)) else safeSnackbar(R.string.no_proxies_found_in_subscription)
                         }
                         return@runOnDefaultDispatcher
                     }
@@ -1844,7 +1844,7 @@ class ConfigurationFragment @JvmOverloads constructor(
 
                     if (links.isBlank()) {
                         onMainDispatcher {
-                            safeSnackbar("当前没有支持标准链接导出的节点")
+                            safeSnackbar(getString(R.string.config_no_standard_link_nodes))
                         }
                         return@runOnDefaultDispatcher
                     }
@@ -1863,14 +1863,14 @@ class ConfigurationFragment @JvmOverloads constructor(
                     val (profiles, _) = getProfilesForExport()
                     if (profiles.isEmpty()) {
                         onMainDispatcher {
-                            if (isSearching) safeSnackbar("未找到匹配的搜索结果") else safeSnackbar(R.string.no_proxies_found_in_subscription)
+                            if (isSearching) safeSnackbar(getString(R.string.config_search_no_match)) else safeSnackbar(R.string.no_proxies_found_in_subscription)
                         }
                         return@runOnDefaultDispatcher
                     }
                     val validProfiles = profiles.filter { it.haveStandardLink() || it.haveLink() }
                     if (validProfiles.isEmpty()) {
                         onMainDispatcher {
-                            safeSnackbar("当前没有支持二维码导出的节点")
+                            safeSnackbar(getString(R.string.config_no_qr_nodes))
                         }
                         return@runOnDefaultDispatcher
                     }
@@ -1881,7 +1881,7 @@ class ConfigurationFragment @JvmOverloads constructor(
                     val title = first.displayName() ?: ""
                     onMainDispatcher {
                         if (validProfiles.size > 1) {
-                            safeSnackbar("共找到 ${validProfiles.size} 个节点，已展示第 1 个节点的二维码")
+                            safeSnackbar(getString(R.string.config_qr_first_profile, validProfiles.size))
                         }
                         QRCodeDialog(
                             stdLink = stdLink,

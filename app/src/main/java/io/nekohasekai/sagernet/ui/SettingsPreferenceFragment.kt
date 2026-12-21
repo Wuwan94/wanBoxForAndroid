@@ -269,6 +269,39 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat(), OnPreferenceDataS
         listView.clipToPadding = false
         listView.setPadding(0, dp2px(8), 0, dp2px(16))
         observeAutoStart()
+
+        // Phase 3 §P3.2：设置搜索跳转——applySection 与动态行挂载完成后滚动到目标行。
+        val requestedKey = arguments?.getString(SettingsFragment.ARG_SCROLL_KEY)
+        if (!requestedKey.isNullOrEmpty()) {
+            arguments?.remove(SettingsFragment.ARG_SCROLL_KEY)
+            view.post { scrollToPreferenceKey(requestedKey) }
+        }
+    }
+
+    /** 折叠组祖先先展开，再滚动并短暂高亮；只做一次性视觉提示，不改变任何持久状态。 */
+    private fun scrollToPreferenceKey(key: String) {
+        val preference = findPreference<Preference>(key) ?: return
+        var parent = preference.parent
+        while (parent != null) {
+            if (parent is ExpandablePreferenceCategory && !parent.isExpanded) parent.setExpanded(true)
+            parent = parent.parent
+        }
+        listView.post {
+            val position = (listView.adapter as? PreferenceGroupAdapter)
+                ?.getPreferenceAdapterPosition(key) ?: return@post
+            listView.scrollToPosition(position)
+            listView.post {
+                val holder = listView.findViewHolderForAdapterPosition(position) ?: return@post
+                val background = holder.itemView.background
+                val highlight = MaterialColors.getColor(
+                    listView, com.google.android.material.R.attr.colorPrimary, Color.TRANSPARENT,
+                )
+                holder.itemView.setBackgroundColor(
+                    androidx.core.graphics.ColorUtils.setAlphaComponent(highlight, 0x33),
+                )
+                holder.itemView.postDelayed({ holder.itemView.background = background }, 1200L)
+            }
+        }
     }
 
     override fun onDestroyView() {

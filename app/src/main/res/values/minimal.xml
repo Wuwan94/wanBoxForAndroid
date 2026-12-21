@@ -87,44 +87,4 @@
         <item name="cornerRadius">@dimen/corner_small</item>
     </style>
     <style name="Widget.WanBox.Button.Action" parent="Widget.WanBox.Minimal.Action" />
-    <string name="minimal_overview">%1$d 个订阅 · %2$d 个节点</string>
-    <string name="minimal_update_all">全部更新</string>
-    <string name="minimal_update_selected">更新选中 (%1$d)</string>
-    <string name="minimal_never_updated">尚未更新</string>
-    <string name="minimal_just_updated">刚刚更新</string>
-    <string name="minimal_minutes_ago">%1$d 分钟前</string>
-    <string name="minimal_hours_ago">%1$d 小时前</string>
-    <string name="minimal_days_ago">%1$d 天前</string>
-    <string name="minimal_group_summary">%1$d 个节点 · %2$s</string>
-    <string name="minimal_root">连接与核心</string>
-    <string name="minimal_connection_toggle">代理服务开关</string>
-    <string name="minimal_routing_mode">路由模式</string>
-    <string name="minimal_appearance">主题与外观</string>
-    <string name="minimal_logs">日志与诊断</string>
-    <string name="minimal_backup">备份与恢复</string>
-    <string name="minimal_about">关于 wanBox</string>
-    <string name="minimal_auto_update_hint">各订阅可分别设置更新周期</string>
-    <string name="minimal_display_hint">名称过长时居中省略</string>
-    <string name="minimal_selected">已选择</string>
-    <string name="minimal_select">选择节点</string>
-    <string name="minimal_settings_empty">暂无订阅，点击右上角添加</string>
-    <string name="minimal_memory">核心内存</string>
-    <string name="minimal_connections">连接数</string>
-    <string name="minimal_upload">上传</string>
-    <string name="minimal_download">下载</string>
-    <string name="minimal_current_node">当前节点</string>
-    <string name="minimal_uptime">运行时长</string>
-    <string name="minimal_total">累计 %1$s</string>
-    <string name="minimal_rule">规则</string>
-    <string name="minimal_global">全局</string>
-    <string name="minimal_direct">直连</string>
-    <string name="minimal_node_section">%1$s · %2$d 个节点</string>
-    <string name="minimal_select_subscription">选择订阅 %1$s</string>
-    <string name="minimal_subscriptions_title">订阅管理</string>
-    <string name="minimal_quick_check">连接检查</string>
-    <string name="minimal_connection_test">连接测试</string>
-    <string name="minimal_landing_ip">落地 IP</string>
-    <string name="minimal_landing_ip_refresh">刷新落地 IP</string>
-    <string name="minimal_update_subscription">更新订阅</string>
-    <string name="minimal_no_subscription">还没有订阅，请先在「订阅」页添加</string>
 </resources>

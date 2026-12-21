@@ -59,7 +59,7 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="📘 功能说明"
+            android:text="@string/docs_card_features_label"
             android:textAppearance="?attr/textAppearanceCaption"
             android:textColor="?attr/primaryOrTextPrimary"
             android:textStyle="bold" />
@@ -77,7 +77,7 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="⚖️ 优劣分析"
+            android:text="@string/docs_card_pros_cons_label"
             android:textAppearance="?attr/textAppearanceCaption"
             android:textColor="?attr/primaryOrTextPrimary"
             android:textStyle="bold" />
@@ -95,7 +95,7 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="💡 设置推荐（以最稳定为绝对核心）"
+            android:text="@string/docs_card_recommendation_label"
             android:textAppearance="?attr/textAppearanceCaption"
             android:textColor="?attr/primaryOrTextPrimary"
             android:textStyle="bold" />

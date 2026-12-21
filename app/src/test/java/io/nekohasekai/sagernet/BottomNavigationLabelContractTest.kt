@@ -12,10 +12,10 @@ class BottomNavigationLabelContractTest {
     @Test
     fun bottomNavigationHidesVisibleLabelsAndRetainsMenuTitlesAndIcons() {
         val expectedTabs = listOf(
-            ExpectedTab("nav_dashboard", "tab_dashboard", "仪表盘", "ic_minimal_home"),
-            ExpectedTab("nav_nodes", "tab_nodes", "节点", "ic_minimal_layers"),
-            ExpectedTab("nav_subscriptions", "tab_subscriptions", "订阅", "ic_minimal_subscription"),
-            ExpectedTab("nav_settings", "tab_settings", "设置", "ic_minimal_settings"),
+            ExpectedTab("nav_dashboard", "tab_dashboard", "Dashboard", "仪表盘", "ic_minimal_home"),
+            ExpectedTab("nav_nodes", "tab_nodes", "Nodes", "节点", "ic_minimal_layers"),
+            ExpectedTab("nav_subscriptions", "tab_subscriptions", "Subscriptions", "订阅", "ic_minimal_subscription"),
+            ExpectedTab("nav_settings", "tab_settings", "Settings", "设置", "ic_minimal_settings"),
         )
 
         val layout = parseXml("src/main/res/layout/layout_main.xml")
@@ -42,12 +42,9 @@ class BottomNavigationLabelContractTest {
         assertEquals(expectedTabs.map { it.itemId }, menuItemEntries.map { it.first })
         val menuItemsById = menuItemEntries.toMap()
 
-        val stringResources = parseXml("src/main/res/values/strings.xml")
-            .getElementsByTagName("string")
-        val stringsByName = (0 until stringResources.length).associate { index ->
-            val string = stringResources.item(index) as Element
-            string.getAttribute("name") to string.textContent.trim()
-        }
+        // Phase 3 §P3.3：默认目录改为英文，中文只在 values-zh-rCN。
+        val stringsByName = stringMap("src/main/res/values/strings.xml")
+        val chineseStringsByName = stringMap("src/main/res/values-zh-rCN/strings.xml")
 
         expectedTabs.forEach { tab ->
             val menuItem = menuItemsById[tab.itemId]
@@ -55,6 +52,15 @@ class BottomNavigationLabelContractTest {
             assertEquals("@string/${tab.titleResource}", menuItem!!.getAttributeNS(ANDROID_NAMESPACE, "title"))
             assertEquals("@drawable/${tab.iconResource}", menuItem.getAttributeNS(ANDROID_NAMESPACE, "icon"))
             assertEquals(tab.title, stringsByName[tab.titleResource])
+            assertEquals(tab.chineseTitle, chineseStringsByName[tab.titleResource])
+        }
+    }
+
+    private fun stringMap(path: String): Map<String, String> {
+        val stringResources = parseXml(path).getElementsByTagName("string")
+        return (0 until stringResources.length).associate { index ->
+            val string = stringResources.item(index) as Element
+            string.getAttribute("name") to string.textContent.trim()
         }
     }
 
@@ -67,6 +73,7 @@ class BottomNavigationLabelContractTest {
         val itemId: String,
         val titleResource: String,
         val title: String,
+        val chineseTitle: String,
         val iconResource: String,
     )
 

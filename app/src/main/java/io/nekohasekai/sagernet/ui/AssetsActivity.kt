@@ -236,21 +236,21 @@ class AssetsActivity : ThemedActivity() {
                 layout.refreshLayout.isEnabled = false
                 binding.subscriptionUpdateProgress.isInvisible = false
                 binding.rulesUpdate.isInvisible = true
-                android.widget.Toast.makeText(this@AssetsActivity, "正在检查并更新 ${file.name}...", android.widget.Toast.LENGTH_SHORT).show()
+                android.widget.Toast.makeText(this@AssetsActivity, getString(R.string.assets_update_checking, file.name), android.widget.Toast.LENGTH_SHORT).show()
                 SagerNet.application.applicationScope.launch(Dispatchers.Default) {
                     runCatching {
                         updateAsset(file, versionFile, localVersion)
                     }.onSuccess { updated ->
                         onMainDispatcher {
                             if (updated) {
-                                android.widget.Toast.makeText(this@AssetsActivity, "${file.name} 更新成功！", android.widget.Toast.LENGTH_SHORT).show()
+                                android.widget.Toast.makeText(this@AssetsActivity, getString(R.string.assets_update_success, file.name), android.widget.Toast.LENGTH_SHORT).show()
                             } else {
-                                android.widget.Toast.makeText(this@AssetsActivity, "${file.name} 已经是最新版本", android.widget.Toast.LENGTH_SHORT).show()
+                                android.widget.Toast.makeText(this@AssetsActivity, getString(R.string.assets_update_up_to_date, file.name), android.widget.Toast.LENGTH_SHORT).show()
                             }
                         }
                     }.onFailure {
                         onMainDispatcher {
-                            android.widget.Toast.makeText(this@AssetsActivity, "${file.name} 更新失败: ${it.readableMessage}", android.widget.Toast.LENGTH_LONG).show()
+                            android.widget.Toast.makeText(this@AssetsActivity, getString(R.string.assets_update_failed, file.name, it.readableMessage), android.widget.Toast.LENGTH_LONG).show()
                             alert(it.readableMessage).tryToShow()
                         }
                     }

@@ -168,7 +168,11 @@ class DashboardFragment : ToolbarFragment(R.layout.layout_dashboard) {
                 button.isEnabled = true
                 if (host.isFinishing || host.isDestroyed) return@onMainDispatcher
                 host.snackbar(
-                    if (fail == 0) "全部订阅更新完成（共 ${ok} 个）" else "订阅更新完成：${ok} 个成功，${fail} 个失败"
+                    if (fail == 0) {
+                        getString(R.string.subscriptions_update_all_done, ok)
+                    } else {
+                        getString(R.string.subscriptions_update_partial, ok, fail)
+                    }
                 ).show()
             }
         }
@@ -211,14 +215,14 @@ class DashboardFragment : ToolbarFragment(R.layout.layout_dashboard) {
                 testResult = "$type ${elapsed}ms"
             } else {
                 testResult = when (elapsed) {
-                    RootTunService.TEST_ERR_NOT_CONNECTED -> "模块未连接"
-                    RootTunService.TEST_ERR_SWITCHING -> "节点切换中"
-                    RootTunService.TEST_ERR_SWITCHED_DURING_TEST -> "正在确认当前代理出口"
-                    RootTunService.TEST_ERR_PROFILE_NOT_FOUND -> "节点配置不存在"
-                    RootTunService.TEST_ERR_PROXY_ENTRY -> "本地代理入口不可用"
-                    RootTunService.TEST_ERR_HANDSHAKE_TIMEOUT -> "代理握手超时"
-                    RootTunService.TEST_ERR_DNS_FAILED -> "DNS 解析失败"
-                    RootTunService.TEST_ERR_EGRESS_UNREACHABLE -> "网络出口不可达"
+                    RootTunService.TEST_ERR_NOT_CONNECTED -> getString(R.string.connection_test_err_not_connected)
+                    RootTunService.TEST_ERR_SWITCHING -> getString(R.string.connection_test_err_switching)
+                    RootTunService.TEST_ERR_SWITCHED_DURING_TEST -> getString(R.string.connection_test_err_switched)
+                    RootTunService.TEST_ERR_PROFILE_NOT_FOUND -> getString(R.string.connection_test_err_profile_missing)
+                    RootTunService.TEST_ERR_PROXY_ENTRY -> getString(R.string.connection_test_err_proxy_entry)
+                    RootTunService.TEST_ERR_HANDSHAKE_TIMEOUT -> getString(R.string.connection_test_err_handshake_timeout)
+                    RootTunService.TEST_ERR_DNS_FAILED -> getString(R.string.connection_test_err_dns_failed)
+                    RootTunService.TEST_ERR_EGRESS_UNREACHABLE -> getString(R.string.connection_test_err_egress_unreachable)
                     else -> getString(R.string.connection_test_fail)
                 }
             }

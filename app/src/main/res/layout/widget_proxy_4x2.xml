@@ -147,7 +147,7 @@
             android:shadowDx="0"
             android:shadowDy="1"
             android:shadowRadius="2"
-            android:text="总流量: 0 B"
+            android:text="@string/widget_traffic_total_empty"
             android:textColor="@color/wb_widget_on_wallpaper_tertiary"
             android:textSize="11sp" />
     </LinearLayout>
