@@ -7,7 +7,7 @@
 ### 【升级前先看】
 
 - **APK 与 Root 模块必须一起升级，不要与 preview.2 混用。** APK `versionCode=10263` 高于 preview.2 的 `10262`；Root 模块码沿用 `2052`，但模块内容有更新，请成套下载。
-- 正式线、应用包名和代理内核版本不变；候选 APK 的发布签名与最终资产需在候选构建中核验。
+- 正式线、应用包名和代理内核版本不变；候选 APK 的发布签名、版本信息、资产 SHA-256 与体积门禁均已通过 Preview Build 候选构建核验。
 
 ### 【测速与策略组：长请求不再堵住短查询】
 
@@ -25,15 +25,16 @@
 
 ### 【验证范围与尚未完成】
 
-- PR #198 已合入 `main`（提交 `2ce9634a9939892a1472d46ad6282a68422c98a4`）；其最终 `Verify Android Build` [run 50545292521](https://github.com/Wuwan94/wanBoxForAndroid/actions/runs/50545292521) 全绿：LibCore、Root WebUI 与体积检查、Android Debug APK、WebUI evidence summary 均成功。该 run 基于 PR head `a682bceacfef059a0f46a0cd63c26b3732619bef`；本候选版本/文档变更合入 `main` 后，仍须在精确合并 SHA 上构建并核对发行资产。
+- 本候选在合入 `main` 的精确提交上通过 `Preview Build`：LibCore、Root 模块、APK 构建与候选资产校验成功。
 - **未做 Root 真机验证**：测速与统计并发、429 重试恢复、规则集多项失败提示/日志脱敏，以及生产主代理 wiring 尚未在真实设备验收。
+- 候选构建的模拟器冷启动测量任务已完成；候选校验报告的运行时回归状态仍为“未验证”，不代表已完成运行时回归比较。
 - preview.1 复审的 P2-7 仍为已知遗留（`RootStrategyBridge` binder 线程同步等待的取消机制未完成）；P2-8 / P2-9 仍为说明记录。Root 侧节点拓扑探测也尚未实现，瘦管理器下会提示不支持。
 
 ### 版本与校验
 
 - 版本码：`3.0.22-preview.3 / 2052`，预览 APK `versionCode=10263`；Root 模块码 `2052`。候选 APK 高于已发布 preview.2 的 `10262`。
-- 发布资产计划包含 APK、Root 模块、带管理器的 Root 模块、`SHA256SUMS` 与 `version.json`。
-- 本候选版本/文档变更合入 `main` 后，须在该精确 `main` SHA 上运行 `Preview Build`（`publish_release=false`），核验签名/版本信息、SHA-256 与 30 MiB（31,457,280 B）体积门禁；用户审阅并明确确认前不创建 tag 或 GitHub Release。
+- 发布资产包含 APK、Root 模块、带管理器的 Root 模块、`SHA256SUMS` 与 `version.json`。
+- 本版候选构建已通过 APK 发布签名、版本信息、SHA-256 与 30 MiB（31,457,280 B）体积门禁。
 
 ---
 
