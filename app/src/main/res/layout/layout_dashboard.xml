@@ -111,7 +111,7 @@
                 android:gravity="center"
                 android:text="@string/home_hint_idle"
                 android:textColor="@color/minimal_secondary"
-                android:textSize="13sp" />
+                android:textAppearance="@style/TextAppearance.WanBox.RowSummary" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnFailover"
@@ -134,16 +134,16 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
-                    android:paddingHorizontal="16dp"
-                    android:paddingBottom="8dp">
+                    android:paddingHorizontal="@dimen/space_l"
+                    android:paddingBottom="@dimen/space_s">
 
                     <TextView
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="12dp"
+                        android:layout_marginTop="@dimen/space_m"
                         android:text="@string/minimal_current_node"
                         android:textColor="@color/minimal_secondary"
-                        android:textSize="12sp" />
+                        android:textAppearance="@style/TextAppearance.WanBox.Caption" />
 
                     <LinearLayout
                         android:id="@+id/currentNodeLayout"
@@ -160,7 +160,7 @@
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
                             android:orientation="vertical"
-                            android:paddingVertical="8dp">
+                            android:paddingVertical="@dimen/space_s">
 
                             <TextView
                                 android:id="@+id/nodeName"
@@ -178,7 +178,7 @@
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="3dp"
-                                android:fontFamily="@font/jetbrains_mono"
+                                android:textAppearance="@style/TextAppearance.WanBox.Numeric"
                                 android:text="—"
                                 android:textColor="@color/minimal_secondary"
                                 android:textSize="12sp" />
@@ -200,7 +200,7 @@
                         android:clickable="true"
                         android:focusable="true"
                         android:orientation="vertical"
-                        android:paddingVertical="8dp"
+                        android:paddingVertical="@dimen/space_s"
                         android:visibility="gone">
 
                         <TextView
@@ -211,14 +211,14 @@
                             android:fontFamily="sans-serif-medium"
                             android:maxLines="2"
                             android:textColor="@color/minimal_text"
-                            android:textSize="14sp" />
+                            android:textAppearance="@style/TextAppearance.WanBox.Body" />
 
                         <TextView
                             android:id="@+id/balancerBannerDetail"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="3dp"
-                            android:fontFamily="@font/jetbrains_mono"
+                            android:textAppearance="@style/TextAppearance.WanBox.Numeric"
                             android:textColor="@color/minimal_secondary"
                             android:textSize="12sp" />
                     </LinearLayout>
@@ -238,7 +238,7 @@
                 android:id="@+id/modeSwitch"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
+                android:layout_marginTop="@dimen/space_s"
                 android:layout_marginBottom="@dimen/ui_card_spacing"
                 android:background="@drawable/bg_dashboard_segment"
                 android:padding="2dp">
@@ -273,7 +273,7 @@
                 android:textAppearance="@style/TextAppearance.WanBox.Minimal.SectionTitle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="8dp"
+                android:layout_marginBottom="@dimen/space_s"
                 android:fontFamily="sans-serif-medium"
                 android:text="@string/minimal_quick_check"
                 android:textColor="@color/minimal_text"
@@ -289,8 +289,8 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
-                    android:paddingHorizontal="16dp"
-                    android:paddingVertical="12dp">
+                    android:paddingHorizontal="@dimen/space_l"
+                    android:paddingVertical="@dimen/space_m">
 
                     <LinearLayout
                         android:layout_width="match_parent"
@@ -303,15 +303,15 @@
                             android:layout_height="wrap_content"
                             android:text="@string/minimal_connection_test"
                             android:textColor="@color/minimal_secondary"
-                            android:textSize="13sp" />
+                            android:textAppearance="@style/TextAppearance.WanBox.RowSummary" />
 
                         <TextView
                             android:id="@+id/connectionTestResult"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
-                            android:layout_marginStart="12dp"
+                            android:layout_marginStart="@dimen/space_m"
                             android:layout_weight="1"
-                            android:fontFamily="@font/jetbrains_mono"
+                            android:textAppearance="@style/TextAppearance.WanBox.Numeric"
                             android:gravity="end"
                             android:text="—"
                             android:textColor="@color/minimal_text"
@@ -334,26 +334,26 @@
                             android:layout_height="wrap_content"
                             android:text="@string/minimal_landing_ip"
                             android:textColor="@color/minimal_secondary"
-                            android:textSize="13sp" />
+                            android:textAppearance="@style/TextAppearance.WanBox.RowSummary" />
 
                         <TextView
                             android:id="@+id/landingIpText"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
-                            android:layout_marginStart="12dp"
+                            android:layout_marginStart="@dimen/space_m"
                             android:layout_weight="1"
                             android:ellipsize="middle"
                             android:gravity="end"
                             android:singleLine="true"
                             android:text="—"
                             android:textColor="@color/minimal_text"
-                            android:textSize="14sp" />
+                            android:textAppearance="@style/TextAppearance.WanBox.Body" />
 
                         <ImageButton
                             android:id="@+id/btnLandingIp"
                             android:layout_width="40dp"
                             android:layout_height="40dp"
-                            android:layout_marginStart="4dp"
+                            android:layout_marginStart="@dimen/space_xs"
                             android:background="?attr/selectableItemBackgroundBorderless"
                             android:contentDescription="@string/minimal_landing_ip_refresh"
                             android:padding="10dp"
@@ -393,7 +393,7 @@
                 android:textAppearance="@style/TextAppearance.WanBox.Minimal.SectionTitle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="8dp"
+                android:layout_marginBottom="@dimen/space_s"
                 android:fontFamily="sans-serif-medium"
                 android:text="@string/home_runtime_title"
                 android:textColor="@color/minimal_text"
@@ -417,7 +417,7 @@
                     android:gravity="center_vertical"
                     android:minHeight="100dp"
                     android:orientation="horizontal"
-                    android:paddingHorizontal="16dp"
+                    android:paddingHorizontal="@dimen/space_l"
                     android:paddingVertical="14dp">
 
                     <LinearLayout
@@ -431,14 +431,14 @@
                             android:layout_height="wrap_content"
                             android:text="@string/minimal_upload"
                             android:textColor="@color/minimal_secondary"
-                            android:textSize="13sp" />
+                            android:textAppearance="@style/TextAppearance.WanBox.RowSummary" />
 
                         <TextView
                             android:id="@+id/uploadSpeed"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="6dp"
-                            android:fontFamily="@font/jetbrains_mono"
+                            android:textAppearance="@style/TextAppearance.WanBox.Numeric"
                             android:text="—"
                             android:textColor="@color/minimal_data"
                             android:textSize="22sp" />
@@ -448,7 +448,7 @@
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="5dp"
-                            android:fontFamily="@font/jetbrains_mono"
+                            android:textAppearance="@style/TextAppearance.WanBox.Numeric"
                             android:text="—"
                             android:textColor="@color/minimal_secondary"
                             android:textSize="12sp" />
@@ -471,14 +471,14 @@
                             android:layout_height="wrap_content"
                             android:text="@string/minimal_download"
                             android:textColor="@color/minimal_secondary"
-                            android:textSize="13sp" />
+                            android:textAppearance="@style/TextAppearance.WanBox.RowSummary" />
 
                         <TextView
                             android:id="@+id/downloadSpeed"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="6dp"
-                            android:fontFamily="@font/jetbrains_mono"
+                            android:textAppearance="@style/TextAppearance.WanBox.Numeric"
                             android:text="—"
                             android:textColor="@color/minimal_data"
                             android:textSize="22sp" />
@@ -488,7 +488,7 @@
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="5dp"
-                            android:fontFamily="@font/jetbrains_mono"
+                            android:textAppearance="@style/TextAppearance.WanBox.Numeric"
                             android:text="—"
                             android:textColor="@color/minimal_secondary"
                             android:textSize="12sp" />
@@ -497,7 +497,7 @@
                     <View
                         android:layout_width="match_parent"
                         android:layout_height="1dp"
-                        android:layout_marginHorizontal="16dp"
+                        android:layout_marginHorizontal="@dimen/space_l"
                         android:background="@color/minimal_line" />
 
                 <LinearLayout
@@ -507,7 +507,7 @@
                     android:gravity="center_vertical"
                     android:minHeight="78dp"
                     android:orientation="horizontal"
-                    android:paddingHorizontal="12dp"
+                    android:paddingHorizontal="@dimen/space_m"
                     android:paddingVertical="14dp">
 
                     <LinearLayout
@@ -523,14 +523,14 @@
                             android:gravity="center"
                             android:text="@string/minimal_uptime"
                             android:textColor="@color/minimal_secondary"
-                            android:textSize="12sp" />
+                            android:textAppearance="@style/TextAppearance.WanBox.Caption" />
 
                         <TextView
                             android:id="@+id/uptimeText"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="6dp"
-                            android:fontFamily="@font/jetbrains_mono"
+                            android:textAppearance="@style/TextAppearance.WanBox.Numeric"
                             android:gravity="center"
                             android:text="—"
                             android:textColor="@color/minimal_text"
@@ -540,7 +540,7 @@
                     <View
                         android:layout_width="1dp"
                         android:layout_height="40dp"
-                        android:layout_marginHorizontal="8dp"
+                        android:layout_marginHorizontal="@dimen/space_s"
                         android:background="@color/minimal_line" />
 
                     <LinearLayout
@@ -556,14 +556,14 @@
                             android:gravity="center"
                             android:text="@string/minimal_connections"
                             android:textColor="@color/minimal_secondary"
-                            android:textSize="12sp" />
+                            android:textAppearance="@style/TextAppearance.WanBox.Caption" />
 
                         <TextView
                             android:id="@+id/connectionCount"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="6dp"
-                            android:fontFamily="@font/jetbrains_mono"
+                            android:textAppearance="@style/TextAppearance.WanBox.Numeric"
                             android:gravity="center"
                             android:text="—"
                             android:textColor="@color/minimal_text"
@@ -573,7 +573,7 @@
                     <View
                         android:layout_width="1dp"
                         android:layout_height="40dp"
-                        android:layout_marginHorizontal="8dp"
+                        android:layout_marginHorizontal="@dimen/space_s"
                         android:background="@color/minimal_line" />
 
                     <LinearLayout
@@ -589,14 +589,14 @@
                             android:gravity="center"
                             android:text="@string/minimal_memory"
                             android:textColor="@color/minimal_secondary"
-                            android:textSize="12sp" />
+                            android:textAppearance="@style/TextAppearance.WanBox.Caption" />
 
                         <TextView
                             android:id="@+id/coreMemory"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="6dp"
-                            android:fontFamily="@font/jetbrains_mono"
+                            android:textAppearance="@style/TextAppearance.WanBox.Numeric"
                             android:gravity="center"
                             android:text="—"
                             android:textColor="@color/minimal_text"

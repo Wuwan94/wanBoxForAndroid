@@ -42,7 +42,7 @@
                         android:id="@+id/backup_configurations"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
+                        android:layout_marginTop="@dimen/space_s"
                         android:checked="true"
                         android:text="@string/backup_groups_and_configurations" android:minHeight="@dimen/ui_touch_target" />
 
@@ -63,7 +63,7 @@
                     <TextView
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
+                        android:layout_marginTop="@dimen/space_s"
                         android:text="@string/backup_summary"
                         android:textAppearance="?attr/textAppearanceBody2"
                         android:textColor="?android:attr/textColorSecondary" />

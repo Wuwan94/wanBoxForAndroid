@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Phase 1：DropDown / SimpleMenu 行（卡片版）。
+  与 androidx 的 preference_dropdown_material.xml 同构：不可见 Spinner 只作为弹窗锚点，
+  可见行来自 preference_wanbox_row_inner。必须保留 @+id/spinner，
+  否则 DropDownPreference / SimpleMenuPreference / MTUPreference / LongClickListPreference 绑定会失败。
+-->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginStart="@dimen/ui_page_horizontal"
+    android:layout_marginEnd="@dimen/ui_page_horizontal"
+    android:layout_marginBottom="@dimen/ui_list_card_gap"
+    android:background="@drawable/bg_preference_row_card"
+    android:paddingStart="@dimen/ui_card_padding"
+    android:paddingEnd="@dimen/ui_card_padding"
+    android:paddingTop="@dimen/space_m"
+    android:paddingBottom="@dimen/space_m">
+
+    <Spinner
+        android:id="@+id/spinner"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_gravity="start|center_vertical"
+        android:layout_marginStart="@dimen/preference_dropdown_padding_start"
+        android:layout_marginLeft="@dimen/preference_dropdown_padding_start"
+        android:visibility="invisible" />
+
+    <include layout="@layout/preference_wanbox_row_inner" />
+
+</FrameLayout>

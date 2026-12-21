@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Phase 1（工作词 §P1.3）：Preference 主题与行/分组样式。
+  - 行统一走 preference_wanbox_row.xml（16dp 圆角 + 1dp 描边卡片），分组标题走 preference_wanbox_category.xml。
+  - widget_layout 全部沿用库自带开关/复选框布局（widget_frame 仍是 LinearLayout，
+    ColorPickerPreference.onBindViewHolder 依赖这一点）。
+  - androidx.preference 1.2.0 没有 listPreferenceStyle 属性：ListPreference 走 dialogPreferenceStyle，
+    因此这里提供 Preference.WanBox.List 供显式引用，但不写入 overlay。
+-->
+<resources>
+
+    <!-- 普通行 -->
+    <style name="Preference.WanBox" parent="Preference.Material">
+        <item name="android:layout">@layout/preference_wanbox_row</item>
+        <item name="allowDividerAbove">false</item>
+        <item name="allowDividerBelow">false</item>
+        <item name="singleLineTitle">false</item>
+        <item name="iconSpaceReserved">true</item>
+    </style>
+
+    <!-- 分组标题 -->
+    <style name="Preference.WanBox.Category" parent="Preference.Category.Material">
+        <item name="android:layout">@layout/preference_wanbox_category</item>
+        <item name="allowDividerAbove">false</item>
+        <item name="allowDividerBelow">false</item>
+        <item name="iconSpaceReserved">false</item>
+    </style>
+
+    <!-- 开关（androidx SwitchPreference） -->
+    <style name="Preference.WanBox.Switch" parent="Preference.SwitchPreference.Material">
+        <item name="android:layout">@layout/preference_wanbox_row</item>
+        <item name="allowDividerAbove">false</item>
+        <item name="allowDividerBelow">false</item>
+        <item name="singleLineTitle">false</item>
+        <item name="iconSpaceReserved">true</item>
+    </style>
+
+    <!-- 开关（SwitchPreferenceCompat） -->
+    <style name="Preference.WanBox.Switch.Compat" parent="Preference.SwitchPreferenceCompat.Material">
+        <item name="android:layout">@layout/preference_wanbox_row</item>
+        <item name="allowDividerAbove">false</item>
+        <item name="allowDividerBelow">false</item>
+        <item name="singleLineTitle">false</item>
+        <item name="iconSpaceReserved">true</item>
+    </style>
+
+    <!-- 下拉 / SimpleMenu（必须保留 @+id/spinner 锚点） -->
+    <style name="Preference.WanBox.DropDown" parent="Preference.DropDown.Material">
+        <item name="android:layout">@layout/preference_wanbox_dropdown</item>
+        <item name="allowDividerAbove">false</item>
+        <item name="allowDividerBelow">false</item>
+        <item name="iconSpaceReserved">true</item>
+    </style>
+
+    <!-- 文本输入 -->
+    <style name="Preference.WanBox.EditText" parent="Preference.DialogPreference.EditTextPreference.Material">
+        <item name="android:layout">@layout/preference_wanbox_row</item>
+        <item name="allowDividerAbove">false</item>
+        <item name="allowDividerBelow">false</item>
+        <item name="singleLineTitle">false</item>
+        <item name="iconSpaceReserved">true</item>
+    </style>
+
+    <!-- 对话框型（ListPreference / MTUPreference 等） -->
+    <style name="Preference.WanBox.Dialog" parent="Preference.DialogPreference.Material">
+        <item name="android:layout">@layout/preference_wanbox_row</item>
+        <item name="allowDividerAbove">false</item>
+        <item name="allowDividerBelow">false</item>
+        <item name="iconSpaceReserved">true</item>
+    </style>
+
+    <!-- ListPreference 显式样式（overlay 无 listPreferenceStyle 属性，见文件头注释） -->
+    <style name="Preference.WanBox.List" parent="Preference.WanBox.Dialog" />
+
+    <!-- PreferenceScreen -->
+    <style name="Preference.WanBox.Screen" parent="Preference.PreferenceScreen.Material">
+        <item name="android:layout">@layout/preference_wanbox_row</item>
+        <item name="allowDividerAbove">false</item>
+        <item name="allowDividerBelow">false</item>
+        <item name="iconSpaceReserved">true</item>
+    </style>
+
+    <!-- 复选框（沿用库自带 checkbox widget） -->
+    <style name="Preference.WanBox.CheckBox" parent="Preference.CheckBoxPreference.Material">
+        <item name="android:layout">@layout/preference_wanbox_row</item>
+        <item name="allowDividerAbove">false</item>
+        <item name="allowDividerBelow">false</item>
+        <item name="iconSpaceReserved">true</item>
+    </style>
+
+    <!-- Preference 主题 overlay：Theme.SagerNet / Theme.SagerNet.Dialog 中通过 preferenceTheme 挂载 -->
+    <style name="ThemeOverlay.WanBox.Preference" parent="PreferenceThemeOverlay">
+        <item name="preferenceStyle">@style/Preference.WanBox</item>
+        <item name="preferenceCategoryStyle">@style/Preference.WanBox.Category</item>
+        <item name="switchPreferenceStyle">@style/Preference.WanBox.Switch</item>
+        <item name="switchPreferenceCompatStyle">@style/Preference.WanBox.Switch.Compat</item>
+        <item name="dropdownPreferenceStyle">@style/Preference.WanBox.DropDown</item>
+        <item name="editTextPreferenceStyle">@style/Preference.WanBox.EditText</item>
+        <item name="dialogPreferenceStyle">@style/Preference.WanBox.Dialog</item>
+        <item name="preferenceScreenStyle">@style/Preference.WanBox.Screen</item>
+        <item name="checkBoxPreferenceStyle">@style/Preference.WanBox.CheckBox</item>
+        <item name="preferenceCategoryTitleTextAppearance">@style/TextAppearance.WanBox.Section</item>
+    </style>
+
+</resources>

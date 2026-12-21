@@ -53,7 +53,7 @@
                     android:layout_weight="1"
                     android:text="@string/subscription_info"
                     android:textColor="?android:attr/textColorPrimary"
-                    android:textSize="14sp"
+                    android:textAppearance="@style/TextAppearance.WanBox.Body"
                     android:textStyle="bold" />
 
                 <TextView
@@ -64,7 +64,7 @@
                     android:gravity="end"
                     android:layout_height="wrap_content"
                     android:textColor="?android:attr/textColorSecondary"
-                    android:textSize="12sp"
+                    android:textAppearance="@style/TextAppearance.WanBox.Caption"
                     tools:text="到期: 2026-12-31" />
             </LinearLayout>
 
@@ -73,7 +73,7 @@
                 android:id="@+id/layout_traffic_details"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
+                android:layout_marginTop="@dimen/space_xs"
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
 
@@ -83,7 +83,7 @@
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:textColor="?android:attr/textColorPrimary"
-                    android:textSize="13sp"
+                    android:textAppearance="@style/TextAppearance.WanBox.RowSummary"
                     android:textStyle="bold"
                     tools:text="可用流量: 91.88 GB" />
 
@@ -95,7 +95,7 @@
                     android:gravity="end"
                     android:layout_height="wrap_content"
                     android:textColor="?android:attr/textColorSecondary"
-                    android:textSize="12sp"
+                    android:textAppearance="@style/TextAppearance.WanBox.Caption"
                     tools:text="已用流量: 8.12 GB" />
             </LinearLayout>
 
@@ -103,7 +103,7 @@
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
+                android:layout_marginTop="@dimen/space_xs"
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
 
@@ -113,7 +113,7 @@
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:textColor="?android:attr/textColorSecondary"
-                    android:textSize="@dimen/ui_text_caption"
+                    android:textAppearance="@style/TextAppearance.WanBox.Caption"
                     tools:text="节点数: 48" />
 
                 <TextView
@@ -124,7 +124,7 @@
                     android:gravity="end"
                     android:layout_height="wrap_content"
                     android:textColor="?android:attr/textColorSecondary"
-                    android:textSize="@dimen/ui_text_caption"
+                    android:textAppearance="@style/TextAppearance.WanBox.Caption"
                     tools:text="更新于: 10分钟前" />
             </LinearLayout>
 
@@ -158,7 +158,7 @@
             android:layout_gravity="center"
             android:padding="@dimen/ui_form_padding"
             android:text="@string/ui_profiles_empty"
-            android:textSize="@dimen/ui_text_body"
+            android:textAppearance="@style/TextAppearance.WanBox.Body"
             android:textColor="?android:attr/textColorSecondary"
             android:accessibilityLiveRegion="polite"
             android:visibility="gone" />

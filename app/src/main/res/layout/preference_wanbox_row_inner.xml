@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Phase 1：统一 Preference 行内容（图标 + 标题/摘要 + 右侧 widget）。
+  外层卡片（圆角/描边/留白）在 preference_wanbox_row.xml 与 preference_wanbox_dropdown.xml。
+  必须保留 AndroidX Preference 识别的原生 id：@android:id/icon / title / summary / widget_frame，
+  以及 androidx 的 icon_frame 容器（Preference.onBindViewHolder 会按 iconSpaceReserved 控制其可见性）。
+  widget_frame 必须是 LinearLayout：ColorPickerPreference.onBindViewHolder 把它 as LinearLayout。
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:minHeight="@dimen/ui_list_row_min_height"
+    android:baselineAligned="false"
+    android:clipToPadding="false"
+    android:gravity="center_vertical">
+
+    <LinearLayout
+        android:id="@+id/icon_frame"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:gravity="start|center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="0dp"
+        android:paddingLeft="0dp"
+        android:paddingEnd="@dimen/space_m"
+        android:paddingRight="@dimen/space_m">
+
+        <ImageView
+            android:id="@android:id/icon"
+            android:layout_width="24dp"
+            android:layout_height="24dp"
+            android:importantForAccessibility="no" />
+
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@android:id/title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textAppearance="@style/TextAppearance.WanBox.RowTitle" />
+
+        <TextView
+            android:id="@android:id/summary"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_xs"
+            android:ellipsize="end"
+            android:maxLines="2"
+            android:textAppearance="@style/TextAppearance.WanBox.RowSummary" />
+
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@android:id/widget_frame"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:gravity="end|center_vertical"
+        android:orientation="vertical"
+        android:paddingStart="@dimen/space_l"
+        android:paddingLeft="@dimen/space_l"
+        android:paddingEnd="0dp"
+        android:paddingRight="0dp" />
+
+</LinearLayout>
