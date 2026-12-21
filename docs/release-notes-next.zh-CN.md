@@ -1,6 +1,6 @@
-# v3.0.22-preview.4 发行说明（候选）
+# v3.0.22-preview.4 发行说明
 
-**状态：未发布的稳定性预览版候选。** 正式版为 [v3.0.19](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.19)；最近已发布预览为 [v3.0.22-preview.3](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.22-preview.3)。
+**状态：已发布的稳定性预览版。** 正式版为 [v3.0.19](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.19)；最近已发布预览为 [v3.0.22-preview.3](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.22-preview.3)。
 
 本版收录 [PR #201](https://github.com/Wuwan94/wanBoxForAndroid/pull/201)（合并提交 `dd3b34d82c5d653f8c428efbf30658e3039badef`）：代理内核 sing-box 由官方 `v1.15.0-beta.1` 升级到官方 `v1.15.0-beta.4`，仓库内兼容补丁随之重建并适配 beta.2～beta.4 的接口与配置变更。纯 Root 架构不变，正式线与应用包名不变。
 
