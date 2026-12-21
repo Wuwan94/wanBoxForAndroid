@@ -332,13 +332,14 @@
     public boolean onBackPressed();
 }
 
-# SettingsNavigationTest:101 calls SettingsFragment.forSection("advanced") across APKs;
-# release R8 otherwise drops the Companion field and the test APK linkage fails.
+# SettingsNavigationTest:170 calls SettingsFragment.forSection("advanced") across APKs;
+# release R8 otherwise drops the Companion field and the default-arg bridge, and the test APK linkage fails.
 -keep class io.nekohasekai.sagernet.ui.SettingsFragment {
     public static final io.nekohasekai.sagernet.ui.SettingsFragment$Companion Companion;
 }
 -keep class io.nekohasekai.sagernet.ui.SettingsFragment$Companion {
-    public io.nekohasekai.sagernet.ui.SettingsFragment forSection(java.lang.String);
+    public io.nekohasekai.sagernet.ui.SettingsFragment forSection(java.lang.String, java.lang.String);
+    public static io.nekohasekai.sagernet.ui.SettingsFragment forSection$default(io.nekohasekai.sagernet.ui.SettingsFragment$Companion, java.lang.String, java.lang.String, int, java.lang.Object);
 }
 
 -keep,allowobfuscation class io.nekohasekai.sagernet.ui.SettingsPreferenceFragment
