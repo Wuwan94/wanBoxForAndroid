@@ -4,6 +4,12 @@
 
 ## wanBox 3.0.x 发布记录
 
+### v3.0.22-preview.6（未发布候选）
+
+- 状态：精简清理 PR [#209](https://github.com/Wuwan94/wanBoxForAndroid/pull/209)（文档与发布说明精简）、[#210](https://github.com/Wuwan94/wanBoxForAndroid/pull/210)（Phase 1 孤儿资源与零引用 Kotlin 文件清理）、[#211](https://github.com/Wuwan94/wanBoxForAndroid/pull/211)（Phase 2 Kotlin / Go 零引用死代码清理）、[#212](https://github.com/Wuwan94/wanBoxForAndroid/pull/212)（Phase 3 旧草稿与未用依赖清理）、[#213](https://github.com/Wuwan94/wanBoxForAndroid/pull/213)（Phase 4 已确认删除项）已分别以合并提交 `b8178379e29de7f02ad8a0be3034ee0914e1b951`、`957b530d1372bb9a3e804e55cff2b3b079ce93c1`、`52b3505fabdf8c1438fb43ff02199b68f89630e4`、`5a0a69e5ca2ec6da4e45fd8830533cd2b23e6d08`、`29cb2b6680cd0a1bd279ee2963554641c5b338e5` 合入 `main`；本候选版本/文档变更待合入。`PRE_VERSION_NAME=3.0.22-preview.6` / `PRE_VERSION_CODE=2052`，派生 APK `versionCode=10266`、Root 模块码 `2052`；高于已发布 preview.5 的 APK `10265`，模块码相同。tag 与 GitHub Release 均尚未创建。
+- 内容：删除 109 个零引用资源文件、750 条 values 孤儿条目、11 个零引用 Kotlin 文件与测试专用生产代码（`LiveLatencyOrder`、`NodeSearchMatcher` 及对应单测）、Kotlin / Go 零引用 helper 与函数（含 Go 2 个整文件与 5 个函数）、无引用诊断脚本、过时 workflow / 文档 / `arch/` 与 `openspec/` 旧目录，以及 `constraintlayout`、`ini4j` 两个未使用依赖；README 与发布说明精简。界面、代理逻辑、65 个设置键与数据格式未动，内核仍为 `v1.15.0-beta.4`。
+- 验证边界：Root 真机未测。本候选合入 `main` 后须在精确合并 SHA 上运行 `Preview Build`（`publish_release=false`），核对资产、签名、版本码、SHA-256 和 30 MiB 门禁后再发布。
+
 ### v3.0.22-preview.5（已发布预览）
 
 <!-- wanbox:published-preview-changelog:v3.0.22-preview.5:begin -->

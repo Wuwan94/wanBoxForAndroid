@@ -1,30 +1,24 @@
-# v3.0.22-preview.5 发行说明
+# v3.0.22-preview.6 发行说明（候选）
 
-**状态：已发布的稳定性预览版。** 正式版为 [v3.0.19](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.19)。
+**状态：未发布的稳定性预览版候选。** 正式版为 [v3.0.19](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.19)；最近已发布预览为 [v3.0.22-preview.5](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.22-preview.5)。
 
-本版是一次界面大改版：视觉底座、设置页结构、主页面与文案一起翻新；内核仍为 sing-box `v1.15.0-beta.4`，纯 Root 架构与包名不变。
+本版是一轮精简清理，收录 [PR #209](https://github.com/Wuwan94/wanBoxForAndroid/pull/209)（文档与发布说明精简）、[PR #210](https://github.com/Wuwan94/wanBoxForAndroid/pull/210)（Phase 1 孤儿资源与零引用 Kotlin 文件清理）、[PR #211](https://github.com/Wuwan94/wanBoxForAndroid/pull/211)（Phase 2 Kotlin / Go 零引用死代码清理）、[PR #212](https://github.com/Wuwan94/wanBoxForAndroid/pull/212)（Phase 3 旧草稿与未用依赖清理）与 [PR #213](https://github.com/Wuwan94/wanBoxForAndroid/pull/213)（Phase 4 已确认删除项）。界面、代理与路由逻辑、65 个设置键和订阅数据都没有变；内核仍是 sing-box `v1.15.0-beta.4`，纯 Root 架构、包名与签名不变。
 
 ### 升级前先看
 
-- **APK 与 Root 模块仍要成套安装，不要和 preview.4 混用。** APK `versionCode=10265`（高于 preview.4 的 `10264`），Root 模块码仍是 `2052`，请从同一个 Release 页成套下载。
-- 升级后设置项的入口位置会变，原有设置和数值全部保留，不需要重新配置。
+- **APK 与 Root 模块仍要成套安装，不要和 preview.5 混用。** APK `versionCode=10266`（高于 preview.5 的 `10265`），Root 模块码保持 `2052`，请从同一个 Release 页成套下载。
+- 本版只做仓库与安装包瘦身，原有设置、节点与订阅数据原样保留，不需要重新配置。
 
-### 这一版看得见的变化
+### 这一版改了什么
 
-- **整体视觉换新**：统一语义色（成功 / 警告 / 错误）、字体层级与页面间距，卡片、按钮、下拉框统一成 16dp 圆角风格，约 30 个没图标的设置项补上图标。
-- **设置页重新整理**：首页改成 4 张卡片（连接与代理 / 网络与安全 / 外观与语言 / 系统与关于），细分 8 个分区，长分组默认折叠、点开即用。
-- **设置搜索**：首页顶部新增搜索框，中英文都能搜设置项和常用操作，点结果直接跳到对应设置。
-- **页面与无障碍收尾**：路由、应用、日志等页面统一卡片与按钮样式，小按钮点击区域放大到 48dp，默认语言改为英文、中文同步补齐。
-
-### 三处修复
-
-- **「按网络规则」不再闪退**：补齐页面注册与标题栏，改为卡片化规则列表，规则逻辑不变。
-- **清掉过时说明**：文档页删掉了早已不存在的「Sing-box 仪表盘」章节。
-- **瘦管理器不再隐藏测速设置**：「测速模式 / 测速超时 / 简单下载地址」三项现在可以正常看到和设置。
+- **界面资源瘦身**：删除 109 个零引用资源文件（layout / drawable / color selector / xml / raw）与 750 条孤儿 values 条目，并删除 11 个零引用 Kotlin 文件与 3 处死代码；界面布局与功能不变。
+- **Kotlin / Go 死代码清理**：删除零引用 Kotlin helper / 常量、测试专用生产代码（`LiveLatencyOrder`、`NodeSearchMatcher` 及对应单测），以及 Go 侧 2 个整文件与 5 个零引用函数；协议、代理与路由行为不变。
+- **仓内杂物精简**：清理 30 个无引用诊断脚本、过时 workflow 与配套工具、历史草稿 / 文档、`arch/` 与 `openspec/` 旧目录，并移除两个未使用依赖（`constraintlayout`、`ini4j`）。
+- **文档收口**：README、PREVIEW_NOTES 与文档导航改为更简短的大白话说明，历史细节保留在版本对照与 CHANGELOG。
 
 ### 已知限制
 
-- 未做 Root 真机全量验收，深色主题、大字体等界面细节还要等真机确认。
+- 未做 Root 真机全量验收；CI 的模拟器流程与截图不代表真机验收。
 
 ### 下载与校验
 
@@ -34,6 +28,10 @@
 ---
 
 ## 历史归档
+
+### v3.0.22-preview.5 已发布说明
+
+`v3.0.22-preview.5`（2026-12-22 发布，APK `10265` / 模块 `2052`）：前端大改版（PR #203 / #205 / #206），sing-box 内核沿用 `v1.15.0-beta.4`。
 
 ### v3.0.22-preview.4 已发布说明
 
