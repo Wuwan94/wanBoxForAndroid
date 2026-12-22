@@ -1,6 +1,6 @@
-# v3.0.22-preview.6 发行说明（候选）
+# v3.0.22-preview.6 发行说明
 
-**状态：未发布的稳定性预览版候选。** 正式版为 [v3.0.19](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.19)；最近已发布预览为 [v3.0.22-preview.5](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.22-preview.5)。
+**状态：已发布的稳定性预览版。** 正式版为 [v3.0.19](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.19)；最近已发布预览为 [v3.0.22-preview.5](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.22-preview.5)。
 
 本版是一轮精简清理，收录 [PR #209](https://github.com/Wuwan94/wanBoxForAndroid/pull/209)（文档与发布说明精简）、[PR #210](https://github.com/Wuwan94/wanBoxForAndroid/pull/210)（Phase 1 孤儿资源与零引用 Kotlin 文件清理）、[PR #211](https://github.com/Wuwan94/wanBoxForAndroid/pull/211)（Phase 2 Kotlin / Go 零引用死代码清理）、[PR #212](https://github.com/Wuwan94/wanBoxForAndroid/pull/212)（Phase 3 旧草稿与未用依赖清理）与 [PR #213](https://github.com/Wuwan94/wanBoxForAndroid/pull/213)（Phase 4 已确认删除项）。界面、代理与路由逻辑、65 个设置键和订阅数据都没有变；内核仍是 sing-box `v1.15.0-beta.4`，纯 Root 架构、包名与签名不变。
 
