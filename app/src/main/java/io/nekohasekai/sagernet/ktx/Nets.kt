@@ -3,7 +3,6 @@
 package io.nekohasekai.sagernet.ktx
 
 import io.nekohasekai.sagernet.BuildConfig
-import io.nekohasekai.sagernet.fmt.AbstractBean
 import libcore.HTTPClient
 import moe.matsuri.nb4a.utils.NGUtil
 import okhttp3.HttpUrl
@@ -59,10 +58,6 @@ fun String.wrapIPV6Host(): String {
     }
 }
 
-fun AbstractBean.wrapUri(): String {
-    return "${finalAddress.wrapIPV6Host()}:$finalPort"
-}
-
 fun mkPort(): Int {
     val socket = Socket()
     socket.reuseAddress = true
@@ -71,6 +66,3 @@ fun mkPort(): Int {
     socket.close()
     return port
 }
-
-val USER_AGENT: String
-    get() = io.nekohasekai.sagernet.database.DataStore.defaultSubscriptionUserAgent

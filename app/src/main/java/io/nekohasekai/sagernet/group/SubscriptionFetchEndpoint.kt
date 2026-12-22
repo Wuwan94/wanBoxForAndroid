@@ -41,8 +41,6 @@ object SubscriptionFetchCredentials {
     const val PORT_RANGE_FIRST = 20000
     const val PORT_RANGE_LAST = 60000
 
-    private const val TOKEN_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
-
     fun randomToken(entropyBytes: Int, random: SecureRandom = SecureRandom()): String {
         require(entropyBytes > 0) { "entropy must be positive" }
         val bytes = ByteArray(entropyBytes).also(random::nextBytes)

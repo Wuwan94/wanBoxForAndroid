@@ -1095,17 +1095,6 @@ func (g *AutoSelect) isPassiveRecentlyFailed(tag string, now time.Time, threshol
 	return lastFail.IsZero() || now.Sub(lastFail) <= recentFailureWindow
 }
 
-func (g *AutoSelect) isNodeRecentlyFailed(tag string, now time.Time) bool {
-	if tag == "" {
-		return false
-	}
-	threshold := g.failureThreshold()
-	if g.isDialOrNoRespRecentlyFailed(tag, now, threshold) {
-		return true
-	}
-	return g.isPassiveRecentlyFailed(tag, now, threshold)
-}
-
 func (g *AutoSelect) onPassiveFailure(tag, siteHost string) {
 	now := g.now()
 	g.dialFailMu.Lock()

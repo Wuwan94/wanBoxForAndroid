@@ -11,7 +11,6 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.content.res.Resources
 import android.graphics.Color
 import android.os.Build
 import android.system.Os
@@ -45,14 +44,10 @@ import io.nekohasekai.sagernet.ui.MainActivity
 import io.nekohasekai.sagernet.ui.MessageStore
 import io.nekohasekai.sagernet.ui.ThemedActivity
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.suspendCancellableCoroutine
 import moe.matsuri.nb4a.utils.NGUtil
 import java.io.FileDescriptor
-import java.net.HttpURLConnection
 import java.net.InetAddress
 import java.net.Socket
 import java.net.URLEncoder
@@ -61,25 +56,11 @@ import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.coroutines.Continuation
-import kotlin.coroutines.resume
-import kotlin.coroutines.resumeWithException
 import kotlin.reflect.KMutableProperty0
 import kotlin.reflect.KProperty
 import kotlin.reflect.KProperty0
 
 fun String?.blankAsNull(): String? = if (isNullOrBlank()) null else this
-
-inline fun <T> Iterable<T>.forEachTry(action: (T) -> Unit) {
-    var result: Exception? = null
-    for (element in this) try {
-        action(element)
-    } catch (e: Exception) {
-        if (result == null) result = e else result.addSuppressed(e)
-    }
-    if (result != null) {
-        throw result
-    }
-}
 
 val Throwable.readableMessage
     get() = localizedMessage.takeIf { !it.isNullOrBlank() } ?: javaClass.simpleName
@@ -97,26 +78,6 @@ private val getInt by lazy {
     runCatching { FileDescriptor::class.java.getDeclaredMethod("getInt$") }.getOrNull()
 }
 val FileDescriptor.int get() = (getInt?.invoke(this) as? Int) ?: -1
-
-// P2-13: the blocking request runs detached from the suspended caller (cancellation
-// disconnects the socket), so it needs a process-lifetime scope; this named one
-// replaces GlobalScope with the same lifetime and failure behaviour.
-private val httpConnectionScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-
-suspend fun <T> HttpURLConnection.useCancellable(block: suspend HttpURLConnection.() -> T): T {
-    return suspendCancellableCoroutine { cont ->
-        cont.invokeOnCancellation {
-            if (Build.VERSION.SDK_INT >= 26) disconnect() else httpConnectionScope.launch { disconnect() }
-        }
-        httpConnectionScope.launch {
-            try {
-                cont.resume(block())
-            } catch (e: Throwable) {
-                cont.resumeWithException(e)
-            }
-        }
-    }
-}
 
 fun parsePort(str: String?, default: Int, min: Int = 1025): Int {
     val value = str?.toIntOrNull() ?: default
@@ -142,15 +103,6 @@ fun Context.listenForPackageChanges(onetime: Boolean = true, callback: () -> Uni
         })
     }
 
-/**
- * Based on: https://stackoverflow.com/a/26348729/2245107
- */
-fun Resources.Theme.resolveResourceId(@AttrRes resId: Int): Int {
-    val typedValue = TypedValue()
-    if (!resolveAttribute(resId, typedValue, true)) throw Resources.NotFoundException()
-    return typedValue.resourceId
-}
-
 fun Preference.remove() = parent!!.removePreference(this)
 
 /**
@@ -175,11 +127,6 @@ fun String?.parseNumericAddress(): InetAddress? =
 @JvmOverloads
 fun DialogFragment.showAllowingStateLoss(fragmentManager: FragmentManager, tag: String? = null) {
     if (!fragmentManager.isStateSaved) show(fragmentManager, tag)
-}
-
-fun String.pathSafe(): String {
-    // " " encoded as +
-    return URLEncoder.encode(this, "UTF-8")
 }
 
 fun String.urlSafe(): String {
