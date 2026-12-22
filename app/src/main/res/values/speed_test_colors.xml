@@ -2,7 +2,4 @@
 <resources>
     <color name="speed_accent">#145C91</color>
     <color name="speed_upload">#75468C</color>
-    <color name="speed_success">#287251</color>
-    <color name="speed_error">#A63A41</color>
-    <color name="speed_card_outline">#12182A24</color>
 </resources>

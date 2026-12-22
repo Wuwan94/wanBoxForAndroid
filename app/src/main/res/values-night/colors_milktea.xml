@@ -2,7 +2,6 @@
 <!-- @author 雾晚 (phase 2) 视觉方向 A「奶糖猫」深色：可可棕底 + 柔奶茶粉。 -->
 <resources>
     <color name="milktea_primary">#F0B6B7</color>
-    <color name="milktea_on_primary">#55242A</color>
     <color name="milktea_primary_container">#71393D</color>
     <color name="milktea_on_primary_container">#FFDAD9</color>
     <color name="milktea_secondary">#DCC1B2</color>
@@ -14,8 +13,6 @@
     <color name="milktea_tertiary_container">#2B5045</color>
     <color name="milktea_on_tertiary_container">#BEEDDD</color>
     <color name="milktea_background">#1B1514</color>
-    <color name="milktea_on_background">#F1DFDC</color>
-    <color name="milktea_surface">#1B1514</color>
     <color name="milktea_on_surface">#F1DFDC</color>
     <color name="milktea_surface_variant">#3A2E2C</color>
     <color name="milktea_on_surface_variant">#D7C1BE</color>
@@ -53,7 +50,6 @@
     <color name="wb_state_warning">#E8C07A</color>
     <color name="wb_state_error">@color/milktea_error</color>
     <!-- Phase 1 语义 role（设置页图标/状态语义色），随日夜自动解析 -->
-    <color name="wb_success">@color/wb_state_connected</color>
     <color name="wb_warning">@color/wb_state_warning</color>
     <color name="wb_error">@color/wb_state_error</color>
     <color name="wb_scrim">#66000000</color>

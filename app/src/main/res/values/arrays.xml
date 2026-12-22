@@ -63,163 +63,6 @@
         <item>simple_download</item>
     </string-array>
 
-    <string-array name="bypass_private_route">
-        <item>1.0.0.0/8</item>
-        <item>2.0.0.0/7</item>
-        <item>4.0.0.0/6</item>
-        <item>8.0.0.0/7</item>
-        <item>11.0.0.0/8</item>
-        <item>12.0.0.0/6</item>
-        <item>16.0.0.0/4</item>
-        <item>32.0.0.0/3</item>
-        <item>64.0.0.0/3</item>
-        <item>96.0.0.0/6</item>
-        <item>100.0.0.0/10</item>
-        <item>100.128.0.0/9</item>
-        <item>101.0.0.0/8</item>
-        <item>102.0.0.0/7</item>
-        <item>104.0.0.0/5</item>
-        <item>112.0.0.0/10</item>
-        <item>112.64.0.0/11</item>
-        <item>112.96.0.0/12</item>
-        <item>112.112.0.0/13</item>
-        <item>112.120.0.0/14</item>
-        <item>112.124.0.0/19</item>
-        <item>112.124.32.0/21</item>
-        <item>112.124.40.0/22</item>
-        <item>112.124.44.0/23</item>
-        <item>112.124.46.0/24</item>
-        <item>112.124.48.0/20</item>
-        <item>112.124.64.0/18</item>
-        <item>112.124.128.0/17</item>
-        <item>112.125.0.0/16</item>
-        <item>112.126.0.0/15</item>
-        <item>112.128.0.0/9</item>
-        <item>113.0.0.0/8</item>
-        <item>114.0.0.0/10</item>
-        <item>114.64.0.0/11</item>
-        <item>114.96.0.0/12</item>
-        <item>114.112.0.0/15</item>
-        <item>114.114.0.0/18</item>
-        <item>114.114.64.0/19</item>
-        <item>114.114.96.0/20</item>
-        <item>114.114.112.0/23</item>
-        <item>114.114.115.0/24</item>
-        <item>114.114.116.0/22</item>
-        <item>114.114.120.0/21</item>
-        <item>114.114.128.0/17</item>
-        <item>114.115.0.0/16</item>
-        <item>114.116.0.0/14</item>
-        <item>114.120.0.0/13</item>
-        <item>114.128.0.0/9</item>
-        <item>115.0.0.0/8</item>
-        <item>116.0.0.0/6</item>
-        <item>120.0.0.0/6</item>
-        <item>124.0.0.0/7</item>
-        <item>126.0.0.0/8</item>
-        <item>128.0.0.0/3</item>
-        <item>160.0.0.0/5</item>
-        <item>168.0.0.0/8</item>
-        <item>169.0.0.0/9</item>
-        <item>169.128.0.0/10</item>
-        <item>169.192.0.0/11</item>
-        <item>169.224.0.0/12</item>
-        <item>169.240.0.0/13</item>
-        <item>169.248.0.0/14</item>
-        <item>169.252.0.0/15</item>
-        <item>169.255.0.0/16</item>
-        <item>170.0.0.0/7</item>
-        <item>172.0.0.0/12</item>
-        <item>172.32.0.0/11</item>
-        <item>172.64.0.0/10</item>
-        <item>172.128.0.0/9</item>
-        <item>173.0.0.0/8</item>
-        <item>174.0.0.0/7</item>
-        <item>176.0.0.0/4</item>
-        <item>192.0.0.8/29</item>
-        <item>192.0.0.16/28</item>
-        <item>192.0.0.32/27</item>
-        <item>192.0.0.64/26</item>
-        <item>192.0.0.128/25</item>
-        <item>192.0.1.0/24</item>
-        <item>192.0.3.0/24</item>
-        <item>192.0.4.0/22</item>
-        <item>192.0.8.0/21</item>
-        <item>192.0.16.0/20</item>
-        <item>192.0.32.0/19</item>
-        <item>192.0.64.0/18</item>
-        <item>192.0.128.0/17</item>
-        <item>192.1.0.0/16</item>
-        <item>192.2.0.0/15</item>
-        <item>192.4.0.0/14</item>
-        <item>192.8.0.0/13</item>
-        <item>192.16.0.0/12</item>
-        <item>192.32.0.0/11</item>
-        <item>192.64.0.0/12</item>
-        <item>192.80.0.0/13</item>
-        <item>192.88.0.0/18</item>
-        <item>192.88.64.0/19</item>
-        <item>192.88.96.0/23</item>
-        <item>192.88.98.0/24</item>
-        <item>192.88.100.0/22</item>
-        <item>192.88.104.0/21</item>
-        <item>192.88.112.0/20</item>
-        <item>192.88.128.0/17</item>
-        <item>192.89.0.0/16</item>
-        <item>192.90.0.0/15</item>
-        <item>192.92.0.0/14</item>
-        <item>192.96.0.0/11</item>
-        <item>192.128.0.0/11</item>
-        <item>192.160.0.0/13</item>
-        <item>192.169.0.0/16</item>
-        <item>192.170.0.0/15</item>
-        <item>192.172.0.0/14</item>
-        <item>192.176.0.0/12</item>
-        <item>192.192.0.0/10</item>
-        <item>193.0.0.0/8</item>
-        <item>194.0.0.0/7</item>
-        <item>196.0.0.0/7</item>
-        <item>198.0.0.0/12</item>
-        <item>198.16.0.0/15</item>
-        <item>198.20.0.0/14</item>
-        <item>198.24.0.0/13</item>
-        <item>198.32.0.0/12</item>
-        <item>198.48.0.0/15</item>
-        <item>198.50.0.0/16</item>
-        <item>198.51.0.0/18</item>
-        <item>198.51.64.0/19</item>
-        <item>198.51.96.0/22</item>
-        <item>198.51.101.0/24</item>
-        <item>198.51.102.0/23</item>
-        <item>198.51.104.0/21</item>
-        <item>198.51.112.0/20</item>
-        <item>198.51.128.0/17</item>
-        <item>198.52.0.0/14</item>
-        <item>198.56.0.0/13</item>
-        <item>198.64.0.0/10</item>
-        <item>198.128.0.0/9</item>
-        <item>199.0.0.0/8</item>
-        <item>200.0.0.0/7</item>
-        <item>202.0.0.0/8</item>
-        <item>203.0.0.0/18</item>
-        <item>203.0.64.0/19</item>
-        <item>203.0.96.0/20</item>
-        <item>203.0.112.0/24</item>
-        <item>203.0.114.0/23</item>
-        <item>203.0.116.0/22</item>
-        <item>203.0.120.0/21</item>
-        <item>203.0.128.0/17</item>
-        <item>203.1.0.0/16</item>
-        <item>203.2.0.0/15</item>
-        <item>203.4.0.0/14</item>
-        <item>203.8.0.0/13</item>
-        <item>203.16.0.0/12</item>
-        <item>203.32.0.0/11</item>
-        <item>203.64.0.0/10</item>
-        <item>203.128.0.0/9</item>
-        <item>204.0.0.0/6</item>
-        <item>208.0.0.0/4</item>
-    </string-array>
 
     <string-array name="ss_enc_method_value">
         <item>none</item>
@@ -302,17 +145,7 @@
 
     <string-array name="service_mode_values"><item>root</item></string-array>
 
-    <string-array name="route_protocol_entry">
-        <item>TCP and UDP</item>
-        <item>TCP</item>
-        <item>UDP</item>
-    </string-array>
 
-    <string-array name="route_protocol_value">
-        <item />
-        <item>tcp</item>
-        <item>udp</item>
-    </string-array>
 
     <string-array name="outbound_entry">
         <item>@string/route_proxy</item>
@@ -442,16 +275,7 @@
         <item>10000</item>
     </string-array>
 
-    <string-array name="domain_strategy">
-        <item>AsIs</item>
-        <item>IPIfNonMatch</item>
-        <item>IPOnDemand</item>
-    </string-array>
 
-    <string-array name="transproxy_mode">
-        <item>REDIRECT</item>
-        <item>TPROXY</item>
-    </string-array>
 
     <string-array name="mieru_protocol">
         <item>TCP</item>
@@ -489,19 +313,7 @@
         <item>@string/custom_rules_provider</item>
     </string-array>
 
-    <string-array name="balancer_type">
-        <item>@string/list</item>
-        <item>@string/menu_group</item>
-    </string-array>
 
-    <string-array name="balancer_strategy_entry">
-        <item>@string/random</item>
-        <item>@string/leastPing</item>
-    </string-array>
-    <string-array name="balancer_strategy_value">
-        <item />
-        <item>leastPing</item>
-    </string-array>
 
 
     <string-array name="group_types">
@@ -520,10 +332,6 @@
         <item>2</item>
     </string-array>
 
-    <string-array name="tuic_version">
-        <item>5</item>
-        <item>4</item>
-    </string-array>
 
     <string-array name="socks_versions">
         <item>SOCKS4</item>
@@ -531,10 +339,6 @@
         <item>SOCKS5</item>
     </string-array>
 
-    <string-array name="simple_obfs">
-        <item>http</item>
-        <item>tls</item>
-    </string-array>
 
     <string-array name="group_orders">
         <item>@string/group_order_origin</item>
@@ -575,7 +379,6 @@
         <item>9000</item>
     </string-array>
 
-    <string-array name="mux_select_init" />
 
     <string-array name="mux_type">
         <item>h2mux</item>
@@ -596,10 +399,6 @@
         <item>ipv6_only</item>
     </string-array>
 
-    <string-array name="exe_prefer_provider">
-        <item>Matsuri</item>
-        <item>SagerNet</item>
-    </string-array>
 
     <string-array name="app_tls_version">
         <item>1.2</item>
@@ -773,7 +572,5 @@
         <item>s</item>
     </string-array>
 
-    <string-array name="empty_array">
-    </string-array>
 
 </resources>

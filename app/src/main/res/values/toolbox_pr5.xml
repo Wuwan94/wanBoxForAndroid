@@ -31,12 +31,6 @@
     <string name="toolbox_speed_start">Choose test path</string>
     <string name="toolbox_speed_result">%7$s: %1$.2f Mbps · %2$s\n%3$d bytes · idle response %4$s · loaded response %6$s\nOutbound: %5$s</string>
     <string name="toolbox_speed_unavailable">Test did not complete. Check the Root connection and try again.</string>
-    <string-array name="toolbox_speed_modes">
-        <item>Default outbound · 1 connection</item>
-        <item>Default outbound · 4 connections</item>
-        <item>Direct · 1 connection</item>
-        <item>Direct · 4 connections</item>
-    </string-array>
     <string name="toolbox_core_build_target">Expected companion module: %1$s (not a live check)</string>
     <string name="toolbox_speed_upload">Upload</string>
     <string name="toolbox_speed_download">Download</string>

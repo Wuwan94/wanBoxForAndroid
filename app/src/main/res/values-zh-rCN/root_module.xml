@@ -6,9 +6,6 @@
     <string name="root_module_busy">另一项模块操作仍在进行。请等待其完成后重试。</string>
     <string name="root_module_node_switch_not_confirmed">模块未确认节点切换，因此未生效，你仍停留在当前节点。请等模块启动完成后重试。</string>
     <string name="root_module_revision_conflict">配置在别处被修改，本次应用已被拒绝以避免覆盖。列表已刷新，请重试你的修改。</string>
-    <string name="root_module_managed_network">网络由独立模块管理；此 Android Service 选项不适用，原保存值仍保留。</string>
-    <string name="root_tun_settings">Root TUN 设置</string>
-    <string name="root_module_data_retry">安装器的数据处理未完成。请停止节点测速及订阅更新、检查 Root 权限和模块状态，再重新打开 wanBox 自动继续。完整备份保留；未完成前暂停连接。</string>
     <string name="root_module_data_pending">安装器的数据选择尚待完成，请打开 wanBox 完成处理后再连接。这一状态不表示缺少 Root 权限。</string>
     <string name="root_module_data_test_busy">请停止正在运行的节点测速，再连接或重新打开 wanBox 完成安装数据处理。</string>
     <string name="root_module_data_subscription_busy">订阅更新尚未停止，请等待更新结束后再连接或重新打开 wanBox。现有数据与备份保留。</string>
