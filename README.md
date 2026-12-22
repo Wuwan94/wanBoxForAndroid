@@ -30,32 +30,20 @@ Published releases: stable v3.0.19 and preview v3.0.22-preview.5.
 
 ---
 
-| ≈6 MiB | 0 个 | 5 秒 | 30 MiB |
-|:--:|:--:|:--:|:--:|
-| 管理器 APK，不含原生核心 | VPN 权限，不碰 VpnService | Canary 观察窗，失败回滚 | 双产物硬门禁，APK + 模块 |
-
 ## 项目简介
 
-wanBox 把「界面」和「代理本体」拆开：管理器只是一个薄的 Material 3 界面，APK 里没有原生核心；代理由 Root 模块承载，sing-box 进程、TUN 接口与策略路由的生命周期都归它管。
+wanBox 把「界面」和「代理本体」拆开：管理器只是一个约 6 MiB 的 Material 3 界面，APK 里没有原生核心；代理由 Root 模块承载，sing-box 进程、TUN 接口与策略路由的生命周期都归它管。
 
-所以它不申请 VPN 权限，状态栏没有 VPN 钥匙图标，管理器退出或被系统回收也不掉线。wanBox 是客户端与模块工具套件，不内置、也不提供任何代理订阅或节点。
-
-## 与 VPN 客户端的差别
-
-| 对比项 | 传统 VpnService 客户端 | wanBox |
-|:--|:--|:--|
-| 代理进程 | 应用内 `VpnService` 加原生核心常驻 | Root 模块内的 sing-box，管理器不承载核心 |
-| 系统权限 | 申请 VPN 权限，状态栏常驻钥匙图标 | 不申请 VPN 权限，状态栏无 VPN 图标 |
-| 存活边界 | 靠前台服务与省电白名单保活，清理即掉线 | 由 supervisor 持有核心，管理器被杀不影响连接 |
+所以它不申请 VPN 权限，状态栏没有 VPN 钥匙图标，管理器退出或被系统回收也不掉线。wanBox 只提供客户端与模块工具，不内置、也不提供任何代理订阅或节点。
 
 ## 核心特性
 
 - **🧩 瘦管理器**：约 6 MiB，界面进程里没有 JNI 常驻内存；应用图标走原生缓存，滚动不重复解码。
-- **🛡️ Root 系统级承载**：没有 VPN 钥匙图标，没有前台服务保活焦虑，管理器退出也不掉线。
-- **🚧 Fail-Closed，绝不静默直连**：更新检查与测速只走 `127.0.0.1` 本地入口，代理没起来就直接失败并如实提示，不泄露真实 IP。
-- **⚡ 5 秒 Canary + 黑洞守卫**：切换前挂瞬态黑洞，切换后观察 5 秒，探测不过自动回滚；退出与卸载净空规则，不留断网孤儿。
+- **🛡️ Root 系统级承载**：不走 `VpnService`，没有 VPN 钥匙图标，也没有前台服务保活焦虑，管理器退出也不掉线。
+- **🚧 Fail-Closed，绝不静默直连**：更新检查与测速只走 `127.0.0.1` 本地入口，代理没起来就直接失败并如实提示。
+- **⚡ 5 秒 Canary + 黑洞守卫**：切换前挂瞬态黑洞，切换后观察 5 秒，探测不过自动回滚；退出与卸载净空规则。
 - **📡 4 秒状态通道**：只读回环通道带 token 鉴权、状态快照缓存 4 秒，界面刷新不再频繁 fork `su`。
-- **🧮 内存与体积门禁**：守护进程驻入专属 cgroup 并限制内存上限；双产物 30 MiB 硬门禁，Python / Go / Android 单测随 CI 全量把关。
+- **🧮 内存与体积门禁**：守护进程驻入专属 cgroup 并限制内存上限；APK + 模块双产物 30 MiB 硬门禁（31,457,280 B），单测随 CI 全量把关。
 
 ## 架构速览
 
@@ -88,9 +76,9 @@ flowchart TB
 |:--|:--|:--|
 | 管理器 | Kotlin · Material 3，APK 无原生库 | 只经回环读状态；所有变更走 `wanboxctl` |
 | 守护模块 | Magisk / KernelSU / APatch 脚本 + supervisor | 启停、Canary 看门狗、cgroup 治理、规则下发 |
-| 数据平面 | sing-box（已发布预览 `v1.15.0-beta.1`，主线 `main` 已升级 `v1.15.0-beta.4`；正式版 `v3.0.19` 为 `v1.15.0-alpha.13-reF1nd`） | TUN + `auto_route` 策略路由，按分应用规则出站 |
+| 数据平面 | sing-box（已发布预览 `v1.15.0-beta.4`；正式版 `v3.0.19` 为 `v1.15.0-alpha.13-reF1nd`） | TUN + `auto_route` 策略路由，按分应用规则出站 |
 
-预览线的内核随每次预览发布更新：当前已发布预览为 `v1.15.0-beta.1`，主线 `main` 已升级 `v1.15.0-beta.4`（待下一预览发布），以对应 tag 下的 `nb4a.properties` 为准。
+内核版本以对应 tag 下的 `nb4a.properties` 为准：已发布预览 `v3.0.22-preview.5` 为 `v1.15.0-beta.4`，正式版 `v3.0.19` 为 `v1.15.0-alpha.13-reF1nd`。
 
 ## 运行要求
 
@@ -106,15 +94,17 @@ Android 12+（API 31+）、`arm64-v8a`，以及 Magisk / KernelSU / APatch 之�
 | 版本码 | APK `10220` · 模块码 `2044` | APK `10265` · 模块码 `2052` |
 | 体积 | APK 6.09 MiB · 模块 17.48 MiB · 合一包 22.88 MiB | APK 6.50 MiB · 模块 19.57 MiB · 合一包 25.34 MiB |
 
+**怎么选包**：
+
 | 资产 | 用途 |
 |:--|:--|
-| **合一包** · 推荐 | `wanbox-root-module-with-manager-arm64-v8a.zip` —— 模块 + 管理器，刷入即用 |
+| **合一包 · 推荐** | `wanbox-root-module-with-manager-arm64-v8a.zip` —— 模块 + 管理器，刷入即用 |
 | 管理器 APK | `wanBoxForAndroid-3.0.19-arm64-v8a.apk` —— 只更新管理器（需已装同版模块） |
 | Root 模块 | `wanbox-root-module-arm64-v8a.zip` —— 只更新内核与 `wanboxctl` |
 
 **安装**：下载同版合一包（或按需只下 APK / 模块 ZIP），在 Magisk / KernelSU / APatch 里本地刷入后重启手机；开机后打开管理器，导入订阅或节点配置即可。
 
-> ⚠️ **成套同版**：管理器 APK 内不含核心，必须与同一个 Release 页里的 Root 模块（v3.0.19 对应模块码 `2044`）成套安装或更新，**严禁跨版本混用**。校验和在各 Release 页的 `SHA256SUMS`。
+> ⚠️ **成套同版**：管理器 APK 内不含核心，必须与同一个 Release 页里的 Root 模块成套安装或更新，**严禁跨版本混用**。校验和在各 Release 页的 `SHA256SUMS`；双产物体积硬门禁为 30 MiB（31,457,280 B）。
 
 <!-- wanbox:published-preview-details:begin -->
 <details>
@@ -159,17 +149,17 @@ wanBox 不走 <code>VpnService</code>：Root 模块在 Linux 内核层建立 TUN
 <details>
 <summary><strong>瘦管理器 APK 和 Root 模块 ZIP 的匹配原则是什么？</strong></summary>
 <br />
-严格执行<b>「成套同版」</b>：管理器不含核心二进制，配置生成规范、协议结构与版本戳检查都与同版模块绑定，务必从同一个 Release 页成套下载，不要跨版本混用。预览渠道（<code>v3.0.21-preview.6</code> 起）还会校验控制端口：管理器自己挑一个空闲的本机端口，模块必须同版（模块码不低于 <code>2050</code>）才认；旧模块会明确提示升级，不会静默失效。
+严格执行<b>「成套同版」</b>：管理器不含核心二进制，配置生成规范、协议结构与版本戳检查都与同版模块绑定，务必从同一个 Release 页成套下载，不要跨版本混用。预览渠道还会校验控制端口：管理器自己挑一个空闲的本机端口，模块必须同版（模块码不低于 <code>2050</code>）才认；旧模块会明确提示升级，不会静默失效。
 </details>
 
 ## 项目文档
 
 | 文档 | 内容 |
 |:--|:--|
-| [技术文档中心](docs/README.md) | 架构、路由、性能、UI 规范与历史归档 |
+| [技术文档中心](docs/README.md) | 架构、路由、界面规范与验收报告导航 |
 | [版本发布对照](docs/current-version.zh-CN.md) | 正式版与已发布预览的提交、版本码与资产 SHA-256 |
+| [预览说明](PREVIEW_NOTES.md) · [更新日志](CHANGELOG.md) | 当前预览内容与逐版变更 |
 | [分阶段发布清单](docs/release-checklist.zh-CN.md) | G1–G13 门禁与两阶段发布流程 |
-| [更新日志](CHANGELOG.md) · [预览说明](PREVIEW_NOTES.md) | 逐版变更与当前发布内容 |
 | [贡献指南](CONTRIBUTING.md) · [安全策略](SECURITY.md) | 参与开发、威胁模型与漏洞报告 |
 
 ## 社区与反馈
