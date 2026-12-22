@@ -42,9 +42,6 @@
 # Kryo is used through explicit serializers/ByteBufferInput, not arbitrary input-selected classes.
 # Keep protocol bean fields above for PreferenceBinding and portable Gson backups.
 
-# ini4j
--keep public class org.ini4j.spi.** { <init>(); }
-
 # SnakeYaml
 -keep class org.yaml.snakeyaml.** { *; }
 
