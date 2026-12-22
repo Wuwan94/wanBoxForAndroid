@@ -32,7 +32,7 @@ ARCHIVED_PREVIEW = "v3.0.22-preview.3"
 # wanbox:published-preview:end
 # 源码预览线（nb4a.properties 的 PRE_VERSION_NAME / PRE_VERSION_CODE），由升版 PR 维护：与 PUBLISHED_PREVIEW
 # 相同表示该预览已发布；不同表示未发布候选，发行说明当前区段必须明确标为「未发布候选」。
-SOURCE_PREVIEW = "v3.0.22-preview.4"
+SOURCE_PREVIEW = "v3.0.22-preview.5"
 SOURCE_PREVIEW_CODE = "2052"
 HISTORY_MARKER = "历史归档"
 
@@ -42,7 +42,7 @@ HISTORY_MARKER = "历史归档"
 # 允许链接的集合必须从本模块自身的发布常量推导，不能写死完整白名单：
 # 合成候选树（如 tools/test_preview_publication_sync.py 的 v9.9.1-preview.2）
 # 会改写 PUBLISHED_PREVIEW / ARCHIVED_PREVIEW，写死的白名单必然把它们误判为死链。
-# 2026-12-21 核对 GitHub 线上 Release：正式版 v3.0.11 / .14 / .17 / .19 保留；preview.4 为当前预览，
+# 2026-12-22 核对 GitHub 线上 Release：正式版 v3.0.11 / .14 / .17 / .19 保留；preview.4 为当前已发布预览，
 # preview.1 / preview.2 / preview.3 已被取代但仍在线、清理门控尚未执行。v3.0.21 线旧预览已按单预览策略清理，
 # 不属于允许链接集合。
 #
@@ -52,7 +52,7 @@ HISTORY_MARKER = "历史归档"
 # 只从被改写的常量推导会把真实存在的链接误判为死链。
 RETAINED_RELEASE_TAGS = frozenset({
     "v3.0.11", "v3.0.14", "v3.0.17", "v3.0.19",
-    # preview.1 / preview.2 / preview.3 已被取代，但截至 2026-12-21 Release 仍在线；清理完成后移入墓碑集合。
+    # preview.1 / preview.2 / preview.3 已被取代，但截至 2026-12-22 Release 仍在线；清理完成后移入墓碑集合。
     "v3.0.22-preview.1", "v3.0.22-preview.2", "v3.0.22-preview.3",
 })
 # 单预览清理门控已删除的旧版本。保留为显式墓碑，避免 ARCHIVED_PREVIEW 在发布流程

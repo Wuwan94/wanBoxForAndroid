@@ -4,6 +4,12 @@
 
 ## wanBox 3.0.x 发布记录
 
+### v3.0.22-preview.5（未发布候选）
+
+- 状态：前端改版 [PR #203](https://github.com/Wuwan94/wanBoxForAndroid/pull/203)、[PR #205](https://github.com/Wuwan94/wanBoxForAndroid/pull/205)、[PR #206](https://github.com/Wuwan94/wanBoxForAndroid/pull/206) 已分别以合并提交 `c2e183f466ad6db63bf89255ecc124f474a378f6`、`f12d9c745861167c234d558efab69f65efc1e624`、`d04842f3e1940f124764495169dca373e3b4e268` 合入 `main`；本候选版本/文档变更待合入。`PRE_VERSION_NAME=3.0.22-preview.5` / `PRE_VERSION_CODE=2052`，派生 APK `versionCode=10265`、Root 模块码 `2052`；高于已发布 preview.4 的 APK `10264`，模块码相同且模块未改动。tag 与 GitHub Release 均尚未创建。
+- 内容：设计系统底座（语义色 / 字体层级 / 卡片按钮 / Preference 主题 / 图标统一）、设置页 IA 重组（8 个分区 / 新首页 4 张卡片 / 折叠分组 / 三处缺陷修复：`NetworkRulesActivity` 注册与标题栏、文档过时文案、瘦管理器测速设置隐藏）、主页面视觉升级与设置搜索、i18n 与无障碍收尾（48dp 触控目标、默认英文 + 中文补齐）。内核仍为 `v1.15.0-beta.4`，代理逻辑、65 个设置键与数据格式未动。
+- 验证边界：Root 真机未测。本候选合入 `main` 后须在精确合并 SHA 上运行 `Preview Build`（`publish_release=false`），核对资产、签名、版本码、SHA-256 和 30 MiB 门禁后再发布。
+
 ### v3.0.22-preview.4（已发布预览）
 
 <!-- wanbox:published-preview-changelog:v3.0.22-preview.4:begin -->
