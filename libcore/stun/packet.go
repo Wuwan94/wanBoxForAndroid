@@ -90,10 +90,6 @@ func (v *packet) bytes() []byte {
 	return packetBytes
 }
 
-func (v *packet) getSourceAddr() *Host {
-	return v.getRawAddr(attributeSourceAddress)
-}
-
 func (v *packet) getMappedAddr() *Host {
 	return v.getRawAddr(attributeMappedAddress)
 }

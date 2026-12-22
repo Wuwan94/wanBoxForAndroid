@@ -23,9 +23,6 @@ fun runOnDefaultDispatcher(block: suspend CoroutineScope.() -> Unit) =
 fun Fragment.runOnLifecycleDispatcher(block: suspend CoroutineScope.() -> Unit) =
     lifecycleScope.launch(Dispatchers.Default, block = block)
 
-suspend fun <T> onDefaultDispatcher(block: suspend CoroutineScope.() -> T) =
-    withContext(Dispatchers.Default, block = block)
-
 // L5: see runOnDefaultDispatcher — GlobalScope entry point, kept only for
 // the existing service-layer call sites until they grow explicit scopes.
 @Deprecated(
@@ -34,9 +31,6 @@ suspend fun <T> onDefaultDispatcher(block: suspend CoroutineScope.() -> T) =
 )
 fun runOnIoDispatcher(block: suspend CoroutineScope.() -> Unit) =
     GlobalScope.launch(Dispatchers.IO, block = block)
-
-suspend fun <T> onIoDispatcher(block: suspend CoroutineScope.() -> T) =
-    withContext(Dispatchers.IO, block = block)
 
 // P2-13/R4: deprecated GlobalScope wrapper kept only for legacy callers outside
 // ConfigBuilder; ConfigBuilder toasts now use SagerNet.application.applicationScope.

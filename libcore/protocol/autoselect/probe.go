@@ -500,13 +500,6 @@ func (p *prober) runProbeBatch(ctx context.Context, targets []string, now time.T
 	})
 }
 
-func (p *prober) runProbeBatchWithOptions(ctx context.Context, targets []string, now time.Time, confirmActiveBlip bool) map[string]uint16 {
-	return p.runProbeBatchWithOpts(ctx, targets, now, probeBatchOptions{
-		confirmActiveBlip:       confirmActiveBlip,
-		deferOptimizationIfBusy: false,
-	})
-}
-
 func (p *prober) runProbeBatchWithOpts(ctx context.Context, targets []string, now time.Time, opts probeBatchOptions) map[string]uint16 {
 	if len(targets) == 0 {
 		return nil

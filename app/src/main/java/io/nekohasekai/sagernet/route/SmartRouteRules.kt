@@ -474,19 +474,6 @@ object SmartRouteRules {
         else -> listOf(country)
     }
 
-    @Suppress("unused")
-    private fun loadBundledForeignPackages(): Set<String> {
-        return runCatching {
-            SagerNet.application.assets.open("proxy_packagename.txt")
-                .bufferedReader()
-                .useLines { lines ->
-                    lines.map { it.trim() }
-                        .filter { it.isNotEmpty() && !it.startsWith("#") }
-                        .toSet()
-                }
-        }.getOrDefault(emptySet())
-    }
-
     private fun loadInstalledPackageNames(): Set<String> {
         runCatching { SagerNet.application }.getOrNull() ?: return emptySet()
         return runCatching {

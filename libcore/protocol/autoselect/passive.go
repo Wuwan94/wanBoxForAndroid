@@ -398,7 +398,3 @@ func newPassiveConnWithStall(conn net.Conn, onSuccess func(time.Duration), onFai
 func newPassivePacketConn(conn net.PacketConn, onSuccess func(time.Duration), onFail func(), nowFn func() time.Time) *customUrltest.PassivePacketConn {
 	return customUrltest.NewPassivePacketConn(conn, onSuccess, onFail, nil, 0, nowFn)
 }
-
-func newPassivePacketConnWithStall(conn net.PacketConn, onSuccess func(time.Duration), onFail func(), onStall func(), stallTimeout time.Duration, nowFn func() time.Time) *customUrltest.PassivePacketConn {
-	return customUrltest.NewPassivePacketConn(conn, onSuccess, onFail, onStall, stallTimeout, nowFn)
-}
