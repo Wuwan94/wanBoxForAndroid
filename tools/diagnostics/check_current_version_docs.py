@@ -52,8 +52,9 @@ HISTORY_MARKER = "历史归档"
 # 只从被改写的常量推导会把真实存在的链接误判为死链。
 RETAINED_RELEASE_TAGS = frozenset({
     "v3.0.11", "v3.0.14", "v3.0.17", "v3.0.19",
-    # preview.1 / preview.2 / preview.3 / preview.4 已被取代，但截至 2026-12-22 Release 仍在线；清理完成后移入墓碑集合。
+    # preview.1–preview.5 已被取代，但截至 2026-12-22 Release 仍在线；清理完成后移入墓碑集合。
     "v3.0.22-preview.1", "v3.0.22-preview.2", "v3.0.22-preview.3", "v3.0.22-preview.4",
+    "v3.0.22-preview.5",
 })
 # 单预览清理门控已删除的旧版本。保留为显式墓碑，避免 ARCHIVED_PREVIEW 在发布流程
 # 尚未执行或合成测试改写时被误当作当前仍存续的 Release。
