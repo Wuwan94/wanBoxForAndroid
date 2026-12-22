@@ -31,12 +31,6 @@
     <string name="toolbox_speed_start">选择测速出站</string>
     <string name="toolbox_speed_result">%7$s：%1$.2f Mbps · %2$s\n%3$d 字节 · 空载响应 %4$s · 负载响应 %6$s\n出站：%5$s</string>
     <string name="toolbox_speed_unavailable">测速未完成。请检查 Root 连接后重试。</string>
-    <string-array name="toolbox_speed_modes">
-        <item>默认出站 · 1 连接</item>
-        <item>默认出站 · 4 连接</item>
-        <item>直连 · 1 连接</item>
-        <item>直连 · 4 连接</item>
-    </string-array>
     <string name="toolbox_core_build_target">配套模块构建目标：%1$s（非当前运行版本）</string>
     <string name="toolbox_speed_upload">上传</string>
     <string name="toolbox_speed_download">下载</string>

@@ -1,13 +1,9 @@
 package io.nekohasekai.sagernet.ui
 
-import android.app.Dialog
-import android.os.Bundle
 import android.view.View
 import android.widget.RadioGroup
 import android.widget.SeekBar
 import android.widget.TextView
-import androidx.fragment.app.DialogFragment
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import io.nekohasekai.sagernet.R
 import io.nekohasekai.sagernet.database.DataStore
 
@@ -49,17 +45,5 @@ internal object NodeDisplaySettings {
         }
         size.setOnSeekBarChangeListener(listener { DataStore.nodeNameTextSize = it })
         spacing.setOnSeekBarChangeListener(listener { DataStore.nodeCardSpacing = it })
-    }
-}
-
-class NodeDisplaySettingsDialog : DialogFragment() {
-    override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
-        val view = layoutInflater.inflate(R.layout.dialog_node_display_settings, null)
-        NodeDisplaySettings.bind(view) {
-            val host = parentFragment as? ConfigurationFragment ?: (activity as? MainActivity)?.supportFragmentManager?.findFragmentById(R.id.fragment_holder) as? ConfigurationFragment
-            host?.onDisplaySettingsChanged()
-        }
-        view.findViewById<View>(R.id.display_settings_close).setOnClickListener { dismiss() }
-        return MaterialAlertDialogBuilder(requireContext()).setView(view).setPositiveButton(android.R.string.ok, null).create()
     }
 }
