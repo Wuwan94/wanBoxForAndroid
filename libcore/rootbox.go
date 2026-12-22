@@ -21,37 +21,6 @@ import (
 	"github.com/sagernet/sing/service"
 )
 
-// rootSingleCarrier unwraps only singleton selectors; non-singleton policy groups keep their own health watchdogs.
-//
-// Deprecated（B2）：生产已改用 urltest.ChainTracker 按 metadata.OutboundChain
-// 的实际叶子归属，本函数不再被 RunRootBox 调用。保留仅为兼容既有测试与
-// 排查对照；它无法覆盖「手选多成员 selector」与「单成员组路由目标是 proxy」
-// 两种真实模块配置形态，这正是 B2 的根因。
-func rootSingleCarrier(outbound adapter.Outbound, lookup func(string) (adapter.Outbound, bool)) adapter.Outbound {
-	if group, ok := outbound.(adapter.OutboundGroup); ok {
-		members := group.All()
-		if len(members) != 1 {
-			return nil
-		}
-		var found bool
-		outbound, found = lookup(members[0])
-		if !found {
-			return nil
-		}
-		if _, nested := outbound.(adapter.OutboundGroup); nested {
-			return nil
-		}
-	}
-	if outbound == nil {
-		return nil
-	}
-	switch outbound.Type() {
-	case "direct", "block", "dns", "selector", "urltest", "loadbalance":
-		return nil
-	}
-	return outbound
-}
-
 // RunRootBox is owned by the module supervisor, never by an Android App PID.
 // @author 雾晚
 func RunRootBox(configPath, assetsPath, pidPath, readyPath, stopPath string, supervisorPID int) (result error) {

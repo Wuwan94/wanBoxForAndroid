@@ -305,17 +305,6 @@
         <item name="android:textSize">14sp</item>
     </style>
 
-    <!-- ElevatedCard: shadow + tonal surface, no stroke. -->
-    <style name="Widget.SagerNet.CardView.Elevated">
-        <item name="cardElevation">@dimen/card_elevation</item>
-        <item name="strokeWidth">0dp</item>
-        <item name="cardBackgroundColor">?attr/cardElevatedSurfaceColor</item>
-    </style>
-
-    <style name="Widget.SagerNet.CardView.Tinted" parent="Widget.SagerNet.CardView">
-        <item name="cardBackgroundColor">?attr/cardElevatedSurfaceColor</item>
-    </style>
-
     <style name="ShapeAppearanceOverlay.SagerNet.Dialog" parent="">
         <item name="cornerFamily">rounded</item>
         <item name="cornerSize">@dimen/dialog_corner_radius</item>
@@ -920,27 +909,6 @@
         <item name="windowActionBar">false</item>
         <item name="windowNoTitle">true</item>
     </style>
-
-    <style name="Theme.SagerNet.Amoled" parent="Theme.SagerNet">
-        <item name="android:colorBackground">@color/black</item>
-        <item name="android:windowBackground">@color/black</item>
-        <item name="colorSurface">@color/black</item>
-        <item name="cardElevatedSurfaceColor">@color/color_amoled_card_elevated</item>
-        <item name="android:textColorPrimary">@color/white</item>
-        <item name="android:textColorSecondary">@color/color_amoled_text_secondary</item>
-        <item name="android:textColorTertiary">@color/color_amoled_text_tertiary</item>
-        <item name="colorOnSurface">@color/white</item>
-        <item name="colorOnSurfaceVariant">@color/color_amoled_text_secondary</item>
-        <item name="colorOnPrimary">@color/white</item>
-        <item name="colorPrimary">@color/white</item>
-        <item name="colorAccent">@color/white</item>
-        <item name="selectedColorPrimary">@color/white</item>
-        <item name="primaryOrTextPrimary">@color/white</item>
-        <item name="primaryOrTextSecondary">@color/color_amoled_text_secondary</item>
-        <item name="accentOrTextPrimary">@color/white</item>
-        <item name="accentOrTextSecondary">@color/color_amoled_text_secondary</item>
-    </style>
-
 
     <style name="Theme.OwnBox.Dialog" parent="Theme.SagerNet">
         <item name="android:windowBackground">@android:color/transparent</item>
