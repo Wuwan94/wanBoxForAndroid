@@ -58,7 +58,7 @@ func TestChainTrackerWrapsGroupResolvedByRouter(t *testing.T) {
 
 // TestChainTrackerWrapsSingleCarrierByActualLeaf 是 B2 的行为测试：
 // 手选多成员 selector 与单成员组（路由目标为 proxy）两种真实形态下，
-// 都必须按链上实际叶子挂看门狗。旧实现依赖 rootSingleCarrier 解包 +
+// 都必须按链上实际叶子挂看门狗。旧实现依赖单成员解包 +
 // tag 相等，这两种形态都永不生效。
 func TestChainTrackerWrapsSingleCarrierByActualLeaf(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())

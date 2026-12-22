@@ -4,8 +4,6 @@
   - 行统一走 preference_wanbox_row.xml（16dp 圆角 + 1dp 描边卡片），分组标题走 preference_wanbox_category.xml。
   - widget_layout 全部沿用库自带开关/复选框布局（widget_frame 仍是 LinearLayout，
     ColorPickerPreference.onBindViewHolder 依赖这一点）。
-  - androidx.preference 1.2.0 没有 listPreferenceStyle 属性：ListPreference 走 dialogPreferenceStyle，
-    因此这里提供 Preference.WanBox.List 供显式引用，但不写入 overlay。
 -->
 <resources>
 
@@ -68,9 +66,6 @@
         <item name="allowDividerBelow">false</item>
         <item name="iconSpaceReserved">true</item>
     </style>
-
-    <!-- ListPreference 显式样式（overlay 无 listPreferenceStyle 属性，见文件头注释） -->
-    <style name="Preference.WanBox.List" parent="Preference.WanBox.Dialog" />
 
     <!-- PreferenceScreen -->
     <style name="Preference.WanBox.Screen" parent="Preference.PreferenceScreen.Material">

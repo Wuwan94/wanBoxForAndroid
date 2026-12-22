@@ -28,7 +28,7 @@ type ChainWatchGroup interface {
 
 // ChainCarrierWatcher 是单节点（非组）场景的看门狗入口。
 //
-// B2：rootSingleCarrier 只解包「单成员 selector」，手选多成员时返回 nil；
+// B2：旧实现只解包「单成员 selector」，手选多成员时返回 nil；
 // 且组里只有 1 个节点时路由目标是 proxy，与解包出的节点 tag 永不相等。
 // 改为按 metadata.OutboundChain 的实际叶子判定，覆盖两种真实模块配置形态。
 type ChainCarrierWatcher interface {
