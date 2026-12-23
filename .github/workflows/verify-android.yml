@@ -493,7 +493,7 @@ jobs:
               out = f'lab/module-{name}.zip'
               result = subprocess.run(
                   ['python3', 'rootmodule/pack.py', '--abi', 'arm64-v8a',
-                   '--core', str(core), '--cli', str(cli), '--output', out],
+                   '--core', str(core), '--cli', str(cli), '--output', out, '--overwrite'],
                   capture_output=True, text=True)
               if result.returncode != 0:
                   print(f'| {name} | 打包失败：{result.stderr.strip()[:120]} | - |')

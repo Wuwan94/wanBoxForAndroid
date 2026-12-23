@@ -137,7 +137,7 @@ open class RoomPreferenceDataStore(
         onPersistence { syncFromDatabase(warmUp = false, generation = gen) }
     }
 
-    private fun syncFromDatabase(warmUp: Boolean, generation: Long) {
+    private fun syncFromDatabase(warmUp: Boolean, generation: Long) = synchronized(writeLock) {
         val versionsAtStart = HashMap(keyVersions)
         val rows = try {
             kvPairDao.all()
@@ -196,15 +196,20 @@ open class RoomPreferenceDataStore(
     fun getStringSet(key: String) = cachedPair(key)?.stringSet
 
     fun reset(): Int {
-        synchronized(cacheLock) {
-            storeGeneration++
-            cache.clear()
-            keyVersions.clear()
+        // Run under writeLock on the persistence queue so a concurrent put or
+        // in-flight sync cannot publish stale cache after the reset.
+        // Wait for queued refreshes and the reset itself: the caller restarts
+        // the process right after, so an async reset could be lost.
+        return onPersistence {
+            synchronized(writeLock) {
+                synchronized(cacheLock) {
+                    storeGeneration++
+                    cache.clear()
+                    keyVersions.clear()
+                }
+                kvPairDao.reset()
+            }
         }
-        // Wait for queued cache refreshes and the reset itself: the caller
-        // restarts the process right after, so an async reset could be lost.
-        // Must not be called on the persistence executor thread.
-        return onPersistence { kvPairDao.reset() }
     }
 
     override fun getBoolean(key: String, defValue: Boolean) = getBoolean(key) ?: defValue

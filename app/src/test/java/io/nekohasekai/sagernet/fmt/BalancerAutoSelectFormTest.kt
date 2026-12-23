@@ -84,6 +84,20 @@ class BalancerAutoSelectFormTest {
         assertFalse(BalancerAutoSelectForm.legacyStrategyVisible(BalancerBean.SELECTION_PRIORITY))
     }
 
+    @Test fun autoselectOutboundMembersAreDistinct() {
+        val bean = BalancerBean().apply { initializeDefaultValues() }
+        BalancerAutoSelectForm.of(bean).copy(selectionMode = BalancerBean.SELECTION_LATENCY).applyTo(bean)
+        val out = buildAutoSelectOutbound(
+            balancer = bean,
+            memberEntities = listOf(entity(1L, "SG-01"), entity(2L, "SG-01")),
+            memberTags = listOf("sg", "sg"),
+            customTag = "proxy",
+            defaultTestUrl = "https://example.com/generate_204",
+            cacheKey = "group_1",
+        )
+        assertEquals(listOf("sg"), out.outbounds)
+    }
+
     @Test fun editedBeanReachesTheAutoselectOutbound() {
         val bean = BalancerBean().apply { initializeDefaultValues() }
         BalancerAutoSelectForm.of(bean).copy(

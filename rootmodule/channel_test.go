@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -303,5 +304,26 @@ func TestTrafficOverviewChannelRequiresTokenAndReturnsSavedTotals(t *testing.T) 
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusMethodNotAllowed {
 		t.Fatalf("POST status = %d", resp.StatusCode)
+	}
+}
+
+func TestChannelServeFailureRemovesEndpointAndRecordsEvent(t *testing.T) {
+	r := newChannelTestRuntime(t)
+	file := r.path("channel.json")
+	if e := os.WriteFile(file, []byte("endpoint"), 0600); e != nil {
+		t.Fatal(e)
+	}
+	cs := &channelServer{runtime: r, file: file, server: &http.Server{}}
+	listener, e := net.Listen("tcp", "127.0.0.1:0")
+	if e != nil {
+		t.Fatal(e)
+	}
+	_ = listener.Close()
+	cs.serve(listener)
+	if !eventCodes(r)["channel_serve_failed"] {
+		t.Fatal("channel_serve_failed event missing")
+	}
+	if _, e := os.Stat(file); !os.IsNotExist(e) {
+		t.Fatal("channel.json survived Serve failure:", e)
 	}
 }

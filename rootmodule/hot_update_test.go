@@ -290,3 +290,31 @@ func TestModuleVersionCodeAndMarkerHelpers(t *testing.T) {
 	}
 	clearUpdateMarker(dir) // idempotent
 }
+
+func TestRetainedGuardDrainedByNextNormalStop(t *testing.T) {
+	r, target, _ := hotFixture(t, true)
+	var seq []bool
+	r.installRouteGuard = func(_ context.Context, enable bool) error {
+		seq = append(seq, enable)
+		return nil
+	}
+	r.installStop = func(context.Context) error { return errors.New("stop_failed") }
+	if e := r.Activate(context.Background(), target); e == nil || e.Error() != "stop_failed" {
+		t.Fatal(e)
+	}
+	marker := r.path("runtime", guardRetainedMarker)
+	if _, e := os.Stat(marker); e != nil {
+		t.Fatal("retained guard marker missing:", e)
+	}
+	// Thereafter the user manually recovers the core, then performs a normal stop.
+	r.installStop = nil
+	if e := r.Stop(context.Background()); e != nil {
+		t.Fatal(e)
+	}
+	if len(seq) != 2 || !seq[0] || seq[1] {
+		t.Fatal("guard sequence =", seq, "want enable then drain")
+	}
+	if _, e := os.Stat(marker); !os.IsNotExist(e) {
+		t.Fatal("retained guard marker survived normal stop:", e)
+	}
+}

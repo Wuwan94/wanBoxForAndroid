@@ -95,7 +95,10 @@ internal val LAN_DIRECT_CIDRS = listOf(
     "100.64.0.0/10",
     "172.16.0.0/12",
     "192.168.0.0/16",
-    "fc00::/7",
+    // IPv6 ULA minus FakeIP inet6_range fc00::/18 (sing-box default).
+    "fc00:4000::/18",
+    "fc00:8000::/17",
+    "fd00::/8",
 )
 
 /** Config building runs on IO coroutines; Toast must be posted on the main looper. */
@@ -590,6 +593,13 @@ internal class ReadableTags(reserved: Iterable<String>) {
     }
 }
 
+/** Legacy stored `http://` DNS entries are upgraded in place when building; new input is rejected by settings. */
+internal fun upgradeLegacyPlainHttpDns(raw: String): String = raw.split("\n").joinToString("\n") { line ->
+    val leading = line.takeWhile { it.isWhitespace() }
+    val rest = line.substring(leading.length)
+    if (rest.startsWith("http://", ignoreCase = true)) leading + "https://" + rest.substring(7) else line
+}
+
 fun buildConfig(
     proxy: ProxyEntity, forTest: Boolean = false, forExport: Boolean = false,
     rootInboundBackend: RootInboundBackend = RootInboundBackend.TUN,
@@ -876,18 +886,13 @@ fun buildConfig(
         domainResolver: String? = null,
         domainStrategy: String? = null
     ): DNSServerOptions {
-        val trimmed = address.trim()
+        val trimmed = upgradeLegacyPlainHttpDns(address.trim())
         if (trimmed == "local" || trimmed == "hosts") {
             return DNSServerOptions().apply {
                 this.type = "local"
                 this.tag = tag
                 this.detour = detour
             }
-        }
-        if (trimmed.startsWith("http://", ignoreCase = true)) {
-            // sing-box has no plaintext DNS-over-HTTP server type; silently upgrading to
-            // https://host:443 changed both protocol and port. Reject with an explicit message.
-            throw IllegalArgumentException("remote_dns_plain_http_unsupported")
         }
         if (trimmed.startsWith("https://", ignoreCase = true)) {
             val uri = runCatching { java.net.URI(trimmed) }.getOrNull()
@@ -1936,21 +1941,17 @@ fun buildConfig(
                 outbound = TAG_DIRECT
             })
 
-            // 绕过内部网络（无论全局还是规则模式，只要开启绕过局域网均生效）
-            if (DataStore.bypassLan) {
-                route.rules.add(Rule_DefaultOptions().apply {
-                    ip_cidr = LAN_DIRECT_CIDRS
-                    outbound = TAG_DIRECT
-                })
+            // 绕过内部网络（无论全局还是规则模式，只要开启绕过局域网均生效）。
+            // 两开关同开时只发一条，保留原先 bypassLan 的 TAG_DIRECT 生效结果。
+            val lanOutbound = when {
+                DataStore.bypassLan -> TAG_DIRECT
+                DataStore.bypassLanInCore -> TAG_BYPASS
+                else -> null
             }
-            // 核心内绕过必须先于 clash_mode 全局/直连与用户规则，否则会被遮蔽。
-            // Fake-IP 198.18.0.0/15 不属于 netip.IsPrivate（IsPublicAddr=true），不会被误伤。
-            if (DataStore.bypassLanInCore) {
-                route.rules.add(Rule_DefaultOptions().apply {
-                    ip_cidr = LAN_DIRECT_CIDRS
-                    outbound = TAG_BYPASS
-                })
-            }
+            if (lanOutbound != null) route.rules.add(Rule_DefaultOptions().apply {
+                ip_cidr = LAN_DIRECT_CIDRS
+                outbound = lanOutbound
+            })
         }
 
         // PR-3 SmartRouting：smart 时全局 QUIC 拦截让位于逐规则拦截（仅代理边界拦 udp443，

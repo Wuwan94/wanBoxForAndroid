@@ -649,17 +649,27 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat(), OnPreferenceDataS
         findPreference<SwitchPreference>(Key.AUTO_SELECT_LOWEST_LATENCY)?.onPreferenceChangeListener = reloadListener
 
         enableFakeDns.onPreferenceChangeListener = reloadListener
+        fun containsPlainHttpDns(value: Any?): Boolean = value?.toString().orEmpty().lineSequence()
+            .any { it.trim().startsWith("http://", ignoreCase = true) }
+        if (containsPlainHttpDns(remoteDns.text) || containsPlainHttpDns(directDns.text)) {
+            Toast.makeText(requireContext(), R.string.remote_dns_https_required, Toast.LENGTH_LONG).show()
+        }
         remoteDns.setOnPreferenceChangeListener { _, newValue ->
-            val plainHttp = newValue?.toString().orEmpty().lineSequence()
-                .any { it.trim().startsWith("http://", ignoreCase = true) }
-            if (plainHttp) {
+            if (containsPlainHttpDns(newValue)) {
                 Toast.makeText(requireContext(), R.string.remote_dns_https_required, Toast.LENGTH_LONG).show()
                 false
             } else {
                 reloadListener.onPreferenceChange(remoteDns, newValue)
             }
         }
-        directDns.onPreferenceChangeListener = reloadListener
+        directDns.setOnPreferenceChangeListener { _, newValue ->
+            if (containsPlainHttpDns(newValue)) {
+                Toast.makeText(requireContext(), R.string.remote_dns_https_required, Toast.LENGTH_LONG).show()
+                false
+            } else {
+                reloadListener.onPreferenceChange(directDns, newValue)
+            }
+        }
         enableDnsRouting.onPreferenceChangeListener = reloadListener
 
         ipv6Mode.onPreferenceChangeListener = reloadListener
