@@ -167,6 +167,15 @@ import androidx.appcompat.app.AlertDialog
 import io.nekohasekai.sagernet.database.SubscriptionBean
 import kotlin.math.abs
 
+internal enum class MoreMenuWaitAction { CANCEL, OPEN, OPEN_WITH_TIMEOUT_FALLBACK }
+
+internal fun moreMenuActionAfterWait(stable: Boolean, attached: Boolean, cancelled: Boolean): MoreMenuWaitAction =
+    when {
+        cancelled || !attached -> MoreMenuWaitAction.CANCEL
+        stable -> MoreMenuWaitAction.OPEN
+        else -> MoreMenuWaitAction.OPEN_WITH_TIMEOUT_FALLBACK
+    }
+
 class ConfigurationFragment @JvmOverloads constructor(
     val select: Boolean = false,
     val selectedItem: ProxyEntity? = null,
@@ -186,15 +195,6 @@ class ConfigurationFragment @JvmOverloads constructor(
     }
 
     companion object {
-        internal enum class MoreMenuWaitAction { CANCEL, OPEN, OPEN_WITH_TIMEOUT_FALLBACK }
-
-        internal fun moreMenuActionAfterWait(stable: Boolean, attached: Boolean, cancelled: Boolean): MoreMenuWaitAction =
-            when {
-                cancelled || !attached -> MoreMenuWaitAction.CANCEL
-                stable -> MoreMenuWaitAction.OPEN
-                else -> MoreMenuWaitAction.OPEN_WITH_TIMEOUT_FALLBACK
-            }
-
         /** Synthetic ProxyGroup ID used for the "All Groups" tab. Must be negative to avoid DB collision. */
         const val ALL_GROUPS_SENTINEL_ID = -1L
 
