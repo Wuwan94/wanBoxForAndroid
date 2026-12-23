@@ -260,6 +260,10 @@ func (r *Runtime) activateMode(ctx context.Context, target string, managerFinish
 		if r.installStart != nil {
 			start = r.installStart
 		}
+		stop := old.stop
+		if r.installStop != nil {
+			stop = r.installStop
+		}
 		// Transient fail-closed guard (v3.0.15): cover the switch gap with a
 		// blackhole rule before the old core stops, so no packet can leak onto
 		// the physical route while neither core owns the TUN. Released only
@@ -293,15 +297,20 @@ func (r *Runtime) activateMode(ctx context.Context, target string, managerFinish
 			releaseGuard()
 			return e
 		}
-		if e = old.stop(ctx); e != nil {
-			releaseGuard()
+		if e = stop(ctx); e != nil {
+			// The old core may not have stopped cleanly: keep the blackhole
+			// guard on so a failed switch never leaks onto the physical route.
+			r.recordEvent("module_hot_update_guard_retained")
 			return e
 		}
 		hadOld := false
 		if _, e = os.Stat(target); e == nil {
 			if e = os.Rename(target, backup); e != nil {
 				if wasRunning {
-					_ = start(context.Background())
+					if start(context.Background()) != nil {
+						r.recordEvent("module_hot_update_guard_retained")
+						return errors.New("module_replace_restart_failed")
+					}
 				}
 				releaseGuard()
 				return errors.New("module_replace_failed")
@@ -338,7 +347,10 @@ func (r *Runtime) activateMode(ctx context.Context, target string, managerFinish
 				}
 			}
 			if wasRunning && hadOld {
-				_ = start(context.Background())
+				if start(context.Background()) != nil {
+					r.recordEvent("module_hot_update_guard_retained")
+					return errors.New("module_replace_restart_failed")
+				}
 			}
 			releaseGuard()
 			return errors.New("module_replace_failed")

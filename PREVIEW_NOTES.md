@@ -1,24 +1,25 @@
-# v3.0.22-preview.6 发行说明
+# v3.0.22-preview.7 发行说明（候选）
 
-**状态：已发布的稳定性预览版。** 正式版为 [v3.0.19](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.19)；最近已发布预览为 [v3.0.22-preview.5](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.22-preview.5)。
+**状态：未发布的稳定性预览版候选。** 尚无 tag/Release。 正式版为 [v3.0.19](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.19)；最近已发布预览为 [v3.0.22-preview.6](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.22-preview.6)。
 
-本版是一轮精简清理，收录 [PR #209](https://github.com/Wuwan94/wanBoxForAndroid/pull/209)（文档与发布说明精简）、[PR #210](https://github.com/Wuwan94/wanBoxForAndroid/pull/210)（Phase 1 孤儿资源与零引用 Kotlin 文件清理）、[PR #211](https://github.com/Wuwan94/wanBoxForAndroid/pull/211)（Phase 2 Kotlin / Go 零引用死代码清理）、[PR #212](https://github.com/Wuwan94/wanBoxForAndroid/pull/212)（Phase 3 旧草稿与未用依赖清理）与 [PR #213](https://github.com/Wuwan94/wanBoxForAndroid/pull/213)（Phase 4 已确认删除项）。界面、代理与路由逻辑、65 个设置键和订阅数据都没有变；内核仍是 sing-box `v1.15.0-beta.4`，纯 Root 架构、包名与签名不变。
+本版是一轮更新与修复：补齐路由、订阅更新、Root 模块生命周期与 WebUI、脚本及 CI 的边界修护，并统一订阅默认周期与文档口径。内核仍为 sing-box `v1.15.0-beta.4`（上游 beta.5 与仓库兼容补丁冲突，暂不升级），TUN 仍固定 sing-tun system 栈，纯 Root 架构、包名与签名不变。
 
 ### 升级前先看
 
-- **APK 与 Root 模块仍要成套安装，不要和 preview.5 混用。** APK `versionCode=10266`（高于 preview.5 的 `10265`），Root 模块码保持 `2052`，请从同一个 Release 页成套下载。
-- 本版只做仓库与安装包瘦身，原有设置、节点与订阅数据原样保留，不需要重新配置。
+- **APK 与 Root 模块必须成套安装，不要和 preview.6 混用。** APK `versionCode=10267`（高于 preview.6 的 `10266`），Root 模块码保持 `2052`，请从同一个 Release 页成套下载。
+- 设置键、节点与订阅数据保持兼容，不需要重新配置。
 
 ### 这一版改了什么
 
-- **界面资源瘦身**：删除 109 个零引用资源文件（layout / drawable / color selector / xml / raw）与 750 条孤儿 values 条目，并删除 11 个零引用 Kotlin 文件与 3 处死代码；界面布局与功能不变。
-- **Kotlin / Go 死代码清理**：删除零引用 Kotlin helper / 常量、测试专用生产代码（`LiveLatencyOrder`、`NodeSearchMatcher` 及对应单测），以及 Go 侧 2 个整文件与 5 个零引用函数；协议、代理与路由行为不变。
-- **仓内杂物精简**：清理 30 个无引用诊断脚本、过时 workflow 与配套工具、历史草稿 / 文档、`arch/` 与 `openspec/` 旧目录，并移除两个未使用依赖（`constraintlayout`、`ini4j`）。
-- **文档收口**：README、PREVIEW_NOTES 与文档导航改为更简短的大白话说明，历史细节保留在版本对照与 CHANGELOG。
+- **路由与订阅**：局域网段直连规则改用显式 CIDR 并在用户规则前生效；订阅过滤非法或结果为空时明确失败且不误触发缩水熔断；统一默认订阅周期为 1440 分钟；元数据提取提前并改为事务内合并，避免覆盖并发设置；组更新区分成功/失败/跳过，跳过不进入退避。
+- **Root 模块与 WebUI**：完善热更新守护与失败记录、卸载进程精确匹配、诊断与状态写入容错、通道服务失败清理与空闲超时；WebUI 超时明确提示结果未知，拒绝未知 schemaVersion。
+- **安全与资源**：守护 socket 校验同 UID 与读取超时、并发上限；自动选择持久化拒绝异常时间戳并原子写入；日志切换失败保留旧句柄；内核资源打开失败不再写版本文件；更新工作流 action 固定提交 SHA，Go 版本与缓存键统一。
+- **文档**：统一当前版本、定位、发布清单与贡献指南口径；评估 sing-box 1.15 新栈并记录暂缓迁移原因。
 
 ### 已知限制
 
 - 未做 Root 真机全量验收；CI 的模拟器流程与截图不代表真机验收。
+- 自动更新仍按既有策略在结果未知时保守处理；内核 beta.5 与 TUN 新栈留待后续独立验证。
 
 ### 下载与校验
 
@@ -28,6 +29,10 @@
 ---
 
 ## 历史归档
+
+### v3.0.22-preview.6 已发布说明
+
+`v3.0.22-preview.6`（2026-12-22 发布，APK `10266` / 模块 `2052`）：精简清理（PR #209–#213），删除零引用资源、死代码、旧草稿与两个未使用依赖；内核沿用 `v1.15.0-beta.4`。
 
 ### v3.0.22-preview.5 已发布说明
 

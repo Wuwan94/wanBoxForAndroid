@@ -22,7 +22,7 @@ def verify(path, channel=None):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--channel', choices=['formal', 'preview'], default=None)
-    parser.add_argument('files', nargs='*')
+    parser.add_argument('files', nargs='+')
     args = parser.parse_args()
     for filename in args.files:
         verify(filename, channel=args.channel)

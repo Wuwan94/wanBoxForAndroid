@@ -183,11 +183,12 @@ def verify_publication(record: dict) -> Verdict:
 
 CHECKER_REL = "tools/diagnostics/check_current_version_docs.py"
 README_REL = "README.md"
+DOCS_README_REL = "docs/README.md"
 CURRENT_REL = "docs/current-version.zh-CN.md"
 CHANGELOG_REL = "CHANGELOG.md"
 NOTES_RELS = ("PREVIEW_NOTES.md", "docs/release-notes-next.zh-CN.md")
 PROPERTIES_REL = "nb4a.properties"
-MANAGED_RELS = (README_REL, CURRENT_REL, CHANGELOG_REL, *NOTES_RELS, CHECKER_REL)
+MANAGED_RELS = (README_REL, DOCS_README_REL, CURRENT_REL, CHANGELOG_REL, *NOTES_RELS, CHECKER_REL)
 CHECKER_BLOCK = re.compile(r"(?ms)^# wanbox:published-preview:begin[^\n]*\n.*?^# wanbox:published-preview:end\n")
 CANDIDATE_STATUS = "**状态：未发布的稳定性预览版候选。**"
 PUBLISHED_STATUS = "**状态：已发布的稳定性预览版。**"
@@ -471,6 +472,23 @@ def render_current(text: str, ev: Evidence, archived: str, source_tag: str, sour
     return text
 
 
+def render_docs_readme(text: str, ev: Evidence, archived: str) -> str:
+    """同步文档中心导航里的已发布预览标签，避免只改其他当前区后导航仍指向旧版。"""
+    text = _replace_one(
+        r"已发布预览（`[^`]+`，上一预览 `[^`]+`）",
+        text,
+        f"已发布预览（`{ev.tag}`，上一预览 `{archived}`）",
+        f"{DOCS_README_REL} 已发布预览导航",
+    )
+    text = _replace_one(
+        r"当前为已发布的 `v[^`]+`",
+        text,
+        f"当前为已发布的 `{ev.tag}`",
+        f"{DOCS_README_REL} 当前预览说明状态",
+    )
+    return text
+
+
 def render_changelog(text: str, ev: Evidence) -> str:
     heading = _one(rf"(?m)^### {re.escape(ev.tag)}（[^）\n]*）$", text, f"{CHANGELOG_REL} {ev.tag} 条目")
     new_heading = f"### {ev.tag}（已发布预览）"
@@ -531,6 +549,7 @@ def plan_sync(root: Path, record: dict) -> SyncResult:
         new = dict(texts)
         new[CHECKER_REL] = render_checker(texts[CHECKER_REL], ev, archived)
         new[README_REL] = render_readme(texts[README_REL], ev, state["STABLE_TAG"], state["STABLE_CODE"])
+        new[DOCS_README_REL] = render_docs_readme(texts[DOCS_README_REL], ev, archived)
         new[CURRENT_REL] = render_current(
             texts[CURRENT_REL], ev, archived, source_tag, props.get("PRE_VERSION_CODE", "")
         )

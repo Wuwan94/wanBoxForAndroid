@@ -157,12 +157,12 @@ class DashboardFragment : ToolbarFragment(R.layout.layout_dashboard) {
                             throw e
                         } catch (e: Throwable) {
                             Logs.w("Home update failed for ${group.displayName()}: ${e.readableMessage}")
-                            false
+                            GroupUpdater.UpdateOutcome.FAILED
                         }
                     }
                 }.awaitAll()
             }
-            val ok = results.count { it }
+            val ok = results.count { it == GroupUpdater.UpdateOutcome.SUCCESS }
             val fail = results.size - ok
             onMainDispatcher {
                 button.isEnabled = true

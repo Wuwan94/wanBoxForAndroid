@@ -25,6 +25,7 @@ object SubscriptionFailureReason {
     const val INSECURE_LINK = "insecure_link"
     const val INVALID_LINK = "invalid_link"
     const val NO_NODES = "no_nodes"
+    const val INVALID_FILTER = "invalid_filter"
     const val DATA_UPDATE_PENDING = "data_update_pending"
     const val SUBSCRIPTION_CHANGED = "subscription_changed"
     const val STORAGE_ERROR = "storage_error"

@@ -24,13 +24,6 @@ var platformLog = new(fileLogWriter)
 // Android 的主进程和 :bg 进程会同时持有 neko.log。不能先 Remove 再 Open，
 // 否则较早启动的进程仍会写入已取消链接的旧 inode，导出时只能看到后启动进程的日志。
 func setupLog(maxSizeBytes int, path string, truncateOnStart bool, disabled bool) {
-	platformLog.access.Lock()
-	defer platformLog.access.Unlock()
-
-	platformLog.maxSize = int64(maxSizeBytes)
-	platformLog.path = path
-	platformLog.disabled = disabled
-
 	flags := os.O_CREATE | os.O_APPEND | os.O_WRONLY
 	if truncateOnStart {
 		flags |= os.O_TRUNC
@@ -38,9 +31,18 @@ func setupLog(maxSizeBytes int, path string, truncateOnStart bool, disabled bool
 	file, err := os.OpenFile(path, flags, 0644)
 	if err != nil {
 		log.Println("open log file failed:", err)
-		return
+		return // leave the previous writer/state untouched on open failure
 	}
+	platformLog.access.Lock()
+	old := platformLog.file
 	platformLog.file = file
+	platformLog.maxSize = int64(maxSizeBytes)
+	platformLog.path = path
+	platformLog.disabled = disabled
+	platformLog.access.Unlock()
+	if old != nil && old != file {
+		_ = old.Close()
+	}
 
 	// 标准库 log 也写入同一文件
 	log.SetOutput(platformLog)

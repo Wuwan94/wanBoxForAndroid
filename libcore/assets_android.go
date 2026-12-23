@@ -141,14 +141,14 @@ func extractAssetName(name string, useOfficialAssets bool) error {
 		return nil
 	}
 
-	if f, err := asset.Open(apkPrefix + name + ".xz"); err == nil {
-		// B1/O2: 解压失败必须返回错误，不得静默吞掉（否则会留下一个不完整资产
-		// 却继续写版本文件，下次启动误判为已解压成功）。
-		// wanBox 已移除 yacd 网页面板，不再有 yacd.zip 分支。
-		if err := extractXz(f); err != nil {
-			return err
-		}
-	} // TODO normal file
+	f, err := asset.Open(apkPrefix + name + ".xz")
+	if err != nil {
+		// B1/O2: 缺少压缩资产也必须失败，不能继续写版本文件假装已解压。
+		return fmt.Errorf("open asset xz %s: %w", name, err)
+	}
+	if err := extractXz(f); err != nil {
+		return err
+	}
 
 	o, err := os.Create(dir + version)
 	if err != nil {

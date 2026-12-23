@@ -75,14 +75,18 @@ class UninstallScriptTest(unittest.TestCase):
         stub for kill would be shadowed by the shell builtin."""
         temp = pathlib.Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, temp, True)
-        sleeper = subprocess.Popen(["sleep", "60"])
+        moddir = temp / "mod"
+        (moddir / "bin").mkdir(parents=True)
+        # The hardened uninstaller verifies /proc/<pid>/exe equals $MODDIR/bin/rootbox.
+        fake_rootbox = moddir / "bin" / "rootbox"
+        shutil.copy2(shutil.which("sleep") or "/bin/sleep", fake_rootbox)
+        fake_rootbox.chmod(0o755)
+        sleeper = subprocess.Popen([str(fake_rootbox), "60"])
         def reap_sleeper():
             if sleeper.poll() is None:
                 sleeper.kill()
             sleeper.wait()
         self.addCleanup(reap_sleeper)
-        moddir = temp / "mod"
-        (moddir / "bin").mkdir(parents=True)
         script_src = pathlib.Path(__file__).parent / "package" / "uninstall.sh"
         script = moddir / "uninstall.sh"
         self.last_log_file = temp / "uninstall.log"

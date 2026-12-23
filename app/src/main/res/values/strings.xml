@@ -129,6 +129,7 @@
     <string name="connection_test_error">Failed: %s</string>
     <string name="connection_test_fail">Internet Unavailable</string>
     <string name="remote_dns">Remote DNS</string>
+    <string name="remote_dns_https_required">Remote DNS does not support plain http://; use https://, h3://, tcp://, udp:// or tls://</string>
     <string name="direct_dns">Direct DNS</string>
     <string name="enable_dns_routing">Enable DNS Routing</string>
     <string name="dns_routing_message">Resolve domains in bypass routes with Direct DNS. Be aware of
@@ -1336,6 +1337,7 @@
     <string name="subscription_reason_insecure_link">Link is not HTTPS</string>
     <string name="subscription_reason_invalid_link">Invalid subscription link</string>
     <string name="subscription_reason_no_nodes">No usable nodes in the subscription</string>
+    <string name="subscription_reason_invalid_filter">Invalid subscription filter regular expression</string>
     <string name="subscription_reason_data_update_pending">Skipped: a data reset is pending</string>
     <string name="subscription_reason_subscription_changed">Discarded: the subscription link changed during the update</string>
     <string name="subscription_reason_storage_error">Could not save to the local database</string>

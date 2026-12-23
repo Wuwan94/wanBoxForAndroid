@@ -117,7 +117,7 @@ class GroupSettingsActivity(
         DataStore.subscriptionLockUserAgent = subscription.lockUserAgent ?: false
         DataStore.subscriptionAutoUpdate = subscription.autoUpdate
         // B2/O5: clamp legacy sub-15-minute values to the WorkManager minimum on load.
-        DataStore.subscriptionAutoUpdateDelay = (subscription.autoUpdateDelay ?: 360).coerceAtLeast(15)
+        DataStore.subscriptionAutoUpdateDelay = (subscription.autoUpdateDelay ?: io.nekohasekai.sagernet.bg.SubscriptionSchedule.DEFAULT_INTERVAL_MINUTES).coerceAtLeast(15)
         DataStore.subscriptionFilterMode = subscription.filterMode
         DataStore.subscriptionFilterRegex = subscription.filterRegex
         // Throne upstream 尚未支持自定义服务器 DNS，入口停用期间不再加载其 UI 缓存。
@@ -166,7 +166,9 @@ class GroupSettingsActivity(
 
         val isSubscription = type == GroupType.SUBSCRIPTION
         if (isSubscription) {
-            subscription = (subscription ?: SubscriptionBean().applyDefaultValues()).apply {
+            subscription = (subscription ?: SubscriptionBean().apply {
+                autoUpdateDelay = io.nekohasekai.sagernet.bg.SubscriptionSchedule.DEFAULT_INTERVAL_MINUTES
+            }.applyDefaultValues()).apply {
                 link = DataStore.subscriptionLink
                 forceResolve = DataStore.subscriptionForceResolve
                 deduplication = DataStore.subscriptionDeduplication

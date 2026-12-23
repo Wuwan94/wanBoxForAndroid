@@ -19,6 +19,7 @@ object SubscriptionUpdateSummary {
         SubscriptionFailureReason.INSECURE_LINK,
         SubscriptionFailureReason.INVALID_LINK,
         SubscriptionFailureReason.NO_NODES,
+        SubscriptionFailureReason.INVALID_FILTER,
         SubscriptionFailureReason.DATA_UPDATE_PENDING,
         SubscriptionFailureReason.SUBSCRIPTION_CHANGED,
         SubscriptionFailureReason.STORAGE_ERROR,

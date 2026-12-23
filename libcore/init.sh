@@ -1,9 +1,9 @@
 #!/bin/bash
+set -euo pipefail
 
-chmod -R 777 .build 2>/dev/null
-rm -rf .build 2>/dev/null
+rm -rf .build 2>/dev/null || true
 
-if [ -z "$GOPATH" ]; then
+if [ -z "${GOPATH:-}" ]; then
     GOPATH=$(go env GOPATH)
 fi
 
@@ -11,7 +11,7 @@ fi
 if [ ! -f "$GOPATH/bin/gomobile-matsuri" ]; then
     git clone https://github.com/MatsuriDayo/gomobile.git
     pushd gomobile
-    git checkout origin/master2
+    git checkout --detach 17d6af34f6bd6d7e1e428e0c652c8b54a46bda4f
     # Go 1.27 removed the gotypesalias GODEBUG setting pinned by this gomobile branch.
     sed -i '/gotypesalias/d' go.mod
     pushd cmd

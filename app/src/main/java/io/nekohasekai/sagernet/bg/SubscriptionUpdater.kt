@@ -87,9 +87,17 @@ object SubscriptionUpdater {
      */
     internal fun scheduleEntry(subscription: SubscriptionBean): SubscriptionSchedule.Entry =
         SubscriptionSchedule.Entry(
-            intervalMinutes = subscription.autoUpdateDelay ?: 1440,
+            intervalMinutes = subscription.autoUpdateDelay ?: SubscriptionSchedule.DEFAULT_INTERVAL_MINUTES,
             lastUpdatedSeconds = subscription.lastUpdated ?: 0,
         )
+
+    private suspend fun applyAutoUpdateResult(groupId: Long, outcome: GroupUpdater.UpdateOutcome) {
+        when (outcome) {
+            GroupUpdater.UpdateOutcome.SUCCESS -> recordUpdateResult(groupId, true)
+            GroupUpdater.UpdateOutcome.FAILED -> recordUpdateResult(groupId, false)
+            GroupUpdater.UpdateOutcome.SKIPPED -> Logs.d("SubscriptionUpdater: update skipped id=$groupId, backoff untouched")
+        }
+    }
 
     private suspend fun cancelUpdaterWork(workManager: RemoteWorkManager) {
         try { workManager.cancelUniqueWork(WORK_NAME).awaitCancellable() }
@@ -202,14 +210,7 @@ object SubscriptionUpdater {
 
                 for (profile in subscriptions) {
                     val subscription = profile.subscription ?: continue
-                    if (!SubscriptionSchedule.isDue(
-                            SubscriptionSchedule.Entry(
-                                subscription.autoUpdateDelay ?: 360,
-                                subscription.lastUpdated ?: 0
-                            ),
-                            now
-                        )
-                    ) {
+                    if (!SubscriptionSchedule.isDue(scheduleEntry(subscription), now)) {
                         Logs.d("SubscriptionUpdater: not due yet id=" + profile.id)
                         continue
                     }
@@ -218,8 +219,8 @@ object SubscriptionUpdater {
                         continue
                     }
                     Logs.d("SubscriptionUpdater: executing pending update id=" + profile.id)
-                    val ok = GroupUpdater.executeUpdate(profile, false)
-                    recordUpdateResult(profile.id, ok)
+                    val outcome = GroupUpdater.executeUpdate(profile, false)
+                    applyAutoUpdateResult(profile.id, outcome)
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -247,7 +248,8 @@ object SubscriptionUpdater {
             }
 
             for ((profile, subscription) in subscriptions) {
-                if ((System.currentTimeMillis() / 1000 - (subscription.lastUpdated ?: 0).toLong()) < (subscription.autoUpdateDelay ?: 1440).toLong().coerceAtLeast(15) * 60) {
+                val nowSeconds = System.currentTimeMillis() / 1000L
+                if (!SubscriptionSchedule.isDue(scheduleEntry(subscription), nowSeconds)) {
                     Logs.d("work: not updating id=" + profile.id)
                     continue
                 }
@@ -257,8 +259,8 @@ object SubscriptionUpdater {
                     Logs.d("work: backing off id=" + profile.id)
                     continue
                 }
-                val ok = GroupUpdater.executeUpdate(profile, false)
-                recordUpdateResult(profile.id, ok)
+                val outcome = GroupUpdater.executeUpdate(profile, false)
+                applyAutoUpdateResult(profile.id, outcome)
             }
             return Result.success()
         }

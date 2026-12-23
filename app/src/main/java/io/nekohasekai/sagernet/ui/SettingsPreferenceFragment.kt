@@ -649,7 +649,16 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat(), OnPreferenceDataS
         findPreference<SwitchPreference>(Key.AUTO_SELECT_LOWEST_LATENCY)?.onPreferenceChangeListener = reloadListener
 
         enableFakeDns.onPreferenceChangeListener = reloadListener
-        remoteDns.onPreferenceChangeListener = reloadListener
+        remoteDns.setOnPreferenceChangeListener { _, newValue ->
+            val plainHttp = newValue?.toString().orEmpty().lineSequence()
+                .any { it.trim().startsWith("http://", ignoreCase = true) }
+            if (plainHttp) {
+                Toast.makeText(requireContext(), R.string.remote_dns_https_required, Toast.LENGTH_LONG).show()
+                false
+            } else {
+                reloadListener.onPreferenceChange(remoteDns, newValue)
+            }
+        }
         directDns.onPreferenceChangeListener = reloadListener
         enableDnsRouting.onPreferenceChangeListener = reloadListener
 

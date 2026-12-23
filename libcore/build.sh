@@ -1,16 +1,17 @@
 #!/bin/bash
+set -euo pipefail
 
-source ./env_java.sh || true
+if [ -f ./env_java.sh ]; then source ./env_java.sh; fi
 source ../buildScript/init/env_ndk.sh
 
 BUILD=".build"
 
-rm -rf $BUILD/android \
-  $BUILD/java \
-  $BUILD/javac-output \
-  $BUILD/src
+rm -rf "$BUILD/android" \
+  "$BUILD/java" \
+  "$BUILD/javac-output" \
+  "$BUILD/src"
 
-if [ -z "$GOPATH" ]; then
+if [ -z "${GOPATH:-}" ]; then
   GOPATH=$(go env GOPATH)
 fi
 
@@ -28,9 +29,14 @@ done
 
 # 官方 sing-box 的 constant.Version 默认为 "unknown"，需经 ldflags -X 在链接期注入；
 # 版本号取自 nb4a.properties 的 SINGBOX_VERSION（与 get_source.sh 克隆的源码版本一致）
-SINGBOX_VERSION=$(grep '^SINGBOX_VERSION=' ../nb4a.properties | head -n1 | cut -d'=' -f2 | tr -d '\r[:space:]')
-if [ -z "$SINGBOX_VERSION" ]; then
-  echo ">> ERROR: SINGBOX_VERSION not found in nb4a.properties" >&2
+SINGBOX_VERSION_LINES=$(grep -c '^SINGBOX_VERSION=' ../nb4a.properties || true)
+if [ "$SINGBOX_VERSION_LINES" -ne 1 ]; then
+  echo ">> ERROR: expected exactly one SINGBOX_VERSION in nb4a.properties, found $SINGBOX_VERSION_LINES" >&2
+  exit 1
+fi
+SINGBOX_VERSION=$(grep '^SINGBOX_VERSION=' ../nb4a.properties | cut -d'=' -f2 | tr -d '\r[:space:]')
+if ! printf '%s' "$SINGBOX_VERSION" | grep -qE '^v[0-9]+\.[0-9]+\.[0-9]+([-.][0-9A-Za-z.-]+)?$'; then
+  echo ">> ERROR: invalid SINGBOX_VERSION tag (must keep v prefix): $SINGBOX_VERSION" >&2
   exit 1
 fi
 
@@ -55,24 +61,25 @@ CORE_TAGS="${WANBOX_CORE_TAGS:-with_conntrack,with_quic,with_wireguard,with_utls
 # @author 雾晚 (B 路线 · 构建提速): 发布只出 arm64-v8a（见 release-artifacts 的
 # -arm64-v8a-release.apk），本地量体积时没必要编另外三个 ABI。
 # CI 不设该变量时保持原行为（gomobile 默认四架构 + 四个 rootbox）。
-BIND_TARGET="$WANBOX_BIND_TARGET"
+BIND_TARGET="${WANBOX_BIND_TARGET:-}"
 BIND_TARGET_ARG=""
 if [ -n "$BIND_TARGET" ]; then
   BIND_TARGET_ARG="-target=$BIND_TARGET"
 fi
 
-"$GOPATH"/bin/gomobile-matsuri bind -v $BIND_TARGET_ARG -androidapi 21 -cache "$(realpath $BUILD)" -trimpath -ldflags="-s -w -X github.com/sagernet/sing-box/constant.Version=$SINGBOX_VERSION" -tags="$CORE_TAGS" . || exit 1
-rm -r libcore-sources.jar
+"$GOPATH"/bin/gomobile-matsuri bind -v $BIND_TARGET_ARG -androidapi 21 -cache "$(realpath "$BUILD")" -trimpath -ldflags="-s -w -X github.com/sagernet/sing-box/constant.Version=$SINGBOX_VERSION" -tags="$CORE_TAGS" .
+rm -f libcore-sources.jar
 
 proj=../app/libs
-mkdir -p $proj
-cp -f libcore.aar $proj
-echo ">> install $(realpath $proj)/libcore.aar"
+mkdir -p "$proj"
+cp -f libcore.aar "$proj"
+echo ">> install $(realpath "$proj")/libcore.aar"
 
 # @author 雾晚: package a separate PIE executable for genuine root TUN.
 NDK_BIN="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
 # 显式指定 WANBOX_ROOTBOX_ABIS 可只编需要的架构（如 arm64-v8a）；不设则四架构全编。
 ROOTBOX_ABIS="${WANBOX_ROOTBOX_ABIS:-armeabi-v7a arm64-v8a x86 x86_64}"
+built_abis=0
 for target in "armeabi-v7a:arm:armv7a-linux-androideabi21-clang" \
               "arm64-v8a:arm64:aarch64-linux-android21-clang" \
               "x86:386:i686-linux-android21-clang" \
@@ -82,12 +89,17 @@ for target in "armeabi-v7a:arm:armv7a-linux-androideabi21-clang" \
     *" $abi "*) ;;
     *) continue ;;
   esac
+  built_abis=$((built_abis + 1))
   output="../app/executableSo/$abi/librootbox.so"
   mkdir -p "$(dirname "$output")"
   CGO_ENABLED=1 GOOS=android GOARCH="$arch" CC="$NDK_BIN/$compiler" \
     go build -buildmode=pie -trimpath \
       -ldflags="-s -w -X github.com/sagernet/sing-box/constant.Version=$SINGBOX_VERSION" \
       -tags="rootmodule,$CORE_TAGS" \
-      -o "$output" ./cmd/rootbox || exit 1
-  test -s "$output" || exit 1
+      -o "$output" ./cmd/rootbox
+  test -s "$output"
 done
+if [ "$built_abis" -eq 0 ]; then
+  echo ">> ERROR: no valid rootbox ABI matched WANBOX_ROOTBOX_ABIS=$ROOTBOX_ABIS" >&2
+  exit 1
+fi

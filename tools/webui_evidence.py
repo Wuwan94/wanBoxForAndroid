@@ -125,7 +125,7 @@ def read_status(directory: Path, kind: str) -> dict | None:
         status = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
-    if status.get("kind") != kind or status.get("status") not in LABELS:
+    if not isinstance(status, dict) or status.get("kind") != kind or status.get("status") not in LABELS:
         return None
     if status.get("real_package") is not (kind == MODULE_KIND):
         return None

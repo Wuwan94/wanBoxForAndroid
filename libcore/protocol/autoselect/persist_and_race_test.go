@@ -2,8 +2,10 @@ package autoselect
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net"
+	"os"
 	"path/filepath"
 	"sync/atomic"
 	"testing"
@@ -233,5 +235,52 @@ func TestAutoSelectPersistModeChangeIgnoresStaleActiveTag(t *testing.T) {
 	}
 	if pref := g2.passive.PreferredSiteNode("web.telegram.org", baseNow); pref != "" {
 		t.Fatalf("expected stale site memory from old selection mode to be ignored, got %q", pref)
+	}
+}
+
+func TestAutoSelectPersistRejectsZeroAndFutureTimestampsAndPrunesOldGroups(t *testing.T) {
+	persistCacheFileOverride = filepath.Join(t.TempDir(), "timestamp_cache.json")
+	t.Cleanup(func() { persistCacheFileOverride = "" })
+
+	now := time.Now()
+	if _, ok := loadPersistedGroupState("never", now); ok {
+		t.Fatal("empty cache must miss")
+	}
+	root := persistedCacheRoot{Groups: map[string]persistedGroupState{
+		"zero":   {ActiveTag: "a", SavedAtMs: 0},
+		"future": {ActiveTag: "b", SavedAtMs: now.Add(time.Hour).UnixMilli()},
+		"old":    {ActiveTag: "c", SavedAtMs: now.Add(-48 * time.Hour).UnixMilli()},
+		"fresh":  {ActiveTag: "d", SavedAtMs: now.Add(-time.Hour).UnixMilli()},
+	}}
+	raw, err := json.Marshal(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(persistCacheFileOverride, raw, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := loadPersistedGroupState("zero", now); ok {
+		t.Fatal("zero timestamp must be rejected")
+	}
+	if _, ok := loadPersistedGroupState("future", now); ok {
+		t.Fatal("future timestamp must be rejected")
+	}
+	if _, ok := loadPersistedGroupState("old", now); ok {
+		t.Fatal("expired group must be rejected")
+	}
+	if st, ok := loadPersistedGroupState("fresh", now); !ok || st.ActiveTag != "d" {
+		t.Fatalf("fresh group must load, got %+v %v", st, ok)
+	}
+	savePersistedGroupState("new", persistedGroupState{ActiveTag: "e", SavedAtMs: now.UnixMilli()})
+	after, err := os.ReadFile(persistCacheFileOverride)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var saved persistedCacheRoot
+	if err := json.Unmarshal(after, &saved); err != nil {
+		t.Fatal(err)
+	}
+	if len(saved.Groups) != 2 || saved.Groups["new"].ActiveTag != "e" {
+		t.Fatalf("expected stale groups pruned and new kept, got %+v", saved.Groups)
 	}
 }

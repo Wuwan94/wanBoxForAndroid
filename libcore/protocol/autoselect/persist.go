@@ -59,16 +59,17 @@ func loadPersistedGroupState(cacheKey string, now time.Time) (persistedGroupStat
 		return persistedGroupState{}, false
 	}
 	st, ok := root.Groups[cacheKey]
-	if !ok {
+	if !ok || !persistedStateFresh(st.SavedAtMs, now) {
 		return persistedGroupState{}, false
 	}
-	if st.SavedAtMs > 0 {
-		savedAt := time.UnixMilli(st.SavedAtMs)
-		if now.Sub(savedAt) > persistedMaxAge {
-			return persistedGroupState{}, false
-		}
-	}
 	return st, true
+}
+
+func persistedStateFresh(savedAtMs int64, now time.Time) bool {
+	if savedAtMs <= 0 || savedAtMs > now.UnixMilli() {
+		return false // zero/clock-skew future timestamps are untrusted, not immortal.
+	}
+	return now.Sub(time.UnixMilli(savedAtMs)) <= persistedMaxAge
 }
 
 func savePersistedGroupState(cacheKey string, state persistedGroupState) {
@@ -88,21 +89,58 @@ func savePersistedGroupState(cacheKey string, state persistedGroupState) {
 			root.Groups = make(map[string]persistedGroupState)
 		}
 	}
+	now := time.Now()
+	for key, existing := range root.Groups {
+		if !persistedStateFresh(existing.SavedAtMs, now) {
+			delete(root.Groups, key)
+		}
+	}
 	root.Groups[cacheKey] = state
+	// Keep the cache bounded: retain the newest 64 groups by save time.
+	if len(root.Groups) > 64 {
+		type groupAge struct {
+			key string
+			at  int64
+		}
+		ages := make([]groupAge, 0, len(root.Groups))
+		for key, existing := range root.Groups {
+			ages = append(ages, groupAge{key, existing.SavedAtMs})
+		}
+		for i := 0; i < len(ages); i++ {
+			for j := i + 1; j < len(ages); j++ {
+				if ages[j].at > ages[i].at {
+					ages[i], ages[j] = ages[j], ages[i]
+				}
+			}
+		}
+		for _, old := range ages[64:] {
+			delete(root.Groups, old.key)
+		}
+	}
 
 	encoded, err := json.Marshal(root)
 	if err != nil {
 		return
 	}
-	if dir := filepath.Dir(path); dir != "" && dir != "." {
+	dir := filepath.Dir(path)
+	if dir != "" && dir != "." {
 		_ = os.MkdirAll(dir, 0755)
 	}
-	tmpPath := path + ".tmp"
-	if err := os.WriteFile(tmpPath, encoded, 0600); err != nil {
-		_ = os.Remove(tmpPath)
+	tmp, err := os.CreateTemp(dir, filepath.Base(path)+".tmp-*")
+	if err != nil {
 		return
 	}
-	if err := os.Rename(tmpPath, path); err != nil {
+	tmpPath := tmp.Name()
+	if err := tmp.Chmod(0600); err == nil {
+		_, err = tmp.Write(encoded)
+	}
+	if closeErr := tmp.Close(); err == nil {
+		err = closeErr
+	}
+	if err == nil {
+		err = os.Rename(tmpPath, path)
+	}
+	if err != nil {
 		_ = os.Remove(tmpPath)
 	}
 }

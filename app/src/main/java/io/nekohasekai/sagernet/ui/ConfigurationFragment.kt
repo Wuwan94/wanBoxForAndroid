@@ -167,6 +167,15 @@ import androidx.appcompat.app.AlertDialog
 import io.nekohasekai.sagernet.database.SubscriptionBean
 import kotlin.math.abs
 
+internal enum class MoreMenuWaitAction { CANCEL, OPEN, OPEN_WITH_TIMEOUT_FALLBACK }
+
+internal fun moreMenuActionAfterWait(stable: Boolean, attached: Boolean, cancelled: Boolean): MoreMenuWaitAction =
+    when {
+        cancelled || !attached -> MoreMenuWaitAction.CANCEL
+        stable -> MoreMenuWaitAction.OPEN
+        else -> MoreMenuWaitAction.OPEN_WITH_TIMEOUT_FALLBACK
+    }
+
 class ConfigurationFragment @JvmOverloads constructor(
     val select: Boolean = false,
     val selectedItem: ProxyEntity? = null,
@@ -572,7 +581,7 @@ class ConfigurationFragment @JvmOverloads constructor(
                     )
                 }
                 val ok = try {
-                    GroupUpdater.executeUpdate(group, true)
+                    GroupUpdater.executeUpdate(group, true) == GroupUpdater.UpdateOutcome.SUCCESS
                 } catch (e: Exception) {
                     Logs.w("Resource page update failed for ${group.displayName()}: ${e.readableMessage}")
                     false
@@ -770,25 +779,41 @@ class ConfigurationFragment @JvmOverloads constructor(
         pendingSoftKeyboardShow = null
     }
 
+    private fun dispatchMoreMenu(anchor: View) {
+        if (!isAdded || isDetached || view == null || !anchor.isAttachedToWindow) return
+        dispatchingStabilizedMoreMenu = true
+        try {
+            toolbar.menu.performIdentifierAction(R.id.action_misc, 0)
+        } finally {
+            dispatchingStabilizedMoreMenu = false
+        }
+    }
+
     private fun openMoreMenuAfterImeSettles(anchor: View) {
-        if (moreMenuOpenJob?.isActive == true) return
         cancelPendingSoftKeyboardShow()
         val window = activity?.window ?: return
+        // A second tap while waiting is an explicit request, not a tap to swallow:
+        // cancel the pending settle wait and open immediately.
+        if (moreMenuOpenJob?.isActive == true) {
+            moreMenuOpenJob?.cancel()
+            moreMenuOpenJob = null
+            dispatchMoreMenu(anchor)
+            return
+        }
         val imm = anchor.context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
         imm?.hideSoftInputFromWindow(anchor.windowToken, 0)
         WindowCompat.getInsetsController(window, anchor).hide(WindowInsetsCompat.Type.ime())
 
         moreMenuOpenJob = viewLifecycleOwner.lifecycleScope.launch(Dispatchers.Main.immediate) {
-            if (!awaitMoreMenuWindowStable(anchor)) {
-                Logs.w("Nodes More menu was not opened because the window did not stabilize after hiding the IME")
-                return@launch
-            }
-            if (!isAdded || isDetached || view == null || !anchor.isAttachedToWindow) return@launch
-            dispatchingStabilizedMoreMenu = true
-            try {
-                toolbar.menu.performIdentifierAction(R.id.action_misc, 0)
-            } finally {
-                dispatchingStabilizedMoreMenu = false
+            val stable = awaitMoreMenuWindowStable(anchor)
+            val attached = isAdded && !isDetached && view != null && anchor.isAttachedToWindow
+            when (moreMenuActionAfterWait(stable, attached, cancelled = false)) {
+                MoreMenuWaitAction.CANCEL -> return@launch
+                MoreMenuWaitAction.OPEN -> dispatchMoreMenu(anchor)
+                MoreMenuWaitAction.OPEN_WITH_TIMEOUT_FALLBACK -> {
+                    Logs.w("Nodes More menu window did not stabilize in time; opening with fallback")
+                    dispatchMoreMenu(anchor)
+                }
             }
         }
     }
@@ -1025,6 +1050,8 @@ class ConfigurationFragment @JvmOverloads constructor(
             searchView.setOnQueryTextListener(this)
 
             searchView.setOnSearchClickListener {
+                moreMenuOpenJob?.cancel()
+                moreMenuOpenJob = null
                 toolbar.menu.findItem(R.id.action_add)?.isVisible = false
                 toolbar.title = ""
                 updateSearchMaxWidth(searchView)

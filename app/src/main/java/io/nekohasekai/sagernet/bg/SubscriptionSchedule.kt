@@ -3,6 +3,7 @@ package io.nekohasekai.sagernet.bg
 
 /** Pure scheduling policy; keeps each subscription's own due time. @author 雾晚 */
 object SubscriptionSchedule {
+    const val DEFAULT_INTERVAL_MINUTES = 1440
     data class Entry(val intervalMinutes: Int, val lastUpdatedSeconds: Int)
     data class Plan(val intervalMinutes: Long, val initialDelaySeconds: Long)
     fun plan(entries: List<Entry>, nowSeconds: Long): Plan? {

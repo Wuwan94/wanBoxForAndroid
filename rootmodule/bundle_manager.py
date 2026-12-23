@@ -22,6 +22,9 @@ def bundle(source, apk, output):
         if any(i.file_size > 128 * 1024 * 1024 for i in entries) or sum(i.file_size for i in entries) > 256 * 1024 * 1024:
             raise ValueError('module too large')
         files = {i.filename: z.read(i) for i in entries}
+    module_prop = files['module.prop'].decode('utf-8')
+    if [line for line in module_prop.splitlines() if line.startswith('id=')] != ['id=wanbox']:
+        raise ValueError('invalid module identity')
     m = json.loads(files.pop('package-manifest.json'))
     if m['schemaVersion'] != 1 or m['withManager'] or set(m['files']) != set(files): raise ValueError('invalid manifest')
     for name, data in files.items():
@@ -39,6 +42,9 @@ def bundle(source, apk, output):
 
 if __name__ == '__main__':
     p = argparse.ArgumentParser()
+    p.add_argument('--overwrite', action='store_true')
     for name in ('source', 'apk', 'output'): p.add_argument('--' + name, type=pathlib.Path, required=True)
     args = p.parse_args()
+    if args.output.exists() and not args.overwrite:
+        raise FileExistsError(f'output already exists (use --overwrite): {args.output}')
     bundle(args.source, args.apk, args.output)
