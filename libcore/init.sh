@@ -10,7 +10,10 @@ fi
 # Install gomobile (verify an existing binary's embedded VCS revision before reuse)
 GOMOBILE_PIN=17d6af34f6bd6d7e1e428e0c652c8b54a46bda4f
 GOMOBILE_BIN="$GOPATH/bin/gomobile-matsuri"
-GOMOBILE_REV="$(go version -m "$GOMOBILE_BIN" 2>/dev/null | awk '$1 == "vcs.revision" { print $2; exit }')"
+GOMOBILE_REV=""
+if [ -x "$GOMOBILE_BIN" ]; then
+    GOMOBILE_REV="$(go version -m "$GOMOBILE_BIN" 2>/dev/null | grep -o 'vcs\.revision=[0-9a-f]*' | head -1 | cut -d= -f2 || true)"
+fi
 if [ ! -x "$GOMOBILE_BIN" ] || [ "$GOMOBILE_REV" != "$GOMOBILE_PIN" ]; then
     rm -f "$GOMOBILE_BIN" "$GOPATH/bin/gobind-matsuri"
     git clone https://github.com/MatsuriDayo/gomobile.git
