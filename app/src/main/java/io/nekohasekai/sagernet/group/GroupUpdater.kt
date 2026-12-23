@@ -26,6 +26,8 @@ import java.util.concurrent.atomic.AtomicInteger
 
 abstract class GroupUpdater {
 
+    enum class UpdateOutcome { SUCCESS, FAILED, SKIPPED }
+
     /** Returns the counts of what was committed; throws when nothing was committed. */
     abstract suspend fun doUpdate(
         proxyGroup: ProxyGroup,
@@ -123,7 +125,6 @@ abstract class GroupUpdater {
             }
         }
 
-        enum class UpdateOutcome { SUCCESS, FAILED, SKIPPED }
 
         suspend fun executeUpdate(proxyGroup: ProxyGroup, byUser: Boolean): UpdateOutcome {
             return supervisorScope {

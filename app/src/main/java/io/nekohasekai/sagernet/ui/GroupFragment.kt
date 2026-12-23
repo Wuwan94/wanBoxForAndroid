@@ -48,7 +48,7 @@ class GroupFragment : ToolbarFragment(R.layout.layout_group),
     private fun runOnDefaultDispatcher(block: suspend kotlinx.coroutines.CoroutineScope.() -> Unit) = viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO, block = block)
 
     private suspend fun updateGroup(group: ProxyGroup): Boolean = try {
-        GroupUpdater.executeUpdate(group, false)
+        GroupUpdater.executeUpdate(group, false) == GroupUpdater.UpdateOutcome.SUCCESS
     } catch (cancelled: CancellationException) {
         throw cancelled
     } catch (e: Throwable) {

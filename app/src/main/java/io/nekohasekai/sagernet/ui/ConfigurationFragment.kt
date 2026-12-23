@@ -581,7 +581,7 @@ class ConfigurationFragment @JvmOverloads constructor(
                     )
                 }
                 val ok = try {
-                    GroupUpdater.executeUpdate(group, true)
+                    GroupUpdater.executeUpdate(group, true) == GroupUpdater.UpdateOutcome.SUCCESS
                 } catch (e: Exception) {
                     Logs.w("Resource page update failed for ${group.displayName()}: ${e.readableMessage}")
                     false
