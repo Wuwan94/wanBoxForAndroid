@@ -1,14 +1,25 @@
 package io.nekohasekai.sagernet.fmt
 
+import io.nekohasekai.sagernet.bg.proto.UrlTestCache
 import io.nekohasekai.sagernet.database.ProxyEntity
 import io.nekohasekai.sagernet.fmt.internal.BalancerBean
 import io.nekohasekai.sagernet.fmt.socks.SOCKSBean
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 
 class ConfigBuilderAutoSelectTest {
+
+    @Before
+    fun clearUrlTestCache() {
+        (1L..4L).forEach(UrlTestCache::invalidate)
+    }
+
+    private fun seedFresh(entity: ProxyEntity) {
+        UrlTestCache.put(entity.id, "https://test.invalid/seed", UrlTestCache.fingerprint(entity), entity.ping.coerceAtLeast(1))
+    }
 
     private fun entity(id: Long, name: String, status: Int = 1, ping: Int = 0): ProxyEntity {
         val bean = SOCKSBean().apply {
@@ -42,6 +53,7 @@ class ConfigBuilderAutoSelectTest {
             interval = 300
         }
         val members = listOf(entity(1L, "SG-01", ping = 50), entity(2L, "HK-01", ping = 80))
+        members.forEach(::seedFresh)
         val tags = listOf("sg", "hk")
 
         val out = buildAutoSelectOutbound(
@@ -74,6 +86,7 @@ class ConfigBuilderAutoSelectTest {
         val failed = entity(3L, "failed", status = 3, ping = 10)
         val untested = entity(4L, "untested", status = 0, ping = 0)
         val members = listOf(slowHealthy, fastHealthy, failed, untested)
+        listOf(slowHealthy, fastHealthy, failed).forEach(::seedFresh)
         val tags = listOf("slow", "fast", "failed", "untested")
 
         val out = buildAutoSelectOutbound(bean, members, tags, defaultTestUrl = "https://example.com/generate_204")
@@ -82,6 +95,17 @@ class ConfigBuilderAutoSelectTest {
         assertEquals(listOf("fast", "slow", "untested", "failed"), out.outbounds)
         // failed (status 3) contributes no initial delay even though ping > 0
         assertEquals(mapOf("slow" to 200, "fast" to 50), out.initial_delays)
+    }
+
+    @Test
+    fun staleOrUncachedStatusDoesNotSeedDelaysOrOrdering() {
+        val first = entity(1L, "slow", status = 1, ping = 200)
+        val second = entity(2L, "fast", status = 1, ping = 50)
+        val out = buildAutoSelectOutbound(
+            balancer(BalancerBean.SELECTION_LATENCY), listOf(first, second), listOf("slow", "fast")
+        )
+        assertNull(out.initial_delays)
+        assertEquals(listOf("slow", "fast"), out.outbounds)
     }
 
     @Test
