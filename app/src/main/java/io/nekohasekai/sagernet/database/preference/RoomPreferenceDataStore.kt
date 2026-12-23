@@ -232,11 +232,13 @@ open class RoomPreferenceDataStore(
     fun putLong(key: String, value: Long?) = if (value == null) remove(key) else putLong(key, value)
 
     private fun putPair(pair: KeyValuePair) {
-        synchronized(writeLock) {
-            dao { kvPairDao.put(snapshot(pair)) }
-            synchronized(cacheLock) {
-                cache[pair.key] = snapshot(pair)
-                bumpLocked(pair.key)
+        onPersistence {
+            synchronized(writeLock) {
+                kvPairDao.put(snapshot(pair))
+                synchronized(cacheLock) {
+                    cache[pair.key] = snapshot(pair)
+                    bumpLocked(pair.key)
+                }
             }
         }
         fireChangeListener(pair.key)
@@ -268,11 +270,13 @@ open class RoomPreferenceDataStore(
         }
 
     fun remove(key: String) {
-        synchronized(writeLock) {
-            dao { kvPairDao.delete(key) }
-            synchronized(cacheLock) {
-                cache.remove(key)
-                bumpLocked(key)
+        onPersistence {
+            synchronized(writeLock) {
+                kvPairDao.delete(key)
+                synchronized(cacheLock) {
+                    cache.remove(key)
+                    bumpLocked(key)
+                }
             }
         }
         fireChangeListener(key)
