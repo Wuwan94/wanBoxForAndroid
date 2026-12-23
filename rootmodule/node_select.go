@@ -212,7 +212,9 @@ func (r *Runtime) SelectNode(ctx context.Context, profileID int64) error {
 			if pt.Name != "" {
 				s.ProfileName = pt.Name
 			}
-			_ = jsonWrite(r.path("state.json"), s)
+			if err := jsonWrite(r.path("state.json"), s); err != nil {
+				r.recordEvent("node_hot_switch_state_write_failed")
+			}
 		}
 		r.recordEvent("node_hot_switched")
 		// @author 雾晚 (phase 2): "code:<number>" is now an accepted event format

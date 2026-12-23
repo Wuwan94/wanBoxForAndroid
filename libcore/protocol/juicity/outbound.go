@@ -77,7 +77,13 @@ func NewOutbound(ctx context.Context, router adapter.Router, logger log.ContextL
 		if err != nil {
 			return nil, E.Cause(err, "decode pin cert sha256")
 		}
-		stdTLSConfig, _ := tlsConfig.STDConfig()
+		stdTLSConfig, err := tlsConfig.STDConfig()
+		if err != nil {
+			return nil, E.Cause(err, "juicity pin_cert_sha256 requires standard TLS")
+		}
+		if stdTLSConfig == nil {
+			return nil, E.New("juicity pin_cert_sha256 requires standard TLS")
+		}
 		stdTLSConfig.VerifyPeerCertificate = func(rawCerts [][]byte, verifiedChains [][]*x509.Certificate) error {
 			peerHash := certChainHash(rawCerts)
 			if !bytes.Equal(pinCertSha256, peerHash) {

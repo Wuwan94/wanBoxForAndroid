@@ -10,6 +10,7 @@ import io.nekohasekai.sagernet.R
 import io.nekohasekai.sagernet.SagerNet
 import io.nekohasekai.sagernet.TunImplementation
 import io.nekohasekai.sagernet.bg.BaseService
+import io.nekohasekai.sagernet.bg.SubscriptionSchedule
 import io.nekohasekai.sagernet.database.preference.OnPreferenceDataStoreChangeListener
 import io.nekohasekai.sagernet.database.preference.PublicDatabase
 import io.nekohasekai.sagernet.database.preference.RoomPreferenceDataStore
@@ -77,7 +78,7 @@ object DataStore : OnPreferenceDataStoreChangeListener {
         val current = currentGroup()
         if (current.type == GroupType.BASIC) return current.id
         val groups = DatabaseThreads.blockingOffMain { SagerDatabase.groupDao.allGroups() }
-        return groups.find { it.type == GroupType.BASIC }!!.id
+        return groups.find { it.type == GroupType.BASIC }?.id ?: current.id
     }
     var appTLSVersion by configurationStore.string(Key.APP_TLS_VERSION)
     var enableClashAPI by configurationStore.boolean(Key.ENABLE_CLASH_API) { true }
@@ -276,24 +277,6 @@ object DataStore : OnPreferenceDataStoreChangeListener {
         SagerNet.application.getString(R.string.default_simple_download_url)
     }
     var alwaysShowAddress by configurationStore.boolean(Key.ALWAYS_SHOW_ADDRESS)
-    var tunImplementation: Int
-        get() {
-            val stored = configurationStore.getString(Key.TUN_IMPLEMENTATION)?.toIntOrNull()
-                ?: return TunImplementation.SING_TUN
-            // preview.17: 旧 TUN 模式（0=gVisor, 1=System, 2=Mixed）已移除，自动迁移为 Sing-Tun
-            return if (stored == TunImplementation.SING_TUN) {
-                stored
-            } else {
-                // 异步写回迁移后的值，不阻塞读取
-                configurationStore.putString(Key.TUN_IMPLEMENTATION, TunImplementation.SING_TUN.toString())
-                TunImplementation.SING_TUN
-            }
-        }
-        set(value) {
-            // 只允许 SING_TUN，忽略其他值
-            val safe = if (value == TunImplementation.SING_TUN) value else TunImplementation.SING_TUN
-            configurationStore.putString(Key.TUN_IMPLEMENTATION, safe.toString())
-        }
     var profileTrafficStatistics by configurationStore.boolean(Key.PROFILE_TRAFFIC_STATISTICS) { true }
     // P2-12: read once (created on first use, inside a transaction) and cached
     // for the process; warmDatabaseCaches() fills it off the main thread.
@@ -507,7 +490,7 @@ object DataStore : OnPreferenceDataStoreChangeListener {
     var subscriptionUserAgent by profileCacheStore.string(Key.SUBSCRIPTION_USER_AGENT)
     var subscriptionLockUserAgent by profileCacheStore.boolean(Key.SUBSCRIPTION_LOCK_USER_AGENT) { false }
     var subscriptionAutoUpdate by profileCacheStore.boolean(Key.SUBSCRIPTION_AUTO_UPDATE)
-    var subscriptionAutoUpdateDelay by profileCacheStore.stringToInt(Key.SUBSCRIPTION_AUTO_UPDATE_DELAY) { 360 }
+    var subscriptionAutoUpdateDelay by profileCacheStore.stringToInt(Key.SUBSCRIPTION_AUTO_UPDATE_DELAY) { SubscriptionSchedule.DEFAULT_INTERVAL_MINUTES }
     var subscriptionFilterMode by profileCacheStore.stringToInt(Key.SUBSCRIPTION_FILTER_MODE) { 0 }
     var subscriptionFilterRegex by profileCacheStore.string(Key.SUBSCRIPTION_FILTER_REGEX)
     var subscriptionServerDns by profileCacheStore.string(Key.SUBSCRIPTION_SERVER_DNS)

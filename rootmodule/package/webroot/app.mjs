@@ -18,11 +18,15 @@ function managerExecutor(bridge) {
       clearTimeout(timeout);
       delete globalThis[callbackName];
     };
-    const fail = () => {
+    const fail = (message = 'module_operation_failed') => {
       cleanup();
-      reject(new Error('module_operation_failed'));
+      reject(new Error(message));
     };
-    const timeout = setTimeout(fail, 60_000);
+    const timedOut = () => {
+      cleanup();
+      reject(new Error('module_operation_timeout'));
+    };
+    const timeout = setTimeout(timedOut, 60_000);
     globalThis[callbackName] = (errno, stdout, stderr) => {
       cleanup();
       resolve({ errno, stdout, stderr });
@@ -47,6 +51,7 @@ const errorMessages = {
   module_bridge_unavailable: '当前管理器没有提供可用的 KernelSU WebUI 接口。',
   module_operation_failed: '模块操作失败；请检查模块状态后重试。',
   module_response_invalid: '模块返回了无法识别的状态。',
+  module_operation_timeout: '模块操作失败：操作超时，结果未知，请刷新页面确认模块状态。',
 };
 
 function setBusy(value) {
@@ -103,8 +108,17 @@ async function perform(action) {
   try {
     const response = await runAction(action, executeCommand);
     renderState(response.state);
-    if (action !== 'logs') await readEvents();
-    operationMessage.textContent = `${actionLabels[action] || '操作'}已完成。`;
+    let refreshError = null;
+    if (action !== 'logs') {
+      try {
+        await readEvents();
+      } catch (error) {
+        refreshError = error;
+      }
+    }
+    operationMessage.textContent = refreshError
+      ? `${actionLabels[action] || '操作'}已完成，但状态刷新失败：${safeErrorMessage(refreshError)}`
+      : `${actionLabels[action] || '操作'}已完成。`;
   } catch (error) {
     operationMessage.textContent = safeErrorMessage(error);
   } finally {

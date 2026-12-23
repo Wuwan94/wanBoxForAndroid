@@ -1,4 +1,5 @@
 const CLI_PATH = '/data/adb/modules/wanbox/bin/wanboxctl';
+export const MAX_SCHEMA_VERSION = 1;
 
 const COMMANDS = Object.freeze({
   status: 'status',
@@ -32,7 +33,8 @@ export async function runAction(action, execute) {
     throw new Error('module_operation_failed');
   }
   if (!response || typeof response !== 'object' || Array.isArray(response) ||
-      !Number.isInteger(response.schemaVersion) || response.schemaVersion < 1 || response.ok !== true ||
+      !Number.isInteger(response.schemaVersion) || response.schemaVersion < 1 ||
+      response.schemaVersion > MAX_SCHEMA_VERSION || response.ok !== true ||
       !response.state || typeof response.state !== 'object' || Array.isArray(response.state) ||
       typeof response.state.phase !== 'string' || response.state.phase.trim() === '') {
     throw new Error('module_response_invalid');

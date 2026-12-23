@@ -47,6 +47,54 @@ func eventCodes(r *Runtime) map[string]bool {
 	return codes
 }
 
+func TestHotInstallStopFailureRetainsGuard(t *testing.T) {
+	r, target, _ := hotFixture(t, true)
+	var guardSeq []bool
+	r.installRouteGuard = func(_ context.Context, enable bool) error {
+		guardSeq = append(guardSeq, enable)
+		return nil
+	}
+	r.installStop = func(context.Context) error { return errors.New("stop_failed") }
+	if e := r.Activate(context.Background(), target); e == nil || e.Error() != "stop_failed" {
+		t.Fatal(e)
+	}
+	if len(guardSeq) != 1 || !guardSeq[0] {
+		t.Fatal("guard sequence =", guardSeq, "want only enable")
+	}
+	if !eventCodes(r)["module_hot_update_guard_retained"] {
+		t.Fatal("guard retained event missing")
+	}
+	if _, e := os.Stat(filepath.Join(target, "old")); e != nil {
+		t.Fatal("old code touched after stop failure:", e)
+	}
+}
+
+func TestHotInstallRollbackStartFailureRetainsGuard(t *testing.T) {
+	r, target, _ := hotFixture(t, false)
+	var guardSeq []bool
+	r.installRouteGuard = func(_ context.Context, enable bool) error {
+		guardSeq = append(guardSeq, enable)
+		return nil
+	}
+	calls := 0
+	r.installStart = func(context.Context) error {
+		calls++
+		if calls == 2 { // rollback restart fails
+			return errors.New("restart_failed")
+		}
+		return nil
+	}
+	if e := r.Activate(context.Background(), target); e == nil || e.Error() != "install_rollback_start_failed" {
+		t.Fatal(e)
+	}
+	if len(guardSeq) != 1 || !guardSeq[0] {
+		t.Fatal("guard sequence =", guardSeq, "want only enable")
+	}
+	if !eventCodes(r)["module_hot_update_guard_retained"] {
+		t.Fatal("guard retained event missing")
+	}
+}
+
 func TestHotInstallCanaryFailureRollsBack(t *testing.T) {
 	r, target, starts := hotFixture(t, false)
 	if e := r.Activate(context.Background(), target); e == nil || e.Error() != "module_update_failed_rolled_back" {

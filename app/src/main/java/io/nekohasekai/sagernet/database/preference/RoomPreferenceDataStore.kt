@@ -57,6 +57,9 @@ open class RoomPreferenceDataStore(
 
     private val cache = ConcurrentHashMap<String, KeyValuePair>()
     private val cacheLock = Any()
+    // Serializes DAO write + cache publish across writers so two concurrent
+    // puts/removes for the same key cannot leave the cache older than the DB.
+    private val writeLock = Any()
     private val keyVersions = ConcurrentHashMap<String, Long>()
 
     private val onPersistenceThread = ThreadLocal<Boolean>()
@@ -224,10 +227,12 @@ open class RoomPreferenceDataStore(
     fun putLong(key: String, value: Long?) = if (value == null) remove(key) else putLong(key, value)
 
     private fun putPair(pair: KeyValuePair) {
-        dao { kvPairDao.put(snapshot(pair)) }
-        synchronized(cacheLock) {
-            cache[pair.key] = snapshot(pair)
-            bumpLocked(pair.key)
+        synchronized(writeLock) {
+            dao { kvPairDao.put(snapshot(pair)) }
+            synchronized(cacheLock) {
+                cache[pair.key] = snapshot(pair)
+                bumpLocked(pair.key)
+            }
         }
         fireChangeListener(pair.key)
     }
@@ -258,10 +263,12 @@ open class RoomPreferenceDataStore(
         }
 
     fun remove(key: String) {
-        dao { kvPairDao.delete(key) }
-        synchronized(cacheLock) {
-            cache.remove(key)
-            bumpLocked(key)
+        synchronized(writeLock) {
+            dao { kvPairDao.delete(key) }
+            synchronized(cacheLock) {
+                cache.remove(key)
+                bumpLocked(key)
+            }
         }
         fireChangeListener(key)
     }

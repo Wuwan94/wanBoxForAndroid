@@ -427,6 +427,7 @@ func (r *Runtime) ExportDiagnostics(req DiagnosticsRequest) ([]string, error) {
 		if !info.Mode().IsRegular() {
 			return nil, errors.New("diagnostics_target_not_regular")
 		}
+		return nil, errors.New("diagnostics_target_exists")
 	} else if !os.IsNotExist(err) {
 		return nil, err
 	}

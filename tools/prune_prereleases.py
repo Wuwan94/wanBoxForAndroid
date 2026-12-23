@@ -80,11 +80,11 @@ def prune_candidates(releases, keep):
 
 
 def gh(*args):
-    return subprocess.check_output(['gh', *args], text=True)
+    return subprocess.check_output(['gh', *args], text=True, timeout=60)
 
 
 def require_deleted(endpoint):
-    result = subprocess.run(['gh', 'api', endpoint], text=True, capture_output=True)
+    result = subprocess.run(['gh', 'api', endpoint], text=True, capture_output=True, timeout=60)
     if result.returncode == 0:
         raise ValueError(f'resource still exists after deletion: {endpoint}')
     if 'HTTP 404' not in result.stderr and 'HTTP 404' not in result.stdout:
@@ -102,12 +102,17 @@ def orphan_preview_tags(tags, keep_tag, releases):
 
 def release_exists(repo, tag):
     endpoint = f'repos/{repo}/releases/tags/{tag}'
-    result = subprocess.run(['gh', 'api', endpoint], text=True, capture_output=True)
+    result = subprocess.run(['gh', 'api', endpoint], text=True, capture_output=True, timeout=60)
     if result.returncode == 0:
         return True
     if 'HTTP 404' in result.stderr or 'HTTP 404' in result.stdout:
         return False
     raise ValueError(f'could not check release for {tag}: {result.stderr.strip()}')
+
+
+def live_releases(repo):
+    pages = json.loads(gh('api', '--paginate', '--slurp', f'repos/{repo}/releases?per_page=100'))
+    return [release for page in pages for release in page]
 
 
 def list_tag_names(repo):
@@ -138,7 +143,7 @@ def delete_orphan_preview_tag(tag, repo, keep_tag):
     return True
 
 
-def delete_old_preview(release, repo):
+def delete_old_preview(release, repo, keep=None):
     tag = release['tag_name']
     if not PREVIEW_TAG.fullmatch(tag):
         raise ValueError('refusing to delete a non-preview tag')
@@ -146,6 +151,13 @@ def delete_old_preview(release, repo):
     live = json.loads(gh('api', f"{base}/releases/{release['id']}"))
     if live.get('prerelease') is not True or live.get('draft') or live.get('tag_name') != tag:
         raise ValueError('release changed before deletion; stopping')
+    if keep is not None:
+        # Re-list immediately before the irreversible delete: the target must
+        # still be an older preview and keep must still be the newest preview.
+        candidates = prune_candidates(live_releases(repo), keep)
+        if live.get('id') == keep.get('id') or not any(
+                r.get('id') == live.get('id') and r.get('tag_name') == tag for r in candidates):
+            raise ValueError('release is no longer an older preview before deletion; stopping')
     ref = json.loads(gh('api', f'{base}/git/ref/tags/{tag}'))
     if ref.get('ref') != f'refs/tags/{tag}':
         raise ValueError('tag reference mismatch; stopping')
@@ -246,7 +258,7 @@ class GhApi:
         self.repo = repo
 
     def _api(self, endpoint):
-        result = subprocess.run(['gh', 'api', endpoint], text=True, capture_output=True)
+        result = subprocess.run(['gh', 'api', endpoint], text=True, capture_output=True, timeout=60)
         if result.returncode == 0:
             return json.loads(result.stdout)
         if 'HTTP 404' in result.stderr or 'HTTP 404' in result.stdout:
@@ -269,8 +281,7 @@ class GhApi:
         gh('release', 'download', tag, '--repo', self.repo, '--dir', str(directory))
 
     def list_releases(self):
-        pages = json.loads(gh('api', '--paginate', '--slurp', f'repos/{self.repo}/releases?per_page=100'))
-        return [release for page in pages for release in page]
+        return live_releases(self.repo)
 
     def list_tags(self):
         return list_tag_names(self.repo)
@@ -285,7 +296,7 @@ class GhDeleter:
         live = json.loads(gh('api', f"repos/{self.repo}/releases/{release['id']}"))
         if live.get('prerelease') is not True or live.get('draft') or live['id'] == self.keep['id']:
             raise ValueError('release changed before deletion; stopping')
-        delete_old_preview(live, self.repo)
+        delete_old_preview(live, self.repo, self.keep)
 
     def tag(self, tag):
         delete_orphan_preview_tag(tag, self.repo, self.keep['tag_name'])

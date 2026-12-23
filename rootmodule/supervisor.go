@@ -313,8 +313,11 @@ func (r *Runtime) runGeneration(ctx context.Context, rev string, snapshot Snapsh
 		result = finishGeneration(result, identities, waiters, terminate, forceTerminate, 2*time.Second)
 		if result != nil && result.Error() == "cleanup_timeout_no_restart" {
 			// Keep identities private so explicit stop can retry and start cannot
-			// duplicate helpers after this supervisor exits.
-			_ = jsonWrite(r.path("runtime", "cleanup.json"), identities)
+			// duplicate helpers after this supervisor exits. A failed journal
+			// write must still surface cleanup_required and an event.
+			if e := jsonWrite(r.path("runtime", "cleanup.json"), identities); e != nil {
+				r.recordEvent("cleanup_journal_write_failed")
+			}
 			mu.Lock()
 			s.Phase, s.Error = "failed", "cleanup_required"
 			persist()

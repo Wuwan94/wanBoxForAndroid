@@ -30,13 +30,27 @@ if [ "$STOPPED" != "true" ]; then
     log "wanboxctl 不可用或停止失败，启动原生信号降级回收..."
     # 查找 rootbox 和 wanboxctl 遗留进程
     for proc in rootbox wanboxctl; do
-        PIDS=$(pgrep -f "$proc" 2>/dev/null)
+        PIDS=""
+        for pid in $(pgrep -x "$proc" 2>/dev/null); do
+            exe=$(readlink "/proc/$pid/exe" 2>/dev/null)
+            case "$exe" in
+                "$MODDIR/bin/$proc"|*/"$MODDIR"/bin/"$proc") PIDS="$PIDS $pid" ;;
+                *) ;;
+            esac
+        done
         if [ -n "$PIDS" ]; then
             log "发现遗留 $proc 进程: $PIDS，发送 SIGTERM..."
             kill -TERM $PIDS 2>/dev/null
             sleep 2
             # 超时硬杀
-            REMAIN=$(pgrep -f "$proc" 2>/dev/null)
+            REMAIN=""
+            for pid in $(pgrep -x "$proc" 2>/dev/null); do
+                exe=$(readlink "/proc/$pid/exe" 2>/dev/null)
+                case "$exe" in
+                    "$MODDIR/bin/$proc"|*/"$MODDIR"/bin/"$proc") REMAIN="$REMAIN $pid" ;;
+                    *) ;;
+                esac
+            done
             if [ -n "$REMAIN" ]; then
                 log "强制清理孤儿进程: $REMAIN"
                 kill -KILL $REMAIN 2>/dev/null
@@ -54,7 +68,7 @@ if ip link show wanbox-tun >/dev/null 2>&1; then
 fi
 
 # 清理 wanbox 专有策略路由（pref 9000 范围）
-ip rule show 2>/dev/null | grep -E "wanbox|9000" | while read -r line; do
+ip rule show 2>/dev/null | grep -E '^9000:|wanbox' | while read -r line; do
     pref=$(echo "$line" | sed -n 's/^\([0-9]\+\):.*/\1/p')
     if [ -n "$pref" ]; then
         ip rule del pref "$pref" 2>/dev/null

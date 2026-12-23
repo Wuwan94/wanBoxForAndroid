@@ -191,6 +191,7 @@ type Runtime struct {
 	// Unexported test seams; CLI input can never replace these lifecycle operations.
 	installValidate   func(context.Context, string, string) error
 	installStart      func(context.Context) error
+	installStop       func(context.Context) error
 	installRunning    func() bool
 	independentCgroup func() error
 	observeNetwork    func() NetworkObservation

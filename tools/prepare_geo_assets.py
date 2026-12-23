@@ -28,6 +28,7 @@ the filesystem; after a crash, rerun this script (it is idempotent and re-verifi
 """
 import contextlib
 import hashlib
+import io
 import json
 import lzma
 import os
@@ -92,6 +93,19 @@ def _provenance(pins):
     return (json.dumps(pins, ensure_ascii=False, indent=2) + '\n').encode()
 
 
+def _decompress_xz_bounded(data, limit=MAX_INPUT):
+    """Stream-decompress xz with a hard output cap (never materialize unbounded input)."""
+    out = bytearray()
+    with lzma.LZMAFile(io.BytesIO(data), 'rb') as stream:
+        while True:
+            chunk = stream.read(min(65536, limit + 1 - len(out)))
+            if not chunk:
+                break
+            out.extend(chunk)
+            _require(len(out) <= limit, 'oversized geo asset')
+    return bytes(out)
+
+
 def _packaged_contents(pins, verified):
     files = {}
     for name in NAMES:
@@ -112,8 +126,8 @@ def _check_packaged(files, pins, where):
     _require(provenance == pins, f'{where}: geo-provenance.json differs from the lock file')
     for name in NAMES:
         try:
-            raw = lzma.decompress(files[f'{name}.db.xz'])
-        except lzma.LZMAError as exc:
+            raw = _decompress_xz_bounded(files[f'{name}.db.xz'], MAX_INPUT)
+        except (lzma.LZMAError, EOFError) as exc:
             raise GeoAssetsError(f'{where}: {name}.db.xz is not valid xz') from exc
         _require(raw and _sha256(raw) == pins[name]['sha256'], f'{where}: {name} SHA-256 differs from the lock')
         _require(files[f'{name}.version.txt'].decode(errors='replace') == pins[name]['version'],
@@ -210,6 +224,7 @@ def _writer_lock(store):
 
 
 def _remove_tree(path):
+    _require(not Path(path).is_symlink(), 'refusing to delete symlink')
     for p, dirs, _ in os.walk(path):
         for d in dirs:
             with contextlib.suppress(OSError):
@@ -277,11 +292,14 @@ def _prune(store, keep):
 def _retire_legacy(legacy_dir):
     """The old flat output would duplicate assets/sing-box/* in the Gradle merge; remove our files."""
     legacy_dir = Path(legacy_dir)
+    _require(not legacy_dir.is_symlink(), 'refusing to delete symlink')
     if not legacy_dir.is_dir():
         return
     for name in PACKAGED_FILES:
+        target = legacy_dir / name
+        _require(not target.is_symlink(), 'refusing to delete symlink')
         with contextlib.suppress(FileNotFoundError):
-            (legacy_dir / name).unlink()
+            target.unlink()
     with contextlib.suppress(OSError):
         legacy_dir.rmdir()
 

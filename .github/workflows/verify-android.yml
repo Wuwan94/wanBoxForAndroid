@@ -1,5 +1,8 @@
 # @author 雾晚
-name: Verify Android Build
+name: Verify Android
+
+env:
+  WANBOX_GO_VERSION: '1.27.4'
 
 on:
   pull_request:
@@ -28,7 +31,7 @@ jobs:
     # fork PR 同样只用只读 token、不碰任何 secret。探针不是实包，证据单独命名。
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
       - name: Run WebUI behavior tests
         id: node
         run: |
@@ -47,7 +50,7 @@ jobs:
           cat webui-source-probe/webui-source-probe.md >> "$GITHUB_STEP_SUMMARY"
       - name: Upload WebUI source probe evidence
         if: ${{ always() }}
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4
         with:
           name: webui-source-probe-evidence
           path: webui-source-probe
@@ -59,18 +62,18 @@ jobs:
     if: ${{ github.event.inputs.skip_app != 'true' }}
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-go@v6
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
         with:
-          go-version: 1.27.4
+          go-version: ${{ env.WANBOX_GO_VERSION }}
           cache-dependency-path: libcore/go.sum
-      - uses: actions/cache@v4
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
         id: native-cache
         with:
           path: |
             app/libs/libcore.aar
             app/executableSo
-          key: native-audit-${{ hashFiles('libcore/**', 'buildScript/lib/**', 'buildScript/init/**', 'nb4a.properties') }}
+          key: native-audit-${{ hashFiles('libcore/**', 'buildScript/lib/**', 'buildScript/init/**', 'nb4a.properties', '.github/workflows/verify-android.yml') }}-go${{ env.WANBOX_GO_VERSION }}
       - name: Prepare core source for cached tests
         if: steps.native-cache.outputs.cache-hit == 'true'
         run: |
@@ -129,13 +132,13 @@ jobs:
           for abi in armeabi-v7a arm64-v8a x86 x86_64; do
             test -s "app/executableSo/$abi/librootbox.so"
           done
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4
         with:
           name: libcore-aar
           path: app/libs/libcore.aar
           if-no-files-found: error
           retention-days: 1
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4
         with:
           name: root-tun-executables
           path: app/executableSo
@@ -150,16 +153,16 @@ jobs:
     env:
       BUILD_PLUGIN: none
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-java@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961
         with:
           distribution: temurin
           java-version: '17'
-      - uses: actions/download-artifact@v5
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0
         with:
           name: libcore-aar
           path: app/libs
-      - uses: actions/download-artifact@v5
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0
         with:
           name: root-tun-executables
           path: app/executableSo
@@ -224,7 +227,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: Validate database migrations and external control (debug)
-        uses: reactivecircus/android-emulator-runner@v2
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
         with:
           api-level: 35
           target: google_apis
@@ -245,7 +248,7 @@ jobs:
         run: python3 tools/check_android_security.py ossRelease
       - name: Validate release database migrations
         if: ${{ github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository }}
-        uses: reactivecircus/android-emulator-runner@v2
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
         env:
           WANBOX_KEYSTORE_FILE: ${{ runner.temp }}/wanbox-release.p12
           WANBOX_KEYSTORE_PASSWORD: ${{ secrets.WANBOX_KEYSTORE_PASSWORD }}
@@ -260,7 +263,7 @@ jobs:
             bash tools/diagnostics/verify_launcher_shortcuts.sh
       - name: Preserve complete test reports
         if: always()
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4
         with:
           name: audit-test-reports
           path: |
@@ -276,7 +279,7 @@ jobs:
             app/build/outputs/connected_android_test_additional_output
       - name: Upload release APK
         if: ${{ github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository }}
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4
         with:
           name: release-apk
           path: public-apks/*.apk
@@ -305,7 +308,7 @@ jobs:
           exit "$status"
       - name: Upload actual module ZIP WebUI evidence
         if: ${{ always() }}
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4
         with:
           name: module-zip-webui-evidence
           path: module-zip-webui
@@ -313,7 +316,7 @@ jobs:
           retention-days: 7
       - name: Upload Magisk module
         if: ${{ always() }}
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4
         with:
           name: magisk-module
           path: rootmodule/build/wanbox-root-module-arm64-v8a.zip
@@ -343,7 +346,7 @@ jobs:
           set +e
           APK=$(ls public-apks/*arm64-v8a*.apk | head -n 1)
           {
-            echo '### 产物构成（未压缩 / 压缩后）'
+            echo '### 信息性（非门禁）：产物构成（未压缩 / 压缩后）'
             echo '```'
             python3 tools/size_breakdown.py rootmodule/build/wanbox-root-module-arm64-v8a.zip "$APK" --top 8
             echo '```'
@@ -357,9 +360,9 @@ jobs:
     needs: [webui-budget, app]
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
       - name: Download WebUI evidence artifacts
-        uses: actions/download-artifact@v5
+        uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0
         with:
           pattern: '*webui*-evidence'
           path: webui-evidence
@@ -387,18 +390,18 @@ jobs:
     if: ${{ github.event.inputs.size_lab == 'true' }}
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-go@v6
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
         with:
-          go-version: 1.27.4
+          go-version: ${{ env.WANBOX_GO_VERSION }}
           cache-dependency-path: libcore/go.sum
-      - uses: actions/cache@v4
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
         id: native-cache
         with:
           path: |
             app/libs/libcore.aar
             app/executableSo
-          key: native-audit-${{ hashFiles('libcore/**', 'buildScript/lib/**', 'buildScript/init/**', 'nb4a.properties') }}
+          key: native-audit-${{ hashFiles('libcore/**', 'buildScript/lib/**', 'buildScript/init/**', 'nb4a.properties', '.github/workflows/verify-android.yml') }}-go${{ env.WANBOX_GO_VERSION }}
       - name: Prepare core source for cached tests
         if: steps.native-cache.outputs.cache-hit == 'true'
         run: |
@@ -417,7 +420,7 @@ jobs:
           fi
           test -f "$CLANG"
       # @author 雾晚: 去重复实验要编 app，补 JDK 17
-      - uses: actions/setup-java@v5
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961
         with:
           distribution: temurin
           java-version: '17'
@@ -473,6 +476,7 @@ jobs:
       - name: Repack lab variants and report
         run: |
           set +e
+          echo '### 信息性（非门禁）：strip / UPX 实验对比' | tee -a "$GITHUB_STEP_SUMMARY"
           python3 - <<'PY' | tee -a "$GITHUB_STEP_SUMMARY"
           import os, subprocess, pathlib
           base = pathlib.Path('lab/orig')
@@ -502,7 +506,7 @@ jobs:
           print('UPX 方案只验证了「压缩后可逐字节还原」，Android arm64 加载兼容性未验证。')
           PY
       - name: Upload lab artifacts
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4
         with:
           name: size-lab
           path: lab/module-*.zip
@@ -519,14 +523,14 @@ jobs:
       BUILD_PLUGIN: none
       WANBOX_INTERNAL_TEST: '1'
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
           fetch-depth: 0
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
         with:
           distribution: temurin
           java-version: '17'
-      - uses: actions/download-artifact@v5
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0
         with:
           name: libcore-aar
           path: app/libs
@@ -537,14 +541,14 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - uses: reactivecircus/android-emulator-runner@v2
+      - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
         with:
           api-level: 35
           target: google_apis
           arch: x86_64
           profile: pixel_7_pro
           script: bash tools/ci_closeout_evidence.sh
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4
         if: always()
         with:
           name: closeout-emulator-evidence

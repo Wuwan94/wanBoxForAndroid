@@ -168,7 +168,7 @@ class WorkflowRetentionTests(unittest.TestCase):
             text = (workflows / name).read_text()
             self.assertIn('group: wanbox-release-publication', text)
             self.assertIn('cancel-in-progress: false', text)
-            self.assertLess(text.index('uses: softprops/action-gh-release@v2'), text.index('run: python3 tools/prune_prereleases.py'))
+            self.assertLess(text.index('uses: softprops/action-gh-release@'), text.index('run: python3 tools/prune_prereleases.py'))
         preview = (workflows / 'preview.yml').read_text()
         self.assertIn('name: wanBox ${{ env.PREVIEW_TAG }} — 稳定性预览', preview)
         self.assertIn("if: github.event_name == 'workflow_dispatch' && inputs.publish_release == true", preview)
@@ -184,7 +184,7 @@ class WorkflowRetentionTests(unittest.TestCase):
         self.assertNotIn('--only-tag', preview)
         self.assertNotIn('--only-tag', (workflows / 'release.yml').read_text())
         candidate_step = preview.split('name: Validate unpublished candidate assets', 1)[1].split(
-            '- uses: actions/upload-artifact@v4', 1)[0]
+            '- uses: actions/upload-artifact@', 1)[0]
         self.assertIn("python3 - <<'PY'", candidate_step)
         self.assertRegex(candidate_step, r"(?m)^[ \t]+PY\s*$")
         self.assertNotIn('sha256sum *.apk *.zip > SHA256SUMS', preview)
@@ -198,7 +198,7 @@ class WorkflowRetentionTests(unittest.TestCase):
         preview = (workflows / 'preview.yml').read_text()
         publish = preview.split('\n  publish:', 1)[1].split('\n  cleanup:', 1)[0]
         order = [
-            'uses: softprops/action-gh-release@v2',
+            'uses: softprops/action-gh-release@',
             'name: Verify published tag and release before cleanup',
             'name: Prepare reviewable docs backfill (no push)',
             'run: python3 tools/prune_prereleases.py',

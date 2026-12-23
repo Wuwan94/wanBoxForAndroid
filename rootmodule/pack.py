@@ -71,13 +71,17 @@ def module_properties(template, project_properties, channel=None):
 
     replacements = {'version': version, 'versionCode': code}
     seen, lines = set(), []
+    module_ids = []
     for line in template.decode('utf-8').splitlines():
         key = line.partition('=')[0]
+        if key == 'id':
+            module_ids.append(line.partition('=')[2].strip())
         if key in replacements:
             if key in seen: raise ValueError('duplicate module version')
             seen.add(key); line = key + '=' + replacements[key]
         lines.append(line)
     if seen != set(replacements): raise ValueError('missing module version')
+    if module_ids != ['wanbox']: raise ValueError('invalid module identity')
     return ('\n'.join(lines) + '\n').encode('utf-8')
 
 def check_elf(path, abi):
@@ -115,9 +119,12 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--abi', choices=['arm64-v8a'], required=True)
     parser.add_argument('--channel', choices=['formal', 'preview'], default=None)
+    parser.add_argument('--overwrite', action='store_true')
     for name in ('core', 'cli', 'output'):
         parser.add_argument('--' + name, type=pathlib.Path, required=True)
     args = parser.parse_args()
+    if args.output.exists() and not args.overwrite:
+        raise FileExistsError(f'output already exists (use --overwrite): {args.output}')
     channel = resolve_channel(explicit=args.channel)
     core, cli = check_elf(args.core, args.abi), check_elf(args.cli, args.abi)
     if b'core_config_invalid' not in core:

@@ -95,6 +95,7 @@ object SubscriptionUpdateHistory : SubscriptionUpdateRecordStore {
             SubscriptionFailureReason.INSECURE_LINK -> R.string.subscription_reason_insecure_link
             SubscriptionFailureReason.INVALID_LINK -> R.string.subscription_reason_invalid_link
             SubscriptionFailureReason.NO_NODES -> R.string.subscription_reason_no_nodes
+            SubscriptionFailureReason.INVALID_FILTER -> R.string.subscription_reason_invalid_filter
             SubscriptionFailureReason.DATA_UPDATE_PENDING -> R.string.subscription_reason_data_update_pending
             SubscriptionFailureReason.SUBSCRIPTION_CHANGED -> R.string.subscription_reason_subscription_changed
             SubscriptionFailureReason.STORAGE_ERROR -> R.string.subscription_reason_storage_error

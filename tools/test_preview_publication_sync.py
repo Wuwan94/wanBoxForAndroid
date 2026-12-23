@@ -170,7 +170,7 @@ class VerifyPublicationTest(unittest.TestCase):
 CHECKER_REL = "tools/diagnostics/check_current_version_docs.py"
 CHANGELOG_REL_FOR_TEST = "CHANGELOG.md"
 TREE_FILES = (
-    "README.md", "docs/current-version.zh-CN.md", "docs/release-checklist.zh-CN.md", "PREVIEW_NOTES.md",
+    "README.md", "docs/README.md", "docs/current-version.zh-CN.md", "docs/release-checklist.zh-CN.md", "PREVIEW_NOTES.md",
     "docs/release-notes-next.zh-CN.md", "CHANGELOG.md", "nb4a.properties", CHECKER_REL,
 )
 
@@ -343,7 +343,7 @@ class PlanSyncTest(unittest.TestCase):
             "### v9.9.1-preview.2（预览候选，未发布）",
             "### v9.9.1-preview.2（预览候选，未发布）\n\n- 候选未发布：合成。\n\n### v9.9.1-preview.1（预览候选，未发布）", 1),
             encoding="utf-8")
-        self.assertEqual({CHANGELOG_REL_FOR_TEST, "README.md", "docs/current-version.zh-CN.md", CHECKER_REL},
+        self.assertEqual({CHANGELOG_REL_FOR_TEST, "README.md", "docs/README.md", "docs/current-version.zh-CN.md", CHECKER_REL},
                          set(apply(self.root, older).changes))
         apply(self.root, base_record())
         settled = snapshot(self.root)

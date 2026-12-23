@@ -30,3 +30,10 @@
 - https://sing-box.sagernet.org/migration/
 
 本次结论由版本列表、固定提交和配置源码核对得到；不代表实际网络/Root 设备测试。没有启用 MASQUE、Tailcat、多内核或 VPN 回退。
+
+
+## preview.7 复核（2026-12-23）
+
+- 当前仓库固定 `v1.15.0-beta.4`；上游已出现 `v1.15.0-beta.5`（`ec013e24c229f04e61fe99d8e93d50af51798e98`），但现有 379 文件兼容补丁在 beta.5 上 `git apply --check` 有 16 处失败（dialer/httpclient/tls/option/tailscale 等），本轮不盲目升级，保留 beta.4。
+- 结论仍为「保留 `system` 并写明 1.17 迁移期限」：裁剪内核未验证省略 `stack` 后的新栈初始化，也缺少真机 TCP/UDP/DNS/IPv6、分应用 UID、Root 启停清理、网络切换、URLTest 与性能对比；待主人确认并完成验证后再迁移。
+- `DataStore.tunImplementation` 未被读取的迁移代码已删除；DocsFragment 改称固定 sing-tun（system 栈），不再把 system 栈描述为 1.15 新栈。

@@ -70,8 +70,9 @@ import io.nekohasekai.sagernet.route.resolveRuleSetEntries
 /**
  * @author 雾晚 (B 路线)
  *
- * TUN 使用的 sing-box 栈。核心已裁掉 `with_gvisor` 构建标签，因此必须显式使用 system 栈：
- * sing-box 的默认值（mixed）会引用 gVisor 组件，裁剪后无法初始化 TUN。
+ * TUN 使用的 sing-box 栈。核心裁掉 `with_gvisor` 后显式保留 `system`：
+ * sing-box 1.15 的新栈通过省略 `stack` 字段启用，旧字段计划 1.17 移除；
+ * 本轮未完成迁移验证，继续写 `system`，评估见 docs/sing-box-1.15-assessment.zh-CN.md。
  * 测试 `ConfigBuilderLoadBalanceTest` 以此常量为回归锚点。
  */
 internal const val TUN_STACK = "system"
@@ -87,6 +88,15 @@ const val TAG_FRAGMENT = "fragment"
 const val TAG_DNS_HOSTS = "dns-hosts"
 
 const val LOCALHOST = "127.0.0.1"
+
+/** Private/LAN ranges bypassed before clash_mode and user rules. CGNAT (100.64.0.0/10) included for carrier Wi-Fi. */
+internal val LAN_DIRECT_CIDRS = listOf(
+    "10.0.0.0/8",
+    "100.64.0.0/10",
+    "172.16.0.0/12",
+    "192.168.0.0/16",
+    "fc00::/7",
+)
 
 /** Config building runs on IO coroutines; Toast must be posted on the main looper. */
 private fun showToastOnMain(message: CharSequence, duration: Int) {
@@ -294,11 +304,14 @@ internal fun buildAutoSelectOutbound(
 
     val initialDelays = HashMap<String, Int>()
     val statusByTag = HashMap<String, Int>()
+    val seedNow = System.currentTimeMillis()
     memberEntities.forEachIndexed { idx, member ->
         val mTag = memberTags.getOrNull(idx) ?: return@forEachIndexed
-        statusByTag.putIfAbsent(mTag, member.status)
+        // Only seed autoselect from pings/status measured within the URL-test TTL.
+        val fresh = io.nekohasekai.sagernet.bg.proto.UrlTestCache.hasFresh(member, seedNow)
+        statusByTag.putIfAbsent(mTag, if (fresh) member.status else 0)
         val isHealthyStatus = member.status != 2 && member.status != 3 && member.status >= 0
-        if (isHealthyStatus && member.ping > 0) {
+        if (fresh && isHealthyStatus && member.ping > 0) {
             initialDelays[mTag] = member.ping.coerceAtMost(65535)
         }
     }
@@ -632,15 +645,17 @@ fun buildConfig(
     val readableTags = ReadableTags(ReadableTags.reservedFor(allGroups.map { it.name } + groupTag,
         editorDrafts.values.map { it.name }))
 
-    fun ProxyEntity.resolveChainInternal(): MutableList<ProxyEntity> {
+    fun ProxyEntity.resolveChainInternal(visited: MutableSet<Long> = mutableSetOf()): MutableList<ProxyEntity> {
+        if (!visited.add(id)) return mutableListOf()
         val bean = requireBean()
         if (bean is ChainBean) {
             val beans = profilesByIds(bean.proxies)
             val beansMap = beans.associateBy { it.id }
             val beanList = ArrayList<ProxyEntity>()
             for (proxyId in bean.proxies) {
+                if (proxyId in visited) continue
                 val item = beansMap[proxyId] ?: continue
-                beanList.addAll(item.resolveChainInternal())
+                beanList.addAll(item.resolveChainInternal(visited))
             }
             return beanList.asReversed()
         }
@@ -654,10 +669,11 @@ fun buildConfig(
         val frontProxy = if (useGroupFront) thisGroup?.frontProxy?.let { profileById(it) } else null
         val landingProxy = if (useGroupLanding) thisGroup?.landingProxy?.let { profileById(it) } else null
         val list = resolveChainInternal()
-        if (frontProxy != null) {
+        val seen = list.mapTo(HashSet()) { it.id }
+        if (frontProxy != null && frontProxy.id != id && seen.add(frontProxy.id)) {
             list.add(frontProxy)
         }
-        if (landingProxy != null) {
+        if (landingProxy != null && landingProxy.id != id && seen.add(landingProxy.id)) {
             list.add(0, landingProxy)
         }
         return list
@@ -868,9 +884,14 @@ fun buildConfig(
                 this.detour = detour
             }
         }
-        if (trimmed.startsWith("https://", ignoreCase = true) || trimmed.startsWith("http://", ignoreCase = true)) {
+        if (trimmed.startsWith("http://", ignoreCase = true)) {
+            // sing-box has no plaintext DNS-over-HTTP server type; silently upgrading to
+            // https://host:443 changed both protocol and port. Reject with an explicit message.
+            throw IllegalArgumentException("remote_dns_plain_http_unsupported")
+        }
+        if (trimmed.startsWith("https://", ignoreCase = true)) {
             val uri = runCatching { java.net.URI(trimmed) }.getOrNull()
-            val host = uri?.host ?: trimmed.removePrefix("https://").removePrefix("http://").substringBefore("/").substringBefore(":")
+            val host = uri?.host ?: trimmed.removePrefix("https://").substringBefore("/").substringBefore(":")
             val port = if (uri != null && uri.port != -1) uri.port else 443
             val path = if (uri != null && !uri.rawPath.isNullOrEmpty()) uri.rawPath else "/dns-query"
             return DNSServerOptions().apply {
@@ -1095,9 +1116,8 @@ fun buildConfig(
                 type = "tun"
                 tag = "tun-in"
                 interface_name = "tun0"
-                /* @author 雾晚 (B 路线): 核心已裁掉 with_gvisor，TUN 必须显式声明 system 栈；
-                   sing-box 的默认栈（mixed）会引用 gVisor 组件，裁剪后不可用。
-                   system 栈完整支持 TCP/UDP、auto_route、auto_redirect 与分应用 UID 规则。 */ stack = TUN_STACK
+                /* @author 雾晚 (B 路线): 核心已裁掉 with_gvisor，本轮继续显式声明 system 栈；
+                   1.15 新栈通过省略 stack 启用、旧字段计划 1.17 移除，迁移需单独验证后再改。 */ stack = TUN_STACK
                 mtu = DataStore.mtu
                 auto_route = true
                 auto_redirect = if (isRootTun) true else null
@@ -1198,6 +1218,9 @@ fun buildConfig(
             // 中间跳点 tag 加后缀防重复。键形如 "b<balancerEntityId>"。
             isolationKey: String? = null,
         ): String {
+            if (isolationKey == null && externalDetour == null) {
+                tagMap[entity.id]?.let { return it }
+            }
             if (entity.type == ProxyEntity.TYPE_BALANCER) {
                 val balancerBean = entity.balancerBean ?: (entity.requireBean() as? BalancerBean) ?: BalancerBean()
                 val balancerFrontEntity = if (balancerBean.frontProxy > 0L && balancerBean.frontProxy != entity.id) {
@@ -1295,7 +1318,7 @@ fun buildConfig(
                     }
                     member.id to tag
                 }
-                val memberTags = memberTagPairs.map { it.second }.ifEmpty { listOf(TAG_DIRECT) }
+                val memberTags = memberTagPairs.map { it.second }.distinct().ifEmpty { listOf(TAG_DIRECT) }
 
                 val balancerTag = readableTag(entity.displayName())
 
@@ -1801,11 +1824,11 @@ fun buildConfig(
             }.ifEmpty { listOf(proxy) }
 
             list.forEach {
-                tagMap[it.id] = buildChain(it.id, it)
+                if (it.id !in tagMap) tagMap[it.id] = buildChain(it.id, it)
             }
             val wiring = planMainProxyWiring(
                 mainChainTag = tagMap[proxy.id],
-                selectorMembers = tagMap.values.toList(),
+                selectorMembers = list.mapNotNull { tagMap[it.id] }.distinct(),
                 activeStrategyTag = mainActiveStrategyTag,
                 buildSelector = buildSelector,
                 useAutoSelect = useAutoSelect,
@@ -1890,7 +1913,7 @@ fun buildConfig(
                 .filter { !DataStore.isGroupDisabled(it.groupId) }
             val memberTags = members.mapNotNull { member ->
                 tagMap[member.id] ?: buildChain(member.id, member).also { tagMap[member.id] = it }
-            }
+            }.distinct()
             if (memberTags.isEmpty()) continue
             outbounds.add(buildSelectorOutbound(memberTags.firstOrNull(), memberTags, customTag = tag))
             trafficMap[tag] = members
@@ -1916,13 +1939,16 @@ fun buildConfig(
             // 绕过内部网络（无论全局还是规则模式，只要开启绕过局域网均生效）
             if (DataStore.bypassLan) {
                 route.rules.add(Rule_DefaultOptions().apply {
-                    ip_cidr = listOf(
-                        "10.0.0.0/8",
-                        "172.16.0.0/12",
-                        "192.168.0.0/16",
-                        "fc00::/7"
-                    )
+                    ip_cidr = LAN_DIRECT_CIDRS
                     outbound = TAG_DIRECT
+                })
+            }
+            // 核心内绕过必须先于 clash_mode 全局/直连与用户规则，否则会被遮蔽。
+            // Fake-IP 198.18.0.0/15 不属于 netip.IsPrivate（IsPublicAddr=true），不会被误伤。
+            if (DataStore.bypassLanInCore) {
+                route.rules.add(Rule_DefaultOptions().apply {
+                    ip_cidr = LAN_DIRECT_CIDRS
+                    outbound = TAG_BYPASS
                 })
             }
         }
@@ -2688,13 +2714,6 @@ fun buildConfig(
             }
 
             route.rules.addAll(0, topRouteRules)
-
-            if (DataStore.bypassLanInCore) {
-                route.rules.add(Rule_DefaultOptions().apply {
-                    outbound = TAG_BYPASS
-                    ip_is_private = true
-                })
-            }
             // block mcast
             route.rules.add(Rule_DefaultOptions().apply {
                 ip_cidr = listOf("224.0.0.0/3", "ff00::/8")

@@ -43,8 +43,9 @@ class UrlTest internal constructor(
     suspend fun doTest(profile: ProxyEntity, useCache: Boolean = true): Int {
         // @author 雾晚: reuse fresh results (TTL cache) instead of re-probing.
         // Single-node manual tests pass useCache=false for a guaranteed fresh probe.
-        if (useCache) UrlTestCache.get(profile.id)?.let { return it }
         val link = resolveLink(profile)
+        val fingerprint = UrlTestCache.fingerprint(profile)
+        if (useCache) UrlTestCache.get(profile.id, link, fingerprint)?.let { return it }
         val result = if (!CoreRuntime.available) {
             thinTest(profile, link)
         } else {
@@ -56,7 +57,7 @@ class UrlTest internal constructor(
                 TestInstance(profile, target, timeout).doTest()
             }
         }
-        UrlTestCache.put(profile.id, result)
+        UrlTestCache.put(profile.id, link, fingerprint, result)
         return result
     }
 

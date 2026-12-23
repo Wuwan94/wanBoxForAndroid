@@ -9,10 +9,17 @@ root = Path(__file__).resolve().parents[1]
 manifest = root / "app/src/main/AndroidManifest.xml"
 android = "{http://schemas.android.com/apk/res/android}"
 
+def check(condition, message):
+    """Explicit gate failure (assert is stripped under python -O)."""
+    if not condition:
+        raise AssertionError(message)
+
+
+
 # Exact component names, exact permissions and exact action sets; no blanket dependency exemption.
 def check_exported(manifest):
     application = ET.parse(manifest).getroot().find("application")
-    assert application is not None, "missing application"
+    check(application is not None, 'missing application')
     launchers = {"NekoBoxPlus", "LightMode", "DarkMode", "OldNekoBoxPlus", "NekoBox", "Midnight", "Heavens", "BlackWhite", "Text"}
     allow = {
         ("activity", "io.nekohasekai.sagernet.ui.MainActivity"): (None, {"android.service.quicksettings.action.QS_TILE_PREFERENCES", "android.intent.action.VIEW"}),
@@ -36,48 +43,48 @@ def check_exported(manifest):
         key = component.tag, component.get(android + "name")
         expected = allow.get(key)
         actual = component.get(android + "permission"), {a.get(android + "name") for a in component.findall("./intent-filter/action")}
-        assert expected is not None and actual == expected, f"unauthorized exported component: {key}: {actual}"
+        check(expected is not None and actual == expected, f'unauthorized exported component: {key}: {actual}')
         if component.tag == "activity-alias":
-            assert component.get(android + "targetActivity") == "io.nekohasekai.sagernet.ui.MainActivity", f"unexpected alias target: {key}"
+            check(component.get(android + 'targetActivity') == 'io.nekohasekai.sagernet.ui.MainActivity', f'unexpected alias target: {key}')
 
 def check_built_variants(variants):
     for variant in variants:
-        assert re.fullmatch(r"[a-zA-Z0-9]+", variant), "invalid variant"
+        check(re.fullmatch('[a-zA-Z0-9]+', variant), 'invalid variant')
         manifests = sorted((root / "app/build/intermediates/packaged_manifests" / variant).rglob("AndroidManifest.xml"))
-        assert manifests, f"No packaged manifest for {variant}; build that variant first (no source fallback)"
+        check(manifests, f'No packaged manifest for {variant}; build that variant first (no source fallback)')
         for path in manifests:
             check_exported(path)
             application = ET.parse(path).getroot().find("application")
-            assert application.get(android + "networkSecurityConfig") == "@xml/network_security_config", "merged manifest changed TLS policy"
-            assert application.get(android + "usesCleartextTraffic") != "true", "merged manifest enabled cleartext traffic"
+            check(application.get(android + 'networkSecurityConfig') == '@xml/network_security_config', 'merged manifest changed TLS policy')
+            check(application.get(android + 'usesCleartextTraffic') != 'true', 'merged manifest enabled cleartext traffic')
             print(f"checked packaged manifest: {path.relative_to(root)}")
 
 def main():
     variants = sys.argv[1:]
-    assert variants, "Pass built variants, e.g. ossDebug previewDebug (source-only is not a CI gate)"
+    check(variants, 'Pass built variants, e.g. ossDebug previewDebug (source-only is not a CI gate)')
     check_built_variants(variants)
     tree = ET.parse(manifest)
     app = tree.getroot().find("application")
     receivers = app.findall("receiver")
     private = [r for r in receivers if r.get(android+"name", "").endswith("WidgetControlReceiver")]
-    assert len(private) == 1 and private[0].get(android+"exported") == "false", "widget control must be private"
+    check(len(private) == 1 and private[0].get(android + 'exported') == 'false', 'widget control must be private')
     widgets = [r for r in receivers if "OwnBoxWidget" in r.get(android+"name", "")]
-    assert len(widgets) == 5
+    check(len(widgets) == 5, 'assertion failed')
     for receiver in widgets:
         actions = [a.get(android+"name") for a in receiver.findall("./intent-filter/action")]
-        assert actions == ["android.appwidget.action.APPWIDGET_UPDATE"], actions
+        check(actions == ['android.appwidget.action.APPWIDGET_UPDATE'], actions)
     for name in ["QuickEnableShortcut", "QuickDisableShortcut", "QuickToggleShortcut"]:
         activities = [a for a in app.findall("activity") if a.get(android+"name", "").endswith("."+name)]
-        assert len(activities) == 1 and activities[0].get(android+"exported") == "false", "shortcut control must be private"
+        check(len(activities) == 1 and activities[0].get(android + 'exported') == 'false', 'shortcut control must be private')
         matches = list((root/"app/src/main/java").rglob(name+".kt"))
         text = matches[0].read_text(encoding="utf-8")
-        assert "connection.connect(this, this)" in text and "connection.disconnect(this)" in text
-        assert "confirmControl" not in text and "shortcut_control_confirm" not in text
+        check('connection.connect(this, this)' in text and 'connection.disconnect(this)' in text, 'assertion failed')
+        check('confirmControl' not in text and 'shortcut_control_confirm' not in text, 'assertion failed')
     db = (root/"app/src/main/java/io/nekohasekai/sagernet/database/SagerDatabase.kt").read_text(encoding="utf-8")
-    assert "fallbackToDestructiveMigration" not in db and "deleteDatabase" not in db
+    check('fallbackToDestructiveMigration' not in db and 'deleteDatabase' not in db, 'assertion failed')
     security = ET.parse(root/"app/src/main/res/xml/network_security_config.xml").getroot()
-    assert security.find("base-config").get("cleartextTrafficPermitted") == "false"
-    assert {d.text for d in security.findall("./domain-config/domain")} == {"127.0.0.1", "localhost"}
+    check(security.find('base-config').get('cleartextTrafficPermitted') == 'false', 'assertion failed')
+    check({d.text for d in security.findall('./domain-config/domain')} == {'127.0.0.1', 'localhost'}, 'assertion failed')
     workflow = (root / ".github/workflows/verify-android.yml").read_text(encoding="utf-8")
     step_matches = list(re.finditer(r"(?m)^      - name: (.+)$", workflow))
     steps = {}
@@ -90,7 +97,7 @@ def main():
         "github.event.pull_request.head.repo.full_name == github.repository }}")
     for name, body in steps.items():
         if "WANBOX_KEYSTORE_" in body or "secrets.WANBOX_KEYSTORE" in body:
-            assert trusted_release in body, f"release signing material is not gated: {name}"
+            check(trusted_release in body, f'release signing material is not gated: {name}')
     for name in (
         "Prepare key for the unpublished release comparison build",
         "Build and test signed release variants",
@@ -98,22 +105,22 @@ def main():
         "Validate release database migrations",
         "Upload release APK",
     ):
-        assert trusted_release in steps[name], f"trusted-event gate missing: {name}"
+        check(trusted_release in steps[name], f'trusted-event gate missing: {name}')
 
     debug_tests = steps["Test debug unit suite and security contracts"]
-    assert "app:testOssDebugUnitTest" in debug_tests and "app:testPreviewDebugUnitTest" in debug_tests
-    assert "tools/check_android_security.py" in debug_tests
-    assert "WANBOX_KEYSTORE_" not in debug_tests and "app:assembleOssRelease" not in debug_tests
+    check('app:testOssDebugUnitTest' in debug_tests and 'app:testPreviewDebugUnitTest' in debug_tests, 'assertion failed')
+    check('tools/check_android_security.py' in debug_tests, 'assertion failed')
+    check('WANBOX_KEYSTORE_' not in debug_tests and 'app:assembleOssRelease' not in debug_tests, 'assertion failed')
     debug_emulator = steps["Validate database migrations and external control (debug)"]
-    assert "app:connectedOssDebugAndroidTest" in debug_emulator
-    assert "WANBOX_KEYSTORE_" not in debug_emulator
+    check('app:connectedOssDebugAndroidTest' in debug_emulator, 'assertion failed')
+    check('WANBOX_KEYSTORE_' not in debug_emulator, 'assertion failed')
     print("Manifest, migration, TLS and fork-safe CI signing-boundary checks passed")
 
-    assert "verify_external_control.sh" in debug_emulator
-    assert "verify_launcher_shortcuts.sh" not in debug_emulator
-    assert "verify_launcher_shortcuts.sh" in steps["Validate release database migrations"]
-    assert "ossDebugAndroidTest -name" in debug_emulator
-    assert "ossReleaseAndroidTest -name" in steps["Validate release database migrations"]
+    check('verify_external_control.sh' in debug_emulator, 'assertion failed')
+    check('verify_launcher_shortcuts.sh' not in debug_emulator, 'assertion failed')
+    check('verify_launcher_shortcuts.sh' in steps['Validate release database migrations'], 'assertion failed')
+    check('ossDebugAndroidTest -name' in debug_emulator, 'assertion failed')
+    check('ossReleaseAndroidTest -name' in steps['Validate release database migrations'], 'assertion failed')
 
 if __name__ == "__main__":
     main()

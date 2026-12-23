@@ -96,4 +96,20 @@ class SubscriptionUpdaterNullSafetyTest {
         ).readText()
         assertFalse(source.contains("subscription!!"))
     }
+
+    @Test
+    fun legacyNullDelayAndTimestampMatchExplicitDefaultOnBothDuePaths() {
+        val legacy = bean(autoUpdate = true, autoUpdateDelay = null, lastUpdated = null)
+        val explicit = bean(autoUpdate = true, autoUpdateDelay = 1440, lastUpdated = 0)
+        val now = 1_000_000L
+        assertEquals(SubscriptionUpdater.scheduleEntry(explicit), SubscriptionUpdater.scheduleEntry(legacy))
+        assertEquals(
+            SubscriptionSchedule.isDue(SubscriptionUpdater.scheduleEntry(explicit), now),
+            SubscriptionSchedule.isDue(SubscriptionUpdater.scheduleEntry(legacy), now),
+        )
+        val source = File("src/main/java/io/nekohasekai/sagernet/bg/SubscriptionUpdater.kt").readText()
+        assertTrue(source.substringAfter("fun checkPendingUpdates(").substringBefore("class UpdateTask")
+            .contains("SubscriptionSchedule.isDue(scheduleEntry(subscription), now)"))
+        assertTrue(source.substringAfter("class UpdateTask").contains("SubscriptionSchedule.isDue(scheduleEntry(subscription), nowSeconds)"))
+    }
 }

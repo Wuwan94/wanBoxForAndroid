@@ -100,7 +100,7 @@ class PreviewWorkflowCandidateReuseTests(unittest.TestCase):
         publish = self.jobs["publish"]
         steps = named_steps(publish)
         download = steps["Download the previously reviewed candidate from the exact candidate run"]
-        self.assertEqual("actions/download-artifact@v5", download["uses"])
+        self.assertRegex(download["uses"], r"^actions/download-artifact@[0-9a-f]{40}$")
         self.assertEqual("preview-candidate", download["with"]["name"])
         self.assertEqual("${{ inputs.candidate_run_id }}", download["with"]["run-id"])
         self.assertEqual("${{ github.token }}", download["with"]["github-token"])

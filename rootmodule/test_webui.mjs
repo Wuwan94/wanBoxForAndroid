@@ -108,6 +108,17 @@ test('WebUI rejects successful envelopes missing schemaVersion or ok', async () 
   }
 });
 
+test('WebUI rejects schema versions newer than the known upper bound', async () => {
+  await assert.rejects(
+    runAction('status', async () => ({
+      errno: 0,
+      stdout: JSON.stringify({ schemaVersion: 2, ok: true, state: { phase: 'running' } }),
+      stderr: '',
+    })),
+    error => error.message === 'module_response_invalid',
+  );
+});
+
 test('WebUI state view keeps only fixed display fields and the newest forty events', async () => {
   const { stateView } = await import('./package/webroot/controller.mjs');
   const events = Array.from({ length: 45 }, (_, index) => ({ time: index + 1, code: `event-${index + 1}` }));

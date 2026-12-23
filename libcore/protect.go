@@ -11,6 +11,7 @@ import (
 	"log"
 	"net"
 	"os"
+	"time"
 
 	"golang.org/x/sys/unix"
 )
@@ -41,22 +42,53 @@ func serveProtect(path string, callback func(fd int)) io.Closer {
 	return server
 }
 
+func samePeerUID(conn *net.UnixConn) bool {
+	raw, err := conn.SyscallConn()
+	if err != nil {
+		return false
+	}
+	var cred *unix.Ucred
+	var credErr error
+	if err := raw.Control(func(fd uintptr) {
+		cred, credErr = unix.GetsockoptUcred(int(fd), unix.SOL_SOCKET, unix.SO_PEERCRED)
+	}); err != nil || credErr != nil || cred == nil {
+		return false
+	}
+	return int(cred.Uid) == os.Getuid() && int(cred.Pid) > 0
+}
+
 func (p *protectServer) loop(callback func(fd int)) {
 	defer close(p.done)
+	// Bound concurrent fd handlers: this socket is localhost-facing inside the
+	// app data dir, and a flood must not spawn unbounded goroutines.
+	slots := make(chan struct{}, 32)
 	for {
 		conn, err := p.listener.AcceptUnix()
 		if err != nil {
 			return // listener 已关闭
 		}
-		// 并发处理：串行时 JNI protect 回调逐一排队，主进程
-		// sendFdToProtect 的 100ms 超时容易失败 → fd 未 protect，
-		// 测速流量回环进 tun（真机日志可见 tun-in 收到测试包）。
-		go handleProtectConn(conn, callback)
+		if !samePeerUID(conn) {
+			_ = conn.Close()
+			continue
+		}
+		select {
+		case slots <- struct{}{}:
+			// 并发处理：串行时 JNI protect 回调逐一排队，主进程
+			// sendFdToProtect 的 100ms 超时容易失败 → fd 未 protect，
+			// 测速流量回环进 tun（真机日志可见 tun-in 收到测试包）。
+			go func(c *net.UnixConn) {
+				defer func() { <-slots }()
+				handleProtectConn(c, callback)
+			}(conn)
+		default:
+			_ = conn.Close()
+		}
 	}
 }
 
 func handleProtectConn(conn *net.UnixConn, callback func(fd int)) {
 	defer conn.Close()
+	_ = conn.SetReadDeadline(time.Now().Add(2 * time.Second))
 	// 并发 goroutine 中兜底：单次 protect 失败（如 VPN 关闭中 JNI 回调异常）
 	// 不应击垮整个 :bg 进程。
 	defer func() {

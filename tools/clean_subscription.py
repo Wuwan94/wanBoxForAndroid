@@ -82,7 +82,7 @@ def clean(document):
                 references(item)
     references(result)
     # Mihomo 文本规则不是 sing-box JSON 路由对象，拒绝静默破坏规则目标。
-    for rule in result.get("rules", []):
+    for index, rule in enumerate(result.get("rules", [])):
         if isinstance(rule, str):
             parts = rule.split(",")
             target = -2 if parts[-1] == "no-resolve" else -1
@@ -91,7 +91,7 @@ def clean(document):
                 if mapping[old] is None:
                     raise ValueError("规则引用已过滤节点，请手动修改规则")
                 parts[target] = mapping[old]
-                result["rules"][result["rules"].index(rule)] = ",".join(parts)
+                result["rules"][index] = ",".join(parts)
     return result
 
 

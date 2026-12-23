@@ -123,17 +123,19 @@ abstract class GroupUpdater {
             }
         }
 
-        suspend fun executeUpdate(proxyGroup: ProxyGroup, byUser: Boolean): Boolean {
+        enum class UpdateOutcome { SUCCESS, FAILED, SKIPPED }
+
+        suspend fun executeUpdate(proxyGroup: ProxyGroup, byUser: Boolean): UpdateOutcome {
             return supervisorScope {
                 // @author 雾晚: do not schedule writes during a user-confirmed data reset.
-                if (io.nekohasekai.sagernet.bg.RootModuleDataUpdate.pending()) return@supervisorScope false
-                if (!updating.add(proxyGroup.id)) return@supervisorScope false
+                if (io.nekohasekai.sagernet.bg.RootModuleDataUpdate.pending()) return@supervisorScope UpdateOutcome.SKIPPED
+                if (!updating.add(proxyGroup.id)) return@supervisorScope UpdateOutcome.SKIPPED
                 GroupManager.postReload(proxyGroup.id)
 
                 val subscription = proxyGroup.subscription
                 if (subscription == null) {
                     finishUpdate(proxyGroup)
-                    return@supervisorScope false
+                    return@supervisorScope UpdateOutcome.SKIPPED
                 }
                 val connected = DataStore.serviceState.connected
                 val userInterface = GroupManager.userInterface
@@ -141,7 +143,7 @@ abstract class GroupUpdater {
                 if (byUser && (subscription.link?.startsWith("http://") == true || subscription.updateWhenConnectedOnly) && !connected) {
                     if (userInterface == null || !userInterface.confirm(app.getString(R.string.update_subscription_warning))) {
                         finishUpdate(proxyGroup)
-                        return@supervisorScope false
+                        return@supervisorScope UpdateOutcome.SKIPPED
                     }
                 }
 
@@ -156,7 +158,7 @@ abstract class GroupUpdater {
                             counts.updated, counts.failed, counts.skipped, counts.reasons,
                         )
                     )
-                    true
+                    UpdateOutcome.SUCCESS
                 } catch (cancelled: CancellationException) {
                     SubscriptionUpdateHistory.record(SubscriptionUpdateAttempt.Cancelled(proxyGroup.id, startedAt))
                     throw cancelled
@@ -170,7 +172,7 @@ abstract class GroupUpdater {
                     if (byUser) {
                         userInterface?.onUpdateFailure(proxyGroup, SubscriptionUpdateHistory.reasonText(app, reason))
                     }
-                    false
+                    UpdateOutcome.FAILED
                 } finally {
                     finishUpdate(proxyGroup)
                 }
