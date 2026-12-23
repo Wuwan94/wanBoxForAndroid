@@ -55,11 +55,11 @@ class Preview7FixesContractTest {
         assertTrue(text.contains("OPEN_WITH_TIMEOUT_FALLBACK"))
         assertTrue(text.contains("moreMenuOpenJob?.cancel()\n            moreMenuOpenJob = null\n            dispatchMoreMenu(anchor)"))
         assertTrue(text.contains("setOnSearchClickListener {\n                moreMenuOpenJob?.cancel()"))
-        val action = io.nekohasekai.sagernet.ui.ConfigurationFragment.moreMenuActionAfterWait
-        assertTrue(action(true, true, false) == io.nekohasekai.sagernet.ui.ConfigurationFragment.MoreMenuWaitAction.OPEN)
-        assertTrue(action(false, true, false) == io.nekohasekai.sagernet.ui.ConfigurationFragment.MoreMenuWaitAction.OPEN_WITH_TIMEOUT_FALLBACK)
-        assertTrue(action(false, false, false) == io.nekohasekai.sagernet.ui.ConfigurationFragment.MoreMenuWaitAction.CANCEL)
-        assertTrue(action(true, true, true) == io.nekohasekai.sagernet.ui.ConfigurationFragment.MoreMenuWaitAction.CANCEL)
+        val fragment = io.nekohasekai.sagernet.ui.ConfigurationFragment
+        assertTrue(fragment.moreMenuActionAfterWait(true, true, false) == fragment.MoreMenuWaitAction.OPEN)
+        assertTrue(fragment.moreMenuActionAfterWait(false, true, false) == fragment.MoreMenuWaitAction.OPEN_WITH_TIMEOUT_FALLBACK)
+        assertTrue(fragment.moreMenuActionAfterWait(false, false, false) == fragment.MoreMenuWaitAction.CANCEL)
+        assertTrue(fragment.moreMenuActionAfterWait(true, true, true) == fragment.MoreMenuWaitAction.CANCEL)
     }
 
     @Test
