@@ -186,4 +186,105 @@ class RoomPreferenceDataStoreTransactionTest {
         assertEquals(1L, store.getLong("k"))
         assertTrue(events.isEmpty())
     }
+
+    /**
+     * Regression for real-device deadlock on PublicDatabase (JournalMode.TRUNCATE):
+     * persistence executor enters syncFromDatabase() holding writeLock and blocks in DAO
+     * waiting for the DB connection held by an open transaction. Transaction thread then
+     * writes preferences and must NOT wait on writeLock (it owns the DB lock the sync needs).
+     */
+    @Test(timeout = 15_000)
+    fun blockedCacheSyncDoesNotDeadlockTransactionWrites() {
+        val allEntered = java.util.concurrent.CountDownLatch(1)
+        val releaseAll = java.util.concurrent.CountDownLatch(1)
+        val hookArmed = java.util.concurrent.atomic.AtomicBoolean(false)
+        val allCallCount = java.util.concurrent.atomic.AtomicInteger(0)
+        val committed = java.util.concurrent.ConcurrentHashMap<String, KeyValuePair>()
+        committed["existing"] = kv("existing", 7L)
+        val dao = object : KeyValuePair.Dao {
+            override fun all(): List<KeyValuePair> {
+                if (hookArmed.get()) {
+                    allEntered.countDown()
+                    releaseAll.await(8, TimeUnit.SECONDS)
+                }
+                allCallCount.incrementAndGet()
+                return committed.values.toList()
+            }
+            override fun get(key: String): KeyValuePair? = committed[key]
+            override suspend fun getAsync(key: String): KeyValuePair? = get(key)
+            override suspend fun allAsync(): List<KeyValuePair> = all()
+            override fun put(value: KeyValuePair): Long { committed[value.key] = value; return 1L }
+            override suspend fun putAsync(value: KeyValuePair): Long = put(value)
+            override fun delete(key: String): Int { val had = committed.remove(key) != null; return if (had) 1 else 0 }
+            override suspend fun deleteAsync(key: String): Int = delete(key)
+            override fun reset(): Int { val n = committed.size; committed.clear(); return n }
+            override fun insert(list: List<KeyValuePair>) { list.forEach { put(it) } }
+        }
+        val executor = java.util.concurrent.Executors.newSingleThreadExecutor { r ->
+            Thread(r, "RoomPreferenceDataStore").apply { isDaemon = true }
+        }
+        try {
+            val scope = PreferenceTransactionScope()
+            val events = Collections.synchronizedList(mutableListOf<String>())
+            val store = RoomPreferenceDataStore(
+                dao,
+                null,
+                executor,
+                isMainThread = { false },
+                postToMain = { it.run() },
+                txScope = scope,
+            ).apply {
+                registerChangeListener(object : io.nekohasekai.sagernet.database.preference.OnPreferenceDataStoreChangeListener {
+                    override fun onPreferenceDataStoreChanged(store: androidx.preference.PreferenceDataStore, key: String) {
+                        events.add(key)
+                    }
+                })
+            }
+            // Drain init warm-up plus one explicit sync on the real executor before arming hook.
+            store.invalidateCacheAndWait()
+            assertTrue(allCallCount.get() >= 2)
+
+            hookArmed.set(true)
+            store.invalidateCache()
+            assertTrue(
+                "background sync must enter DAO while holding writeLock",
+                allEntered.await(3, TimeUnit.SECONDS),
+            )
+
+            val txDone = java.util.concurrent.CountDownLatch(1)
+            val txThread = Thread {
+                try {
+                    scope.begin()
+                    try {
+                        store.putString("txWritten", "v1")
+                        store.remove("existing")
+                        scope.setSuccessful()
+                    } finally {
+                        scope.end()
+                    }
+                } finally {
+                    releaseAll.countDown()
+                    txDone.countDown()
+                }
+            }
+            txThread.isDaemon = true
+            txThread.start()
+            try {
+                assertTrue(
+                    "transaction thread deadlocked on writeLock held by blocked cache sync",
+                    txDone.await(3, TimeUnit.SECONDS),
+                )
+            } finally {
+                releaseAll.countDown()
+            }
+            txThread.join(3_000)
+            store.invalidateCacheAndWait()
+            assertEquals("v1", store.getString("txWritten"))
+            assertNull(store.getString("existing"))
+            assertEquals(listOf("txWritten", "existing"), events.toList())
+        } finally {
+            releaseAll.countDown()
+            executor.shutdownNow()
+        }
+    }
 }

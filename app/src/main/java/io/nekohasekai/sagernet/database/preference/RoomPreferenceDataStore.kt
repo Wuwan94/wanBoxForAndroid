@@ -231,7 +231,14 @@ open class RoomPreferenceDataStore(
      * use cacheLock/keyVersions so a racing snapshot cannot clobber them.
      */
     private fun <T> runWrite(task: () -> T): T {
-        if (isInRoomTx() || onPersistenceThread.get() == true) return synchronized(writeLock) { task() }
+        // Inside a Room transaction the caller already owns the database connection.
+        // Waiting on writeLock here deadlocks on real SQLite (JournalMode.TRUNCATE):
+        // the persistence executor can hold writeLock inside syncFromDatabase while
+        // blocked in SQLiteConnectionPool waiting for the connection this transaction
+        // holds. Transaction writes go straight to the DAO on this thread; cache and
+        // listener publication is deferred to commit/rollback via txScope/cacheLock.
+        if (isInRoomTx()) return task()
+        if (onPersistenceThread.get() == true) return synchronized(writeLock) { task() }
         return onPersistence { synchronized(writeLock) { task() } }
     }
 

@@ -55,6 +55,16 @@ class RoomTxOpenHelperFactory(
                         scope.begin()
                     }
 
+                    override fun beginTransactionNonExclusive() {
+                        db.beginTransactionNonExclusive()
+                        scope.begin()
+                    }
+
+                    override fun beginTransactionReadOnly() {
+                        db.beginTransactionReadOnly()
+                        scope.begin()
+                    }
+
                     override fun setTransactionSuccessful() {
                         db.setTransactionSuccessful()
                         scope.setSuccessful()
