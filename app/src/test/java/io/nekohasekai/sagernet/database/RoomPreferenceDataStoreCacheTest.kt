@@ -14,6 +14,8 @@ import java.io.File
 import java.util.concurrent.AbstractExecutorService
 import java.util.concurrent.Callable
 import java.util.concurrent.Executors
+import java.util.concurrent.Future
+import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
 
 /**
@@ -87,13 +89,38 @@ class RoomPreferenceDataStoreCacheTest {
         override fun awaitTermination(timeout: Long, unit: TimeUnit) = true
     }
 
-    /** Queues tasks until the test drains them, to stage warm-up races. */
+    /**
+     * Queues `execute` tasks until the test drains them (to stage warm-up races),
+     * while `submit` runs inline like the production executor's synchronous
+     * onPersistence(...).get(). Keeping submit async would deadlock write paths.
+     */
     private class QueuedExecutorService : AbstractExecutorService() {
         private val queue = ArrayDeque<Runnable>()
         private var shutdown = false
         override fun execute(command: Runnable) {
             queue.addLast(command)
         }
+
+        override fun <T> submit(task: Callable<T>): Future<T> {
+            val future = FutureTask(task)
+            future.run()
+            return future
+        }
+
+        override fun <T> submit(task: Runnable, result: T): Future<T> {
+            val future = FutureTask(task, result)
+            future.run()
+            return future
+        }
+
+        override fun submit(task: Runnable): Future<*> {
+            val future = FutureTask(task, null)
+            future.run()
+            return future
+        }
+
+        override fun <T> invokeAll(tasks: MutableCollection<out Callable<T>>): MutableList<Future<T>> =
+            tasks.mapTo(mutableListOf()) { submit(it) }
 
         fun runAll() {
             while (queue.isNotEmpty()) queue.removeFirst().run()
@@ -291,6 +318,45 @@ class RoomPreferenceDataStoreCacheTest {
 
             assertNull(store.getLong("k"))
             assertTrue(dao.rows.isEmpty())
+        } finally {
+            executor.shutdownNow()
+        }
+    }
+
+    @Test(timeout = 10_000)
+    fun queuedExecutorCompletesSynchronousWritesAndReset() {
+        val dao = FakeDao()
+        dao.rows["a"] = pair("a", 1L)
+        val executor = QueuedExecutorService()
+        val store = RoomPreferenceDataStore(dao, null, executor)
+
+        store.putLong("k", 7L)
+        assertEquals(7L, dao.rows["k"]?.long)
+        assertEquals(7L, store.getLong("k"))
+        store.remove("a")
+        assertFalse(dao.rows.containsKey("a"))
+        assertNull(store.getLong("a"))
+        store.reset()
+        assertTrue(dao.rows.isEmpty())
+    }
+
+    @Test(timeout = 10_000)
+    fun mainThreadWriteBehindQueuedSyncDoesNotDeadlock() {
+        val dao = FakeDao()
+        dao.rows["k"] = pair("k", 1L)
+        val executor = Executors.newSingleThreadExecutor()
+        try {
+            val store = RoomPreferenceDataStore(
+                dao, null, executor,
+                isMainThread = { true },
+                postToMain = {},
+            )
+            // Simulates the old production deadlock ring: a sync task is queued
+            // before the main thread submits its write and waits for a future.
+            store.invalidateCache()
+            store.putLong("k", 2L)
+            assertEquals(2L, dao.rows["k"]?.long)
+            assertEquals(2L, store.getLong("k"))
         } finally {
             executor.shutdownNow()
         }
