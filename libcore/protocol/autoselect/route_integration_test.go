@@ -18,6 +18,7 @@ import (
 	"github.com/sagernet/sing-box/adapter/outbound"
 	"github.com/sagernet/sing-box/common/urltest"
 	"github.com/sagernet/sing-box/log"
+	"github.com/sagernet/sing-box/option"
 	"github.com/sagernet/sing-box/route"
 	"github.com/sagernet/sing/common/buf"
 	M "github.com/sagernet/sing/common/metadata"
@@ -58,6 +59,10 @@ func (m *routeTestOutboundMgr) Outbound(tag string) (adapter.Outbound, bool) {
 	defer m.mu.RUnlock()
 	ob, ok := m.outbounds[tag]
 	return ob, ok
+}
+func (m *routeTestOutboundMgr) BindReference(reference option.OutboundReference, tag *string) error {
+	*tag = reference.Tag
+	return nil
 }
 func (m *routeTestOutboundMgr) Default() adapter.Outbound { return nil }
 func (m *routeTestOutboundMgr) Remove(tag string) error   { return nil }

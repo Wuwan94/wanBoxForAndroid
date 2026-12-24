@@ -862,10 +862,10 @@ index 0000000..c400ddc
 +	return err
 +}
 diff --git a/adapter/outbound.go b/adapter/outbound.go
-index dff69ae..667a24b 100644
+index f52f142..07cb2ca 100644
 --- a/adapter/outbound.go
 +++ b/adapter/outbound.go
-@@ -42,6 +42,11 @@ type FlowOutbound interface {
+@@ -50,6 +50,11 @@ type FlowOutbound interface {
  	PreMatchFlow(network string, destination netip.Addr) PreMatchAction
  }
  
@@ -877,7 +877,7 @@ index dff69ae..667a24b 100644
  type OutboundRegistry interface {
  	option.OutboundOptionsRegistry
  	CreateOutbound(ctx context.Context, router Router, logger log.ContextLogger, tag string, outboundType string, options any) (Outbound, error)
-@@ -63,3 +68,11 @@ type IdleConnectionKeeper interface {
+@@ -86,3 +91,11 @@ type IdleConnectionKeeper interface {
  type Referrer interface {
  	References() (outbounds []string, dnsServers []string)
  }
@@ -890,7 +890,7 @@ index dff69ae..667a24b 100644
 +	Remove(tag string) error
 +}
 diff --git a/adapter/platform.go b/adapter/platform.go
-index c4b2939..bdf0070 100644
+index 8dbb22f..661b284 100644
 --- a/adapter/platform.go
 +++ b/adapter/platform.go
 @@ -16,7 +16,7 @@ type PlatformInterface interface {
@@ -970,10 +970,10 @@ index 0000000..0bb8886
 +type ProviderUpdateCallback = func(tag string) error
 diff --git a/adapter/provider/adapter.go b/adapter/provider/adapter.go
 new file mode 100644
-index 0000000..4d6a4df
+index 0000000..df1f71f
 --- /dev/null
 +++ b/adapter/provider/adapter.go
-@@ -0,0 +1,409 @@
+@@ -0,0 +1,413 @@
 +package provider
 +
 +import (
@@ -1257,8 +1257,10 @@ index 0000000..4d6a4df
 +	for _, opt := range opts {
 +		if dialerWrapper, ok := opt.Options.(option.DialerOptionsWrapper); ok {
 +			dialerOptions := dialerWrapper.TakeDialerOptions()
-+			if newDetour, found := tagMapping[dialerOptions.Detour]; found {
-+				dialerOptions.Detour = newDetour
++			detour := dialerOptions.Detour
++			if newDetour, found := tagMapping[detour.Tag]; found {
++				detour.Tag = newDetour
++				dialerOptions.Detour = detour
 +				dialerWrapper.ReplaceDialerOptions(dialerOptions)
 +			}
 +		}
@@ -1282,8 +1284,10 @@ index 0000000..4d6a4df
 +	for _, opt := range opts {
 +		if dialerWrapper, ok := opt.Options.(option.DialerOptionsWrapper); ok {
 +			dialerOptions := dialerWrapper.TakeDialerOptions()
-+			if newDetour, found := tagMapping[dialerOptions.Detour]; found {
-+				dialerOptions.Detour = newDetour
++			detour := dialerOptions.Detour
++			if newDetour, found := tagMapping[detour.Tag]; found {
++				detour.Tag = newDetour
++				dialerOptions.Detour = detour
 +				dialerWrapper.ReplaceDialerOptions(dialerOptions)
 +			}
 +		}
@@ -1772,10 +1776,10 @@ index 0000000..5d14738
 +}
 diff --git a/adapter/provider/update.go b/adapter/provider/update.go
 new file mode 100644
-index 0000000..7b8ab87
+index 0000000..6485fe6
 --- /dev/null
 +++ b/adapter/provider/update.go
-@@ -0,0 +1,158 @@
+@@ -0,0 +1,164 @@
 +package provider
 +
 +import (
@@ -1825,17 +1829,23 @@ index 0000000..7b8ab87
 +		node := nodes[tag]
 +		var dependencies []string
 +		if opts, ok := node.options.(option.DialerOptionsWrapper); ok {
-+			if detour := opts.TakeDialerOptions().Detour; detour != "" {
-+				dependencies = append(dependencies, detour)
++			if detour := opts.TakeDialerOptions().Detour; detour.Tag != "" {
++				dependencies = append(dependencies, detour.Tag)
 +			}
 +		}
 +		switch opts := node.options.(type) {
 +		case *option.SelectorOutboundOptions:
-+			dependencies = append(dependencies, opts.Outbounds...)
++			for _, reference := range opts.Outbounds {
++				dependencies = append(dependencies, reference.Tag)
++			}
 +		case *option.LoadBalanceOutboundOptions:
-+			dependencies = append(dependencies, opts.Outbounds...)
++			for _, reference := range opts.Outbounds {
++				dependencies = append(dependencies, reference.Tag)
++			}
 +		case *option.URLTestOutboundOptions:
-+			dependencies = append(dependencies, opts.Outbounds...)
++			for _, reference := range opts.Outbounds {
++				dependencies = append(dependencies, reference.Tag)
++			}
 +		}
 +		for _, dep := range dependencies {
 +			if _, internal := nodes[dep]; internal {
@@ -1961,7 +1971,7 @@ index 0ae870e..3d8083f 100644
  
  const (
 diff --git a/box.go b/box.go
-index ade1fa2..c5d493b 100644
+index 63d3c3d..e601d73 100644
 --- a/box.go
 +++ b/box.go
 @@ -10,6 +10,7 @@ import (
@@ -1972,7 +1982,7 @@ index ade1fa2..c5d493b 100644
  	boxService "github.com/sagernet/sing-box/adapter/service"
  	"github.com/sagernet/sing-box/common/certificate"
  	"github.com/sagernet/sing-box/common/dialer"
-@@ -48,6 +49,7 @@ type Box struct {
+@@ -49,6 +50,7 @@ type Box struct {
  	endpoint            *endpoint.Manager
  	inbound             *inbound.Manager
  	outbound            *outbound.Manager
@@ -1980,7 +1990,7 @@ index ade1fa2..c5d493b 100644
  	service             *boxService.Manager
  	certificateProvider *boxCertificate.Manager
  	dnsTransport        *dns.TransportManager
-@@ -71,6 +73,7 @@ type Options struct {
+@@ -72,6 +74,7 @@ type Options struct {
  func Context(
  	ctx context.Context,
  	inboundRegistry adapter.InboundRegistry,
@@ -1988,7 +1998,7 @@ index ade1fa2..c5d493b 100644
  	outboundRegistry adapter.OutboundRegistry,
  	endpointRegistry adapter.EndpointRegistry,
  	dnsTransportRegistry adapter.DNSTransportRegistry,
-@@ -82,6 +85,11 @@ func Context(
+@@ -83,6 +86,11 @@ func Context(
  		ctx = service.ContextWith[option.InboundOptionsRegistry](ctx, inboundRegistry)
  		ctx = service.ContextWith[adapter.InboundRegistry](ctx, inboundRegistry)
  	}
@@ -2000,7 +2010,7 @@ index ade1fa2..c5d493b 100644
  	if service.FromContext[option.OutboundOptionsRegistry](ctx) == nil ||
  		service.FromContext[adapter.OutboundRegistry](ctx) == nil {
  		ctx = service.ContextWith[option.OutboundOptionsRegistry](ctx, outboundRegistry)
-@@ -118,6 +126,7 @@ func New(options Options) (*Box, error) {
+@@ -119,6 +127,7 @@ func New(options Options) (*Box, error) {
  	endpointRegistry := service.FromContext[adapter.EndpointRegistry](ctx)
  	inboundRegistry := service.FromContext[adapter.InboundRegistry](ctx)
  	outboundRegistry := service.FromContext[adapter.OutboundRegistry](ctx)
@@ -2008,7 +2018,7 @@ index ade1fa2..c5d493b 100644
  	dnsTransportRegistry := service.FromContext[adapter.DNSTransportRegistry](ctx)
  	serviceRegistry := service.FromContext[adapter.ServiceRegistry](ctx)
  	certificateProviderRegistry := service.FromContext[adapter.CertificateProviderRegistry](ctx)
-@@ -131,6 +140,9 @@ func New(options Options) (*Box, error) {
+@@ -132,6 +141,9 @@ func New(options Options) (*Box, error) {
  	if outboundRegistry == nil {
  		return nil, E.New("missing outbound registry in context")
  	}
@@ -2018,7 +2028,7 @@ index ade1fa2..c5d493b 100644
  	if dnsTransportRegistry == nil {
  		return nil, E.New("missing DNS transport registry in context")
  	}
-@@ -211,9 +223,11 @@ func New(options Options) (*Box, error) {
+@@ -212,9 +224,11 @@ func New(options Options) (*Box, error) {
  	dnsTransportManager := dns.NewTransportManager(dnsTransportRegistry, outboundManager, dnsOptions.Final)
  	serviceManager := boxService.NewManager(serviceRegistry)
  	certificateProviderManager := boxCertificate.NewManager(certificateProviderRegistry)
@@ -2030,7 +2040,7 @@ index ade1fa2..c5d493b 100644
  	service.MustRegister[adapter.DNSTransportManager](ctx, dnsTransportManager)
  	service.MustRegister[adapter.ServiceManager](ctx, serviceManager)
  	service.MustRegister[adapter.CertificateProviderManager](ctx, certificateProviderManager)
-@@ -480,6 +494,7 @@ func New(options Options) (*Box, error) {
+@@ -496,6 +510,7 @@ func New(options Options) (*Box, error) {
  		endpoint:            endpointManager,
  		inbound:             inboundManager,
  		outbound:            outboundManager,
@@ -2349,7 +2359,7 @@ index 0000000..eadef9e
 +	return nil
 +}
 diff --git a/common/dialer/default.go b/common/dialer/default.go
-index ec53058..a35aff5 100644
+index 7fb4f69..37b7bce 100644
 --- a/common/dialer/default.go
 +++ b/common/dialer/default.go
 @@ -13,7 +13,9 @@ import (
@@ -2362,15 +2372,15 @@ index ec53058..a35aff5 100644
  	C "github.com/sagernet/sing-box/constant"
  	"github.com/sagernet/sing-box/option"
  	"github.com/sagernet/sing-box/service/powerreport"
-@@ -34,6 +36,7 @@ var (
- )
+@@ -33,6 +35,7 @@ import (
+ var _ ParallelNetworkDialer = (*DefaultDialer)(nil)
  
  type DefaultDialer struct {
 +	disableGSO             bool
  	dialer                 tfo.Dialer
  	udpListener            net.ListenConfig
  	udpBindPort            uint16
-@@ -153,6 +156,7 @@ func NewDefault(ctx context.Context, options option.DialerOptions) (*DefaultDial
+@@ -152,6 +155,7 @@ func NewDefault(ctx context.Context, options option.DialerOptions) (*DefaultDial
  		markFunc := networkManager.AutoRedirectOutputMarkFunc()
  		dialer.Control = control.Append(dialer.Control, markFunc)
  		listenConfig.Control = control.Append(listenConfig.Control, markFunc)
@@ -2378,7 +2388,7 @@ index ec53058..a35aff5 100644
  	}
  	if options.ReuseAddr {
  		listenConfig.Control = control.Append(listenConfig.Control, control.ReuseAddr())
-@@ -194,10 +198,12 @@ func NewDefault(ctx context.Context, options option.DialerOptions) (*DefaultDial
+@@ -193,10 +197,12 @@ func NewDefault(ctx context.Context, options option.DialerOptions) (*DefaultDial
  		if keepInterval == 0 {
  			keepInterval = C.TCPKeepAliveInterval
  		}
@@ -2391,7 +2401,7 @@ index ec53058..a35aff5 100644
  		}
  	}
  	var udpFragment bool
-@@ -232,6 +238,7 @@ func NewDefault(ctx context.Context, options option.DialerOptions) (*DefaultDial
+@@ -231,6 +237,7 @@ func NewDefault(ctx context.Context, options option.DialerOptions) (*DefaultDial
  	defaultDialer := &DefaultDialer{
  		dialer:                 tfo.Dialer{Dialer: dialer, DisableTFO: !options.TCPFastOpen},
  		udpListener:            listenConfig,
@@ -2399,7 +2409,7 @@ index ec53058..a35aff5 100644
  		udpBindPort:            options.UDPBindPort,
  		bind4:                  bind4,
  		bind6:                  bind6,
-@@ -518,8 +525,12 @@ func (d *DefaultDialer) trackConn(ctx context.Context, destination M.Socksaddr,
+@@ -552,8 +559,12 @@ func (d *DefaultDialer) trackConn(ctx context.Context, destination M.Socksaddr,
  			conn.Close()
  			return nil, err
  		}
@@ -2412,7 +2422,7 @@ index ec53058..a35aff5 100644
  	if d.connectionManager != nil {
  		conn = d.connectionManager.TrackConn(conn)
  	}
-@@ -550,6 +561,12 @@ func (d *DefaultDialer) trackPacketConn(ctx context.Context, destination M.Socks
+@@ -584,6 +595,12 @@ func (d *DefaultDialer) trackPacketConn(ctx context.Context, destination M.Socks
  	if err != nil {
  		return conn, err
  	}
@@ -2425,25 +2435,17 @@ index ec53058..a35aff5 100644
  	if d.connectionManager != nil {
  		conn = d.connectionManager.TrackPacketConn(conn)
  	}
-@@ -633,3 +650,5 @@ func (d *DefaultDialer) dialAttribution(ctx context.Context, destination M.Socks
+@@ -667,3 +684,5 @@ func (d *DefaultDialer) dialAttribution(ctx context.Context, destination M.Socks
  	}
  	return attribution
  }
 +
 +func (d *DefaultDialer) DisableGSO() bool { return d.disableGSO }
 diff --git a/common/dialer/detour.go b/common/dialer/detour.go
-index b2fc3ef..3343a34 100644
+index f35a57d..624396b 100644
 --- a/common/dialer/detour.go
 +++ b/common/dialer/detour.go
-@@ -3,7 +3,6 @@ package dialer
- import (
- 	"context"
- 	"net"
--	"sync"
- 
- 	"github.com/sagernet/sing-box/adapter"
- 	"github.com/sagernet/sing/common"
-@@ -17,13 +16,11 @@ type DirectDialer interface {
+@@ -18,6 +18,7 @@ type DirectDialer interface {
  }
  
  type DetourDialer struct {
@@ -2451,60 +2453,14 @@ index b2fc3ef..3343a34 100644
  	outboundManager         adapter.OutboundManager
  	detour                  string
  	defaultOutbound         bool
- 	disableEmptyDirectCheck bool
--	dialer                  N.Dialer
--	initOnce                sync.Once
--	initErr                 error
- }
- 
- func NewDetour(outboundManager adapter.OutboundManager, detour string, disableEmptyDirectCheck bool) N.Dialer {
-@@ -50,31 +47,25 @@ func InitializeDetour(dialer N.Dialer) error {
- }
- 
- func (d *DetourDialer) Dialer() (N.Dialer, error) {
--	d.initOnce.Do(d.init)
--	return d.dialer, d.initErr
--}
--
--func (d *DetourDialer) init() {
- 	var dialer adapter.Outbound
- 	if d.detour != "" {
- 		var loaded bool
- 		dialer, loaded = d.outboundManager.Outbound(d.detour)
- 		if !loaded {
--			d.initErr = E.New("outbound detour not found: ", d.detour)
--			return
-+			return nil, E.New("outbound detour not found: ", d.detour)
- 		}
- 	} else {
- 		dialer = d.outboundManager.Default()
- 	}
-+	if dialer == nil {
-+		return nil, E.New("default outbound not found")
-+	}
- 	if !d.defaultOutbound && !d.disableEmptyDirectCheck {
--		if directDialer, isDirect := dialer.(DirectDialer); isDirect {
--			if directDialer.IsEmpty() {
--				d.initErr = E.New("detour to an empty direct outbound makes no sense")
--				return
--			}
-+		if direct, ok := dialer.(DirectDialer); ok && direct.IsEmpty() {
-+			return nil, E.New("detour to an empty direct outbound makes no sense")
- 		}
- 	}
--	d.dialer = dialer
-+	return dialer, nil
- }
- 
- func (d *DetourDialer) DialContext(ctx context.Context, network string, destination M.Socksaddr) (net.Conn, error) {
-@@ -97,3 +88,5 @@ func (d *DetourDialer) Upstream() any {
+@@ -102,3 +103,5 @@ func (d *DetourDialer) Upstream() any {
  	detour, _ := d.Dialer()
  	return detour
  }
 +
 +func (d *DetourDialer) DisableGSO() bool { return d.disableGSO }
 diff --git a/common/dialer/dialer.go b/common/dialer/dialer.go
-index 9afa106..26dc3a4 100644
+index dd77a91..23c1aea 100644
 --- a/common/dialer/dialer.go
 +++ b/common/dialer/dialer.go
 @@ -7,6 +7,7 @@ import (
@@ -2515,7 +2471,7 @@ index 9afa106..26dc3a4 100644
  	C "github.com/sagernet/sing-box/constant"
  	"github.com/sagernet/sing-box/experimental/deprecated"
  	"github.com/sagernet/sing-box/option"
-@@ -62,6 +63,9 @@ func NewWithOptions(options Options) (N.Dialer, error) {
+@@ -63,6 +64,9 @@ func NewWithOptions(options Options) (N.Dialer, error) {
  			return nil, err
  		}
  	}
@@ -2525,7 +2481,7 @@ index 9afa106..26dc3a4 100644
  	if options.RemoteIsDomain && (!hasDetour || options.ResolverOnDetour || dialOptions.DomainResolver != nil && dialOptions.DomainResolver.Server != "") {
  		var (
  			server          string
-@@ -133,6 +137,15 @@ func NewDNSQueryOptions(ctx context.Context, domainResolver *option.DomainResolv
+@@ -134,6 +138,15 @@ func NewDNSQueryOptions(ctx context.Context, domainResolver *option.DomainResolv
  	return adapter.DNSQueryOptions{DisableReverseMapping: true}, nil
  }
  
@@ -4430,11 +4386,11 @@ index 163bc9e..59484b5 100644
 +	}
 +}
 diff --git a/common/httpclient/client.go b/common/httpclient/client.go
-index 9eef566..f07fd7b 100644
+index 480078e..3c6ddd3 100644
 --- a/common/httpclient/client.go
 +++ b/common/httpclient/client.go
 @@ -64,8 +64,8 @@ func NewTransport(ctx context.Context, logger logger.ContextLogger, tag string,
- 			detour:          options.Detour,
+ 			detour:          options.Detour.Tag,
  			domainResolver:  domainResolver,
  			defaultOutbound: options.DefaultOutbound,
 -			factory: func(*versionFallback) (innerTransport, error) {
@@ -4445,7 +4401,7 @@ index 9eef566..f07fd7b 100644
  		}, nil
  	case "", C.TLSEngineGo:
 @@ -97,11 +97,11 @@ func NewTransport(ctx context.Context, logger logger.ContextLogger, tag string,
- 		detour:           options.Detour,
+ 		detour:           options.Detour.Tag,
  		domainResolver:   domainResolver,
  		defaultOutbound:  options.DefaultOutbound,
 -		factory: func(fallback *versionFallback) (innerTransport, error) {
@@ -7413,6 +7369,23 @@ index 0000000..e3113a0
 +	_, err := NewClient(context.Background(), logger.NOP(), "localhost", options)
 +	require.ErrorContains(t, err, "certificate_pin_sha256")
 +}
+diff --git a/common/tls/client.go b/common/tls/client.go
+index 4a87470..2e59ad7 100644
+--- a/common/tls/client.go
++++ b/common/tls/client.go
+@@ -33,7 +33,11 @@ func resolveServerName(serverAddress string, options option.OutboundTLSOptions,
+ 	} else if serverAddress != "" {
+ 		serverName = serverAddress
+ 	}
+-	if serverName == "" && !options.Insecure && !allowEmptyServerName {
++	verificationServerName := options.CertificateServerName
++	if verificationServerName == "" {
++		verificationServerName = serverName
++	}
++	if verificationServerName == "" && !options.Insecure && !allowEmptyServerName {
+ 		return "", errMissingServerName
+ 	}
+ 	return serverName, nil
 diff --git a/common/tls/reality_server.go b/common/tls/reality_server.go
 index 8d7db05..5523218 100644
 --- a/common/tls/reality_server.go
@@ -7515,7 +7488,7 @@ index 0000000..b277e8f
 +	require.Equal(t, config.handshakeTimeout, clone.handshakeTimeout)
 +}
 diff --git a/common/tls/std_client.go b/common/tls/std_client.go
-index 5cce0f0..967fa1d 100644
+index 37ab5e7..6e6dd7a 100644
 --- a/common/tls/std_client.go
 +++ b/common/tls/std_client.go
 @@ -22,13 +22,15 @@ import (
@@ -7584,7 +7557,7 @@ index 5cce0f0..967fa1d 100644
  	cloned.SetServerName(c.serverName)
  	return &cloned
  }
-@@ -97,13 +115,21 @@ func NewSTDClient(ctx context.Context, logger logger.ContextLogger, serverAddres
+@@ -97,6 +115,10 @@ func NewSTDClient(ctx context.Context, logger logger.ContextLogger, serverAddres
  }
  
  func newSTDClient(ctx context.Context, logger logger.ContextLogger, serverAddress string, options option.OutboundTLSOptions, allowEmptyServerName bool, domainResolver *option.DomainResolveOptions, directResolver bool) (Config, error) {
@@ -7592,22 +7565,10 @@ index 5cce0f0..967fa1d 100644
 +	if err != nil {
 +		return nil, err
 +	}
- 	var serverName string
- 	if options.ServerName != "" {
- 		serverName = options.ServerName
- 	} else if serverAddress != "" {
- 		serverName = serverAddress
- 	}
--	if serverName == "" && !options.Insecure && !allowEmptyServerName {
-+	verificationServerName := options.CertificateServerName
-+	if verificationServerName == "" {
-+		verificationServerName = serverName
-+	}
-+	if verificationServerName == "" && !options.Insecure && !allowEmptyServerName {
- 		return nil, errMissingServerName
- 	}
- 
-@@ -112,10 +138,12 @@ func newSTDClient(ctx context.Context, logger logger.ContextLogger, serverAddres
+ 	serverName, err := resolveServerName(serverAddress, options, allowEmptyServerName)
+ 	if err != nil {
+ 		return nil, err
+@@ -107,10 +129,12 @@ func newSTDClient(ctx context.Context, logger logger.ContextLogger, serverAddres
  	tlsConfig.RootCAs = adapter.RootPoolFromContext(ctx)
  	if options.Insecure {
  		tlsConfig.InsecureSkipVerify = options.Insecure
@@ -7622,7 +7583,7 @@ index 5cce0f0..967fa1d 100644
  		if len(options.Certificate) > 0 || options.CertificatePath != "" {
  			return nil, E.New("certificate_sha256 or certificate_public_key_sha256 is conflict with certificate or certificate_path")
  		}
-@@ -213,13 +241,15 @@ func newSTDClient(ctx context.Context, logger logger.ContextLogger, serverAddres
+@@ -208,13 +232,15 @@ func newSTDClient(ctx context.Context, logger logger.ContextLogger, serverAddres
  		return nil, err
  	}
  	var config Config = &STDClientConfig{
@@ -7797,7 +7758,7 @@ index 72439bb..bdda4bd 100644
  }
  
 diff --git a/common/tls/system_client_engine.go b/common/tls/system_client_engine.go
-index 5b8682c..0e1dbd6 100644
+index dddc791..ab78509 100644
 --- a/common/tls/system_client_engine.go
 +++ b/common/tls/system_client_engine.go
 @@ -17,12 +17,14 @@ import (
@@ -7844,20 +7805,7 @@ index 5b8682c..0e1dbd6 100644
  		certificateSHA256:          append([][]byte(nil), c.certificateSHA256...),
  		certificatePublicKeySHA256: append([][]byte(nil), c.certificatePublicKeySHA256...),
  		timeFunc:                   c.timeFunc,
-@@ -88,7 +99,11 @@ func newSystemTLSConfig(ctx context.Context, serverAddress string, options optio
- 	} else if serverAddress != "" {
- 		serverName = serverAddress
- 	}
--	if serverName == "" && !options.Insecure && !allowEmptyServerName {
-+	verificationServerName := options.CertificateServerName
-+	if verificationServerName == "" {
-+		verificationServerName = serverName
-+	}
-+	if verificationServerName == "" && !options.Insecure && !allowEmptyServerName {
- 		return systemTLSConfig{}, SystemTLSValidated{}, errMissingServerName
- 	}
- 	handshakeTimeout := C.TCPTimeout
-@@ -97,12 +112,14 @@ func newSystemTLSConfig(ctx context.Context, serverAddress string, options optio
+@@ -92,12 +103,14 @@ func newSystemTLSConfig(ctx context.Context, serverAddress string, options optio
  	}
  	return systemTLSConfig{
  		serverName:                 serverName,
@@ -7874,7 +7822,7 @@ index 5b8682c..0e1dbd6 100644
  		certificatePublicKeySHA256: append([][]byte(nil), options.CertificatePublicKeySHA256...),
  		timeFunc:                   ntp.TimeFuncFromContext(ctx),
 diff --git a/common/tls/utls_client.go b/common/tls/utls_client.go
-index 7f15c0e..e938ff3 100644
+index 2e59dd2..ed64492 100644
 --- a/common/tls/utls_client.go
 +++ b/common/tls/utls_client.go
 @@ -26,14 +26,16 @@ import (
@@ -7946,7 +7894,7 @@ index 7f15c0e..e938ff3 100644
  	cloned.SetServerName(c.serverName)
  	return &cloned
  }
-@@ -188,13 +207,21 @@ func NewUTLSClient(ctx context.Context, logger logger.ContextLogger, serverAddre
+@@ -188,6 +207,10 @@ func NewUTLSClient(ctx context.Context, logger logger.ContextLogger, serverAddre
  }
  
  func newUTLSClient(ctx context.Context, logger logger.ContextLogger, serverAddress string, options option.OutboundTLSOptions, allowEmptyServerName bool, domainResolver *option.DomainResolveOptions, directResolver bool) (Config, error) {
@@ -7954,22 +7902,10 @@ index 7f15c0e..e938ff3 100644
 +	if err != nil {
 +		return nil, err
 +	}
- 	var serverName string
- 	if options.ServerName != "" {
- 		serverName = options.ServerName
- 	} else if serverAddress != "" {
- 		serverName = serverAddress
- 	}
--	if serverName == "" && !options.Insecure && !allowEmptyServerName {
-+	verificationServerName := options.CertificateServerName
-+	if verificationServerName == "" {
-+		verificationServerName = serverName
-+	}
-+	if verificationServerName == "" && !options.Insecure && !allowEmptyServerName {
- 		return nil, errMissingServerName
- 	}
- 
-@@ -203,12 +230,16 @@ func newUTLSClient(ctx context.Context, logger logger.ContextLogger, serverAddre
+ 	serverName, err := resolveServerName(serverAddress, options, allowEmptyServerName)
+ 	if err != nil {
+ 		return nil, err
+@@ -198,12 +221,16 @@ func newUTLSClient(ctx context.Context, logger logger.ContextLogger, serverAddre
  	tlsConfig.RootCAs = adapter.RootPoolFromContext(ctx)
  	if options.Insecure {
  		tlsConfig.InsecureSkipVerify = options.Insecure
@@ -7989,7 +7925,7 @@ index 7f15c0e..e938ff3 100644
  		if len(options.Certificate) > 0 || options.CertificatePath != "" {
  			return nil, E.New("certificate_sha256 or certificate_public_key_sha256 is conflict with certificate or certificate_path")
  		}
-@@ -307,14 +338,16 @@ func newUTLSClient(ctx context.Context, logger logger.ContextLogger, serverAddre
+@@ -302,14 +329,16 @@ func newUTLSClient(ctx context.Context, logger logger.ContextLogger, serverAddre
  		return nil, err
  	}
  	var config Config = &UTLSClientConfig{
@@ -8084,7 +8020,7 @@ index 0000000..808b4f5
 +	require.Zero(t, (&utls.SNIExtension{ServerName: uConfig.ServerName}).Len())
 +}
 diff --git a/common/tls/windows_client.go b/common/tls/windows_client.go
-index 4b9408b..bac49e9 100644
+index 18511a0..2a532dc 100644
 --- a/common/tls/windows_client.go
 +++ b/common/tls/windows_client.go
 @@ -278,6 +278,9 @@ func buildConnectionState(serverName string, client *schannel.ClientContext) (tl
@@ -9617,10 +9553,10 @@ index f8670f7..3a3c777 100644
 +	DomainMatchStrategySniffHostOnly
 +)
 diff --git a/daemon/started_service.go b/daemon/started_service.go
-index 0ee01db..5cd707e 100644
+index 5deb061..fe6625c 100644
 --- a/daemon/started_service.go
 +++ b/daemon/started_service.go
-@@ -34,7 +34,8 @@ import (
+@@ -35,7 +35,8 @@ import (
  	"google.golang.org/protobuf/types/known/emptypb"
  )
  
@@ -9630,7 +9566,7 @@ index 0ee01db..5cd707e 100644
  
  const (
  	urlTestPushMinInterval = 250 * time.Millisecond
-@@ -772,9 +773,12 @@ func (s *StartedService) URLTest(ctx context.Context, request *URLTestRequest) (
+@@ -799,9 +800,12 @@ func (s *StartedService) URLTest(ctx context.Context, request *URLTestRequest) (
  	}
  	historyStorage := boxService.urlTestHistoryStorage
  	urlTest, isURLTest := outbound.(*group.URLTest)
@@ -9643,7 +9579,7 @@ index 0ee01db..5cd707e 100644
  	} else if isOutboundGroup {
  		outbounds := common.FilterNotNil(common.Map(outboundGroup.All(), func(it string) adapter.Outbound {
  			itOutbound, _ := boxService.outboundManager.Outbound(it)
-@@ -1111,7 +1115,7 @@ func buildConnectionProto(metadata *trafficcontrol.TrackerMetadata) *Connection
+@@ -1138,7 +1142,7 @@ func buildConnectionProto(metadata *trafficcontrol.TrackerMetadata) *Connection
  		Network:       metadata.Metadata.Network,
  		Source:        metadata.Metadata.Source.String(),
  		Destination:   metadata.Metadata.Destination.String(),
@@ -9652,7 +9588,7 @@ index 0ee01db..5cd707e 100644
  		Protocol:      metadata.Metadata.Protocol,
  		User:          metadata.Metadata.User,
  		FromOutbound:  metadata.Metadata.Outbound,
-@@ -1879,3 +1883,9 @@ func (s *StartedService) WaitStartedInstance(ctx context.Context) (*Instance, er
+@@ -1906,3 +1910,9 @@ func (s *StartedService) WaitStartedInstance(ctx context.Context) (*Instance, er
  		return nil, os.ErrInvalid
  	}
  }
@@ -13695,7 +13631,7 @@ index 0000000..a356882
 +	}
 +}
 diff --git a/dns/transport/https.go b/dns/transport/https.go
-index c58b282..b9ca95f 100644
+index e065bc3..f36ceba 100644
 --- a/dns/transport/https.go
 +++ b/dns/transport/https.go
 @@ -3,6 +3,7 @@ package transport
@@ -13714,7 +13650,7 @@ index c58b282..b9ca95f 100644
  	headers          http.Header
  	serverAddr       M.Socksaddr
  	fallback         *atomic.Bool
-@@ -115,6 +117,7 @@ func NewHTTPS(ctx context.Context, logger log.ContextLogger, tag string, options
+@@ -105,6 +107,7 @@ func NewHTTPS(ctx context.Context, logger log.ContextLogger, tag string, options
  		logger,
  		transportDialer,
  		&destinationURL,
@@ -13722,7 +13658,7 @@ index c58b282..b9ca95f 100644
  		headers,
  		serverAddr,
  		tlsConfig,
-@@ -126,10 +129,14 @@ func NewHTTPSRaw(
+@@ -116,10 +119,14 @@ func NewHTTPSRaw(
  	logger log.ContextLogger,
  	dialer N.Dialer,
  	destination *url.URL,
@@ -13737,7 +13673,7 @@ index c58b282..b9ca95f 100644
  	if tlsConfig != nil {
  		dialer = tls.NewDialer(dialer, tlsConfig)
  	}
-@@ -142,6 +149,7 @@ func NewHTTPSRaw(
+@@ -132,6 +139,7 @@ func NewHTTPSRaw(
  		TransportAdapter: adapter,
  		logger:           logger,
  		dialer:           dialer,
@@ -13745,7 +13681,7 @@ index c58b282..b9ca95f 100644
  		destination:      destination,
  		headers:          headers,
  		serverAddr:       serverAddr,
-@@ -225,13 +233,26 @@ func (t *HTTPSTransport) exchange(ctx context.Context, message *mDNS.Msg) (*mDNS
+@@ -215,13 +223,26 @@ func (t *HTTPSTransport) exchange(ctx context.Context, message *mDNS.Msg) (*mDNS
  		requestBuffer.Release()
  		return nil, err
  	}
@@ -14648,7 +14584,7 @@ index 0000000..f0e0fd4
 +	return syscall.Exec(execPath, os.Args, os.Environ())
 +}
 diff --git a/experimental/deprecated/constants.go b/experimental/deprecated/constants.go
-index 87a7f87..8a99067 100644
+index abd8a8d..4872fd1 100644
 --- a/experimental/deprecated/constants.go
 +++ b/experimental/deprecated/constants.go
 @@ -150,9 +150,25 @@ var OptionStoreRDRC = Note{
@@ -14678,7 +14614,7 @@ index 87a7f87..8a99067 100644
  	DeprecatedVersion: "1.14.0",
  	ScheduledVersion:  "1.16.0",
  	EnvName:           "IMPLICIT_DEFAULT_HTTP_CLIENT",
-@@ -204,6 +220,8 @@ var Options = []Note{
+@@ -213,6 +229,8 @@ var Options = []Note{
  	OptionLegacyDNSRuleStrategy,
  	OptionIndependentDNSCache,
  	OptionStoreRDRC,
@@ -16634,7 +16570,7 @@ index 0000000..772fd02
 +	Maximum   string `json:"maximum,omitempty"`
 +}
 diff --git a/go.mod b/go.mod
-index f7e7fe5..b006b3e 100644
+index 5870662..5fd8160 100644
 --- a/go.mod
 +++ b/go.mod
 @@ -4,6 +4,7 @@ go 1.26.11
@@ -16660,7 +16596,16 @@ index f7e7fe5..b006b3e 100644
  	github.com/pkg/sftp v1.13.10
  	github.com/sagernet/asc-go v0.0.0-20260914163356-9e3d45a797c1
  	github.com/sagernet/bbolt v0.0.0-20261124060517-2ab7bd6d2bff
-@@ -78,6 +82,7 @@ require (
+@@ -58,6 +62,8 @@ require (
+ 	github.com/sagernet/sing-vmess v0.2.9-0.20261223024356-cfd88b812f47
+ 	github.com/sagernet/sing-wireguard v0.0.0-20261222081551-31c33b456d95
+ 	github.com/sagernet/smux v1.5.50-sing-box-mod.1
++	github.com/sagernet/tailscale v0.0.0-00010101000000-000000000000
++	github.com/sagernet/wireguard-go v0.0.8-0.20261126003404-5825d8004736
+ 	github.com/sagernet/ws v0.0.0-20231204124109-acfe8907c854
+ 	github.com/spf13/cobra v1.10.2
+ 	github.com/stretchr/testify v1.12.1
+@@ -77,6 +83,7 @@ require (
  	golang.zx2c4.com/wireguard/windows v1.0.1
  	google.golang.org/grpc v1.85.0
  	google.golang.org/protobuf v1.36.12
@@ -16668,23 +16613,83 @@ index f7e7fe5..b006b3e 100644
  	howett.net/plist v1.0.1
  )
  
-@@ -94,6 +99,7 @@ require (
+@@ -86,11 +93,15 @@ require (
+ 	filippo.io/hpke v0.4.0 // indirect
+ 	github.com/RyuaNerin/go-krypto v1.3.0 // indirect
+ 	github.com/ajg/form v1.5.1 // indirect
++	github.com/akutz/memconn v0.1.0 // indirect
++	github.com/alexbrainman/sspi v0.0.0-20250919150558-7d374ff0d59e // indirect
+ 	github.com/anchore/go-lzo v0.1.0 // indirect
+ 	github.com/andybalholm/brotli v1.1.0 // indirect
  	github.com/anmitsu/go-shlex v0.0.0-20200514113438-38f4b401e2be // indirect
- 	github.com/axiomhq/hyperloglog v0.2.6 // indirect
  	github.com/cenkalti/backoff/v4 v4.3.0 // indirect
 +	github.com/cilium/ebpf v0.22.1-0.20260910105759-60e81073fdc6 // indirect
  	github.com/clipperhouse/uax29/v2 v2.2.0 // indirect
- 	github.com/coreos/go-iptables v0.8.0 // indirect
++	github.com/coreos/go-iptables v0.8.0 // indirect
  	github.com/coreos/go-oidc/v3 v3.17.0 // indirect
-@@ -139,7 +145,6 @@ require (
+ 	github.com/database64128/netx-go v0.1.1 // indirect
+ 	github.com/dgrijalva/jwt-go/v4 v4.0.0-preview1 // indirect
+@@ -102,14 +113,17 @@ require (
+ 	github.com/fxamacker/cbor/v2 v2.9.3 // indirect
+ 	github.com/gaissmai/bart v0.29.0 // indirect
+ 	github.com/go-jose/go-jose/v4 v4.1.4 // indirect
++	github.com/go-json-experiment/json v0.0.0-20260820222146-c27c302e5fc3 // indirect
+ 	github.com/go-ole/go-ole v1.3.0 // indirect
+ 	github.com/gobwas/httphead v0.1.0 // indirect
+ 	github.com/gobwas/pool v0.2.1 // indirect
++	github.com/golang/groupcache v0.0.0-20241129210726-2c02b8208cf8 // indirect
+ 	github.com/google/btree v1.1.3 // indirect
+ 	github.com/google/certificate-transparency-go v1.3.2 // indirect
+ 	github.com/google/go-cmp v0.7.0 // indirect
+ 	github.com/google/go-querystring v1.1.0 // indirect
+ 	github.com/google/gopacket v1.1.19 // indirect
++	github.com/google/nftables v0.3.0 // indirect
+ 	github.com/google/uuid v1.6.0 // indirect
+ 	github.com/hashicorp/yamux v0.1.2 // indirect
+ 	github.com/hdevalence/ed25519consensus v0.2.0 // indirect
+@@ -120,16 +134,17 @@ require (
+ 	github.com/klauspost/cpuid/v2 v2.3.0 // indirect
+ 	github.com/koron/go-ssdp v0.0.4 // indirect
+ 	github.com/kr/fs v0.1.0 // indirect
+-	github.com/kr/pretty v0.3.0 // indirect
+ 	github.com/libp2p/go-nat v1.0.1-0.20250821073202-01afc089f138 // indirect
+ 	github.com/libp2p/go-netroute v0.2.1 // indirect
+ 	github.com/mdlayher/socket v0.7.0 // indirect
++	github.com/mitchellh/go-ps v1.0.0 // indirect
+ 	github.com/philhofer/fwd v1.2.0 // indirect
+ 	github.com/pierrec/lz4/v4 v4.1.26 // indirect
  	github.com/pion/dtls/v3 v3.1.5 // indirect
  	github.com/pion/logging v0.2.4 // indirect
  	github.com/pion/transport/v4 v4.0.2 // indirect
--	github.com/pires/go-proxyproto v0.15.0 // indirect
  	github.com/quic-go/qpack v0.6.0 // indirect
- 	github.com/safchain/ethtool v0.7.0 // indirect
++	github.com/safchain/ethtool v0.7.0 // indirect
  	github.com/sagernet/cronet-go/lib/android_386 v0.0.0-20261219120536-6931229edef8 // indirect
-@@ -198,3 +203,9 @@ require (
+ 	github.com/sagernet/cronet-go/lib/android_amd64 v0.0.0-20261219120536-6931229edef8 // indirect
+ 	github.com/sagernet/cronet-go/lib/android_arm v0.0.0-20261219120536-6931229edef8 // indirect
+@@ -163,6 +178,11 @@ require (
+ 	github.com/sagernet/sing-ffi v0.1.0-beta.5 // indirect
+ 	github.com/smallstep/pkcs7 v0.1.1 // indirect
+ 	github.com/spf13/pflag v1.0.10 // indirect
++	github.com/tailscale/certstore v0.1.1-0.20260409135935-3638fb84b77d // indirect
++	github.com/tailscale/hujson v0.0.0-20260727124030-b80ff77dac4f // indirect
++	github.com/tailscale/netlink v1.1.1-0.20240822203006-4d49adab4de7 // indirect
++	github.com/tailscale/peercred v0.0.0-20250107143737-35a0c7bd7edc // indirect
++	github.com/tailscale/web-client-prebuilt v0.0.0-20260917222731-e0ed2d0d0fea // indirect
+ 	github.com/tjfoc/gmsm v1.4.1 // indirect
+ 	github.com/u-root/uio v0.0.0-20240224005618-d2acac8f3701 // indirect
+ 	github.com/x448/float16 v0.8.4 // indirect
+@@ -171,12 +191,20 @@ require (
+ 	go.uber.org/multierr v1.11.0 // indirect
+ 	go.uber.org/zap/exp v0.3.0 // indirect
+ 	go.yaml.in/yaml/v3 v3.0.6 // indirect
++	go4.org/mem v0.0.0-20240501181205-ae6ca9944745 // indirect
+ 	golang.org/x/oauth2 v0.38.0 // indirect
+ 	golang.org/x/time v0.16.0 // indirect
+ 	golang.org/x/tools v0.53.0 // indirect
++	golang.zx2c4.com/wintun v0.0.0-20230126152724-0fa3db229ce2 // indirect
+ 	google.golang.org/genproto/googleapis/rpc v0.0.0-20260817212433-ac3dfec99bb1 // indirect
+ 	lukechampine.com/blake3 v1.3.0 // indirect
+ 	zombiezen.com/go/capnproto2 v2.18.2+incompatible // indirect
  )
  
  tool github.com/sagernet/sing-ffi/cmd/sing-ffi
@@ -16695,10 +16700,10 @@ index f7e7fe5..b006b3e 100644
 +
 +replace github.com/sagernet/tailscale => github.com/reF1nd/tailscale v1.106.3-sing-box-1.15-mod.1.0.20261204143253-d8e0fd9281c1
 diff --git a/go.sum b/go.sum
-index 93bf925..f3ce661 100644
+index 575b813..2a6a90a 100644
 --- a/go.sum
 +++ b/go.sum
-@@ -12,6 +12,8 @@ filippo.io/edwards25519 v1.2.0/go.mod h1:xzAOLCNug/yB62zG1bQ8uziwrIqIuxhctzJT18Q
+@@ -12,12 +12,18 @@ filippo.io/edwards25519 v1.2.0/go.mod h1:xzAOLCNug/yB62zG1bQ8uziwrIqIuxhctzJT18Q
  filippo.io/hpke v0.4.0 h1:p575VVQ6ted4pL+it6M00V/f2qTZITO0zgmdKCkd5+A=
  filippo.io/hpke v0.4.0/go.mod h1:EmAN849/P3qdeK+PCMkDpDm83vRHM5cDipBJ8xbQLVY=
  github.com/BurntSushi/toml v0.3.1/go.mod h1:xHWCNGjB5oqiDr8zfno3MHue2Ht5sIBksp03qcyfWMU=
@@ -16707,38 +16712,92 @@ index 93bf925..f3ce661 100644
  github.com/RyuaNerin/go-krypto v1.3.0 h1:smavTzSMAx8iuVlGb4pEwl9MD2qicqMzuXR2QWp2/Pg=
  github.com/RyuaNerin/go-krypto v1.3.0/go.mod h1:9R9TU936laAIqAmjcHo/LsaXYOZlymudOAxjaBf62UM=
  github.com/RyuaNerin/testingutil v0.1.0 h1:IYT6JL57RV3U2ml3dLHZsVtPOP6yNK7WUVdzzlpNrss=
-@@ -37,8 +39,8 @@ github.com/caddyserver/zerossl v0.1.5/go.mod h1:CxA0acn7oEGO6//4rtrRjYgEoa4MFw/X
+ github.com/RyuaNerin/testingutil v0.1.0/go.mod h1:yTqj6Ta/ycHMPJHRyO12Mz3VrvTloWOsy23WOZH19AA=
+ github.com/ajg/form v1.5.1 h1:t9c7v8JUKu/XxOGBU0yjNpaMloxGEJhUkqFRq0ibGeU=
+ github.com/ajg/form v1.5.1/go.mod h1:uL1WgH+h2mgNtvBq0339dVnzXdBETtL2LeUXaIv25UY=
++github.com/akutz/memconn v0.1.0 h1:NawI0TORU4hcOMsMr11g7vwlCdkYeLKXBcxWu2W/P8A=
++github.com/akutz/memconn v0.1.0/go.mod h1:Jo8rI7m0NieZyLI5e2CDlRdRqRRB4S7Xp77ukDjH+Fw=
++github.com/alexbrainman/sspi v0.0.0-20250919150558-7d374ff0d59e h1:4dAU9FXIyQktpoUAgOJK3OTFc/xug0PCXYCqU0FgDKI=
++github.com/alexbrainman/sspi v0.0.0-20250919150558-7d374ff0d59e/go.mod h1:cEWa1LVoE5KvSD9ONXsZrj0z6KqySlCCNKHlLzbqAt4=
+ github.com/anchore/go-lzo v0.1.0 h1:NgAacnzqPeGH49Ky19QKLBZEuFRqtTG9cdaucc3Vncs=
+ github.com/anchore/go-lzo v0.1.0/go.mod h1:3kLx0bve2oN1iDwgM1U5zGku1Tfbdb0No5qp1eL1fIk=
+ github.com/andybalholm/brotli v1.1.0 h1:eLKJA0d02Lf0mVpIDgYnqXcUn0GqVmEFny3VuID1U3M=
+@@ -31,18 +37,19 @@ github.com/caddyserver/zerossl v0.1.5/go.mod h1:CxA0acn7oEGO6//4rtrRjYgEoa4MFw/X
  github.com/cenkalti/backoff/v4 v4.3.0 h1:MyRJ/UdXutAwSAT+s3wNd7MfTIcy71VQueUuFK343L8=
  github.com/cenkalti/backoff/v4 v4.3.0/go.mod h1:Y3VNntkOUPxTVeUxJ/G5vcM//AlwfmyYozVcomhLiZE=
  github.com/census-instrumentation/opencensus-proto v0.2.1/go.mod h1:f6KPmirojxKA12rnyqOA5BBL4O983OfeGPqjHWSTneU=
--github.com/cilium/ebpf v0.22.0 h1:v2ktp0roffpMOj2MMf3idtCQZOsAoC4BJbAJN+ke2bY=
--github.com/cilium/ebpf v0.22.0/go.mod h1:CDzZbe2hC5JjlDC+CY3KFCzlYwN4gbxppYM+Z10bQt4=
+-github.com/cilium/ebpf v0.12.3 h1:8ht6F9MquybnY97at+VDZb3eQQr8ev79RueWeVaEcG4=
+-github.com/cilium/ebpf v0.12.3/go.mod h1:TctK1ivibvI3znr66ljgi4hqOT8EYQjz1KWBfb1UVgM=
 +github.com/cilium/ebpf v0.22.1-0.20260910105759-60e81073fdc6 h1:BdLBpmxO6ShIDtGwvPrTeEBF1YUXbtADExQa+J7jKnE=
 +github.com/cilium/ebpf v0.22.1-0.20260910105759-60e81073fdc6/go.mod h1:aEqGNOYbSL1ezCvpK7qm/O9C8RTzU/aNYHycwduDkrU=
  github.com/client9/misspell v0.3.4/go.mod h1:qj6jICC3Q7zFZvVWo7KLAzC3yx5G7kyvSDkc90ppPyw=
  github.com/clipperhouse/uax29/v2 v2.2.0 h1:ChwIKnQN3kcZteTXMgb1wztSgaU+ZemkgWdohwgs8tY=
  github.com/clipperhouse/uax29/v2 v2.2.0/go.mod h1:EFJ2TJMRUaplDxHKj1qAEhCtQPW2tJSwu5BF98AuoVM=
-@@ -94,6 +96,8 @@ github.com/go-json-experiment/json v0.0.0-20260820222146-c27c302e5fc3 h1:UADEEmD
- github.com/go-json-experiment/json v0.0.0-20260820222146-c27c302e5fc3/go.mod h1:tphK2c80bpPhMOI4v6bIc2xWywPfbqi1Z06+RcrMkDg=
+ github.com/cncf/udpa/go v0.0.0-20191209042840-269d4d468f6f/go.mod h1:M8M6+tZqaGXZJjfX53e64911xZQV5JYwmTeXPW+k8Sc=
+ github.com/coder/websocket v1.8.15 h1:6B2JPeOGlpff2Uz6vOEH1Vzpi0iUz20A+lPVhPHtNUA=
+ github.com/coder/websocket v1.8.15/go.mod h1:NX3SzP+inril6yawo5CQXx8+fk145lPDC6pumgx0mVg=
++github.com/coreos/go-iptables v0.8.0 h1:MPc2P89IhuVpLI7ETL/2tx3XZ61VeICZjYqDEgNsPRc=
++github.com/coreos/go-iptables v0.8.0/go.mod h1:Qe8Bv2Xik5FyTXwgIbLAnv2sWSBmvWdFETJConOQ//Q=
+ github.com/coreos/go-oidc/v3 v3.17.0 h1:hWBGaQfbi0iVviX4ibC7bk8OKT5qNr4klBaCHVNvehc=
+ github.com/coreos/go-oidc/v3 v3.17.0/go.mod h1:wqPbKFrVnE90vty060SB40FCJ8fTHTxSwyXJqZH+sI8=
+ github.com/cpuguy83/go-md2man/v2 v2.0.6/go.mod h1:oOW0eioCTA6cOiMLiUPZOpcVxMig6NIQQ7OS05n1F4g=
+-github.com/creack/pty v1.1.9/go.mod h1:oKZEueFk5CKHvIhNR5MUki03XCEU+Q6VDXinZuGJ33E=
+ github.com/creack/pty v1.1.24 h1:bJrF4RRfyJnbTJqzRLHzcGaZK1NeM5kTC9jGgovnR1s=
+ github.com/creack/pty v1.1.24/go.mod h1:08sCNb52WyoAwi2QDyzUCTgcvVFhUzewun7wtTfvcwE=
+ github.com/cretz/bine v0.2.0 h1:8GiDRGlTgz+o8H9DSnsl+5MeBK4HsExxgl6WgzOCuZo=
+@@ -73,14 +80,20 @@ github.com/fxamacker/cbor/v2 v2.9.3 h1:oQBnFATpNdY8gJHTndDDv5Xl4QqNaz51G5LLEPhng
+ github.com/fxamacker/cbor/v2 v2.9.3/go.mod h1:vM4b+DJCtHn+zz7h3FFp/hDAI9WNWCsZj23V5ytsSxQ=
+ github.com/gaissmai/bart v0.29.0 h1:wO6HGE8g9YE0Wm0bCpYxwRzfQ4+fbJKOhL64e5ACGCI=
+ github.com/gaissmai/bart v0.29.0/go.mod h1:GREWQfTLRWz/c5FTOsIw+KkscuFkIV5t8Rp7Nd1Td5c=
++github.com/github/fakeca v0.1.0 h1:Km/MVOFvclqxPM9dZBC4+QE564nU4gz4iZ0D9pMw28I=
++github.com/github/fakeca v0.1.0/go.mod h1:+bormgoGMMuamOscx7N91aOuUST7wdaJ2rNjeohylyo=
+ github.com/go-chi/chi/v5 v5.2.5 h1:Eg4myHZBjyvJmAFjFvWgrqDTXFyOzjj7YIm3L3mu6Ug=
+ github.com/go-chi/chi/v5 v5.2.5/go.mod h1:X7Gx4mteadT3eDOMTsXzmI4/rwUpOwBHLpAfupzFJP0=
+ github.com/go-chi/render v1.0.3 h1:AsXqd2a1/INaIfUSKq3G5uA8weYx20FOsM7uSoCyyt4=
+ github.com/go-chi/render v1.0.3/go.mod h1:/gr3hVkmYR0YlEy3LxCuVRFzEu9Ruok+gFqbIofjao0=
+ github.com/go-jose/go-jose/v4 v4.1.4 h1:moDMcTHmvE6Groj34emNPLs/qtYXRVcd6S7NHbHz3kA=
+ github.com/go-jose/go-jose/v4 v4.1.4/go.mod h1:x4oUasVrzR7071A4TnHLGSPpNOm2a21K9Kf04k1rs08=
++github.com/go-json-experiment/json v0.0.0-20260820222146-c27c302e5fc3 h1:UADEEmDKgfXbtnGJZ97beY5XLo9ZechG1nlU4KnRrkE=
++github.com/go-json-experiment/json v0.0.0-20260820222146-c27c302e5fc3/go.mod h1:tphK2c80bpPhMOI4v6bIc2xWywPfbqi1Z06+RcrMkDg=
  github.com/go-ole/go-ole v1.3.0 h1:Dt6ye7+vXGIKZ7Xtk4s6/xVdGDQynvom7xCFEdWr6uE=
  github.com/go-ole/go-ole v1.3.0/go.mod h1:5LS6F96DhAwUc7C+1HLexzMXY1xGRSryjyPPKW6zv78=
 +github.com/go-quicktest/qt v1.102.0 h1:HSQxCeh5YZH3EL3W39ixjtyaEhcWSXQHtHnMBzSs474=
 +github.com/go-quicktest/qt v1.102.0/go.mod h1:p4lGIVX+8Wa6ZPNDvqcxq36XpUDLh42FLetFU7odllI=
- github.com/go4org/hashtriemap v0.0.0-20260925222741-44e5305f85d9 h1:J8S+Ms89nvHX1F9Ma2m3KhdTl41ZhbFKMyAJqvDA+iE=
- github.com/go4org/hashtriemap v0.0.0-20260925222741-44e5305f85d9/go.mod h1:OGmRfY/9QEK2P5zCRtmqfbCF283xPkU2dvVA4MvbvpI=
  github.com/gobwas/httphead v0.1.0 h1:exrUm0f4YX0L7EBwZHuCF4GDp8aJfVeBrlLQrs6NqWU=
-@@ -166,6 +170,10 @@ github.com/koron/go-ssdp v0.0.4 h1:1IDwrghSKYM7yLf7XCzbByg2sJ/JcNOZRXS2jczTwz0=
+ github.com/gobwas/httphead v0.1.0/go.mod h1:O/RXo79gxV8G+RqlR/otEwx4Q36zl9rqC5u12GKvMCM=
+ github.com/gobwas/pool v0.2.1 h1:xfeeEhW7pwmX8nuLVlqbzVc7udMDrwetjEv+TZIz1og=
+@@ -90,6 +103,8 @@ github.com/godbus/dbus/v5 v5.2.2/go.mod h1:3AAv2+hPq5rdnr5txxxRwiGjPXamgoIHgz9FP
+ github.com/gofrs/uuid/v5 v5.5.1 h1:z1Ce19/JwNidXpy3tOQc3241lnJLKdKyq/xlNvlD4Ng=
+ github.com/gofrs/uuid/v5 v5.5.1/go.mod h1:bbAA98EoIlxyRHIVg6ektCSsZ5n8mSbwgEhvhMYlZgg=
+ github.com/golang/glog v0.0.0-20160126235308-23def4e6c14b/go.mod h1:SBH7ygxi8pfUlaOkMMuAQtPIUF8ecWP5IEl/CR7VP2Q=
++github.com/golang/groupcache v0.0.0-20241129210726-2c02b8208cf8 h1:f+oWsMOmNPc8JmEHVZIycC7hBoQxHH9pNKQORJNozsQ=
++github.com/golang/groupcache v0.0.0-20241129210726-2c02b8208cf8/go.mod h1:wcDNUvekVysuuOpQKo3191zZyTpiI6se1N1ULghS0sw=
+ github.com/golang/mock v1.1.1/go.mod h1:oTYuIxOrZwtPieC+H1uAHpcLFnEyAGVDL/k47Jfbm0A=
+ github.com/golang/protobuf v1.2.0/go.mod h1:6lQm79b+lXiMfvg/cZm0SGofjICqVBUtrP5yJMmIC1U=
+ github.com/golang/protobuf v1.3.2/go.mod h1:6lQm79b+lXiMfvg/cZm0SGofjICqVBUtrP5yJMmIC1U=
+@@ -118,6 +133,8 @@ github.com/google/go-querystring v1.1.0 h1:AnCroh3fv4ZBgVIf1Iwtovgjaw/GiKJo8M8yD
+ github.com/google/go-querystring v1.1.0/go.mod h1:Kcdr2DB4koayq7X8pmAG4sNG59So17icRSOU623lUBU=
+ github.com/google/gopacket v1.1.19 h1:ves8RnFZPGiFnTS0uPQStjwru6uO6h+nlr9j6fL7kF8=
+ github.com/google/gopacket v1.1.19/go.mod h1:iJ8V8n6KS+z2U1A8pUwu8bW5SyEMkXJB8Yo/Vo+TKTo=
++github.com/google/nftables v0.3.0 h1:bkyZ0cbpVeMHXOrtlFc8ISmfVqq5gPJukoYieyVmITg=
++github.com/google/nftables v0.3.0/go.mod h1:BCp9FsrbF1Fn/Yu6CLUc9GGZFw/+hsxfluNXXmxBfRM=
+ github.com/google/uuid v1.6.0 h1:NIvaJDMOsjHA8n1jAhLSgzrAzy1Hgr+hNrb57e+94F0=
+ github.com/google/uuid v1.6.0/go.mod h1:TIyPZe4MgqvfeYDBFedMoGGpEw/LqOeaOT+nhxU+yHo=
+ github.com/hashicorp/yamux v0.1.2 h1:XtB8kyFOyHXYVFnwT5C3+Bdo8gArse7j2AQ0DA0Uey8=
+@@ -145,10 +162,9 @@ github.com/koron/go-ssdp v0.0.4 h1:1IDwrghSKYM7yLf7XCzbByg2sJ/JcNOZRXS2jczTwz0=
  github.com/koron/go-ssdp v0.0.4/go.mod h1:oDXq+E5IL5q0U8uSBcoAXzTzInwy5lEgC91HoKtbmZk=
  github.com/kr/fs v0.1.0 h1:Jskdu9ieNAYnjxsi0LbQp1ulIKZV1LAFgK1tWhpZgl8=
  github.com/kr/fs v0.1.0/go.mod h1:FFnZGqtBN9Gxj7eW1uZ42v5BccTP0vu6NEaFoC2HwRg=
+-github.com/kr/pretty v0.1.0/go.mod h1:dAy3ld7l9f0ibDNOQOHHMYYIIbhfbHSm3C4ZsoJORNo=
+ github.com/kr/pretty v0.2.1/go.mod h1:ipq/a2n7PKx3OHsz4KJII5eveXtPO4qwEXGdVfWzfnI=
+-github.com/kr/pretty v0.3.0 h1:WgNl7dwNpEZ6jJ9k1snq4pZsg7DOEN8hP9Xw0Tsjwk0=
+-github.com/kr/pretty v0.3.0/go.mod h1:640gp4NfQd8pI5XOwp5fnNeVWj67G7CFk/SaSQn7NBk=
 +github.com/kr/pretty v0.3.1 h1:flRD4NNwYAUpkphVc1HcthR4KEIFJ65n8Mw5qdRn3LE=
 +github.com/kr/pretty v0.3.1/go.mod h1:hoEshYVHaxMs3cyo3Yncou5ZscifuDolrwPKZanG3xk=
-+github.com/kr/text v0.2.0 h1:5Nx0Ya0ZqY2ygV366QzturHI13Jq95ApcVaJBhpS+AY=
-+github.com/kr/text v0.2.0/go.mod h1:eLer722TekiGuMkidMxC/pM04lWEeraHUUmBw8l2grE=
- github.com/kylelemons/godebug v1.1.0 h1:RPNrshWIDI6G2gRW9EHilWtl7Z6Sb1BR0xunSBf0SNc=
- github.com/kylelemons/godebug v1.1.0/go.mod h1:9/0rRGxNHcop5bhtWyNeEfOS8JIWk580+fNqagV/RAw=
- github.com/letsencrypt/challtestsrv v1.4.2 h1:0ON3ldMhZyWlfVNYYpFuWRTmZNnyfiL9Hh5YzC3JVwU=
-@@ -188,10 +196,14 @@ github.com/logrusorgru/aurora v2.0.3+incompatible h1:tOpm7WcpBTn4fjmVfgpQq0EfczG
+ github.com/kr/pty v1.1.1/go.mod h1:pFQYn66WHrOpPYNljwOMqo10TkYh1fy3cYio2l3bCsQ=
+ github.com/kr/text v0.1.0/go.mod h1:4Jbv+DJW3UT/LiOwJeYQe1efqtUx/iVham/4vfdArNI=
+ github.com/kr/text v0.2.0 h1:5Nx0Ya0ZqY2ygV366QzturHI13Jq95ApcVaJBhpS+AY=
+@@ -175,16 +191,24 @@ github.com/logrusorgru/aurora v2.0.3+incompatible h1:tOpm7WcpBTn4fjmVfgpQq0EfczG
  github.com/logrusorgru/aurora v2.0.3+incompatible/go.mod h1:7rIyQOR62GCctdiQpZ/zOJlFyk6y+94wXzv6RNZgaR4=
  github.com/mattn/go-runewidth v0.0.27 h1:Feg/Oou5zI/wnpgDF6omIU0OokC9GxLC/WRknhVlIR0=
  github.com/mattn/go-runewidth v0.0.27/go.mod h1:3qAiGCV4Koz/yuveO58qUefmUTRm8r0IGEXZ9jeHp/8=
@@ -16753,10 +16812,31 @@ index 93bf925..f3ce661 100644
  github.com/metacubex/utls v1.9.0-alpha.1 h1:0tE4Pi5eoGnhEvS+ZZvVhEpZh5Ugo2nDQM+69g4SFaM=
  github.com/metacubex/utls v1.9.0-alpha.1/go.mod h1:kncGGVhFaoGn5M3pFe3SXhZCzsbCJayNOH4UEqTKTko=
  github.com/mholt/acmez/v3 v3.1.6 h1:eGVQNObP0pBN4sxqrXeg7MYqTOWyoiYpQqITVWlrevk=
-@@ -222,6 +234,12 @@ github.com/pmezard/go-difflib v1.0.0/go.mod h1:iKH77koFhYxTK1pcRnkKkqfTogsbg7gZN
+ github.com/mholt/acmez/v3 v3.1.6/go.mod h1:5nTPosTGosLxF3+LU4ygbgMRFDhbAVpqMI4+a4aHLBY=
+ github.com/miekg/dns v1.1.72 h1:vhmr+TF2A3tuoGNkLDFK9zi36F2LS+hKTRW0Uf8kbzI=
+ github.com/miekg/dns v1.1.72/go.mod h1:+EuEPhdHOsfk6Wk5TT2CzssZdqkmFhf8r+aVyDEToIs=
++github.com/mitchellh/go-ps v1.0.0 h1:i6ampVEEF4wQFF+bkYfwYgY+F/uYJDktmvLPf7qIgjc=
++github.com/mitchellh/go-ps v1.0.0/go.mod h1:J4lOc8z8yJs6vUwklHw2XEIiT4z4C40KtWVN3nvg8Pg=
++github.com/nfnt/resize v0.0.0-20180221191011-83c6a9932646 h1:zYyBkD/k9seD2A7fsi6Oo2LfFZAehjjQMERAvZLEDnQ=
++github.com/nfnt/resize v0.0.0-20180221191011-83c6a9932646/go.mod h1:jpp1/29i3P1S/RLdc7JQKbRpFeM1dOBd8T9ki5s+AY8=
+ github.com/oschwald/maxminddb-golang v1.13.1 h1:G3wwjdN9JmIK2o/ermkHM+98oX5fS+k5MbwsmL4MRQE=
+ github.com/oschwald/maxminddb-golang v1.13.1/go.mod h1:K4pgV9N/GcK694KSTmVSDTODk4IsCNThNdTmnaBZ/F8=
+ github.com/philhofer/fwd v1.2.0 h1:e6DnBTl7vGY+Gz322/ASL4Gyp1FspeMvx1RNDoToZuM=
+@@ -197,16 +221,23 @@ github.com/pion/logging v0.2.4 h1:tTew+7cmQ+Mc1pTBLKH2puKsOvhm32dROumOZ655zB8=
+ github.com/pion/logging v0.2.4/go.mod h1:DffhXTKYdNZU+KtJ5pyQDjvOAh/GsNSyv1lbkFbe3so=
+ github.com/pion/transport/v4 v4.0.2 h1:ifYlPqNwsy6aKQ9y8yzxXlHae5431ZrH2avkD/Rn6Tk=
+ github.com/pion/transport/v4 v4.0.2/go.mod h1:06hFI+jCFcok2X2MekVufNZ/uzNZXivGBPfviSVcjgM=
++github.com/pires/go-proxyproto v0.15.0 h1:dTshmNbFm/D+0+sbrxUuddPOZ5Y0B7c5NhtsBkm6LqI=
++github.com/pires/go-proxyproto v0.15.0/go.mod h1:OXsCrKwrK2tXS9YrI5tkHx5xaQlO8FH3lFW76orFh24=
+ github.com/pkg/sftp v1.13.10 h1:+5FbKNTe5Z9aspU88DPIKJ9z2KZoaGCu6Sr6kKR/5mU=
+ github.com/pkg/sftp v1.13.10/go.mod h1:bJ1a7uDhrX/4OII+agvy28lzRvQrmIQuaHrcI1HbeGA=
+ github.com/pmezard/go-difflib v1.0.0/go.mod h1:iKH77koFhYxTK1pcRnkKkqfTogsbg7gZNVY4sRDYZ/4=
  github.com/prometheus/client_model v0.0.0-20190812154241-14fe0d1b01d4/go.mod h1:xMI15A0UPsDsEKsMN9yxemIoYk6Tm2C1GtYGdfGttqA=
  github.com/quic-go/qpack v0.6.0 h1:g7W+BMYynC1LbYLSqRt8PBg5Tgwxn214ZZR34VIOjz8=
  github.com/quic-go/qpack v0.6.0/go.mod h1:lUpLKChi8njB4ty2bFLX2x4gzDqXwUpaO1DP9qMDZII=
+-github.com/rogpeppe/go-internal v1.6.1/go.mod h1:xXDCJY+GAPziupqXw64V24skbSoqbTEfhy4qGm1nDQc=
+-github.com/rogpeppe/go-internal v1.14.1 h1:UQB4HGPB6osV0SQTLymcB4TgvyWu6ZyliaW0tI/otEQ=
+-github.com/rogpeppe/go-internal v1.14.1/go.mod h1:MaRKkUm5W0goXpeCfT7UZI6fk/L7L7so1lCWt35ZSgc=
 +github.com/reF1nd/sing-snell v0.0.0-20261023074937-e056cb336137 h1:1oUFNxxYNV4XXpiOgViuwptNlUSH65iCNA8QRrA64z0=
 +github.com/reF1nd/sing-snell v0.0.0-20261023074937-e056cb336137/go.mod h1:et8Lws4f5QbOrY65DmjevHGup3mijJkhswkto6cwciM=
 +github.com/reF1nd/tailscale v1.106.3-sing-box-1.15-mod.1.0.20261204143253-d8e0fd9281c1 h1:83wA8O65IQouw6tZbwyCxAwdeFntVvjCn9a8VhrGmNo=
@@ -16764,35 +16844,112 @@ index 93bf925..f3ce661 100644
 +github.com/rogpeppe/go-internal v1.16.0 h1:O9DK+vNMDVGLr2BeZqmpLeMjiMNkuXfcqntWbZV6S5g=
 +github.com/rogpeppe/go-internal v1.16.0/go.mod h1:DrUVZyrJU+txYW5/1kwtXQSMFio52ZOxX7yM1VHvnxs=
  github.com/russross/blackfriday/v2 v2.1.0/go.mod h1:+Rmxgy9KzJVeS9/2gXHxylqXiyQDYRxCVz55jmeOWTM=
- github.com/safchain/ethtool v0.7.0 h1:rlJzfDetsVvT61uz8x1YIcFn12akMfuPulHtZjtb7Is=
- github.com/safchain/ethtool v0.7.0/go.mod h1:MenQKEjXdfkjD3mp2QdCk8B/hwvkrlOTm/FD4gTpFxQ=
-@@ -329,8 +347,6 @@ github.com/sagernet/sing-shadowsocks2 v0.2.2-0.20261130040933-46f0d2cda3d6 h1:ts
- github.com/sagernet/sing-shadowsocks2 v0.2.2-0.20261130040933-46f0d2cda3d6/go.mod h1:RnXS0lExcDAovvDeniJ4IKa2IuChrdipolPYWBv9hWQ=
++github.com/safchain/ethtool v0.7.0 h1:rlJzfDetsVvT61uz8x1YIcFn12akMfuPulHtZjtb7Is=
++github.com/safchain/ethtool v0.7.0/go.mod h1:MenQKEjXdfkjD3mp2QdCk8B/hwvkrlOTm/FD4gTpFxQ=
+ github.com/sagernet/asc-go v0.0.0-20260914163356-9e3d45a797c1 h1:fOZrud4hyHSHPpgTV0qicYziKru209IApFWamdRab50=
+ github.com/sagernet/asc-go v0.0.0-20260914163356-9e3d45a797c1/go.mod h1:JULDuzTMn2gyZFcjpTVZP4/UuwAdbHJ0bum2RdjXojU=
+ github.com/sagernet/bbolt v0.0.0-20261124060517-2ab7bd6d2bff h1:A3yzdwayzHZ9VW0HxDGar0T0XRzNZT6GZFxVFmcOXPs=
+@@ -311,8 +342,6 @@ github.com/sagernet/sing-shadowsocks2 v0.2.2-0.20261222105445-5a07ac6276e6 h1:W6
+ github.com/sagernet/sing-shadowsocks2 v0.2.2-0.20261222105445-5a07ac6276e6/go.mod h1:RnXS0lExcDAovvDeniJ4IKa2IuChrdipolPYWBv9hWQ=
  github.com/sagernet/sing-shadowtls v0.2.2-0.20261130041900-48a23e99c5db h1:dnRMVU7O6mcCe+NG7mQ2qefFfGrJ6XPkALBgKZpGcKg=
  github.com/sagernet/sing-shadowtls v0.2.2-0.20261130041900-48a23e99c5db/go.mod h1:WyztWlXzZUKSu8uXVRfXTo4vgK2Jvpe5X6+sWRmUZrI=
--github.com/sagernet/sing-snell v0.0.0-20261130040758-408285b2f496 h1:ZUGbEh1Kvhsv9rwc7usnGFClhcyn3irbP7/13yJa1k4=
--github.com/sagernet/sing-snell v0.0.0-20261130040758-408285b2f496/go.mod h1:9O6b0qRI/QjuycrYQVnftrRjztzHUV2qYuX6rmpDtCY=
- github.com/sagernet/sing-sstp v0.0.0-20261219002605-1b06ff5a4363 h1:rka9FkZTCWQbUuJHEOv9qvlBfSSzUVOnMRYcrgxGS3E=
- github.com/sagernet/sing-sstp v0.0.0-20261219002605-1b06ff5a4363/go.mod h1:4rgJPFwkVkDeYCgKYW1vrxE7x2+Nk6XOQMlcsdQsLHA=
- github.com/sagernet/sing-tun v0.9.7-0.20261217104837-1f4fbb5fdec8 h1:3mONe5uRBhihprpMiovo3tdUjjyO5y2nP+pzeEeIri4=
-@@ -341,8 +357,6 @@ github.com/sagernet/sing-vmess v0.2.9-0.20261215040148-b26a184b5b73 h1:PZBIiHSZW
- github.com/sagernet/sing-vmess v0.2.9-0.20261215040148-b26a184b5b73/go.mod h1:P11scgTxMxVVQ8dlM27yNm3Cro40mD0+gHbnqrNGDuY=
+-github.com/sagernet/sing-snell v0.0.0-20261222102955-6be4ed9421fb h1:lMb1SqVnBD4DDy0xOomJ6/e77HGjRwePp1eMZpYdKRM=
+-github.com/sagernet/sing-snell v0.0.0-20261222102955-6be4ed9421fb/go.mod h1:SF2JfXMK6npXwF9pFLdszBd5aqMJG0FfS4/kJs11kFY=
+ github.com/sagernet/sing-sstp v0.0.0-20261222094048-e0309992b8c5 h1:+MAGPJECSy9dDqNJaLkwpQMz5j8o9tkbEtUsXc58QPs=
+ github.com/sagernet/sing-sstp v0.0.0-20261222094048-e0309992b8c5/go.mod h1:4rgJPFwkVkDeYCgKYW1vrxE7x2+Nk6XOQMlcsdQsLHA=
+ github.com/sagernet/sing-tailscale v0.0.0-20261223011113-90dd15ba6454 h1:8OEIkLNZ9r73u3vzh2VOwhLEFI3mYDTZoImIeDZ7Gfc=
+@@ -327,6 +356,8 @@ github.com/sagernet/sing-wireguard v0.0.0-20261222081551-31c33b456d95 h1:DqsU6W+
+ github.com/sagernet/sing-wireguard v0.0.0-20261222081551-31c33b456d95/go.mod h1:g/z+MvPyBRuM0mWYz5groVg/Ppup9RKtqVQel3eeDwE=
  github.com/sagernet/smux v1.5.50-sing-box-mod.1 h1:XkJcivBC9V4wBjiGXIXZ229aZCU1hzcbp6kSkkyQ478=
  github.com/sagernet/smux v1.5.50-sing-box-mod.1/go.mod h1:NjhsCEWedJm7eFLyhuBgIEzwfhRmytrUoiLluxs5Sk8=
--github.com/sagernet/tailscale v1.106.3-sing-box-1.15-mod.1 h1:GjliGW+puHOTno/cTCok4yqK1SiRP4X9lunVqd5kLzw=
--github.com/sagernet/tailscale v1.106.3-sing-box-1.15-mod.1/go.mod h1:/fHrFaIIgJuWDB5+VmB/UP5i2Y5wVTShSBgtWI2INkI=
- github.com/sagernet/wireguard-go v0.0.8-0.20261213132850-1f513125c8ed h1:uROV0cvkwRbB1AuLWEftPfeyhhJVh5PWTTbIkoWANCE=
- github.com/sagernet/wireguard-go v0.0.8-0.20261213132850-1f513125c8ed/go.mod h1:oFNUuxfcUjcOOiWvQ5UeEAd2eA+TEnTWH636gQOVH3o=
++github.com/sagernet/wireguard-go v0.0.8-0.20261126003404-5825d8004736 h1:bP68vtdOj/5AEk9+ZmebAXjUQDk4I/DDvq5PHD3P8z8=
++github.com/sagernet/wireguard-go v0.0.8-0.20261126003404-5825d8004736/go.mod h1:oFNUuxfcUjcOOiWvQ5UeEAd2eA+TEnTWH636gQOVH3o=
  github.com/sagernet/ws v0.0.0-20231204124109-acfe8907c854 h1:6uUiZcDRnZSAegryaUGwPC/Fj13JSHwiTftrXhMmYOc=
-@@ -562,6 +576,8 @@ google.golang.org/protobuf v1.23.0/go.mod h1:EGpADcykh3NcUnDUJcl1+ZksZNG86OlYog2
+ github.com/sagernet/ws v0.0.0-20231204124109-acfe8907c854/go.mod h1:LtfoSK3+NG57tvnVEHgcuBW9ujgE8enPSgzgwStwCAA=
+ github.com/smallstep/pkcs7 v0.1.1 h1:x+rPdt2W088V9Vkjho4KtoggyktZJlMduZAtRHm68LU=
+@@ -342,14 +373,27 @@ github.com/stretchr/objx v0.5.3/go.mod h1:rDQraq+vQZU7Fde9LOZLr8Tax6zZvy4kuNKF+Q
+ github.com/stretchr/testify v1.7.0/go.mod h1:6Fq8oRcR53rry900zMqJjRRixrwX3KX962/h/Wwjteg=
+ github.com/stretchr/testify v1.12.1 h1:EuwCh5fleGS7H32xRwO3wRGT7DxrDhLAT6FF8MpWDWE=
+ github.com/stretchr/testify v1.12.1/go.mod h1:MDEgiDPPsNp5cuIrHPPCyornHKgEVbtFUmoNlxoYthg=
++github.com/tailscale/certstore v0.1.1-0.20260409135935-3638fb84b77d h1:JcGKBZAL7ePLwOhUdN8qGQZlP5GueEiIZwY7R62pejE=
++github.com/tailscale/certstore v0.1.1-0.20260409135935-3638fb84b77d/go.mod h1:XrBNfAFN+pwoWuksbFS9Ccxnopa15zJGgXRFN90l3K4=
+ github.com/tailscale/go-winio v0.0.0-20231025203758-c4f33415bf55 h1:Gzfnfk2TWrk8Jj4P4c1a3CtQyMaTVCznlkLZI++hok4=
+ github.com/tailscale/go-winio v0.0.0-20231025203758-c4f33415bf55/go.mod h1:4k4QO+dQ3R5FofL+SanAUZe+/QfeK0+OIuwDIRu2vSg=
++github.com/tailscale/hujson v0.0.0-20260727124030-b80ff77dac4f h1:9hiVElpCmKzsBKQHkBqZ8LGzt82iLfM8egxr4sew+Ys=
++github.com/tailscale/hujson v0.0.0-20260727124030-b80ff77dac4f/go.mod h1:8/zr1Tv0+cKpVtGCEB/7YfRXr2TszsMxMXLaT8YuBgU=
++github.com/tailscale/netlink v1.1.1-0.20240822203006-4d49adab4de7 h1:uFsXVBE9Qr4ZoF094vE6iYTLDl0qCiKzYXlL6UeWObU=
++github.com/tailscale/netlink v1.1.1-0.20240822203006-4d49adab4de7/go.mod h1:NzVQi3Mleb+qzq8VmcWpSkcSYxXIg0DkI6XDzpVkhJ0=
++github.com/tailscale/peercred v0.0.0-20250107143737-35a0c7bd7edc h1:24heQPtnFR+yfntqhI3oAu9i27nEojcQ4NuBQOo5ZFA=
++github.com/tailscale/peercred v0.0.0-20250107143737-35a0c7bd7edc/go.mod h1:f93CXfllFsO9ZQVq+Zocb1Gp4G5Fz0b0rXHLOzt/Djc=
++github.com/tailscale/web-client-prebuilt v0.0.0-20260917222731-e0ed2d0d0fea h1:ah5jt6ZnxMvNclt6kBBoLcMpLLjMA44PTsnov2y7gpU=
++github.com/tailscale/web-client-prebuilt v0.0.0-20260917222731-e0ed2d0d0fea/go.mod h1:agQPE6y6ldqCOui2gkIh7ZMztTkIQKH049tv8siLuNQ=
++github.com/tc-hib/winres v0.3.1 h1:CwRjEGrKdbi5CvZ4ID+iyVhgyfatxFoizjPhzez9Io4=
++github.com/tc-hib/winres v0.3.1/go.mod h1:C/JaNhH3KBvhNKVbvdlDWkbMDO9H4fKKDaN7/07SSuk=
+ github.com/tinylib/msgp v1.6.3 h1:bCSxiTz386UTgyT1i0MSCvdbWjVW+8sG3PjkGsZQt4s=
+ github.com/tinylib/msgp v1.6.3/go.mod h1:RSp0LW9oSxFut3KzESt5Voq4GVWyS+PSulT77roAqEA=
+ github.com/tjfoc/gmsm v1.4.1 h1:aMe1GlZb+0bLjn+cKTPEvvn9oUEBlJitaZiiBwsbgho=
+ github.com/tjfoc/gmsm v1.4.1/go.mod h1:j4INPkHWMrhJb38G+J6W4Tw0AbuN8Thu3PbdVYhVcTE=
+ github.com/u-root/uio v0.0.0-20240224005618-d2acac8f3701 h1:pyC9PaHYZFgEKFdlp3G8RaCKgVpHZnecvArXvPXcFkM=
+ github.com/u-root/uio v0.0.0-20240224005618-d2acac8f3701/go.mod h1:P3a5rG4X7tI17Nn3aOIAYr5HbIMukwXG0urG0WuL8OA=
++github.com/vishvananda/netns v0.0.0-20200728191858-db3c7e526aae/go.mod h1:DD4vA1DwXk04H54A1oHXtwZmA0grkVMdPxx/VGLCah0=
+ github.com/vishvananda/netns v0.0.5 h1:DfiHV+j8bA32MFM7bfEunvT8IAqQ/NzSJHtcmW5zdEY=
+ github.com/vishvananda/netns v0.0.5/go.mod h1:SpkAiCQRtJ6TvvxPnOSyH3BMl6unz3xZlaprSwhNNJM=
+ github.com/x448/float16 v0.8.4 h1:qLwI1I70+NjRFUR3zs1JPUCgaCXSh3SW62uAKT1mSBM=
+@@ -374,6 +418,8 @@ go.uber.org/zap/exp v0.3.0/go.mod h1:5I384qq7XGxYyByIhHm6jg5CHkGY0nsTfbDLgDDlgJQ
+ go.yaml.in/yaml/v3 v3.0.4/go.mod h1:DhzuOOF2ATzADvBadXxruRBLzYTpT36CKvDb3+aBEFg=
+ go.yaml.in/yaml/v3 v3.0.6 h1:zcDfvjXEqTQmpjniUBLc91xYJMB2c4QOFxEF/LCEckM=
+ go.yaml.in/yaml/v3 v3.0.6/go.mod h1:HVTZu1O7/Vkt2N+BFy8Zza+lnLsABggaTM2ZpNIGuKg=
++go4.org/mem v0.0.0-20240501181205-ae6ca9944745 h1:Tl++JLUCe4sxGu8cTpDzRLd3tN7US4hOxG5YpKCzkek=
++go4.org/mem v0.0.0-20240501181205-ae6ca9944745/go.mod h1:reUoABIJ9ikfM5sgtSF3Wushcza7+WeD01VB9Lirh3g=
+ go4.org/netipx v0.0.0-20260823151212-3075585bcbeb h1:XBM4hvfwGAttkkiTIFfeigdfcL1xIfdKXqFdgiHGtDs=
+ go4.org/netipx v0.0.0-20260823151212-3075585bcbeb/go.mod h1:PLyyIXexvUFg3Owu6p/WfdlivPbZJsZdgWZlrGope/Y=
+ golang.org/x/crypto v0.0.0-20190308221718-c2843e01d9a2/go.mod h1:djNgcEr1/C05ACkg1iLfiJU5Ep61QUkGW8qpdssI0+w=
+@@ -392,6 +438,8 @@ golang.org/x/crypto v0.59.0/go.mod h1:veDyUwATGs3c+vN3VfTbzViMGXeTBk3WyhBOkn+F/4
+ golang.org/x/exp v0.0.0-20190121172915-509febef88a4/go.mod h1:CJ0aWSM057203Lf6IL+f9T1iT9GByDxfZKAQTCR3kQA=
+ golang.org/x/exp v0.0.0-20261124000051-d6646c509b6d h1:GxW3ezPxBJFxB7GVPlqeQ6mi67zWQC5dFSzidYXJrV8=
+ golang.org/x/exp v0.0.0-20261124000051-d6646c509b6d/go.mod h1:xeYMf2GfgE/gQmBtvdPsBN608YETsXuvoiEhaOxGg/w=
++golang.org/x/image v0.46.0 h1:b1+oYj0Jbp6K5MDT4i4/eZpYlk3V8SJhhDKh6LBHAyQ=
++golang.org/x/image v0.46.0/go.mod h1:3B3W05VGVQyuXucLINLjXKrqISASfi4Xj+iCVkLMwew=
+ golang.org/x/lint v0.0.0-20181026193005-c67002cb31c3/go.mod h1:UVdnD1Gm6xHRNCYTkRU2/jEulfH38KcIWyp/GAMgvoE=
+ golang.org/x/lint v0.0.0-20190227174305-5b3e6a55c961/go.mod h1:wehouNa3lNwaWXcvxsM5YxQ5yQlVC4a0KAMCusXpPoU=
+ golang.org/x/lint v0.0.0-20190313153728-d0100b6bd8b3/go.mod h1:6SW0HCj/g11FgYtHlgUYUwCkIfeOF89ocIRzGO/8vkc=
+@@ -439,6 +487,8 @@ golang.org/x/sync v0.25.0/go.mod h1:sUUOizhqBxiL6pEWpqNLUiaJn1ShEbZ6BBqskPbjZm0=
+ golang.org/x/sys v0.0.0-20180830151530-49385e6e1522/go.mod h1:STP8DvDyc/dI5b8T5hshtkjS+E42TnysNCUPdjciGhY=
+ golang.org/x/sys v0.0.0-20190215142949-d0b11bdaac8a/go.mod h1:STP8DvDyc/dI5b8T5hshtkjS+E42TnysNCUPdjciGhY=
+ golang.org/x/sys v0.0.0-20190412213103-97732733099d/go.mod h1:h1NjWce9XRLGQEsW7wpKNCjG9DtNlClVuFLEZdDNbEs=
++golang.org/x/sys v0.0.0-20200217220822-9197077df867/go.mod h1:h1NjWce9XRLGQEsW7wpKNCjG9DtNlClVuFLEZdDNbEs=
++golang.org/x/sys v0.0.0-20200728102440-3e129f6d46b1/go.mod h1:h1NjWce9XRLGQEsW7wpKNCjG9DtNlClVuFLEZdDNbEs=
+ golang.org/x/sys v0.0.0-20200930185726-fdedc70b468f/go.mod h1:h1NjWce9XRLGQEsW7wpKNCjG9DtNlClVuFLEZdDNbEs=
+ golang.org/x/sys v0.0.0-20201119102817-f84b799fce68/go.mod h1:h1NjWce9XRLGQEsW7wpKNCjG9DtNlClVuFLEZdDNbEs=
+ golang.org/x/sys v0.0.0-20210423082822-04245dca01da/go.mod h1:h1NjWce9XRLGQEsW7wpKNCjG9DtNlClVuFLEZdDNbEs=
+@@ -497,6 +547,8 @@ golang.org/x/xerrors v0.0.0-20190717185122-a985d3407aa7/go.mod h1:I/5z698sn9Ka8T
+ golang.org/x/xerrors v0.0.0-20191011141410-1b5146add898/go.mod h1:I/5z698sn9Ka8TeJc9MKroUUfqBBauWjQqLJ2OPfmY0=
+ golang.org/x/xerrors v0.0.0-20191204190536-9bdfabe68543 h1:E7g+9GITq07hpfrRu66IVDexMakfv52eLZ2CXBWiKr4=
+ golang.org/x/xerrors v0.0.0-20191204190536-9bdfabe68543/go.mod h1:I/5z698sn9Ka8TeJc9MKroUUfqBBauWjQqLJ2OPfmY0=
++golang.zx2c4.com/wintun v0.0.0-20230126152724-0fa3db229ce2 h1:B82qJJgjvYKsXS9jeunTOisW56dUokqW/FOteYJJ/yg=
++golang.zx2c4.com/wintun v0.0.0-20230126152724-0fa3db229ce2/go.mod h1:deeaetjYA+DHMHg+sMSMI58GrEteJUUzzw7en6TJQcI=
+ golang.zx2c4.com/wireguard/wgctrl v0.0.0-20241231184526-a9ab2273dd10 h1:3GDAcqdIg1ozBNLgPy4SLT84nfcBjr6rhGtXYtrkWLU=
+ golang.zx2c4.com/wireguard/wgctrl v0.0.0-20241231184526-a9ab2273dd10/go.mod h1:T97yPqesLiNrOYxkwmhMI0ZIlJDm+p0PMR8eRVeR5tQ=
+ golang.zx2c4.com/wireguard/windows v1.0.1 h1:eOxiDVbywPC+ZQqvdCK7x+ZwWXKbYv50TtH8ysFIbw8=
+@@ -524,10 +576,8 @@ google.golang.org/protobuf v1.23.0/go.mod h1:EGpADcykh3NcUnDUJcl1+ZksZNG86OlYog2
  google.golang.org/protobuf v1.36.12 h1:pJOKDDOyeXErUroCihFAd5LQuwXBSpVnKGrj5o/fwxc=
  google.golang.org/protobuf v1.36.12/go.mod h1:HTf+CrKn2C3g5S8VImy6tdcUvCska2kB7j23XfzDpco=
  gopkg.in/check.v1 v0.0.0-20161208181325-20d25e280405/go.mod h1:Co6ibVJAznAaIkqp8huTwlJQCZ016jof/cbN4VW5Yz0=
-+gopkg.in/check.v1 v1.0.0-20201130134442-10cb98267c6c h1:Hei/4ADfdWqJk1ZMxUNpqntNwaWcugrBjAiHlqqRiVk=
-+gopkg.in/check.v1 v1.0.0-20201130134442-10cb98267c6c/go.mod h1:JHkPIbrfpd72SG/EVd6muEfDQjcINNoR0C8j2r3qZ4Q=
+-gopkg.in/check.v1 v1.0.0-20180628173108-788fd7840127/go.mod h1:Co6ibVJAznAaIkqp8huTwlJQCZ016jof/cbN4VW5Yz0=
+ gopkg.in/check.v1 v1.0.0-20201130134442-10cb98267c6c h1:Hei/4ADfdWqJk1ZMxUNpqntNwaWcugrBjAiHlqqRiVk=
+ gopkg.in/check.v1 v1.0.0-20201130134442-10cb98267c6c/go.mod h1:JHkPIbrfpd72SG/EVd6muEfDQjcINNoR0C8j2r3qZ4Q=
+-gopkg.in/errgo.v2 v2.1.0/go.mod h1:hNsd1EY+bozCKY1Ytp96fpM3vjJbqLJn88ws8XvfDNI=
  gopkg.in/yaml.v1 v1.0.0-20140924161607-9f9df34309c0/go.mod h1:WDnlLJ4WF5VGsH/HVa3CI79GS0ol3YnhVnKP89i0kNg=
  gopkg.in/yaml.v3 v3.0.0-20200313102051-9f266ea9e77c/go.mod h1:K4uyk7z7BCEPqu6E+C64Yfv1cQ7kz7rIZviUmN+EgEM=
  gopkg.in/yaml.v3 v3.0.1 h1:fxVm/GzAzEWqLHuvctI91KS9hhNmmWOoWu0XTYJS7CA=
+@@ -538,5 +588,7 @@ howett.net/plist v1.0.1 h1:37GdZ8tP09Q35o9ych3ehygcsL+HqKSwzctveSlarvM=
+ howett.net/plist v1.0.1/go.mod h1:lqaXoTrLY4hg8tnEzNru53gicrbv7rrk+2xJA/7hw9g=
+ lukechampine.com/blake3 v1.3.0 h1:sJ3XhFINmHSrYCgl958hscfIa3bw8x4DqMP3u1YvoYE=
+ lukechampine.com/blake3 v1.3.0/go.mod h1:0OFRp7fBtAylGVCO40o87sbupkyIGgbpv1+M1k1LM6k=
++software.sslmate.com/src/go-pkcs12 v0.7.3 h1:JBQD3FDqYjTeyDAeZQklj2ar88ykBLtALloPJHyAauU=
++software.sslmate.com/src/go-pkcs12 v0.7.3/go.mod h1:Qiz0EyvDRJjjxGyUQa2cCNZn/wMyzrRJ/qcDXOQazLI=
+ zombiezen.com/go/capnproto2 v2.18.2+incompatible h1:v3BD1zbruvffn7zjJUU5Pn8nZAB11bhZSQC4W+YnnKo=
+ zombiezen.com/go/capnproto2 v2.18.2+incompatible/go.mod h1:XO5Pr2SbXgqZwn0m0Ru54QBqpOf4K5AYBO+8LAOBQEQ=
 diff --git a/http_client_clash_api_test.go b/http_client_clash_api_test.go
 new file mode 100644
 index 0000000..38cc327
@@ -17539,7 +17696,7 @@ index 0000000..fb2474a
 +	}, nil
 +}
 diff --git a/option/experimental.go b/option/experimental.go
-index bf144ad..2a99efc 100644
+index 8ae58ef..3556bae 100644
 --- a/option/experimental.go
 +++ b/option/experimental.go
 @@ -6,10 +6,20 @@ import (
@@ -17567,27 +17724,17 @@ index bf144ad..2a99efc 100644
  }
  
  type CacheFileOptions struct {
-@@ -31,7 +41,8 @@ type ClashAPIOptions struct {
- 	ExternalController               string                     `json:"external_controller,omitempty"`
+@@ -32,6 +42,8 @@ type ClashAPIOptions struct {
  	ExternalUI                       string                     `json:"external_ui,omitempty"`
  	ExternalUIDownloadURL            string                     `json:"external_ui_download_url,omitempty"`
--	ExternalUIDownloadDetour         string                     `json:"external_ui_download_detour,omitempty" reference:"outbound"`
+ 	ExternalUIDownloadDetour         OutboundReference          `json:"external_ui_download_detour,omitzero"`
 +	ExternalUIHTTPClient             *HTTPClientOptions         `json:"external_ui_http_client,omitempty"`
 +	ExternalUIUpdateInterval         badoption.Duration         `json:"external_ui_update_interval,omitempty"`
  	Secret                           string                     `json:"secret,omitempty"`
  	DefaultMode                      string                     `json:"default_mode,omitempty"`
  	AccessControlAllowOrigin         badoption.Listable[string] `json:"access_control_allow_origin,omitempty"`
-@@ -47,6 +58,8 @@ type ClashAPIOptions struct {
- 	StoreSelected bool `json:"store_selected,omitempty" schema:"omit"`
- 	// Deprecated: migrated to global cache file
- 	StoreFakeIP bool `json:"store_fakeip,omitempty" schema:"omit"`
-+	// Deprecated: use external_ui_http_client instead
-+	ExternalUIDownloadDetour string `json:"external_ui_download_detour,omitempty" reference:"outbound" schema:"omit"`
- }
- 
- type V2RayAPIOptions struct {
 diff --git a/option/group.go b/option/group.go
-index bc0c07e..6863214 100644
+index 9ae1ef7..cb3c096 100644
 --- a/option/group.go
 +++ b/option/group.go
 @@ -2,17 +2,40 @@ package option
@@ -17595,20 +17742,20 @@ index bc0c07e..6863214 100644
  import "github.com/sagernet/sing/common/json/badoption"
  
 +type GroupCommonOption struct {
-+	Outbounds       []string          `json:"outbounds" reference:"outbound"`
-+	Providers       []string          `json:"providers" reference:"provider"`
-+	Exclude         *badoption.Regexp `json:"exclude,omitempty"`
-+	Include         *badoption.Regexp `json:"include,omitempty"`
-+	UseAllProviders bool              `json:"use_all_providers,omitempty"`
++	Outbounds       []OutboundReference `json:"outbounds" reference:"outbound"`
++	Providers       []string            `json:"providers" reference:"provider"`
++	Exclude         *badoption.Regexp   `json:"exclude,omitempty"`
++	Include         *badoption.Regexp   `json:"include,omitempty"`
++	UseAllProviders bool                `json:"use_all_providers,omitempty"`
 +}
 +
  type SelectorOutboundOptions struct {
--	Outbounds                 []string `json:"outbounds" reference:"outbound"`
--	Default                   string   `json:"default,omitempty" reference:"outbound"`
--	InterruptExistConnections bool     `json:"interrupt_exist_connections,omitempty"`
+-	Outbounds                 []OutboundReference `json:"outbounds"`
+-	Default                   OutboundReference   `json:"default,omitzero"`
+-	InterruptExistConnections bool                `json:"interrupt_exist_connections,omitempty"`
 +	GroupCommonOption
-+	Default                   string `json:"default,omitempty" reference:"outbound"`
-+	InterruptExistConnections bool   `json:"interrupt_exist_connections,omitempty"`
++	Default                   OutboundReference `json:"default,omitzero"`
++	InterruptExistConnections bool              `json:"interrupt_exist_connections,omitempty"`
 +}
 +
 +type URLTestFallbackOptions struct {
@@ -17617,12 +17764,12 @@ index bc0c07e..6863214 100644
  }
  
  type URLTestOutboundOptions struct {
--	Outbounds                 []string           `json:"outbounds" reference:"outbound"`
--	URL                       string             `json:"url,omitempty"`
--	Interval                  badoption.Duration `json:"interval,omitempty"`
--	Tolerance                 uint16             `json:"tolerance,omitempty"`
--	IdleTimeout               badoption.Duration `json:"idle_timeout,omitempty"`
--	InterruptExistConnections bool               `json:"interrupt_exist_connections,omitempty"`
+-	Outbounds                 []OutboundReference `json:"outbounds"`
+-	URL                       string              `json:"url,omitempty"`
+-	Interval                  badoption.Duration  `json:"interval,omitempty"`
+-	Tolerance                 uint16              `json:"tolerance,omitempty"`
+-	IdleTimeout               badoption.Duration  `json:"idle_timeout,omitempty"`
+-	InterruptExistConnections bool                `json:"interrupt_exist_connections,omitempty"`
 +	GroupCommonOption
 +	URL                       string                 `json:"url,omitempty"`
 +	Interval                  badoption.Duration     `json:"interval,omitempty"`
@@ -17760,7 +17907,7 @@ index 4fc3903..cc5f00a 100644
  	TCPMultiPath         bool               `json:"tcp_multi_path,omitempty"`
  	UDPFragment          *bool              `json:"udp_fragment,omitempty"`
 diff --git a/option/outbound.go b/option/outbound.go
-index ec5fda1..0d7b97f 100644
+index 037220c..d3321a6 100644
 --- a/option/outbound.go
 +++ b/option/outbound.go
 @@ -99,6 +99,8 @@ type AbstractDialerOptions struct {
@@ -18048,7 +18195,7 @@ index 0000000..3ee6753
 +	}
 +}
 diff --git a/option/route.go b/option/route.go
-index 2d7c732..be1457a 100644
+index 843b235..39e2550 100644
 --- a/option/route.go
 +++ b/option/route.go
 @@ -21,6 +21,7 @@ type RouteOptions struct {
@@ -18060,7 +18207,7 @@ index 2d7c732..be1457a 100644
  
  type GeoIPOptions struct {
 diff --git a/option/rule.go b/option/rule.go
-index 1baacb2..51216c0 100644
+index 9184fa8..d027d1c 100644
 --- a/option/rule.go
 +++ b/option/rule.go
 @@ -75,19 +75,19 @@ func (r Rule) DescribeSchema(builder schema.Builder) (*schema.Node, error) {
@@ -18200,7 +18347,7 @@ index 0000000..6b6df86
 +	require.Equal(t, DomainMatchStrategy(C.DomainMatchStrategyFQDNOnly), options.Rules[1].LogicalOptions.DomainMatchStrategy)
 +}
 diff --git a/option/rule_set.go b/option/rule_set.go
-index 69837a8..e99181e 100644
+index 0cd0a38..e40b119 100644
 --- a/option/rule_set.go
 +++ b/option/rule_set.go
 @@ -243,7 +243,7 @@ func (r HeadlessRule) IsValid() bool {
@@ -18646,30 +18793,30 @@ index 0000000..190d7bc
 +	require.EqualError(t, err, "snell: missing version")
 +}
 diff --git a/option/tailscale.go b/option/tailscale.go
-index 1ae6d6b..335fb69 100644
+index fac612b..c001296 100644
 --- a/option/tailscale.go
 +++ b/option/tailscale.go
-@@ -14,6 +14,7 @@ import (
+@@ -15,6 +15,7 @@ import (
  
  type TailscaleEndpointOptions struct {
  	DialerOptions
-+	InnerDomainResolver        *DomainResolveOptions      `json:"inner_domain_resolver,omitempty"`
- 	StateDirectory             string                     `json:"state_directory,omitempty"`
- 	AuthKey                    string                     `json:"auth_key,omitempty"`
- 	ControlURL                 string                     `json:"control_url,omitempty"`
-@@ -28,8 +29,10 @@ type TailscaleEndpointOptions struct {
- 	ListenPort                 uint16                     `json:"listen_port,omitempty"`
- 	RelayServerPort            *uint16                    `json:"relay_server_port,omitempty"`
- 	RelayServerStaticEndpoints []netip.AddrPort           `json:"relay_server_static_endpoints,omitempty"`
-+	TCPCongestionControl       TCPCongestionControl       `json:"tcp_congestion_control,omitempty" enum:"reno,cubic,bbr"`
- 	SystemInterface            bool                       `json:"system_interface,omitempty"`
- 	SystemInterfaceName        string                     `json:"system_interface_name,omitempty"`
-+	SystemInterfaceGSO         *bool                      `json:"system_interface_gso,omitempty"`
- 	SystemInterfaceMTU         uint32                     `json:"system_interface_mtu,omitempty"`
- 	UDPTimeout                 UDPTimeoutCompat           `json:"udp_timeout,omitempty"`
- 	SSHServer                  *TailscaleSSHServerOptions `json:"ssh_server,omitempty"`
-@@ -37,6 +40,10 @@ type TailscaleEndpointOptions struct {
- 	OnDemand                   bool                       `json:"on_demand,omitempty"`
++	InnerDomainResolver        *DomainResolveOptions                 `json:"inner_domain_resolver,omitempty"`
+ 	StateDirectory             string                                `json:"state_directory,omitempty"`
+ 	AuthKey                    string                                `json:"auth_key,omitempty"`
+ 	ControlURL                 string                                `json:"control_url,omitempty"`
+@@ -34,8 +35,10 @@ type TailscaleEndpointOptions struct {
+ 	ListenPort                 uint16                                `json:"listen_port,omitempty"`
+ 	RelayServerPort            *uint16                               `json:"relay_server_port,omitempty"`
+ 	RelayServerStaticEndpoints []netip.AddrPort                      `json:"relay_server_static_endpoints,omitempty"`
++	TCPCongestionControl       TCPCongestionControl                  `json:"tcp_congestion_control,omitempty" enum:"reno,cubic,bbr"`
+ 	SystemInterface            bool                                  `json:"system_interface,omitempty"`
+ 	SystemInterfaceName        string                                `json:"system_interface_name,omitempty"`
++	SystemInterfaceGSO         *bool                                 `json:"system_interface_gso,omitempty"`
+ 	SystemInterfaceMTU         uint32                                `json:"system_interface_mtu,omitempty"`
+ 	UDPTimeout                 UDPTimeoutCompat                      `json:"udp_timeout,omitempty"`
+ 	SSHServer                  *TailscaleSSHServerOptions            `json:"ssh_server,omitempty"`
+@@ -43,6 +46,10 @@ type TailscaleEndpointOptions struct {
+ 	OnDemand                   bool                                  `json:"on_demand,omitempty"`
  }
  
 +func (o *TailscaleEndpointOptions) TakeInnerDomainResolverOptions() *DomainResolveOptions {
@@ -34705,10 +34852,10 @@ index 0000000..679837b
 +}
 diff --git a/protocol/group/loadbalance.go b/protocol/group/loadbalance.go
 new file mode 100644
-index 0000000..318d3db
+index 0000000..fd7239b
 --- /dev/null
 +++ b/protocol/group/loadbalance.go
-@@ -0,0 +1,835 @@
+@@ -0,0 +1,842 @@
 +package group
 +
 +import (
@@ -34797,12 +34944,19 @@ index 0000000..318d3db
 +	default:
 +		return nil, E.New("load-balance strategy not found: ", strategy)
 +	}
++	tags := make([]string, len(options.Outbounds))
++	for i, reference := range options.Outbounds {
++		err := adapter.BindOutboundReference(ctx, reference, &tags[i])
++		if err != nil {
++			return nil, E.Cause(err, "outbounds[", i, "]")
++		}
++	}
 +	outbound := &LoadBalance{
-+		Adapter:     outbound.NewAdapter(C.TypeLoadBalance, tag, []string{N.NetworkTCP, N.NetworkUDP}, options.Outbounds),
++		Adapter:     outbound.NewAdapter(C.TypeLoadBalance, tag, []string{N.NetworkTCP, N.NetworkUDP}, tags),
 +		ctx:         ctx,
 +		outbound:    service.FromContext[adapter.OutboundManager](ctx),
 +		logger:      logger,
-+		tags:        options.Outbounds,
++		tags:        tags,
 +		link:        options.URL,
 +		interval:    time.Duration(options.Interval),
 +		ttl:         time.Duration(options.TTL),
@@ -36287,10 +36441,10 @@ index 0000000..6a44b71
 +	return outbound, loaded
 +}
 diff --git a/protocol/group/selector.go b/protocol/group/selector.go
-index 6bfd106..69f453c 100644
+index 169a8cf..4844548 100644
 --- a/protocol/group/selector.go
 +++ b/protocol/group/selector.go
-@@ -166,7 +166,7 @@ func (s *Selector) DialContext(ctx context.Context, network string, destination
+@@ -162,7 +162,7 @@ func (s *Selector) DialContext(ctx context.Context, network string, destination
  	if err != nil {
  		return nil, err
  	}
@@ -36299,7 +36453,7 @@ index 6bfd106..69f453c 100644
  }
  
  func (s *Selector) ListenPacket(ctx context.Context, destination M.Socksaddr) (net.PacketConn, error) {
-@@ -174,7 +174,7 @@ func (s *Selector) ListenPacket(ctx context.Context, destination M.Socksaddr) (n
+@@ -170,7 +170,7 @@ func (s *Selector) ListenPacket(ctx context.Context, destination M.Socksaddr) (n
  	if err != nil {
  		return nil, err
  	}
@@ -36309,10 +36463,10 @@ index 6bfd106..69f453c 100644
  
  func RealTag(detour adapter.Outbound, network string) string {
 diff --git a/protocol/group/urltest.go b/protocol/group/urltest.go
-index f4063a0..764ac96 100644
+index 9766803..5cea41a 100644
 --- a/protocol/group/urltest.go
 +++ b/protocol/group/urltest.go
-@@ -191,7 +191,7 @@ func (s *URLTest) DialContext(ctx context.Context, network string, destination M
+@@ -184,7 +184,7 @@ func (s *URLTest) DialContext(ctx context.Context, network string, destination M
  	}
  	conn, err := outbound.DialContext(ctx, network, destination)
  	if err == nil {
@@ -36321,7 +36475,7 @@ index f4063a0..764ac96 100644
  	}
  	s.logger.ErrorContext(ctx, err)
  	if !E.IsClosedOrCanceled(err) {
-@@ -212,7 +212,7 @@ func (s *URLTest) ListenPacket(ctx context.Context, destination M.Socksaddr) (ne
+@@ -205,7 +205,7 @@ func (s *URLTest) ListenPacket(ctx context.Context, destination M.Socksaddr) (ne
  	}
  	conn, err := outbound.ListenPacket(ctx, destination)
  	if err == nil {
@@ -36633,13 +36787,13 @@ index 0000000..c910b0a
 +	require.ErrorContains(t, err, "certificate_server_name is not supported on naive outbound")
 +}
 diff --git a/protocol/openvpn/dns_transport.go b/protocol/openvpn/dns_transport.go
-index 0ed1587..66af85a 100644
+index b591317..3e4adcf 100644
 --- a/protocol/openvpn/dns_transport.go
 +++ b/protocol/openvpn/dns_transport.go
-@@ -279,7 +279,7 @@ func (t *DNSTransport) createResolver(server ovpntransport.DNSServer, address ne
- 		host = "[" + host + "]"
+@@ -273,7 +273,7 @@ func (t *DNSTransport) createResolver(server ovpntransport.DNSServer, address ne
+ 		return nil, err
  	}
- 	destination := &url.URL{Scheme: "https", Host: host, Path: "/dns-query"}
+ 	destination := &url.URL{Scheme: "https", Host: badhttp.FormatHostPort(serverName, port, 443), Path: "/dns-query"}
 -	return dnsTransport.NewHTTPSRaw(t.TransportAdapter, t.logger, t.dialer, destination, http.Header{}, M.SocksaddrFrom(address.Addr(), port), tlsConfig), nil
 +	return dnsTransport.NewHTTPSRaw(t.TransportAdapter, t.logger, t.dialer, destination, http.MethodGet, http.Header{}, M.SocksaddrFrom(address.Addr(), port), tlsConfig), nil
  }
@@ -40537,32 +40691,23 @@ index b2bd78e..df0c184 100644
  			return nil, err
  		}
 diff --git a/protocol/tailscale/dns_transport.go b/protocol/tailscale/dns_transport.go
-index ba0a473..59445c8 100644
+index 742676e..4c4f853 100644
 --- a/protocol/tailscale/dns_transport.go
 +++ b/protocol/tailscale/dns_transport.go
-@@ -233,7 +233,7 @@ func (t *DNSTransport) createResolver(resolverScope *adapter.Scope, directDialer
- 			if err != nil {
- 				return nil, E.Cause(err, "create TLS config for resolver ", resolver.Addr)
- 			}
--			httpsTransport := transport.NewHTTPSRaw(t.TransportAdapter, t.logger, myDialer, serverURL, http.Header{}, serverAddr, tlsConfig)
-+			httpsTransport := transport.NewHTTPSRaw(t.TransportAdapter, t.logger, myDialer, serverURL, http.MethodPost, http.Header{}, serverAddr, tlsConfig)
- 			err = httpsTransport.Start(adapter.StartStateStart, resolverScope)
- 			if err != nil {
+@@ -235,7 +235,7 @@ func (t *Endpoint) newResolverTransport(resolver *tailscale.Resolver) (*resolver
  				return nil, err
-@@ -243,7 +243,7 @@ func (t *DNSTransport) createResolver(resolverScope *adapter.Scope, directDialer
- 			if serverAddr.Port == 0 {
- 				serverAddr.Port = 80
  			}
--			httpTransport := transport.NewHTTPSRaw(t.TransportAdapter, t.logger, myDialer, serverURL, http.Header{}, serverAddr, nil)
-+			httpTransport := transport.NewHTTPSRaw(t.TransportAdapter, t.logger, myDialer, serverURL, http.MethodPost, http.Header{}, serverAddr, nil)
- 			err := httpTransport.Start(adapter.StartStateStart, resolverScope)
- 			if err != nil {
- 				return nil, err
+ 		}
+-		dnsTransport = transport.NewHTTPSRaw(transportAdapter, t.logger, resolver, resolver.URL, http.Header{}, resolver.Server, tlsConfig)
++		dnsTransport = transport.NewHTTPSRaw(transportAdapter, t.logger, resolver, resolver.URL, http.MethodPost, http.Header{}, resolver.Server, tlsConfig)
+ 	} else {
+ 		dnsTransport = transport.NewUDPRaw(t.logger, transportAdapter, resolver, resolver.Server)
+ 	}
 diff --git a/protocol/tailscale/endpoint.go b/protocol/tailscale/endpoint.go
-index a287ad4..3ac824d 100644
+index ca2e4d5..02d2244 100644
 --- a/protocol/tailscale/endpoint.go
 +++ b/protocol/tailscale/endpoint.go
-@@ -23,6 +23,7 @@ import (
+@@ -19,6 +19,7 @@ import (
  	"github.com/sagernet/sing-box/adapter/endpoint"
  	"github.com/sagernet/sing-box/common/dialer"
  	"github.com/sagernet/sing-box/common/iponly"
@@ -40570,7 +40715,7 @@ index a287ad4..3ac824d 100644
  	C "github.com/sagernet/sing-box/constant"
  	"github.com/sagernet/sing-box/dns"
  	"github.com/sagernet/sing-box/log"
-@@ -63,6 +64,7 @@ import (
+@@ -46,6 +47,7 @@ import (
  
  var (
  	_ adapter.OutboundWithPreferredRoutes = (*Endpoint)(nil)
@@ -40578,105 +40723,186 @@ index a287ad4..3ac824d 100644
  	_ adapter.InterfaceUpdateListener     = (*Endpoint)(nil)
  	_ adapter.Referrer                    = (*Endpoint)(nil)
  	_ adapter.OutboundWithMultiplex       = (*Endpoint)(nil)
-@@ -127,13 +129,19 @@ type Endpoint struct {
+@@ -60,38 +62,43 @@ func RegisterEndpoint(registry *endpoint.Registry) {
  
- 	systemInterface     bool
- 	systemInterfaceName string
-+	systemInterfaceGSO  bool
- 	systemInterfaceMTU  uint32
- 	keyAuth             bool
- 	started             atomic.Bool
- 	systemDialer        *dialer.DefaultDialer
-+
+ type Endpoint struct {
+ 	endpoint.Adapter
+-	ctx               context.Context
+-	router            adapter.Router
+-	logger            logger.ContextLogger
+-	dnsRouter         adapter.DNSRouter
+-	network           adapter.NetworkManager
+-	platformInterface adapter.PlatformInterface
+-	controlDetour     string
+-	controlDialer     N.Dialer
+-	derpDialer        *option.DialerOptions
+-	wireGuardDialer   *option.DialerOptions
+-	stateDirectory    string
+-	systemInterface   bool
+-	keyAuth           bool
+-	onDemand          bool
+-	sshOptions        *option.TailscaleSSHServerOptions
+-	client            *tailscale.Client
+-	deviceOptions     device.Options
+-	device            device.Device
+-	sshServer         *tailssh.Server
+-	taildrop          *taildropManager
+-	certificates      *certificate.Manager
+-	magicDNS          *DNSTransport
+-	resolverAccess    sync.Mutex
+-	resolverDNS       *tailscale.DNS
+-	resolvers         map[*tailscale.Resolver]*resolverTransport
+-	viaPingAccess     sync.Mutex
+-	viaPingPorts      map[tun.Port]*tailscale.ViaPingPort
+-	suspended         atomic.Bool
+-	started           atomic.Bool
++	ctx                  context.Context
++	router               adapter.Router
++	logger               logger.ContextLogger
++	dnsRouter            adapter.DNSRouter
++	network              adapter.NetworkManager
++	platformInterface    adapter.PlatformInterface
++	controlDetour        string
++	controlDialer        N.Dialer
++	derpDialer           *option.DialerOptions
++	wireGuardDialer      *option.DialerOptions
++	stateDirectory       string
++	systemInterface      bool
++	systemInterfaceGSO   bool
 +	innerDNSQueryOptions adapter.DNSQueryOptions
++	keyAuth              bool
++	onDemand             bool
++	sshOptions           *option.TailscaleSSHServerOptions
++	client               *tailscale.Client
++	deviceOptions        device.Options
++	device               device.Device
++	sshServer            *tailssh.Server
++	taildrop             *taildropManager
++	certificates         *certificate.Manager
++	magicDNS             *DNSTransport
++	resolverAccess       sync.Mutex
++	resolverDNS          *tailscale.DNS
++	resolvers            map[*tailscale.Resolver]*resolverTransport
++	viaPingAccess        sync.Mutex
++	viaPingPorts         map[tun.Port]*tailscale.ViaPingPort
++	suspended            atomic.Bool
++	started              atomic.Bool
  }
  
  func NewEndpoint(ctx context.Context, router adapter.Router, logger log.ContextLogger, tag string, options option.TailscaleEndpointOptions) (adapter.Endpoint, error) {
 +	if err := options.TCPCongestionControl.Validate(); err != nil {
 +		return nil, err
 +	}
- 	stateDirectory := options.StateDirectory
- 	if stateDirectory == "" {
- 		stateDirectory = "tailscale"
-@@ -167,6 +175,10 @@ func NewEndpoint(ctx context.Context, router adapter.Router, logger log.ContextL
- 	if options.AdvertiseExitNode && options.ExitNode != "" {
- 		return nil, E.New("cannot advertise an exit node and use an exit node at the same time.")
+ 	stateDirectory := filemanager.BasePath(ctx, os.ExpandEnv(cmp.Or(options.StateDirectory, "tailscale")))
+ 	stateDirectory, _ = filepath.Abs(stateDirectory)
+ 	platformInterface := service.FromContext[adapter.PlatformInterface](ctx)
+@@ -174,6 +181,10 @@ func NewEndpoint(ctx context.Context, router adapter.Router, logger log.ContextL
+ 	if options.SystemInterface && options.SystemInterfaceMTU != 0 {
+ 		mtu = options.SystemInterfaceMTU
  	}
 +	gso := options.SystemInterface
 +	if options.SystemInterfaceGSO != nil {
 +		gso = *options.SystemInterfaceGSO
 +	}
- 	outboundDialer, err := dialer.NewWithOptions(dialer.Options{
- 		Context:          ctx,
- 		Options:          options.DialerOptions,
-@@ -204,12 +216,14 @@ func NewEndpoint(ctx context.Context, router adapter.Router, logger log.ContextL
- 			UserLogf: func(format string, args ...any) {
- 				logger.Debug(fmt.Sprintf(format, args...))
- 			},
--			Ephemeral:     options.Ephemeral,
--			AuthKey:       options.AuthKey,
--			ControlURL:    options.ControlURL,
--			Port:          options.ListenPort,
--			AdvertiseTags: options.AdvertiseTags,
--			Dialer:        &endpointDialer{Dialer: outboundDialer, logger: logger},
-+			Ephemeral:                    options.Ephemeral,
-+			AuthKey:                      options.AuthKey,
-+			ControlURL:                   options.ControlURL,
-+			Port:                         options.ListenPort,
-+			AdvertiseTags:                options.AdvertiseTags,
-+			Dialer:                       &endpointDialer{Dialer: outboundDialer, logger: logger},
-+			DisableUDPGSO:                udpgso.Disabled(options.UDPGSO),
-+			NetstackTCPCongestionControl: string(options.TCPCongestionControl),
- 			LookupHook: func(ctx context.Context, host string) ([]netip.Addr, error) {
- 				return dnsRouter.Lookup(ctx, host, dialerQueryOptions)
- 			},
-@@ -239,11 +253,19 @@ func NewEndpoint(ctx context.Context, router adapter.Router, logger log.ContextL
- 		sshServerOptions:           options.SSHServer,
- 		taildrop:                   newTaildropManager(ctx, logger, tag, taildropDirectory, platformInterface),
- 		systemInterface:            options.SystemInterface,
-+		systemInterfaceGSO:         gso,
- 		systemInterfaceName:        options.SystemInterfaceName,
- 		systemInterfaceMTU:         options.SystemInterfaceMTU,
- 		keyAuth:                    options.AuthKey != "",
- 		onDemand:                   options.OnDemand,
- 	}
+ 	client := tailscale.NewClient(tailscale.Options{
+ 		Hostname:                   hostname,
+ 		AppName:                    "sing-box",
+@@ -199,26 +210,34 @@ func NewEndpoint(ctx context.Context, router adapter.Router, logger log.ContextL
+ 	})
+ 	networkManager := service.FromContext[adapter.NetworkManager](ctx)
+ 	tailscaleEndpoint := &Endpoint{
+-		Adapter:           endpoint.NewAdapter(C.TypeTailscale, tag, []string{N.NetworkTCP, N.NetworkUDP, N.NetworkICMP}, nil),
+-		ctx:               ctx,
+-		router:            router,
+-		logger:            logger,
+-		dnsRouter:         service.FromContext[adapter.DNSRouter](ctx),
+-		network:           networkManager,
+-		platformInterface: platformInterface,
+-		controlDetour:     options.Detour.Tag,
+-		controlDialer:     controlDialer,
+-		derpDialer:        options.DERPDialer,
+-		wireGuardDialer:   options.WireGuardDialer,
+-		stateDirectory:    stateDirectory,
+-		systemInterface:   options.SystemInterface,
+-		keyAuth:           options.AuthKey != "",
+-		onDemand:          options.OnDemand,
+-		sshOptions:        options.SSHServer,
+-		client:            client,
+-		taildrop:          newTaildropManager(ctx, logger, tag, taildropDirectory, platformInterface),
+-		resolvers:         make(map[*tailscale.Resolver]*resolverTransport),
+-		viaPingPorts:      make(map[tun.Port]*tailscale.ViaPingPort),
++		Adapter:            endpoint.NewAdapter(C.TypeTailscale, tag, []string{N.NetworkTCP, N.NetworkUDP, N.NetworkICMP}, nil),
++		ctx:                ctx,
++		router:             router,
++		logger:             logger,
++		dnsRouter:          service.FromContext[adapter.DNSRouter](ctx),
++		network:            networkManager,
++		platformInterface:  platformInterface,
++		controlDetour:      options.Detour.Tag,
++		controlDialer:      controlDialer,
++		derpDialer:         options.DERPDialer,
++		wireGuardDialer:    options.WireGuardDialer,
++		stateDirectory:     stateDirectory,
++		systemInterface:    options.SystemInterface,
++		systemInterfaceGSO: gso,
++		keyAuth:            options.AuthKey != "",
++		onDemand:           options.OnDemand,
++		sshOptions:         options.SSHServer,
++		client:             client,
++		taildrop:           newTaildropManager(ctx, logger, tag, taildropDirectory, platformInterface),
++		resolvers:          make(map[*tailscale.Resolver]*resolverTransport),
++		viaPingPorts:       make(map[tun.Port]*tailscale.ViaPingPort),
++	}
 +	if options.InnerDomainResolver != nil {
 +		innerDNSOpts, err := dialer.NewInnerDNSQueryOptions(ctx, options.InnerDomainResolver)
 +		if err != nil {
 +			return nil, E.Cause(err, "inner domain resolver")
 +		}
 +		tailscaleEndpoint.innerDNSQueryOptions = innerDNSOpts
-+	}
- 	tailscaleEndpoint.server.NetstackHandler = tailscaleEndpoint
+ 	}
+ 	tailscaleEndpoint.magicDNS = &DNSTransport{
+ 		TransportAdapter:       dns.NewTransportAdapter(C.DNSTypeTailscale, tag, nil),
+@@ -227,22 +246,24 @@ func NewEndpoint(ctx context.Context, router adapter.Router, logger log.ContextL
+ 		endpoint:               tailscaleEndpoint,
+ 	}
+ 	tailscaleEndpoint.deviceOptions = device.Options{
+-		Context:             ctx,
+-		Logger:              logger,
+-		System:              options.SystemInterface,
+-		Handler:             tailscaleEndpoint,
+-		UDPTimeout:          cmp.Or(time.Duration(options.UDPTimeout), C.UDPTimeout),
+-		ICMPTimeout:         C.ICMPTimeout,
+-		InterfaceFinder:     networkManager.InterfaceFinder(),
+-		Name:                options.SystemInterfaceName,
+-		NamePrefix:          "tailscale",
+-		MTU:                 mtu,
+-		PacketFrontHeadroom: tailscale.PacketFrontHeadroom,
+-		PacketRearHeadroom:  tailscale.PacketRearHeadroom,
+-		RouteByDestination:  client.OutboundQueue,
+-		StackFlow:           tailscaleEndpoint.isStackFlow,
+-		InterfaceRoute:      true,
+-		Configuration:       device.Configuration{MTU: mtu},
++		Context:              ctx,
++		Logger:               logger,
++		System:               options.SystemInterface,
++		GSO:                  gso,
++		TCPCongestionControl: string(options.TCPCongestionControl),
++		Handler:              tailscaleEndpoint,
++		UDPTimeout:           cmp.Or(time.Duration(options.UDPTimeout), C.UDPTimeout),
++		ICMPTimeout:          C.ICMPTimeout,
++		InterfaceFinder:      networkManager.InterfaceFinder(),
++		Name:                 options.SystemInterfaceName,
++		NamePrefix:           "tailscale",
++		MTU:                  mtu,
++		PacketFrontHeadroom:  tailscale.PacketFrontHeadroom,
++		PacketRearHeadroom:   tailscale.PacketRearHeadroom,
++		RouteByDestination:   client.OutboundQueue,
++		StackFlow:            tailscaleEndpoint.isStackFlow,
++		InterfaceRoute:       true,
++		Configuration:        device.Configuration{MTU: mtu},
+ 	}
  	return tailscaleEndpoint, nil
  }
-@@ -296,7 +318,7 @@ func (t *Endpoint) start(scope *adapter.Scope) error {
- 		tunOptions := tun.Options{
- 			Name:                      t.systemInterfaceName,
- 			MTU:                       mtu,
--			GSO:                       true,
-+			GSO:                       t.systemInterfaceGSO,
- 			InterfaceScope:            true,
- 			InterfaceMonitor:          t.network.InterfaceMonitor(),
- 			InterfaceFinder:           t.network.InterfaceFinder(),
-@@ -779,7 +801,7 @@ func (t *Endpoint) DialContext(ctx context.Context, network string, destination
- 		return nil, resumeErr
- 	}
- 	if destination.IsDomain() {
--		destinationAddresses, err := t.dnsRouter.Lookup(ctx, destination.Fqdn, adapter.DNSQueryOptions{})
-+		destinationAddresses, err := t.dnsRouter.Lookup(ctx, destination.Fqdn, t.innerDNSQueryOptions)
- 		if err != nil {
- 			return nil, err
- 		}
-@@ -843,7 +865,7 @@ func (t *Endpoint) listenPacketWithAddress(ctx context.Context, destination M.So
- func (t *Endpoint) ListenPacketWithDestination(ctx context.Context, destination M.Socksaddr) (net.PacketConn, netip.Addr, error) {
- 	t.logger.InfoContext(ctx, "outbound packet connection to ", destination)
- 	if destination.IsDomain() {
--		destinationAddresses, err := t.dnsRouter.Lookup(ctx, destination.Fqdn, adapter.DNSQueryOptions{})
-+		destinationAddresses, err := t.dnsRouter.Lookup(ctx, destination.Fqdn, t.innerDNSQueryOptions)
- 		if err != nil {
- 			return nil, netip.Addr{}, err
- 		}
 diff --git a/protocol/tailscale/gso_test.go b/protocol/tailscale/gso_test.go
 new file mode 100644
 index 0000000..4c8e63b
@@ -40708,10 +40934,10 @@ index 0000000..4c8e63b
 +	}
 +}
 diff --git a/protocol/tailscale/port.go b/protocol/tailscale/port.go
-index 0a16038..6ff66c3 100644
+index 1990260..cdc584b 100644
 --- a/protocol/tailscale/port.go
 +++ b/protocol/tailscale/port.go
-@@ -22,6 +22,10 @@ func (t *Endpoint) PreMatchFlow(network string, destination netip.Addr) adapter.
+@@ -40,6 +40,10 @@ func (t *Endpoint) PreMatchFlow(network string, destination netip.Addr) adapter.
  	return adapter.PreMatchFlow
  }
  
@@ -40720,46 +40946,8 @@ index 0a16038..6ff66c3 100644
 +}
 +
  func (t *Endpoint) PortAddresses() (netip.Addr, netip.Addr) {
- 	if !t.started.Load() {
- 		return netip.Addr{}, netip.Addr{}
-diff --git a/protocol/tailscale/system_binding.go b/protocol/tailscale/system_binding.go
-index 916a11a..1b4b560 100644
---- a/protocol/tailscale/system_binding.go
-+++ b/protocol/tailscale/system_binding.go
-@@ -11,6 +11,7 @@ import (
- 	"syscall"
- 
- 	"github.com/sagernet/sing-box/adapter"
-+	"github.com/sagernet/sing-box/common/udpgso"
- 	"github.com/sagernet/sing-tun"
- 	"github.com/sagernet/sing/common"
- 	"github.com/sagernet/sing/common/control"
-@@ -125,7 +126,11 @@ func newSystemBinding(ctx context.Context, logger logger.ContextLogger) (systemB
+ 	return t.device.PortAddresses()
  }
- 
- func (b systemBinding) hooks(dialer N.Dialer) netmon.Hooks {
--	return netmon.Hooks{Dialer: dialer, Control: b.control, ListenPacket: b.listenPacket, DefaultRoute: b.defaultRoute}
-+	disableGSO := udpgso.Disabled(nil)
-+	if policy, ok := dialer.(interface{ DisableGSO() bool }); ok {
-+		disableGSO = disableGSO || policy.DisableGSO()
-+	}
-+	return netmon.Hooks{Dialer: dialer, Control: b.control, ListenPacket: b.listenPacket, DefaultRoute: b.defaultRoute, DisableUDPGSO: disableGSO}
- }
- 
- func (b systemBinding) watch(netMon *netmon.Monitor) (unwatch func()) {
-diff --git a/protocol/tailscale/tailcat_node.go b/protocol/tailscale/tailcat_node.go
-index 315443f..999d783 100644
---- a/protocol/tailscale/tailcat_node.go
-+++ b/protocol/tailscale/tailcat_node.go
-@@ -192,7 +192,7 @@ func newTailcatNode(options tailcatNodeOptions) (*tailcatNode, error) {
- 	}
- 	sys.Set(engine)
- 	sys.NetstackRouter.Set(true)
--	netStack, err := netstack.Create(node.logf, sys.Tun.Get(), sys.DNSManager.Get(), sys.ProxyMapper(), options.MemoryPressure)
-+	netStack, err := netstack.Create(node.logf, sys.Tun.Get(), sys.DNSManager.Get(), sys.ProxyMapper(), options.MemoryPressure, "")
- 	if err != nil {
- 		node.close()
- 		return nil, E.Cause(err, "create netstack")
 diff --git a/protocol/tailscale/tcp_congestion_test.go b/protocol/tailscale/tcp_congestion_test.go
 new file mode 100644
 index 0000000..6a8d6eb
@@ -40916,29 +41104,6 @@ index 0000000..637d8e7
 +	}
 +	return len(t.packets), nil
 +}
-diff --git a/protocol/tailscale/tun_device_unix.go b/protocol/tailscale/tun_device_unix.go
-index ca2d9f6..ed6e57c 100644
---- a/protocol/tailscale/tun_device_unix.go
-+++ b/protocol/tailscale/tun_device_unix.go
-@@ -54,7 +54,8 @@ func (a *tunDeviceAdapter) File() *os.File {
- }
- 
- func (a *tunDeviceAdapter) Read(slab []byte, packets []wgTun.ReadPacket) (int, error) {
--	if a.linuxTUN != nil {
-+	// sing-tun BatchRead expects virtio headers; a plain Linux TUN supplies raw IP.
-+	if a.linuxTUN != nil && a.linuxTUN.FrontHeadroom() > 0 {
- 		stride := wgTun.ReadPacketSpacing + a.mtu
- 		batchSize := min(len(packets), (len(slab)-wgTun.ReadPacketSpacing)/stride)
- 		if cap(a.readBuffers) < batchSize {
-@@ -87,7 +88,7 @@ func (a *tunDeviceAdapter) Read(slab []byte, packets []wgTun.ReadPacket) (int, e
- }
- 
- func (a *tunDeviceAdapter) Write(bufs [][]byte, offset int) (count int, err error) {
--	if a.linuxTUN != nil {
-+	if a.linuxTUN != nil && a.linuxTUN.FrontHeadroom() > 0 {
- 		for i := range bufs {
- 			a.debugPacket("write", bufs[i][offset:])
- 		}
 diff --git a/protocol/trojan/outbound_test.go b/protocol/trojan/outbound_test.go
 new file mode 100644
 index 0000000..b638b1d
@@ -41201,7 +41366,7 @@ index 0000000..238add5
 +	}
 +}
 diff --git a/protocol/tun/redirect_platform_linux.go b/protocol/tun/redirect_platform_linux.go
-index 34bd032..7d66628 100644
+index 572c1da..d1332da 100644
 --- a/protocol/tun/redirect_platform_linux.go
 +++ b/protocol/tun/redirect_platform_linux.go
 @@ -3,6 +3,7 @@
@@ -41225,7 +41390,7 @@ index 34bd032..7d66628 100644
  		return E.Cause(err, "start redirect server")
  	}
  	session, err := r.inbound.platformInterface.CreateAutoRedirect(adapter.AutoRedirectOptions{
-@@ -67,6 +70,26 @@ func (r *platformAutoRedirect) Start() error {
+@@ -68,6 +71,26 @@ func (r *platformAutoRedirect) Start() error {
  	return nil
  }
  
@@ -41698,10 +41863,10 @@ index 0000000..102068f
 +}
 diff --git a/provider/parser/clash.go b/provider/parser/clash.go
 new file mode 100644
-index 0000000..c21a588
+index 0000000..a2d0fde
 --- /dev/null
 +++ b/provider/parser/clash.go
-@@ -0,0 +1,1077 @@
+@@ -0,0 +1,1081 @@
 +package parser
 +
 +import (
@@ -42535,8 +42700,12 @@ index 0000000..c21a588
 +}
 +
 +func (b *DialerOptions) Build() option.DialerOptions {
++	var detour option.OutboundReference
++	if b.DialerProxy != "" {
++		detour = option.OutboundReference{Tag: b.DialerProxy}
++	}
 +	return option.DialerOptions{
-+		Detour: b.DialerProxy,
++		Detour: detour,
 +		AbstractDialerOptions: option.AbstractDialerOptions{
 +			BindInterface: b.Interface,
 +			TCPFastOpen:   b.TFO,
@@ -44002,7 +44171,7 @@ index 0000000..f1c4488
 +}
 diff --git a/provider/parser/parser.go b/provider/parser/parser.go
 new file mode 100644
-index 0000000..82c077b
+index 0000000..481801f
 --- /dev/null
 +++ b/provider/parser/parser.go
 @@ -0,0 +1,261 @@
@@ -44149,23 +44318,23 @@ index 0000000..82c077b
 +}
 +
 +func overrideDialerOption(options option.DialerOptions, overrideDialerOptions *option.OverrideDialerOptions, tags []string, providerTag string) option.DialerOptions {
-+	if options.Detour != "" {
++	if options.Detour.Tag != "" {
 +		if common.Any(tags, func(tag string) bool {
-+			return options.Detour == tag
++			return options.Detour.Tag == tag
 +		}) {
 +			if providerTag != "" {
-+				options.Detour = providerTag + "/" + options.Detour
++				options.Detour.Tag = providerTag + "/" + options.Detour.Tag
 +			}
 +		} else {
-+			options.Detour = ""
++			options.Detour = option.OutboundReference{}
 +		}
 +	}
 +	var defaultOptions option.OverrideDialerOptions
 +	if overrideDialerOptions == nil || reflect.DeepEqual(*overrideDialerOptions, defaultOptions) {
 +		return options
 +	}
-+	if overrideDialerOptions.Detour != nil && options.Detour == "" {
-+		options.Detour = *overrideDialerOptions.Detour
++	if overrideDialerOptions.Detour != nil && options.Detour.Tag == "" {
++		options.Detour = option.OutboundReference{Tag: *overrideDialerOptions.Detour}
 +	}
 +	if overrideDialerOptions.BindInterface != nil {
 +		options.BindInterface = *overrideDialerOptions.BindInterface
@@ -44522,7 +44691,7 @@ index 0000000..6b6c56a
 +}
 diff --git a/provider/remote/remote.go b/provider/remote/remote.go
 new file mode 100644
-index 0000000..3aa9626
+index 0000000..320f55f
 --- /dev/null
 +++ b/provider/remote/remote.go
 @@ -0,0 +1,614 @@
@@ -44772,7 +44941,7 @@ index 0000000..3aa9626
 +		deprecated.Report(s.ctx, deprecated.OptionLegacyProviderDownloadDetour)
 +		return httpClientManager.ResolveTransport(s.ctx, s.logger, option.HTTPClientOptions{
 +			DialerOptions: option.DialerOptions{
-+				Detour: s.downloadDetour,
++				Detour: option.OutboundReference{Tag: s.downloadDetour},
 +			},
 +			DisableEmptyDirectCheck: true,
 +		})
@@ -45265,7 +45434,7 @@ index 0000000..4d9c4b7
 +	require.True(t, called)
 +}
 diff --git a/route/conn.go b/route/conn.go
-index 5cf4e1d..16d068d 100644
+index a5356f4..b7bee12 100644
 --- a/route/conn.go
 +++ b/route/conn.go
 @@ -82,6 +82,49 @@ func (m *ConnectionManager) CloseAll() {
@@ -45881,7 +46050,7 @@ index 0000000..2525db1
 +	}
 +}
 diff --git a/route/rule/rule_default.go b/route/rule/rule_default.go
-index 96263ea..d8ed885 100644
+index 212a2da..fd4d296 100644
 --- a/route/rule/rule_default.go
 +++ b/route/rule/rule_default.go
 @@ -65,6 +65,7 @@ func NewDefaultRule(ctx context.Context, logger log.ContextLogger, options optio
@@ -46384,7 +46553,7 @@ index 0000000..3302ed0
 +	require.True(t, called)
 +}
 diff --git a/service/api/server.go b/service/api/server.go
-index d7af5cf..3d85309 100644
+index cae60df..6574fd5 100644
 --- a/service/api/server.go
 +++ b/service/api/server.go
 @@ -13,12 +13,14 @@ import (
@@ -46402,7 +46571,7 @@ index d7af5cf..3d85309 100644
  )
  
  func RegisterService(registry *boxService.Registry) {
-@@ -74,6 +76,10 @@ func (s *Service) Start(stage adapter.StartStage, scope *adapter.Scope) error {
+@@ -80,6 +82,10 @@ func (s *Service) Start(stage adapter.StartStage, scope *adapter.Scope) error {
  		grpcServer.Stop()
  		return nil
  	})
@@ -46413,7 +46582,7 @@ index d7af5cf..3d85309 100644
  	if s.dashboard != nil {
  		err := s.dashboard.start(ctx)
  		if err != nil {
-@@ -82,7 +88,7 @@ func (s *Service) Start(stage adapter.StartStage, scope *adapter.Scope) error {
+@@ -88,7 +94,7 @@ func (s *Service) Start(stage adapter.StartStage, scope *adapter.Scope) error {
  		scope.Add(s.dashboard.close)
  	}
  	httpServer := &http.Server{
@@ -46422,7 +46591,7 @@ index d7af5cf..3d85309 100644
  		BaseContext: func(net.Listener) context.Context {
  			return ctx
  		},
-@@ -118,3 +124,15 @@ func (s *Service) Start(stage adapter.StartStage, scope *adapter.Scope) error {
+@@ -124,3 +130,15 @@ func (s *Service) Start(stage adapter.StartStage, scope *adapter.Scope) error {
  	}()
  	return nil
  }
@@ -46483,19 +46652,6 @@ index 6a677d6..4a8d777 100644
  	case isWebSocketGRPCRequest(request):
  		b.serveWebSocket(writer, request)
  	case request.Method == http.MethodPost && strings.HasPrefix(contentType, contentTypeGRPCWeb):
-diff --git a/service/derp/service.go b/service/derp/service.go
-index 65d5e70..8cf12f0 100644
---- a/service/derp/service.go
-+++ b/service/derp/service.go
-@@ -267,7 +267,7 @@ func (d *Service) Start(stage adapter.StartStage, scope *adapter.Scope) error {
- 				return err
- 			}
- 			scope.Add(d.stunListener.Close)
--			go d.loopSTUNPacket(stunConn.(*net.UDPConn))
-+			go d.loopSTUNPacket(common.MustCast[*net.UDPConn](stunConn))
- 		}
- 	case adapter.StartStatePostStart:
- 		if len(d.verifyClientEndpoint) > 0 {
 diff --git a/service/resolved/service.go b/service/resolved/service.go
 index a51f7e8..4d65475 100644
 --- a/service/resolved/service.go
@@ -47174,7 +47330,7 @@ index 2ae43bd..911138e 100644
  		Server:       server,
  		Flavor:       "anyconnect",
 diff --git a/test/openvpn_test.go b/test/openvpn_test.go
-index bdd82ed..40c0139 100644
+index bd2330b..acee1ba 100644
 --- a/test/openvpn_test.go
 +++ b/test/openvpn_test.go
 @@ -70,6 +70,8 @@ type openVPNSelfCase struct {
@@ -47616,10 +47772,10 @@ index 0000000..feed72b
 +	require.Equal(t, M.ParseSocksaddrHostPort("127.0.0.1", destinationPort), source)
 +}
 diff --git a/test/tailcat_test.go b/test/tailcat_test.go
-index a1de0b2..f8647f1 100644
+index 62f55c5..5c7ec5d 100644
 --- a/test/tailcat_test.go
 +++ b/test/tailcat_test.go
-@@ -85,6 +85,8 @@ func TestTailcat(t *testing.T) {
+@@ -83,6 +83,8 @@ func TestTailcat(t *testing.T) {
  					ListenOptions: option.ListenOptions{
  						Listen:     (*badoption.Addr)(common.Ptr(loopback)),
  						ListenPort: stunPort,
@@ -47683,7 +47839,7 @@ index 0000000..b0c4e19
 +	}
 +}
 diff --git a/test/wireguard_test.go b/test/wireguard_test.go
-index b99c351..8218217 100644
+index d25c3b6..433b927 100644
 --- a/test/wireguard_test.go
 +++ b/test/wireguard_test.go
 @@ -23,8 +23,16 @@ import (
@@ -47733,10 +47889,10 @@ index b99c351..8218217 100644
  								Address: "127.0.0.1", Port: serverPort,
  								PublicKey:  base64.StdEncoding.EncodeToString(serverKey.PublicKey().Bytes()),
 diff --git a/transport/device/device.go b/transport/device/device.go
-index 7e3bbc8..505ea6f 100644
+index 15a0711..c41f45e 100644
 --- a/transport/device/device.go
 +++ b/transport/device/device.go
-@@ -36,25 +36,27 @@ type Device interface {
+@@ -37,27 +37,29 @@ type Device interface {
  }
  
  type Options struct {
@@ -47758,6 +47914,8 @@ index 7e3bbc8..505ea6f 100644
 -	PacketRearHeadroom  int
 -	Route               func(packet []byte) *tun.OutboundQueue
 -	RouteByDestination  func(destination netip.Addr) *tun.OutboundQueue
+-	StackFlow           func(network uint8, source netip.AddrPort, destination netip.AddrPort) bool
+-	InterfaceRoute      bool
 -	Configuration       Configuration
 +	TCPCongestionControl string
 +	Context              context.Context
@@ -47779,11 +47937,13 @@ index 7e3bbc8..505ea6f 100644
 +	PacketRearHeadroom   int
 +	Route                func(packet []byte) *tun.OutboundQueue
 +	RouteByDestination   func(destination netip.Addr) *tun.OutboundQueue
++	StackFlow            func(network uint8, source netip.AddrPort, destination netip.AddrPort) bool
++	InterfaceRoute       bool
 +	Configuration        Configuration
  }
  
  type Configuration struct {
-@@ -72,18 +74,19 @@ func New(options Options) (Device, error) {
+@@ -76,18 +78,19 @@ func New(options Options) (Device, error) {
  
  func newStack(options Options, memoryTun *tun.MemoryTun) (*tun.Go, error) {
  	return tun.NewGo(tun.StackOptions{
@@ -47816,10 +47976,10 @@ index 7e3bbc8..505ea6f 100644
  }
  
 diff --git a/transport/device/stack.go b/transport/device/stack.go
-index b88e990..1cd35ec 100644
+index f6e15d2..c34a887 100644
 --- a/transport/device/stack.go
 +++ b/transport/device/stack.go
-@@ -132,7 +132,7 @@ func (d *stackDevice) DialContext(ctx context.Context, network string, destinati
+@@ -127,7 +127,7 @@ func (d *stackDevice) DialContext(ctx context.Context, network string, destinati
  		if err != nil {
  			return nil, err
  		}
@@ -47828,7 +47988,7 @@ index b88e990..1cd35ec 100644
  	default:
  		return nil, E.Extend(N.ErrUnknownNetwork, network)
  	}
-@@ -149,7 +149,7 @@ func (d *stackDevice) ListenPacket(ctx context.Context, destination M.Socksaddr)
+@@ -144,7 +144,7 @@ func (d *stackDevice) ListenPacket(ctx context.Context, destination M.Socksaddr)
  	if err != nil {
  		return nil, err
  	}
@@ -47838,12 +47998,12 @@ index b88e990..1cd35ec 100644
  
  func (d *stackDevice) bindAddressLocked(destination M.Socksaddr) (netip.Addr, *interrupt.Group, error) {
 diff --git a/transport/device/system.go b/transport/device/system.go
-index 816cb44..4f5445b 100644
+index 335106e..dd8c65f 100644
 --- a/transport/device/system.go
 +++ b/transport/device/system.go
-@@ -117,7 +117,7 @@ func (d *systemDevice) buildTunOptions() tun.Options {
- 		Inet4Address:         inet4Addresses,
- 		Inet6Address:         inet6Addresses,
+@@ -125,7 +125,7 @@ func (d *systemDevice) buildTunOptions() tun.Options {
+ 		// addresses when AutoRoute is set; with InterfaceScope every route stays interface scoped.
+ 		AutoRoute:            C.IsDarwin && !d.options.InterfaceRoute && len(d.options.Configuration.Routes) > 0,
  		MTU:                  d.options.MTU,
 -		GSO:                  true,
 +		GSO:                  d.options.GSO,
@@ -47889,7 +48049,7 @@ index 0000000..c9c21b6
 +	}
 +}
 diff --git a/transport/http/client.go b/transport/http/client.go
-index 88868cd..98eed6d 100644
+index 5930ae4..ad18846 100644
 --- a/transport/http/client.go
 +++ b/transport/http/client.go
 @@ -49,6 +49,7 @@ type ClientOptions struct {
@@ -47900,7 +48060,7 @@ index 88868cd..98eed6d 100644
  }
  
  type http3Client interface {
-@@ -229,7 +230,12 @@ func (c *Client) DialContext(ctx context.Context, network string, destination M.
+@@ -240,7 +241,12 @@ func (c *Client) DialContext(ctx context.Context, network string, destination M.
  		return nil, E.Extend(N.ErrUnknownNetwork, network)
  	}
  	if c.http3Available() {
@@ -48152,7 +48312,7 @@ index 0000000..9123e33
 +	require.True(t, client.http3Available())
 +}
 diff --git a/transport/http/client_h3.go b/transport/http/client_h3.go
-index fcbba13..0769900 100644
+index c2cc73e..29b5242 100644
 --- a/transport/http/client_h3.go
 +++ b/transport/http/client_h3.go
 @@ -17,6 +17,7 @@ import (
@@ -48588,161 +48748,6 @@ index 0000000..dbdbf91
 +	buffer.Write(payload)
 +	return buffer.Bytes()
 +}
-diff --git a/transport/wireguard/device.go b/transport/wireguard/device.go
-index 3988fc2..8374e98 100644
---- a/transport/wireguard/device.go
-+++ b/transport/wireguard/device.go
-@@ -25,22 +25,24 @@ type Device interface {
- }
- 
- type DeviceOptions struct {
--	Context         context.Context
--	Logger          logger.ContextLogger
--	System          bool
--	Handler         tun.Handler
--	UDPTimeout      time.Duration
--	ICMPTimeout     time.Duration
--	UDPMapping      tun.NATMapping
--	UDPFiltering    tun.NATFiltering
--	UDPNATMax       uint32
--	InterfaceFinder control.InterfaceFinder
--	MemoryPressure  func() tun.MemoryPressure
--	CreateDialer    func(interfaceName string) N.Dialer
--	Name            string
--	MTU             uint32
--	Address         []netip.Prefix
--	AllowedAddress  []netip.Prefix
-+	TCPCongestionControl string
-+	Context              context.Context
-+	Logger               logger.ContextLogger
-+	System               bool
-+	GSO                  bool
-+	Handler              tun.Handler
-+	UDPTimeout           time.Duration
-+	ICMPTimeout          time.Duration
-+	UDPMapping           tun.NATMapping
-+	UDPFiltering         tun.NATFiltering
-+	UDPNATMax            uint32
-+	InterfaceFinder      control.InterfaceFinder
-+	MemoryPressure       func() tun.MemoryPressure
-+	CreateDialer         func(interfaceName string) N.Dialer
-+	Name                 string
-+	MTU                  uint32
-+	Address              []netip.Prefix
-+	AllowedAddress       []netip.Prefix
- }
- 
- func NewDevice(options DeviceOptions) (Device, error) {
-@@ -52,18 +54,19 @@ func NewDevice(options DeviceOptions) (Device, error) {
- 
- func newStack(options DeviceOptions, memoryTun *tun.MemoryTun) (*tun.Go, error) {
- 	return tun.NewGo(tun.StackOptions{
--		Context:         options.Context,
--		Tun:             memoryTun,
--		TunOptions:      tun.Options{MTU: options.MTU},
--		UDPTimeout:      options.UDPTimeout,
--		ICMPTimeout:     options.ICMPTimeout,
--		UDPMapping:      options.UDPMapping,
--		UDPFiltering:    options.UDPFiltering,
--		UDPNATMax:       options.UDPNATMax,
--		Handler:         options.Handler,
--		Logger:          options.Logger,
--		InterfaceFinder: options.InterfaceFinder,
--		MemoryPressure:  options.MemoryPressure,
-+		TCPCongestionControl: options.TCPCongestionControl,
-+		Context:              options.Context,
-+		Tun:                  memoryTun,
-+		TunOptions:           tun.Options{MTU: options.MTU},
-+		UDPTimeout:           options.UDPTimeout,
-+		ICMPTimeout:          options.ICMPTimeout,
-+		UDPMapping:           options.UDPMapping,
-+		UDPFiltering:         options.UDPFiltering,
-+		UDPNATMax:            options.UDPNATMax,
-+		Handler:              options.Handler,
-+		Logger:               options.Logger,
-+		InterfaceFinder:      options.InterfaceFinder,
-+		MemoryPressure:       options.MemoryPressure,
- 	})
- }
- 
-diff --git a/transport/wireguard/device_system.go b/transport/wireguard/device_system.go
-index f5bf1c1..a338536 100644
---- a/transport/wireguard/device_system.go
-+++ b/transport/wireguard/device_system.go
-@@ -13,7 +13,7 @@ import (
- 	"github.com/sagernet/sing-box/adapter"
- 	"github.com/sagernet/sing-box/common/kernelports"
- 	transportDevice "github.com/sagernet/sing-box/transport/device"
--	"github.com/sagernet/sing-tun"
-+	tun "github.com/sagernet/sing-tun"
- 	"github.com/sagernet/sing/common"
- 	E "github.com/sagernet/sing/common/exceptions"
- 	M "github.com/sagernet/sing/common/metadata"
-@@ -87,7 +87,7 @@ func (w *systemDevice) Start() error {
- 			return it.Addr().Is6()
- 		}),
- 		MTU:            w.options.MTU,
--		GSO:            true,
-+		GSO:            w.options.GSO,
- 		InterfaceScope: true,
- 		DNSMode:        tun.DNSModeDisabled,
- 		Inet4RouteAddress: common.Filter(w.options.AllowedAddress, func(it netip.Prefix) bool {
-diff --git a/transport/wireguard/endpoint_options.go b/transport/wireguard/endpoint_options.go
-index 006010a..70e22dc 100644
---- a/transport/wireguard/endpoint_options.go
-+++ b/transport/wireguard/endpoint_options.go
-@@ -13,19 +13,22 @@ import (
- )
- 
- type EndpointOptions struct {
--	Context      context.Context
--	Logger       logger.ContextLogger
--	System       bool
--	Handler      tun.Handler
--	UDPTimeout   time.Duration
--	ICMPTimeout  time.Duration
--	UDPMapping   tun.NATMapping
--	UDPFiltering tun.NATFiltering
--	UDPNATMax    uint32
-+	TCPCongestionControl string
-+	Context              context.Context
-+	Logger               logger.ContextLogger
-+	System               bool
-+	GSO                  bool
-+	Handler              tun.Handler
-+	UDPTimeout           time.Duration
-+	ICMPTimeout          time.Duration
-+	UDPMapping           tun.NATMapping
-+	UDPFiltering         tun.NATFiltering
-+	UDPNATMax            uint32
- 
- 	InterfaceFinder   control.InterfaceFinder
- 	EgressPoolOptions tun.UDPEgressPoolOptions
- 	Dialer            N.Dialer
-+	DisableUDPGSO     bool
- 	CreateDialer      func(interfaceName string) N.Dialer
- 	Tag               string
- 	Name              string
-diff --git a/transport/wireguard/port.go b/transport/wireguard/port.go
-index b0896da..4d32164 100644
---- a/transport/wireguard/port.go
-+++ b/transport/wireguard/port.go
-@@ -23,11 +23,14 @@ func (e *Endpoint) UpstreamPort() any {
- }
- 
- func (e *Endpoint) WritePackets(packets [][]byte) error {
-+	// This runs in the shared TUN receive loop, so do not wait for network wake.
-+	if err := e.Start(false); err != nil {
-+		return err
-+	}
- 	wgDevice := e.device.Load()
- 	if wgDevice == nil {
- 		return E.New("WireGuard device is not ready")
- 	}
--	e.resume()
- 	packetRefs := make([]*device.InputPacketRef, 0, len(packets))
- 	refs := make([]device.InputPacketRef, len(packets))
- 	packetSlices := make([][]byte, len(packets))
 diff --git a/transport/wireguard/tcp_congestion_test.go b/transport/wireguard/tcp_congestion_test.go
 new file mode 100644
 index 0000000..2efecb6

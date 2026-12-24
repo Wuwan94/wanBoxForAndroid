@@ -268,15 +268,22 @@ func NewLoadBalance(ctx context.Context, router adapter.Router, logger log.Conte
 	if link == "" {
 		link = urltestPkg.DefaultFallbackURL
 	}
+	tags := make([]string, len(options.Outbounds))
+	for i, reference := range options.Outbounds {
+		err := adapter.BindOutboundReference(ctx, reference, &tags[i])
+		if err != nil {
+			return nil, E.Cause(err, "outbounds[", i, "]")
+		}
+	}
 	lb := &LoadBalance{
-		Adapter:                      outbound.NewAdapter(TypeLoadBalance, tag, []string{N.NetworkTCP, N.NetworkUDP}, options.Outbounds),
+		Adapter:                      outbound.NewAdapter(TypeLoadBalance, tag, []string{N.NetworkTCP, N.NetworkUDP}, tags),
 		ctx:                          ctx,
 		outbound:                     service.FromContext[adapter.OutboundManager](ctx),
 		connection:                   service.FromContext[adapter.ConnectionManager](ctx),
 		history:                      service.PtrFromContext[urltest.HistoryStorage](ctx),
 		pause:                        service.FromContext[pause.Manager](ctx),
 		logger:                       logger,
-		tags:                         options.Outbounds,
+		tags:                         tags,
 		strategy:                     options.Strategy,
 		link:                         link,
 		interval:                     interval,
