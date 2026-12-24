@@ -105,6 +105,7 @@ class RouteRuleCompatibilityTest {
                 val tun = (0 until inbounds.length()).map { inbounds.getJSONObject(it) }
                     .single { it.optString("type") == "tun" }
                 assertFalse("Deprecated GSO generated in $mode", tun.has("gso"))
+                assertFalse("Deprecated stack generated in $mode", tun.has("stack"))
                 assertEquals(DataStore.mtu, tun.getInt("mtu"))
                 assertTrue(tun.getJSONArray("address").length() > 0)
                 assertEquals("tun-in", tun.getString("tag"))
