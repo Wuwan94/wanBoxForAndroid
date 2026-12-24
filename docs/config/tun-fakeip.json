@@ -64,7 +64,6 @@
         "172.19.0.1/30"
       ],
       "mtu": 1500,
-      "stack": "mixed",
       "auto_route": true,
       "auto_redirect": false,
       "strict_route": true

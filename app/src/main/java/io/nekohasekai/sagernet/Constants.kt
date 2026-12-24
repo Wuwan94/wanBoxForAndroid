@@ -202,7 +202,7 @@ object Key {
     const val ENABLE_CONNECTIONS_MONITOR = "enableConnectionsMonitor"
 }
 object TunImplementation {
-    // preview.17: 仅保留 sing-tun（当前 system 栈）；旧 0/1/2 配置键被忽略，不再暴露已弃用常量。
+    // preview.17: 仅保留 sing-tun（1.15 新 Go 栈，生成配置省略 stack 字段）；旧 0/1/2 配置键被忽略，不再暴露已弃用常量。
     const val SING_TUN = 3
 }
 object IPv6Mode {

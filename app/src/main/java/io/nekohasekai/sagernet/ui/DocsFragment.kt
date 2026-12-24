@@ -265,10 +265,10 @@ class DocsFragment : ToolbarFragment(R.layout.layout_docs) {
             DocListItem.Item(
                 category = "VPN 设置",
                 title = "TUN 实现模式 (tunImplementation)",
-                badge = "固定: Sing-Tun (官方原生)",
-                desc = "preview.17 起仅保留 Sing-Tun 官方原生 TUN 实现，不再提供 gVisor / System / Mixed 兼容模式选择。",
-                prosCons = "【利】Sing-Tun 为 sing-box 1.15 官方自研高能效协议栈，峰值吞吐、内存占用与发热均大幅优化；配置统一，无需选择；【弊】无，旧配置自动迁移。",
-                recommendation = "【无需设置】TUN 实现已固定为 Sing-Tun，旧备份中的 gVisor/System/Mixed 配置会自动迁移。",
+                badge = "固定: Sing-Tun Go 栈 (1.15 新栈)",
+                desc = "TUN 固定使用 sing-box 1.15 的 sing-tun 自研 Go 协议栈：生成配置省略已弃用的 stack 字段，不再提供 gVisor / System / Mixed 兼容模式选择。",
+                prosCons = "【利】由 sing-box 1.15 内置 Go 协议栈接管 TUN，配置统一、无旧 stack 字段（1.17 将移除）；【弊】本版未有真机性能实测结论，回退请安装回 preview.7 成套包。",
+                recommendation = "【无需设置】TUN 实现已固定为 sing-tun Go 栈；旧备份中的 gVisor/System/Mixed 模式值会迁移为同一固定实现。",
                 keywords = "tun sing-tun singtun 协议栈 网络栈",
             )
         )

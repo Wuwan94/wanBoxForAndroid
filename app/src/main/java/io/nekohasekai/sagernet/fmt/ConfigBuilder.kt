@@ -70,12 +70,11 @@ import io.nekohasekai.sagernet.route.resolveRuleSetEntries
 /**
  * @author 雾晚 (B 路线)
  *
- * TUN 使用的 sing-box 栈。核心裁掉 `with_gvisor` 后显式保留 `system`：
- * sing-box 1.15 的新栈通过省略 `stack` 字段启用，旧字段计划 1.17 移除；
- * 本轮未完成迁移验证，继续写 `system`，评估见 docs/sing-box-1.15-assessment.zh-CN.md。
- * 测试 `ConfigBuilderLoadBalanceTest` 以此常量为回归锚点。
+ * sing-box 1.15 起 TUN 默认使用 sing-tun 自研 Go 栈：生成配置省略已弃用的
+ * `stack` 字段（旧字段计划 1.17 移除），不再显式写 `system`。
+ * 评估与 fail-closed 复核见 docs/sing-box-1.15-assessment.zh-CN.md。
+ * 测试 `ConfigBuilderLoadBalanceTest` 断言配置中不出现 `stack` 键。
  */
-internal const val TUN_STACK = "system"
 
 const val TAG_MIXED = "mixed-in"
 const val TAG_SUB_FETCH = "sub-fetch-in"
@@ -1121,8 +1120,8 @@ fun buildConfig(
                 type = "tun"
                 tag = "tun-in"
                 interface_name = "tun0"
-                /* @author 雾晚 (B 路线): 核心已裁掉 with_gvisor，本轮继续显式声明 system 栈；
-                   1.15 新栈通过省略 stack 启用、旧字段计划 1.17 移除，迁移需单独验证后再改。 */ stack = TUN_STACK
+                /* @author 雾晚 (B 路线): 省略 stack 字段启用 sing-box 1.15 新 Go 栈；
+                   旧 system 字段已弃用并计划 1.17 移除，不再写入生成配置。 */
                 mtu = DataStore.mtu
                 auto_route = true
                 auto_redirect = if (isRootTun) true else null
