@@ -37,3 +37,9 @@
 - 当前仓库固定 `v1.15.0-beta.4`；上游已出现 `v1.15.0-beta.5`（`ec013e24c229f04e61fe99d8e93d50af51798e98`），但现有 379 文件兼容补丁在 beta.5 上 `git apply --check` 有 16 处失败（dialer/httpclient/tls/option/tailscale 等），本轮不盲目升级，保留 beta.4。
 - 结论仍为「保留 `system` 并写明 1.17 迁移期限」：裁剪内核未验证省略 `stack` 后的新栈初始化，也缺少真机 TCP/UDP/DNS/IPv6、分应用 UID、Root 启停清理、网络切换、URLTest 与性能对比；待主人确认并完成验证后再迁移。
 - `DataStore.tunImplementation` 未被读取的迁移代码已删除；DocsFragment 改称固定 sing-tun（system 栈），不再把 system 栈描述为 1.15 新栈。
+
+## 迁移期限与拍板（2026-12-24）
+
+- 拍板采用方案 A：继续固定 `stack="system"`，不写新 `stack` 字段；旧 `tunImplementation` 配置键不再读取；内核继续固定 `v1.15.0-beta.4`，不升级 beta.5。
+- 迁移期限：sing-box 1.17 将移除旧 `stack` 字段。**任何将内核升级到 sing-box 1.17 或更高版本的变更都必须先完成新栈迁移**（实包验证、Root 与模拟器回归、省略 `stack` 后的 TCP/UDP/DNS/IPv6、分应用 UID、Root 启停清理、网络切换、URLTest 与性能对比）；未完成迁移前不得升级越过 1.17，也不得继续写入已移除的 `stack` 字段。
+- 检查点：当前固定 `v1.15.0-beta.4` 低于 1.17，不触发期限；后续内核升级提交必须声明目标版本与是否跨过 1.17，跨过时把新栈迁移作为同一变更的前置条件单独排期验收。
