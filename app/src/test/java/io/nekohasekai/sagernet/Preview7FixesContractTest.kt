@@ -14,12 +14,17 @@ class Preview7FixesContractTest {
 
     @Test
     fun f2BypassLanInCorePrecedesClashModeAndUserRulesAndUsesUnifiedCidrs() {
+        val rules = io.nekohasekai.sagernet.fmt.lanDirectRules(bypassLan = false, bypassLanInCore = true)
+        assertEquals(1, rules.size)
+        assertEquals(io.nekohasekai.sagernet.fmt.TAG_BYPASS, rules.single().outbound)
+        assertTrue(rules.single().ip_cidr.containsAll(io.nekohasekai.sagernet.fmt.LAN_DIRECT_CIDRS))
+        assertTrue(rules.single().ip_cidr.contains("100.64.0.0/10"))
+        assertFalse(rules.single().ip_cidr.contains("fc00::/18"))
+        // Monolithic route.rules ordering anchor: LAN rules are appended before clash_mode rules.
         val text = source("fmt/ConfigBuilder.kt")
-        val bypass = text.indexOf("DataStore.bypassLanInCore -> TAG_BYPASS")
+        val bypass = text.indexOf("route.rules.addAll(lanDirectRules(")
         val clash = text.indexOf("clash_mode = \"global\"")
         assertTrue(bypass > 0 && clash > bypass)
-        assertTrue(text.contains("\"100.64.0.0/10\""))
-        assertTrue(text.contains("ip_cidr = LAN_DIRECT_CIDRS"))
     }
 
     @Test
