@@ -13,4 +13,4 @@ channel_args=()
 if [ -n "${WANBOX_BUILD_CHANNEL:-}" ]; then
   channel_args=(--channel "$WANBOX_BUILD_CHANNEL")
 fi
-python3 pack.py --abi arm64-v8a "${channel_args[@]}" --core ../app/executableSo/arm64-v8a/librootbox.so --cli build/arm64-v8a/wanboxctl --output build/wanbox-root-module-arm64-v8a.zip
+python3 pack.py --abi arm64-v8a "${channel_args[@]}" --core ../app/executableSo/arm64-v8a/librootbox.so --cli build/arm64-v8a/wanboxctl --output build/wanbox-root-module-arm64-v8a.zip --overwrite

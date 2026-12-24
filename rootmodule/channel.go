@@ -215,7 +215,7 @@ func (r *Runtime) startChannelServer(ctx context.Context) *channelServer {
 	mux.HandleFunc("/v1/lan-connections", cs.serveLanConnections)
 	mux.HandleFunc("/v1/exit-lookup", cs.serveExitLookup)
 	mux.HandleFunc("/v1/route-trace", cs.serveRouteTrace)
-	cs.server = &http.Server{Handler: mux, ReadHeaderTimeout: 5 * time.Second}
+	cs.server = &http.Server{Handler: mux, ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 90 * time.Second}
 	addr, ok := listener.Addr().(*net.TCPAddr)
 	if !ok {
 		_ = listener.Close()
@@ -227,13 +227,22 @@ func (r *Runtime) startChannelServer(ctx context.Context) *channelServer {
 		r.recordEvent("channel_start_failed")
 		return nil
 	}
-	go func() { _ = cs.server.Serve(listener) }()
+	go cs.serve(listener)
 	go func() {
 		<-ctx.Done()
 		cs.stop()
 	}()
 	r.recordEvent("channel_started")
 	return cs
+}
+
+// serve removes the endpoint file and records an event on any unexpected Serve failure.
+func (cs *channelServer) serve(listener net.Listener) {
+	if e := cs.server.Serve(listener); e != nil && !errors.Is(e, http.ErrServerClosed) {
+		cs.runtime.recordEvent("channel_serve_failed")
+		_ = os.Remove(cs.file)
+		cs.stop()
+	}
 }
 
 // stop shuts the server down and removes channel.json so a later CLI read

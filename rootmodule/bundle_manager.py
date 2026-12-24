@@ -17,7 +17,10 @@ def bundle(source, apk, output):
     if apk.stat().st_size > 128 * 1024 * 1024: raise ValueError('APK too large')
     with zipfile.ZipFile(source) as z:
         entries = z.infolist()
-        if len(entries) != len(set(i.filename for i in entries)) or {i.filename for i in entries} != ALLOWED:
+        names = {i.filename for i in entries}
+        if 'module.prop' not in names:
+            raise ValueError('module.prop missing from source module')
+        if len(entries) != len(names) or names != ALLOWED:
             raise ValueError('unexpected module entries')
         if any(i.file_size > 128 * 1024 * 1024 for i in entries) or sum(i.file_size for i in entries) > 256 * 1024 * 1024:
             raise ValueError('module too large')

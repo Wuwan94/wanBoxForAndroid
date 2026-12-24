@@ -137,7 +137,7 @@ open class RoomPreferenceDataStore(
         onPersistence { syncFromDatabase(warmUp = false, generation = gen) }
     }
 
-    private fun syncFromDatabase(warmUp: Boolean, generation: Long) {
+    private fun syncFromDatabase(warmUp: Boolean, generation: Long) = synchronized(writeLock) {
         val versionsAtStart = HashMap(keyVersions)
         val rows = try {
             kvPairDao.all()
@@ -195,16 +195,30 @@ open class RoomPreferenceDataStore(
     fun getString(key: String) = cachedPair(key)?.string
     fun getStringSet(key: String) = cachedPair(key)?.stringSet
 
+    /**
+     * Serializes writes with sync/reset on the persistence executor, except when
+     * already inside a Room transaction on this same database: hopping to another
+     * thread there would wait forever for the connection the transaction holds.
+     * In that case the DAO call stays on the transaction thread and cache updates
+     * use cacheLock/keyVersions so a racing snapshot cannot clobber them.
+     */
+    private fun <T> runWrite(task: () -> T): T {
+        if (onPersistenceThread.get() == true) return synchronized(writeLock) { task() }
+        if (database?.inTransaction() == true) return task()
+        return onPersistence { synchronized(writeLock) { task() } }
+    }
+
     fun reset(): Int {
-        synchronized(cacheLock) {
-            storeGeneration++
-            cache.clear()
-            keyVersions.clear()
+        // Wait for queued refreshes and the reset itself: the caller restarts
+        // the process right after, so an async reset could be lost.
+        return runWrite {
+            synchronized(cacheLock) {
+                storeGeneration++
+                cache.clear()
+                keyVersions.clear()
+            }
+            kvPairDao.reset()
         }
-        // Wait for queued cache refreshes and the reset itself: the caller
-        // restarts the process right after, so an async reset could be lost.
-        // Must not be called on the persistence executor thread.
-        return onPersistence { kvPairDao.reset() }
     }
 
     override fun getBoolean(key: String, defValue: Boolean) = getBoolean(key) ?: defValue
@@ -227,8 +241,8 @@ open class RoomPreferenceDataStore(
     fun putLong(key: String, value: Long?) = if (value == null) remove(key) else putLong(key, value)
 
     private fun putPair(pair: KeyValuePair) {
-        synchronized(writeLock) {
-            dao { kvPairDao.put(snapshot(pair)) }
+        runWrite {
+            kvPairDao.put(snapshot(pair))
             synchronized(cacheLock) {
                 cache[pair.key] = snapshot(pair)
                 bumpLocked(pair.key)
@@ -263,8 +277,8 @@ open class RoomPreferenceDataStore(
         }
 
     fun remove(key: String) {
-        synchronized(writeLock) {
-            dao { kvPairDao.delete(key) }
+        runWrite {
+            kvPairDao.delete(key)
             synchronized(cacheLock) {
                 cache.remove(key)
                 bumpLocked(key)

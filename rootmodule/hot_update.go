@@ -35,6 +35,38 @@ func (r *Runtime) routeGuard(ctx context.Context, enable bool) error {
 	return defaultRouteGuard(ctx, enable)
 }
 
+const guardRetainedMarker = "guard-retained"
+
+// retainRouteGuard persistently records that a pref-9001 blackhole was left
+// behind by a failed hot update, so a later successful normal Start/Stop can
+// drain it without guessing whether iproute2 rules exist in the common path.
+func (r *Runtime) retainRouteGuard() {
+	r.recordEvent("module_hot_update_guard_retained")
+	if e := AtomicWrite(r.path("runtime", guardRetainedMarker), []byte("1"), 0600); e != nil {
+		r.recordEvent("module_hot_update_guard_marker_failed")
+	}
+}
+
+// releaseRetainedRouteGuard drains a guard only when a failed hot update left
+// one behind. No marker means the normal Start/Stop path never invokes ip(8).
+func (r *Runtime) releaseRetainedRouteGuard(ctx context.Context) error {
+	path := r.path("runtime", guardRetainedMarker)
+	if _, e := os.Lstat(path); os.IsNotExist(e) {
+		return nil
+	} else if e != nil {
+		return e
+	}
+	if e := r.routeGuard(ctx, false); e != nil {
+		r.recordEvent("module_hot_update_guard_release_failed")
+		return errors.New("hot_update_guard_release_failed")
+	}
+	if e := os.Remove(path); e != nil && !os.IsNotExist(e) {
+		r.recordEvent("module_hot_update_guard_marker_failed")
+		return e
+	}
+	return nil
+}
+
 // guardRun executes one iproute2 invocation for the route guard. It is a
 // package-level seam so tests can script ip(8) outcomes without root or
 // iproute2 installed; production behavior is unchanged (LookPath +

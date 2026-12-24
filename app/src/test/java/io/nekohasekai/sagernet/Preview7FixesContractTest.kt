@@ -15,7 +15,7 @@ class Preview7FixesContractTest {
     @Test
     fun f2BypassLanInCorePrecedesClashModeAndUserRulesAndUsesUnifiedCidrs() {
         val text = source("fmt/ConfigBuilder.kt")
-        val bypass = text.indexOf("if (DataStore.bypassLanInCore)")
+        val bypass = text.indexOf("DataStore.bypassLanInCore -> TAG_BYPASS")
         val clash = text.indexOf("clash_mode = \"global\"")
         assertTrue(bypass > 0 && clash > bypass)
         assertTrue(text.contains("\"100.64.0.0/10\""))
@@ -79,6 +79,6 @@ class Preview7FixesContractTest {
         assertTrue(store.contains("synchronized(writeLock)"))
         val settings = source("ui/SettingsPreferenceFragment.kt")
         assertTrue(settings.contains("remote_dns_https_required"))
-        assertTrue(source("fmt/ConfigBuilder.kt").contains("remote_dns_plain_http_unsupported"))
+        assertTrue(source("fmt/ConfigBuilder.kt").contains("upgradeLegacyPlainHttpDns"))
     }
 }

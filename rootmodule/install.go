@@ -278,6 +278,8 @@ func (r *Runtime) activateMode(ctx context.Context, target string, managerFinish
 			guardOn = false
 			if e := r.routeGuard(context.Background(), false); e != nil {
 				r.recordEvent("module_hot_update_guard_release_failed")
+			} else {
+				_ = os.Remove(r.path("runtime", guardRetainedMarker))
 			}
 		}
 		if needGuard {
@@ -300,7 +302,7 @@ func (r *Runtime) activateMode(ctx context.Context, target string, managerFinish
 		if e = stop(ctx); e != nil {
 			// The old core may not have stopped cleanly: keep the blackhole
 			// guard on so a failed switch never leaks onto the physical route.
-			r.recordEvent("module_hot_update_guard_retained")
+			r.retainRouteGuard()
 			return e
 		}
 		hadOld := false
@@ -308,7 +310,7 @@ func (r *Runtime) activateMode(ctx context.Context, target string, managerFinish
 			if e = os.Rename(target, backup); e != nil {
 				if wasRunning {
 					if start(context.Background()) != nil {
-						r.recordEvent("module_hot_update_guard_retained")
+						r.retainRouteGuard()
 						return errors.New("module_replace_restart_failed")
 					}
 				}
@@ -333,7 +335,7 @@ func (r *Runtime) activateMode(ctx context.Context, target string, managerFinish
 				if e = start(context.Background()); e != nil {
 					// Nothing is running: keep the blackhole guard on so the
 					// device stays fail-closed instead of leaking direct.
-					r.recordEvent("module_hot_update_guard_retained")
+					r.retainRouteGuard()
 					return errors.New("install_rollback_start_failed")
 				}
 			}
@@ -348,7 +350,7 @@ func (r *Runtime) activateMode(ctx context.Context, target string, managerFinish
 			}
 			if wasRunning && hadOld {
 				if start(context.Background()) != nil {
-					r.recordEvent("module_hot_update_guard_retained")
+					r.retainRouteGuard()
 					return errors.New("module_replace_restart_failed")
 				}
 			}

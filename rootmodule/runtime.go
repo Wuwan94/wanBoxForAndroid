@@ -1030,8 +1030,11 @@ func (r *Runtime) Apply(ctx context.Context, s Snapshot) (State, error) {
 			if e = r.start(ctx); e != nil {
 				// Cleanup uncertainty requires explicit recovery; automatic stop would
 				// acknowledge the failure and permit an unsafe rollback restart.
-				if e.Error() == "cleanup_required" || r.Status().Error == "cleanup_required" {
-					return errors.New("cleanup_required")
+				if isCleanupStateError(e.Error()) {
+					return errors.New(e.Error())
+				}
+				if isCleanupStateError(r.Status().Error) {
+					return errors.New(r.Status().Error)
 				}
 				// Fully tear down a rejected generation before restoring the last working one.
 				if clean := r.stop(context.Background()); clean != nil {
@@ -1056,10 +1059,20 @@ func (r *Runtime) Apply(ctx context.Context, s Snapshot) (State, error) {
 	return out, e
 }
 func (r *Runtime) Start(ctx context.Context) error {
-	return r.withLock(func() error { return r.start(ctx) })
+	return r.withLock(func() error {
+		if e := r.start(ctx); e != nil {
+			return e
+		}
+		return r.releaseRetainedRouteGuard(ctx)
+	})
 }
 func (r *Runtime) Stop(ctx context.Context) error {
-	return r.withLock(func() error { return r.stop(ctx) })
+	return r.withLock(func() error {
+		if e := r.stop(ctx); e != nil {
+			return e
+		}
+		return r.releaseRetainedRouteGuard(ctx)
+	})
 }
 func (r *Runtime) Resume(ctx context.Context) error {
 	return r.withLock(func() error {
@@ -1108,8 +1121,11 @@ func (r *Runtime) start(ctx context.Context) error {
 		}
 		return errors.New("module_busy")
 	}
-	if SameProcess(s.Core) || s.Error == "cleanup_required" {
+	if SameProcess(s.Core) {
 		return errors.New("cleanup_required")
+	}
+	if isCleanupStateError(s.Error) {
+		return errors.New(s.Error)
 	}
 	rev, _, e := r.Current()
 	if e != nil {
@@ -1440,6 +1456,10 @@ func (r *Runtime) pruneGenerations() {
 		}
 	}
 }
+func isCleanupStateError(code string) bool {
+	return code == "cleanup_required" || code == "cleanup_unrecoverable"
+}
+
 func (r *Runtime) String() string { return fmt.Sprintf("wanbox module protocol %d", Version) }
 
 // Retry only identities retained by our generation; never enumerate or signal

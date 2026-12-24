@@ -640,3 +640,19 @@ func TestRedactPrivateKeyPEMBlockInLogText(t *testing.T) {
 		})
 	}
 }
+
+func TestExportDiagnosticsExistingRegularFileIsNeverOverwritten(t *testing.T) {
+	r, root, _ := diagnosticsFixture(t)
+	dest := filepath.Join(root, "wanbox-diagnostics-keep.tar.gz")
+	original := []byte("foreign-content")
+	if e := os.WriteFile(dest, original, 0600); e != nil {
+		t.Fatal(e)
+	}
+	if _, e := r.ExportDiagnostics(diagnosticsRequest(dest)); e == nil || e.Error() != "diagnostics_target_exists" {
+		t.Fatalf("expected diagnostics_target_exists, got %v", e)
+	}
+	got, e := os.ReadFile(dest)
+	if e != nil || string(got) != string(original) {
+		t.Fatalf("existing file changed: %q %v", got, e)
+	}
+}

@@ -194,7 +194,7 @@ func (r *Runtime) Supervise(ctx context.Context) error {
 		if err != nil && err.Error() == "cleanup_timeout_no_restart" {
 			mu.Lock()
 			s.Phase = "failed"
-			s.Error = "cleanup_required"
+			s.Error = r.cleanupStatusError()
 			persist()
 			mu.Unlock()
 			return err
@@ -302,6 +302,27 @@ func retryBackoff(attempt int) time.Duration {
 	return d
 }
 
+// markCleanupFailure keeps identities private for retry and distinguishes a
+// retryable journal from an unrecoverable failure to write it.
+func (r *Runtime) markCleanupFailure(s *State, mu *sync.Mutex, persist func(), identities []ProcessIdentity) {
+	cleanupError := "cleanup_required"
+	if e := jsonWrite(r.path("runtime", "cleanup.json"), identities); e != nil {
+		r.recordEvent("cleanup_journal_write_failed")
+		cleanupError = "cleanup_unrecoverable"
+	}
+	mu.Lock()
+	s.Phase, s.Error = "failed", cleanupError
+	persist()
+	mu.Unlock()
+}
+
+func (r *Runtime) cleanupStatusError() string {
+	if _, e := os.Stat(r.path("runtime", "cleanup.json")); e == nil {
+		return "cleanup_required"
+	}
+	return "cleanup_unrecoverable"
+}
+
 func (r *Runtime) runGeneration(ctx context.Context, rev string, snapshot Snapshot, s *State, mu *sync.Mutex, persist func(), suppressed *string, onConnected func()) (result error) {
 	dir := r.path("generations", rev)
 	childCtx, cancel := context.WithCancel(ctx)
@@ -312,16 +333,7 @@ func (r *Runtime) runGeneration(ctx context.Context, rev string, snapshot Snapsh
 	defer func() {
 		result = finishGeneration(result, identities, waiters, terminate, forceTerminate, 2*time.Second)
 		if result != nil && result.Error() == "cleanup_timeout_no_restart" {
-			// Keep identities private so explicit stop can retry and start cannot
-			// duplicate helpers after this supervisor exits. A failed journal
-			// write must still surface cleanup_required and an event.
-			if e := jsonWrite(r.path("runtime", "cleanup.json"), identities); e != nil {
-				r.recordEvent("cleanup_journal_write_failed")
-			}
-			mu.Lock()
-			s.Phase, s.Error = "failed", "cleanup_required"
-			persist()
-			mu.Unlock()
+			r.markCleanupFailure(s, mu, persist, identities)
 		}
 	}()
 
