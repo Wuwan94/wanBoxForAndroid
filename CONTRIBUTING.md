@@ -52,7 +52,7 @@ python3 tools/check_current_version_docs.py
 ### 3. 构建 APK 前先生成 `libcore.aar`（不要提交二进制）
 `app/build.gradle.kts` 以 `implementation(files("libs/libcore.aar"))` 编译期依赖 Go 核心的 AAR；仓库**不提交** `libcore.aar` 与 `librootbox.so`（`.gitignore` 忽略 `/app/libs/`，`libcore/.gitignore` 忽略 `*.aar`/`*.jar`，`app/executableSo/.gitignore` 忽略 `*.so`）。新克隆或新工作树里没有它们，Gradle 会因缺 `app/libs/libcore.aar` 失败，必须先在本地生成：
 
-1. 准备工具链（版本以 `.github/workflows/release.yml` 的 `env` 为准）：Go `1.27.4`、JDK 17、Android SDK（`ANDROID_HOME`）、NDK `25.0.8775105`（`buildScript/init/env_ndk.sh` 依次查找 `$ANDROID_HOME/ndk/25.0.8775105`、`$ANDROID_NDK_HOME`、`$NDK`、`$ANDROID_HOME/ndk-bundle`），并能访问 GitHub。
+1. 准备工具链（版本以 `.github/workflows/release.yml` 的 `env` 为准）：Go `1.27.5`、JDK 17、Android SDK（`ANDROID_HOME`）、NDK `25.0.8775105`（`buildScript/init/env_ndk.sh` 依次查找 `$ANDROID_HOME/ndk/25.0.8775105`、`$ANDROID_NDK_HOME`、`$NDK`、`$ANDROID_HOME/ndk-bundle`），并能访问 GitHub。
 2. 在仓库根目录执行：
    ```bash
    ./run lib core

@@ -44,7 +44,7 @@ jobs:
   libcore:
     name: Native Build (LibCore)
     env:
-      WANBOX_GO_VERSION: '1.27.4'
+      WANBOX_GO_VERSION: '1.27.5'
     # @author 雾晚: cleanup and publish-only dispatches build nothing; build/benchmark follow via needs.
     if: github.event_name != 'workflow_dispatch' || (inputs.cleanup_preview != true && inputs.publish_release != true)
     runs-on: ubuntu-24.04

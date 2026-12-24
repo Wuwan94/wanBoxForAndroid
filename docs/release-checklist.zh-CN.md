@@ -25,7 +25,7 @@
 
 | ID | 门禁 | 失败处理 |
 |---|---|---|
-| G1 | 4 个 `release.yml` 作业固定 `ubuntu-24.04`；Go 版本统一取 workflow 的 `WANBOX_GO_VERSION`（当前 `1.27.4`）、JDK 17、NDK `25.0.8775105`；其余工作流同步固定 | 停止 |
+| G1 | 4 个 `release.yml` 作业固定 `ubuntu-24.04`；Go 版本统一取 workflow 的 `WANBOX_GO_VERSION`（当前 `1.27.5`）、JDK 17、NDK `25.0.8775105`；其余工作流同步固定 | 停止 |
 | G2 | `libcore` 与 `rootmodule` 的 Go 测试（含 `-race`） | 停止 |
 | G3 | `app:testOssDebugUnitTest`、`app:compileOssDebugAndroidTestKotlin`、`:core-domain:test`、Python 全量单测 | 停止 |
 | G4 | tag == `v$VERSION_NAME`；tag 不存在；dispatch 的 `approved_sha` == `github.sha` | 停止 |

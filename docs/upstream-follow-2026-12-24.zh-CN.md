@@ -179,3 +179,9 @@ beta.5 相关上游事实：
 - **协议评估**：beta.5 中现有 wanBox 支持的协议（Shadowsocks/VMess/VLESS/Trojan/Hysteria/AnyTLS/WireGuard/TUNA 等）由 `ConfigBuilder`/解析器继续生成既有字段，由真实核心 `sing-box check` 与 libcore 测试覆盖；上游新增的 MASQUE、IKEv2、SSTP 服务端/客户端及重写后的 HTTP/2 传输需要新的 UI、凭据存储、订阅解析与回归矩阵，本阶段不接入（不在现有管理器功能范围内，避免仅生成无法配置的 schema）。后续计划：若主人要求支持这些协议，单独立项分别补协议配置生成、UI/存储与互通测试，不与内核升级混做。
 - **真实核心 schema 覆盖**：`RouteRuleCompatibilityTest` 的 diagnostic JNI 用例新增 beta.5 `OutboundReference` 对象形态作为合法 route 动作 `{"action":"route","outbound":{"tag":"proxy"}}`，并断言空对象 `{"outbound":{}}` 被核心拒绝（fail-closed，不静默放行）；原有 `route-options`/`hijack-dns`/`resolve`/`sniff` 与 RE2/未知字段拒绝用例保留。
 - **本地验证**：`sing-box check` 对上述合法对象引用配置返回 0；`tools` 288 项与版本文档检查通过；Android diagnostic 用例由 CI 验证。
+
+## 10. 阶段 6 工具链与依赖跟进记录
+
+- **已跟进**：Go 工具链由 `1.27.4` 升到 `1.27.5`，同步更新 `.github/workflows/{verify-android,preview,release}.yml` 的 `WANBOX_GO_VERSION`、`libcore/go.mod` 的 `go` 指令、`CONTRIBUTING.md` 与 `docs/release-checklist.zh-CN.md`；与上游 beta.5 提交 `d9dca75 Update Go to 1.27.5` 对齐。阶段 2 已在 Go 1.27.5 下完成 sing-box 全标签构建与 libcore test/race 验证。
+- **暂缓项及再评估时机**（沿用阶段 1 清单）：Gradle 8.13 / AGP 8.11.1 / Kotlin 2.2.21 / KSP、targetSdk 36、NDK 31、JDK 25、compileSdk 36（已最新）、gomobile pin 均保持：大版本或 SDK 组合需要独立迁移与真机/CI 验证，不与 beta.5 内核升级混做；AndroidX/第三方依赖升级（core-ktx、recyclerview、activity、browser、swiperefreshlayout、preference、profileinstaller、gson、xz、okhttp 等）留待后续单独 PR 逐项升级并复测体积，本阶段不改 APK 体积基线；`material-about-library` JitPack 较旧单独评估。
+- **体积与验证**：升级 Go 小版本不改变运行时依赖与 APK/模块产物大小预算；Go 1.27.5 构建与 libcore/rootmodule 测试由本阶段 CI 验证，基线仍按 APK + Root 模块 ≤30 MiB（兼顾旧偏好 ≤26 MiB）核对。
