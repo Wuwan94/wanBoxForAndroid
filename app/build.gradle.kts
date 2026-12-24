@@ -1,6 +1,8 @@
 // @author 雾晚
 @file:Suppress("UnstableApiUsage")
 
+import java.time.Duration
+
 plugins {
     id("com.android.application")
     id("kotlin-android")
@@ -119,7 +121,7 @@ android {
 // Keep a hanging unit test from blocking the whole CI job: fail the task and
 // surface the stuck test class instead of waiting for the 6-hour job limit.
 tasks.withType<Test>().configureEach {
-    timeout.set(java.time.Duration.ofMinutes(10))
+    timeout.set(Duration.ofMinutes(10))
     failFast = true
 }
 
