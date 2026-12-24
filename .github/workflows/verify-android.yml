@@ -2,7 +2,7 @@
 name: Verify Android
 
 env:
-  WANBOX_GO_VERSION: '1.27.4'
+  WANBOX_GO_VERSION: '1.27.5'
 
 on:
   pull_request:
