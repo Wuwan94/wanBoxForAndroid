@@ -310,10 +310,11 @@ func TestTrafficOverviewChannelRequiresTokenAndReturnsSavedTotals(t *testing.T) 
 func TestChannelServeFailureRemovesEndpointAndRecordsEvent(t *testing.T) {
 	r := newChannelTestRuntime(t)
 	file := r.path("channel.json")
-	if e := os.WriteFile(file, []byte("endpoint"), 0600); e != nil {
+	// startChannelServer 在启动 serve 前总是写入含自身 token 的合法 JSON channel.json。
+	cs := &channelServer{runtime: r, file: file, token: "tok-self", server: &http.Server{}}
+	if e := jsonWrite(file, channelFile{Token: cs.token, PID: os.Getpid()}); e != nil {
 		t.Fatal(e)
 	}
-	cs := &channelServer{runtime: r, file: file, server: &http.Server{}}
 	listener, e := net.Listen("tcp", "127.0.0.1:0")
 	if e != nil {
 		t.Fatal(e)

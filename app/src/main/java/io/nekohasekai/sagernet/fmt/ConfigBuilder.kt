@@ -592,12 +592,51 @@ internal class ReadableTags(reserved: Iterable<String>) {
     }
 }
 
-/** Legacy stored `http://` DNS entries are upgraded in place when building; new input is rejected by settings. */
+/**
+ * Legacy stored `http://` DNS entries are upgraded in place when building; new input is rejected by settings.
+ *
+ * R3: entries with an explicit port (e.g. `http://127.0.0.1:8053/dns-query`) are NOT
+ * upgraded. Explicit non-default ports typically point to local/LAN plain-HTTP DNS
+ * resolvers that do not speak TLS; silently rewriting them to `https://` causes a
+ * TLS handshake failure that drops DNS with no clear user-facing cause. Port-less
+ * `http://` legacy DoH entries still upgrade to `https://` unchanged.
+ */
 internal fun upgradeLegacyPlainHttpDns(raw: String): String = raw.split("\n").joinToString("\n") { line ->
     val leading = line.takeWhile { it.isWhitespace() }
     val rest = line.substring(leading.length)
-    if (rest.startsWith("http://", ignoreCase = true)) leading + "https://" + rest.substring(7) else line
+    if (rest.startsWith("http://", ignoreCase = true)) {
+        val authority = rest.substring(7).takeWhile { it != '/' && it != '?' && it != '#' }
+        val afterBracketedHost = if (authority.startsWith("[")) {
+            val end = authority.indexOf(']')
+            if (end < 0) authority else authority.substring(end + 1)
+        } else authority
+        if (afterBracketedHost.contains(':')) line else leading + "https://" + rest.substring(7)
+    } else line
 }
+
+/**
+ * F2 LAN bypass rule generation (pure, deterministic; behavior unchanged):
+ * both flags off -> no rule; only bypassLanInCore -> TAG_BYPASS ("bypass");
+ * bypassLan on -> TAG_DIRECT (when both on, only one rule is emitted and bypassLan wins).
+ * Called on real configs ahead of clash_mode and user rules, so LAN rules match in both
+ * global and rule mode; LAN_DIRECT_CIDRS excludes IPv4 FakeIP (198.18.0.0/15) and
+ * IPv6 FakeIP (fc00::/18).
+ */
+internal fun lanDirectRules(bypassLan: Boolean, bypassLanInCore: Boolean): List<Rule_DefaultOptions> {
+    val lanOutbound = when {
+        bypassLan -> TAG_DIRECT
+        bypassLanInCore -> TAG_BYPASS
+        else -> null
+    } ?: return emptyList()
+    return listOf(Rule_DefaultOptions().apply {
+        ip_cidr = LAN_DIRECT_CIDRS
+        outbound = lanOutbound
+    })
+}
+
+/** F12 inner group-chain member tag dedup preserving first-seen order (empty falls back to TAG_DIRECT). */
+internal fun distinctChainMemberTags(tags: List<String>): List<String> =
+    tags.distinct().ifEmpty { listOf(TAG_DIRECT) }
 
 fun buildConfig(
     proxy: ProxyEntity, forTest: Boolean = false, forExport: Boolean = false,
@@ -1322,7 +1361,7 @@ fun buildConfig(
                     }
                     member.id to tag
                 }
-                val memberTags = memberTagPairs.map { it.second }.distinct().ifEmpty { listOf(TAG_DIRECT) }
+                val memberTags = distinctChainMemberTags(memberTagPairs.map { it.second })
 
                 val balancerTag = readableTag(entity.displayName())
 
@@ -1942,15 +1981,7 @@ fun buildConfig(
 
             // 绕过内部网络（无论全局还是规则模式，只要开启绕过局域网均生效）。
             // 两开关同开时只发一条，保留原先 bypassLan 的 TAG_DIRECT 生效结果。
-            val lanOutbound = when {
-                DataStore.bypassLan -> TAG_DIRECT
-                DataStore.bypassLanInCore -> TAG_BYPASS
-                else -> null
-            }
-            if (lanOutbound != null) route.rules.add(Rule_DefaultOptions().apply {
-                ip_cidr = LAN_DIRECT_CIDRS
-                outbound = lanOutbound
-            })
+            route.rules.addAll(lanDirectRules(DataStore.bypassLan, DataStore.bypassLanInCore))
         }
 
         // PR-3 SmartRouting：smart 时全局 QUIC 拦截让位于逐规则拦截（仅代理边界拦 udp443，

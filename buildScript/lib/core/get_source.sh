@@ -1,6 +1,7 @@
 #!/bin/bash
 set -e
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "buildScript/init/env.sh"
 ENV_NB4A=1
 REPO_ROOT=$(pwd)
@@ -8,16 +9,7 @@ REPO_ROOT=$(pwd)
 ####
 
 # nb4a.properties 是整个项目唯一的 sing-box 版本源。
-SINGBOX_VERSION_LINES=$(grep -c '^SINGBOX_VERSION=' nb4a.properties || true)
-if [ "$SINGBOX_VERSION_LINES" -ne 1 ]; then
-  echo ">> ERROR: expected exactly one SINGBOX_VERSION in nb4a.properties, found $SINGBOX_VERSION_LINES" >&2
-  exit 1
-fi
-SINGBOX_VERSION=$(grep '^SINGBOX_VERSION=' nb4a.properties | cut -d'=' -f2 | tr -d '\r[:space:]')
-if ! printf '%s' "$SINGBOX_VERSION" | grep -qE '^v[0-9]+\.[0-9]+\.[0-9]+([-.][0-9A-Za-z.-]+)?$'; then
-  echo ">> ERROR: invalid SINGBOX_VERSION tag: $SINGBOX_VERSION" >&2
-  exit 1
-fi
+SINGBOX_VERSION="$(bash "$SCRIPT_DIR/singbox_version.sh" "$REPO_ROOT/nb4a.properties")"
 echo ">> Using official SagerNet sing-box $SINGBOX_VERSION"
 
 SING_BOX_REPO="https://github.com/SagerNet/sing-box.git"

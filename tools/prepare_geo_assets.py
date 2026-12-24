@@ -225,12 +225,16 @@ def _writer_lock(store):
 
 def _remove_tree(path):
     _require(not Path(path).is_symlink(), 'refusing to delete symlink')
-    for p, dirs, _ in os.walk(path):
+    for p, dirs, _ in os.walk(path, followlinks=False):
+        # Never chmod a symlinked subdirectory: os.walk lists it in dirs without
+        # descending, and chmod would otherwise follow the link outside our tree.
+        dirs[:] = [d for d in dirs if not os.path.islink(os.path.join(p, d))]
         for d in dirs:
             with contextlib.suppress(OSError):
                 os.chmod(os.path.join(p, d), 0o755)
     with contextlib.suppress(OSError):
-        os.chmod(path, 0o755)
+        if not os.path.islink(path):
+            os.chmod(path, 0o755)
     shutil.rmtree(path, ignore_errors=True)
 
 

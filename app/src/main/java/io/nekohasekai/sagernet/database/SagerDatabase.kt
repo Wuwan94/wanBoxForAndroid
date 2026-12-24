@@ -15,6 +15,7 @@ import io.nekohasekai.sagernet.ktx.Logs
 
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import io.nekohasekai.sagernet.database.preference.RoomTxOpenHelperFactory
 
 @Database(
     entities = [ProxyGroup::class, ProxyEntity::class, RuleEntity::class],
@@ -102,6 +103,7 @@ abstract class SagerDatabase : RoomDatabase() {
             fun buildDatabase(): SagerDatabase {
                 return Room.databaseBuilder(app, SagerDatabase::class.java, Key.DB_PROFILE)
                     .setJournalMode(JournalMode.TRUNCATE)
+                    .openHelperFactory(RoomTxOpenHelperFactory("profile"))
                     // P2-12: no main-thread queries; see DatabaseThreads.
                     .enableMultiInstanceInvalidation()
                     .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_9_10, MIGRATION_10_11)

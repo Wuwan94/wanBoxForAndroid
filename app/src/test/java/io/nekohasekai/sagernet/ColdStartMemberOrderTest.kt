@@ -55,6 +55,21 @@ class ColdStartMemberOrderTest {
         // 成员顺序进入 urltest 出站的是排序后的列表（B7c 拆成两步：先由排序后
         // 列表建 (id, tag) 对照，再由对照取 tag 列表，顺序不变）。
         assertTrue(source.contains("val memberTagPairs = sortedMemberEntities.mapNotNull"))
-        assertTrue(source.contains("val memberTags = memberTagPairs.map { it.second }"))
+        assertTrue(source.contains("val memberTags = distinctChainMemberTags(memberTagPairs.map { it.second })"))
+    }
+
+    /** F12 行为断言：冷启动排序后的成员 tag 映射经 distinct 去重且保序、空集回落 TAG_DIRECT。 */
+    @Test fun memberTagsDistinctPreserveColdStartOrder() {
+        val sorted = sortBalancerMembersForColdStart(
+            listOf(member(1, 1, 300), member(2, 1, 40), member(3, 0, 0), member(4, 1, 90))
+        )
+        // 模拟两个不同代理条目因链合并映射到同一个 tag
+        val pairs = sorted.map { it.id to "tag-${if (it.id == 4L) 2L else it.id}" }
+        assertEquals(
+            listOf("tag-2", "tag-1", "tag-3"),
+            io.nekohasekai.sagernet.fmt.distinctChainMemberTags(pairs.map { it.second }),
+        )
+        assertEquals(listOf(io.nekohasekai.sagernet.fmt.TAG_DIRECT), io.nekohasekai.sagernet.fmt.distinctChainMemberTags(emptyList()))
+        assertEquals(io.nekohasekai.sagernet.fmt.TAG_DIRECT, io.nekohasekai.sagernet.fmt.distinctChainMemberTags(emptyList()).single())
     }
 }

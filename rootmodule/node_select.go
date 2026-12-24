@@ -212,7 +212,7 @@ func (r *Runtime) SelectNode(ctx context.Context, profileID int64) error {
 			if pt.Name != "" {
 				s.ProfileName = pt.Name
 			}
-			if err := jsonWrite(r.path("state.json"), s); err != nil {
+			if err := hotSwitchStateWriteJSON(r.path("state.json"), s); err != nil {
 				r.recordEvent("node_hot_switch_state_write_failed")
 			}
 		}
@@ -223,3 +223,6 @@ func (r *Runtime) SelectNode(ctx context.Context, profileID int64) error {
 		return nil
 	})
 }
+
+// Unexported test seam for state.json persistence failure injection (same pattern as installValidate).
+var hotSwitchStateWriteJSON = jsonWrite
