@@ -1,6 +1,6 @@
 # v3.0.22-preview.8 发行说明
 
-**状态：已发布的稳定性预览版。** 尚无 tag/Release。正式版为 [v3.0.19](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.19)；最近已发布预览为 [v3.0.22-preview.6](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.22-preview.6)。preview.7 升版草案未发布；本候选完成 sing-box beta.5 上游全量跟进（PR #223–#227），并收录 PR #219 的剩余修复与 PR #220 的 D1/D3/D4 拍板项。
+**状态：已发布的稳定性预览版。** 正式版为 [v3.0.19](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.19)；上一已发布预览 `v3.0.22-preview.6` 已被取代并清理（原链接现为 404）。本版完成 sing-box beta.5 上游全量跟进（PR #223–#227），并收录 PR #219 的剩余修复与 PR #220 的 D1/D3/D4 拍板项。
 
 本版是一次上游内核全面跟进，并带上 preview.7 的剩余修复：sing-box 由 `v1.15.0-beta.4` 升级到 `v1.15.0-beta.5`（pin `ec013e24c229f04e61fe99d8e93d50af51798e98`），重建仓库兼容补丁并适配 libcore；TUN 迁移到 sing-box 1.15 新 Go 协议栈；配置 schema 与管理器生成侧对齐 beta.5；同时修好 Root 模块、订阅、偏好设置、数据库与 CI 的若干稳定性问题。Go 工具链升到 1.27.5。纯 Root 架构、包名与签名不变。
 
@@ -8,7 +8,7 @@
 
 - **APK 与 Root 模块必须成套安装，不要和 preview.6 混用。** APK `versionCode=10268`（高于 preview.6 的 `10266`），Root 模块码保持 `2052`，请从同一个 Release 页成套下载。
 - 设置键、节点与订阅数据保持兼容，不需要重新配置；旧备份中的 TUN 实现选择（gVisor/System/Mixed）统一迁移为固定 sing-tun Go 栈。
-- 如需回退：成套安装 preview.6（APK `versionCode=10266` / 模块 `2052`）或正式版 [v3.0.19](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.19)（APK `10220` / 模块 `2044`），不要跨版本拼装 APK 与模块。
+- 如需回退：成套安装正式版 [v3.0.19](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.19)（APK `10220` / 模块 `2044`）的成套文件重装，不要跨版本拼装 APK 与模块（`v3.0.22-preview.6` 已按单预览策略清理，原链接现为 404）。
 
 ### 这一版改了什么
 
@@ -34,7 +34,7 @@
 ### 下载与校验
 
 - 资产包含管理器 APK、Root 模块、带管理器的合一包、`SHA256SUMS` 与 `version.json`，安装前用 `SHA256SUMS` 校验；体积硬门禁 30 MiB（31,457,280 B），目标继续维持 APK + 普通 Root 模块 ≤26 MiB。
-- 回退：换回 preview.6（APK `10266` / 模块 `2052`）或正式版 [v3.0.19](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.19)（APK `10220` / 模块 `2044`）的成套文件重装，不要跨版本混用。
+- 回退：换回正式版 [v3.0.19](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.19)（APK `10220` / 模块 `2044`）的成套文件重装，不要跨版本混用（`v3.0.22-preview.6` 已按单预览策略清理，原链接现为 404）。
 
 ---
 
