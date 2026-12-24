@@ -195,20 +195,29 @@ open class RoomPreferenceDataStore(
     fun getString(key: String) = cachedPair(key)?.string
     fun getStringSet(key: String) = cachedPair(key)?.stringSet
 
+    /**
+     * Serializes writes with sync/reset on the persistence executor, except when
+     * already inside a Room transaction on this same database: hopping to another
+     * thread there would wait forever for the connection the transaction holds.
+     * In that case the DAO call stays on the transaction thread and cache updates
+     * use cacheLock/keyVersions so a racing snapshot cannot clobber them.
+     */
+    private fun <T> runWrite(task: () -> T): T {
+        if (onPersistenceThread.get() == true) return synchronized(writeLock) { task() }
+        if (database?.inTransaction() == true) return task()
+        return onPersistence { synchronized(writeLock) { task() } }
+    }
+
     fun reset(): Int {
-        // Run under writeLock on the persistence queue so a concurrent put or
-        // in-flight sync cannot publish stale cache after the reset.
         // Wait for queued refreshes and the reset itself: the caller restarts
         // the process right after, so an async reset could be lost.
-        return onPersistence {
-            synchronized(writeLock) {
-                synchronized(cacheLock) {
-                    storeGeneration++
-                    cache.clear()
-                    keyVersions.clear()
-                }
-                kvPairDao.reset()
+        return runWrite {
+            synchronized(cacheLock) {
+                storeGeneration++
+                cache.clear()
+                keyVersions.clear()
             }
+            kvPairDao.reset()
         }
     }
 
@@ -232,13 +241,11 @@ open class RoomPreferenceDataStore(
     fun putLong(key: String, value: Long?) = if (value == null) remove(key) else putLong(key, value)
 
     private fun putPair(pair: KeyValuePair) {
-        onPersistence {
-            synchronized(writeLock) {
-                kvPairDao.put(snapshot(pair))
-                synchronized(cacheLock) {
-                    cache[pair.key] = snapshot(pair)
-                    bumpLocked(pair.key)
-                }
+        runWrite {
+            kvPairDao.put(snapshot(pair))
+            synchronized(cacheLock) {
+                cache[pair.key] = snapshot(pair)
+                bumpLocked(pair.key)
             }
         }
         fireChangeListener(pair.key)
@@ -270,13 +277,11 @@ open class RoomPreferenceDataStore(
         }
 
     fun remove(key: String) {
-        onPersistence {
-            synchronized(writeLock) {
-                kvPairDao.delete(key)
-                synchronized(cacheLock) {
-                    cache.remove(key)
-                    bumpLocked(key)
-                }
+        runWrite {
+            kvPairDao.delete(key)
+            synchronized(cacheLock) {
+                cache.remove(key)
+                bumpLocked(key)
             }
         }
         fireChangeListener(key)
