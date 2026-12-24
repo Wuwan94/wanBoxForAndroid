@@ -21,14 +21,15 @@ STABLE_APK_CODE = "10220"
 # 当前已发布预览 v3.0.22-preview.5 实际携带的内核，依据该 tag 下的 nb4a.properties 核对：
 # preview.5 沿用 preview.4 随 PR #201 升级的官方 beta.4；preview.3 与 preview.2 为 beta.1，
 # 已发布正式版 v3.0.19 仍为 alpha.13-reF1nd，文档当前区需明确区分。
-PUBLISHED_SINGBOX_VERSION = "v1.15.0-beta.4"
+# 已发布预览 v3.0.22-preview.8 内核为官方 v1.15.0-beta.5。
+PUBLISHED_SINGBOX_VERSION = "v1.15.0-beta.5"
 # wanbox:published-preview:begin — 由 tools/diagnostics/sync_published_preview_docs.py 依已验证发布证据生成，勿手改。
-# v3.0.22-preview.6 已发布：Preview Build run 51054909384 于 Tue 2026-12-22 8:15 PM CST (UTC+08:00) 上架；tag 与批准 SHA 同为
-# 8dc83b2113f7f941713afb6632634f5a62594751，四件套经 Release 摘要、公开 SHA256SUMS 与下载回读核对一致。
-PUBLISHED_PREVIEW = "v3.0.22-preview.6"
-PUBLISHED_PREVIEW_COMMIT = "8dc83b2113f7f941713afb6632634f5a62594751"
-# 上一已发布预览 v3.0.22-preview.5 已被取代：当前区不再指向它，说明与资产快照只留在历史区。
-ARCHIVED_PREVIEW = "v3.0.22-preview.5"
+# v3.0.22-preview.8 已发布：Preview Build run 51678016396 于 Fri 2026-12-25 6:25 AM CST (UTC+08:00) 上架；tag 与批准 SHA 同为
+# d37ff842b2fbae0f71f62d5ed434ff22d1b665d8，四件套经 Release 摘要、公开 SHA256SUMS 与下载回读核对一致。
+PUBLISHED_PREVIEW = "v3.0.22-preview.8"
+PUBLISHED_PREVIEW_COMMIT = "d37ff842b2fbae0f71f62d5ed434ff22d1b665d8"
+# 上一已发布预览 v3.0.22-preview.6 已被取代：当前区不再指向它，说明与资产快照只留在历史区。
+ARCHIVED_PREVIEW = "v3.0.22-preview.6"
 # wanbox:published-preview:end
 # 源码预览线（nb4a.properties 的 PRE_VERSION_NAME / PRE_VERSION_CODE），由升版 PR 维护：与 PUBLISHED_PREVIEW
 # 相同表示该预览已发布；不同表示未发布候选，发行说明当前区段必须明确标为「未发布候选」。
@@ -52,9 +53,10 @@ HISTORY_MARKER = "历史归档"
 # 只从被改写的常量推导会把真实存在的链接误判为死链。
 RETAINED_RELEASE_TAGS = frozenset({
     "v3.0.11", "v3.0.14", "v3.0.17", "v3.0.19",
-    # preview.1–preview.5 已被取代，但截至 2026-12-22 Release 仍在线；清理完成后移入墓碑集合。
+    # preview.1–preview.5 已被取代并清理（原链接 404）；preview.6 在 preview.8 回填生效前仍在线上，
+    # 先列入仍存续集合，待清理门控删除后移入墓碑集合（与 PR #215 对 preview.5 的处理一致）。
     "v3.0.22-preview.1", "v3.0.22-preview.2", "v3.0.22-preview.3", "v3.0.22-preview.4",
-    "v3.0.22-preview.5",
+    "v3.0.22-preview.5", "v3.0.22-preview.6",
 })
 # 单预览清理门控已删除的旧版本。保留为显式墓碑，避免 ARCHIVED_PREVIEW 在发布流程
 # 尚未执行或合成测试改写时被误当作当前仍存续的 Release。

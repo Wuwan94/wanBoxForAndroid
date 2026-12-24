@@ -6,8 +6,8 @@
 
 | 文档 | 内容 |
 |:--|:--|
-| [current-version.zh-CN.md](./current-version.zh-CN.md) | 发布、源码与版本对照：正式版（`v3.0.19`）与已发布预览（`v3.0.22-preview.6`，上一预览 `v3.0.22-preview.5`）的提交、版本码、四件套 SHA-256 与 `version.json`。 |
-| [release-notes-next.zh-CN.md](./release-notes-next.zh-CN.md) | 当前预览发行说明，与根目录 [PREVIEW_NOTES.md](../PREVIEW_NOTES.md) 同源；当前为已发布的 `v3.0.22-preview.6`，历史归档见 [版本对照](./current-version.zh-CN.md) 与 [CHANGELOG](../CHANGELOG.md)。 |
+| [current-version.zh-CN.md](./current-version.zh-CN.md) | 发布、源码与版本对照：正式版（`v3.0.19`）与已发布预览（`v3.0.22-preview.8`，上一预览 `v3.0.22-preview.6`）的提交、版本码、四件套 SHA-256 与 `version.json`。 |
+| [release-notes-next.zh-CN.md](./release-notes-next.zh-CN.md) | 当前预览发行说明，与根目录 [PREVIEW_NOTES.md](../PREVIEW_NOTES.md) 同源；当前为已发布的 `v3.0.22-preview.8`，历史归档见 [版本对照](./current-version.zh-CN.md) 与 [CHANGELOG](../CHANGELOG.md)。 |
 | [release-checklist.zh-CN.md](./release-checklist.zh-CN.md) | 分阶段发布清单：G1–G13 门禁、候选构建 → 核对 → 上架两阶段流程、Fail-Closed 与 30 MiB 体积门禁。 |
 | [project-positioning.zh-CN.md](./project-positioning.zh-CN.md) | 项目定位与工程原则：独立分支路线、瘦管理器与 Root 模块承载核心。 |
 | [release-evidence/](./release-evidence/) | 发布证据快照（机器可读的 tag、提交、资产字节与 SHA-256）。 |
