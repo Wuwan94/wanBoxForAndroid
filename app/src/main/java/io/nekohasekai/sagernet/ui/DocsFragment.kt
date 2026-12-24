@@ -219,9 +219,9 @@ class DocsFragment : ToolbarFragment(R.layout.layout_docs) {
         allItems.add(
             DocListItem.Item(
                 category = "VPN 设置",
-                title = "绕过局域网 (bypassLan)",
+                title = "绕过局域网（入口旁路） (bypassLan)",
                 badge = "推荐: 开启",
-                desc = "TUN 模式通过 Android 路由表将私有内网网段（10.0.0.0/8、100.64.0.0/10、172.16.0.0/12、192.168.0.0/16、fc00:4000::/18、fc00:8000::/17、fd00::/8，排除 FakeIP fc00::/18）排除在 VPN 网卡之外；Root eBPF 模式不建 TUN，改由核心路由规则把同一组网段直连。",
+                desc = "入口旁路：在 TUN/eBPF 网络入口跳过私有网段，并在核心路由规则最前段（clash_mode 与用户规则之前）把同一组网段指向 direct 直连；网段包含 10.0.0.0/8、100.64.0.0/10、172.16.0.0/12、192.168.0.0/16、fc00:4000::/18、fc00:8000::/17、fd00::/8，排除 FakeIP 198.18.0.0/15 与 fc00::/18。",
                 prosCons = "【利】访问家用路由器后台、NAS 存储、局域网打印机、投屏设备畅通无阻，内网千兆传输不消耗手机 CPU；【弊】极罕见需要通过远程代理访问公司内网时需关闭。",
                 recommendation = "【最稳推荐：强烈推荐开启】家用及办公网络环境绝对必备的稳定性基石。",
                 keywords = "局域网 内网 bypassLan 路由器 nas 投屏",
@@ -230,11 +230,11 @@ class DocsFragment : ToolbarFragment(R.layout.layout_docs) {
         allItems.add(
             DocListItem.Item(
                 category = "VPN 设置",
-                title = "内核绕过局域网 (bypassLanInCore)",
-                badge = "推荐: 关闭",
-                desc = "在核心路由规则最前段（clash_mode 与用户规则之前）把私有内网网段（10.0.0.0/8、100.64.0.0/10、172.16.0.0/12、192.168.0.0/16、fc00:4000::/18、fc00:8000::/17、fd00::/8）路由到 bypass 直连出站，TUN 与 Root eBPF 模式均生效；IPv4 Fake-IP 198.18.0.0/15 与 IPv6 Fake-IP fc00::/18 不受影响。",
-                prosCons = "【利】在少数不支持路由表排除的极度阉割定制安卓设备上有较好兼容；【弊】所有内网大流量拷贝均需经过内核用户态拷贝，消耗额外 CPU 与发热。",
-                recommendation = "【最稳推荐：保持默认关闭】除非系统底层不支持系统级路由排除，否则优先使用系统级“绕过局域网”。",
+                title = "内核路由直连局域网 (bypassLanInCore)",
+                badge = "推荐: 关闭（仅入口旁路不可用时开启）",
+                desc = "仅内核路由直连：在核心路由规则最前段（clash_mode 与用户规则之前）把私有网段（10.0.0.0/8、100.64.0.0/10、172.16.0.0/12、192.168.0.0/16、fc00:4000::/18、fc00:8000::/17、fd00::/8）写入 ip_cidr -> bypass 直连出站，不改变入口旁路；IPv4 Fake-IP 198.18.0.0/15 与 IPv6 Fake-IP fc00::/18 不受影响；与 bypassLan 同开时只发一条 direct 规则（bypassLan 优先）。",
+                prosCons = "【利】在入口旁路不可用的定制安卓设备上仍可让内网流量直连；【弊】内网流量会进入核心，消耗额外 CPU 与发热。",
+                recommendation = "【最稳推荐：保持默认关闭】除非入口旁路不可用，否则优先使用“绕过局域网（入口旁路）”。",
                 keywords = "内核 局域网 bypassLanInCore",
             )
         )

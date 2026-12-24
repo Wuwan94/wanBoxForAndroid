@@ -241,7 +241,7 @@
     <string name="route_asset_no_update">No update</string>
     <string name="route_asset_updated">Updated</string>
     <string name="route_not_asset">Not an asset file: excepted .db, but %s</string>
-    <string name="route_opt_bypass_lan">Bypass LAN</string>
+    <string name="route_opt_bypass_lan">Bypass LAN (Entry Bypass)</string>
     <string name="route_opt_block_ads">Block ADs</string>
     <string name="route_opt_block_quic">Block QUIC</string>
     <string name="traffic_sniffing">Enable Traffic Sniffing</string>
@@ -594,7 +594,7 @@
     <string name="is_outbound_only">The JSON set is outbound</string>
     <string name="log_level">Log Level</string>
     <string name="xtls_flow">Flow (VLESS Sub-protocol)</string>
-    <string name="bypass_lan_in_core">Bypass LAN in Core</string>
+    <string name="bypass_lan_in_core">Direct LAN in Core (Core Routing Bypass)</string>
     <string name="need_restart">Restart APP to apply changes</string>
     <string name="use_selector">Use selector</string>
     <string name="front_proxy">Front proxy</string>
@@ -1582,8 +1582,8 @@
     <string name="network_rules_toggle_summary">Pause the core when the current network matches a rule. Rules are configured below.</string>
     <string name="network_rules_configure_title">Configure network rules</string>
     <string name="smart_auto_stop_permission_title">Notification permission</string>
-    <string name="bypass_lan_summary">Exclude private ranges (192.168.x.x etc.) from the system routing table and core routing, so routers, NAS and casting stay direct</string>
-    <string name="bypass_lan_in_core_summary">Route private ranges into the core first, then let the core rules (ip_is_private) send them direct. Enable only when system-level bypass is unavailable; traffic passes through the core.</string>
+    <string name="bypass_lan_summary">Entry bypass: exclude private ranges from the TUN/eBPF entry and emit an ip_cidr -> direct rule before core rules, so LAN traffic skips the proxy (routers, NAS, casting stay direct). Preferred option.</string>
+    <string name="bypass_lan_in_core_summary">Core-routing bypass only: emit an ip_cidr -> bypass rule before clash_mode and user rules; does not bypass the entry. Enable only when entry bypass is unavailable; traffic still passes through the core.</string>
     <!-- Phase 3 §P3.2：设置搜索 -->
     <string name="settings_search_hint">Search settings</string>
     <string name="settings_search_empty">No matching settings</string>
