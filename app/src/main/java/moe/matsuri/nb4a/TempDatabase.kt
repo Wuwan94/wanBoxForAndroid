@@ -5,6 +5,7 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import io.nekohasekai.sagernet.SagerNet
 import io.nekohasekai.sagernet.database.preference.KeyValuePair
+import io.nekohasekai.sagernet.database.preference.RoomTxOpenHelperFactory
 import java.util.concurrent.Executors
 
 @Database(entities = [KeyValuePair::class], version = 1)
@@ -22,10 +23,13 @@ abstract class TempDatabase : RoomDatabase() {
                 // P2-12: no main-thread queries; profileCacheStore defers main-thread writes.
                 .fallbackToDestructiveMigration()
                 .setQueryExecutor(queryExecutor)
+                .openHelperFactory(RoomTxOpenHelperFactory("temp"))
                 .build()
         }
 
         val profileCacheDao get() = instance.profileCacheDao()
+
+        fun roomDatabase(): TempDatabase = instance
 
     }
 

@@ -2,6 +2,11 @@
 @file:Suppress("UnstableApiUsage")
 
 import java.time.Duration
+import java.io.File
+import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledExecutorService
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 
 plugins {
     id("com.android.application")
@@ -123,6 +128,54 @@ android {
 tasks.withType<Test>().configureEach {
     timeout.set(Duration.ofMinutes(10))
     failFast = true
+}
+
+// R1-CI layer 3: connected Android test task timeout (DeviceProviderInstrumentTestTask is not
+// a Gradle Test task, so tasks.withType<Test>() above does not cover it). A watchdog started in
+// doFirst (task execution thread) force-stops the instrumentation packages over adb after the
+// budget so a blocked `am instrument` cannot hang forever; doLast cleans up on normal completion.
+tasks.matching { it.name.startsWith("connected") && it.name.endsWith("AndroidTest") }.configureEach {
+    val connectedTaskName = name
+    val budgetMinutes = (findProperty("wanboxConnectedTestTimeoutMin") as String?)?.toLongOrNull() ?: 12L
+    timeout.set(Duration.ofMinutes(budgetMinutes))
+    doFirst {
+        val finished = AtomicBoolean(false)
+        val timeoutPackages = mutableListOf<String>()
+        runCatching {
+            val t = this as com.android.build.gradle.internal.tasks.DeviceProviderInstrumentTestTask
+            timeoutPackages.add(t.testData.get().applicationId.get())
+            timeoutPackages.add(t.testData.get().testedApplicationId.get())
+        }
+        val adbBin = System.getenv("ANDROID_HOME")?.let { File(it, "platform-tools/adb") }
+            ?.takeIf { it.canExecute() }?.absolutePath ?: "adb"
+        val serial = System.getenv("ANDROID_SERIAL")?.takeIf { it.isNotBlank() }
+        val baseCmd = if (serial != null) listOf(adbBin, "-s", serial) else listOf(adbBin)
+        val pool = Executors.newSingleThreadScheduledExecutor { r ->
+            Thread(r, "connected-test-watchdog-$connectedTaskName").apply { isDaemon = true }
+        }
+        pool.schedule({
+            if (!finished.get()) {
+                logger.error(
+                    "[CI-TEST-TIMEOUT] Gradle task {} exceeded {} min; killing instrumentation packages {} to unblock am instrument",
+                    connectedTaskName, budgetMinutes, timeoutPackages
+                )
+                timeoutPackages.distinct().forEach { pkg ->
+                    runCatching {
+                        ProcessBuilder(baseCmd + listOf("shell", "am", "force-stop", pkg)).start()
+                            .waitFor(20, TimeUnit.SECONDS)
+                    }
+                }
+            }
+        }, budgetMinutes, TimeUnit.MINUTES)
+        extensions.extraProperties.set("watchdogFinished", finished)
+        extensions.extraProperties.set("watchdogPool", pool)
+    }
+    doLast {
+        if (extensions.extraProperties.has("watchdogFinished")) {
+            (extensions.extraProperties.get("watchdogFinished") as AtomicBoolean).set(true)
+            (extensions.extraProperties.get("watchdogPool") as ScheduledExecutorService).shutdownNow()
+        }
+    }
 }
 
 tasks.matching { it.name == "preBuild" }.configureEach {

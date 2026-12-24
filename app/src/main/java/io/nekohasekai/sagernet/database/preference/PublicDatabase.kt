@@ -27,6 +27,7 @@ abstract class PublicDatabase : RoomDatabase() {
                 // and warmed off the main thread, and the remaining direct
                 // DAO callers run on IO or through DatabaseThreads.
                 .enableMultiInstanceInvalidation()
+                .openHelperFactory(RoomTxOpenHelperFactory("public"))
                 .setQueryExecutor(java.util.concurrent.Executors.newFixedThreadPool(2))
                 .build()
         }

@@ -35,34 +35,82 @@ func (r *Runtime) routeGuard(ctx context.Context, enable bool) error {
 	return defaultRouteGuard(ctx, enable)
 }
 
-const guardRetainedMarker = "guard-retained"
+const (
+	guardRetainedMarker         = "guard-retained"
+	guardRetainedFallbackMarker = "guard-retained.fallback"
+)
+
+// hasRetainedGuardMarker is a fast local check (no ip(8), no network) for Status.
+func (r *Runtime) hasRetainedGuardMarker() bool {
+	for _, p := range []string{r.path("runtime", guardRetainedMarker), r.path(guardRetainedFallbackMarker)} {
+		if info, e := os.Lstat(p); e == nil && info.Mode().IsRegular() {
+			return true
+		}
+	}
+	return false
+}
 
 // retainRouteGuard persistently records that a pref-9001 blackhole was left
 // behind by a failed hot update, so a later successful normal Start/Stop can
-// drain it without guessing whether iproute2 rules exist in the common path.
+// drain it. Fallback lives directly under r.Root (outside runtime/) and not in
+// state.json because start() rewrites state.json wholesale on its next run.
 func (r *Runtime) retainRouteGuard() {
 	r.recordEvent("module_hot_update_guard_retained")
-	if e := AtomicWrite(r.path("runtime", guardRetainedMarker), []byte("1"), 0600); e != nil {
+	marker := r.path("runtime", guardRetainedMarker)
+	fallback := r.path(guardRetainedFallbackMarker)
+	if e := AtomicWrite(marker, []byte("1"), 0600); e == nil {
+		_ = os.Remove(fallback)
+		return
+	}
+	if e := AtomicWrite(fallback, []byte("1"), 0600); e != nil {
 		r.recordEvent("module_hot_update_guard_marker_failed")
 	}
 }
 
-// releaseRetainedRouteGuard drains a guard only when a failed hot update left
-// one behind. No marker means the normal Start/Stop path never invokes ip(8).
+// releaseRetainedRouteGuard drains a guard left by a failed hot update. It uses
+// primary+fallback markers first; when neither marker exists it does a single
+// best-effort read-only "ip rule show" sweep (via guardRun) only to catch the
+// extreme case where both marker writes failed, and only drains when pref 9001
+// is actually present. A sweep query error with no marker is ignored so normal
+// Start/Stop is unaffected when ip(8) or netlink permission is unavailable.
 func (r *Runtime) releaseRetainedRouteGuard(ctx context.Context) error {
-	path := r.path("runtime", guardRetainedMarker)
-	if _, e := os.Lstat(path); os.IsNotExist(e) {
-		return nil
-	} else if e != nil {
-		return e
+	primary := r.path("runtime", guardRetainedMarker)
+	fallback := r.path(guardRetainedFallbackMarker)
+	hasMarker := false
+	for _, p := range []string{primary, fallback} {
+		info, e := os.Lstat(p)
+		if e != nil {
+			if !os.IsNotExist(e) {
+				return errors.New("hot_update_guard_marker_release_failed")
+			}
+			continue
+		}
+		if info.Mode().IsRegular() {
+			hasMarker = true
+		}
+	}
+	if !hasMarker {
+		if r.installRouteGuard != nil {
+			return nil
+		}
+		hasRules, qerr := queryGuardRules(ctx)
+		if qerr != nil || !hasRules {
+			return nil
+		}
 	}
 	if e := r.routeGuard(ctx, false); e != nil {
 		r.recordEvent("module_hot_update_guard_release_failed")
 		return errors.New("hot_update_guard_release_failed")
 	}
-	if e := os.Remove(path); e != nil && !os.IsNotExist(e) {
+	removed := true
+	for _, p := range []string{primary, fallback} {
+		if e := os.Remove(p); e != nil && !os.IsNotExist(e) {
+			removed = false
+		}
+	}
+	if !removed {
 		r.recordEvent("module_hot_update_guard_marker_failed")
-		return e
+		return errors.New("hot_update_guard_marker_release_failed")
 	}
 	return nil
 }
@@ -78,6 +126,21 @@ var guardRun = func(ctx context.Context, args ...string) (string, error) {
 	}
 	out, err := exec.CommandContext(ctx, ip, args...).CombinedOutput()
 	return string(out), err
+}
+
+func queryGuardRules(ctx context.Context) (bool, error) {
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	out, e := guardRun(ctx, "rule", "show")
+	if e != nil {
+		return false, e
+	}
+	for _, line := range strings.Split(out, "\n") {
+		if strings.HasPrefix(strings.TrimSpace(line), "9001:") {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 // defaultRouteGuard is strictly fail-closed (CONTRIBUTING §1.3): any

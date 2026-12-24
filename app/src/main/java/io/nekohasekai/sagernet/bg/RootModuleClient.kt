@@ -156,7 +156,9 @@ object RootModuleClient {
         // P1-10: Clash controller port from `clash endpoint`, set only when the
         // module answered verified=true (root tied the listener to the running
         // core). 0 = unverified/unknown: never send the controller secret then.
-        val clashApiPort: Int = 0) {
+        val clashApiPort: Int = 0,
+        // R1: failed hot update left a pref-9001 blackhole guard marker pending drain.
+        val guardRetained: Boolean = false) {
         /** 异常: module failed / needs cleanup, or connected but the data plane is degraded. */
         val abnormal get() = installData == null && (phase == "failed" || phase == "cleanup_required" ||
             (phase == "connected" && health == "degraded"))
@@ -235,7 +237,8 @@ object RootModuleClient {
             // 配置损坏/不可读：模块报的是稳定错误码，界面据此显示“待处理”，
             // 而不是把开关画成开或关。
             autoStartError = state.safeString("autoStartError"),
-            clashApiPort = verifiedClashApiPort(state))
+            clashApiPort = verifiedClashApiPort(state),
+            guardRetained = state["guardRetained"]?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isBoolean }?.asBoolean ?: false)
     }
     private fun verifiedClashApiPort(state: JsonObject): Int {
         val api = state["clashApi"]?.takeIf { it.isJsonObject }?.asJsonObject ?: return 0
