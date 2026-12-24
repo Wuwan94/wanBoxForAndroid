@@ -558,7 +558,7 @@ func (r *Runtime) ExportDiagnostics(req DiagnosticsRequest) ([]string, error) {
 	collector.add("README.txt", []byte(r.diagnosticsReadme(req, moduleCode, collector.notes, remoteMetas)))
 
 	sort.Slice(collector.entries, func(i, j int) bool { return collector.entries[i].name < collector.entries[j].name })
-	if err := writeDiagnosticsArchive(dest, collector.entries); err != nil {
+	if err := writeDiagnosticsArchive(dest, placeholderInfo, collector.entries); err != nil {
 		return nil, err
 	}
 	return collector.notes, nil
@@ -622,7 +622,7 @@ func (r *Runtime) diagnosticsReadme(req DiagnosticsRequest, moduleCode int, note
 	return b.String()
 }
 
-func writeDiagnosticsArchive(dest string, entries []diagnosticsEntry) error {
+func writeDiagnosticsArchive(dest string, expectedPlaceholder os.FileInfo, entries []diagnosticsEntry) error {
 	dir := filepath.Dir(dest)
 	tmp, err := os.CreateTemp(dir, ".diagnostics-")
 	if err != nil {
@@ -661,14 +661,28 @@ func writeDiagnosticsArchive(dest string, entries []diagnosticsEntry) error {
 	if err := errors.Join(archiveErr, tmp.Sync(), tmp.Close()); err != nil {
 		return err
 	}
-	if err := os.Rename(tmpName, dest); err != nil {
+	// 先把权限固定在临时文件上，再用 link+unlink 原子落盘：目标同名文件已存在时
+	// link 原子失败（EEXIST），绝不覆盖他人已存在的诊断包，也消除 Rename 覆盖窗口。
+	// ExportDiagnostics 已通过 O_EXCL 预占自己的 placeholder inode：仅当 dest 仍是
+	// 这个已登记的 placeholder（SameFile）时才先撤下它，再 link 新归档；若期间有
+	// 第三方创建/替换了目标，link 会因 EEXIST 或 SameFile 检查失败而拒绝覆盖。
+	if err := os.Chmod(tmpName, 0644); err != nil {
 		return err
 	}
-	// 重命名后再固定最终权限并交给 Download 目录属主；chown 失败按非 root
-	// 环境安全降级，不阻断已脱敏包的导出。
-	if err := os.Chmod(dest, 0644); err != nil {
+	if expectedPlaceholder != nil {
+		cur, statErr := os.Lstat(dest)
+		if statErr != nil || !os.SameFile(expectedPlaceholder, cur) {
+			return os.ErrExist
+		}
+		if err := os.Remove(dest); err != nil && !os.IsNotExist(err) {
+			return err
+		}
+	}
+	if err := os.Link(tmpName, dest); err != nil {
 		return err
 	}
+	_ = os.Remove(tmpName)
+	// 落盘后交给目标目录属主；chown 失败按非 root 环境安全降级，不阻断导出。
 	applyDiagnosticsOwnership(dest, dir)
 	return syncDir(dir)
 }
