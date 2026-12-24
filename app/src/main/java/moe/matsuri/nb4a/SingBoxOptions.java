@@ -2467,6 +2467,8 @@ public class SingBoxOptions {
 
         // End of public ServerOptions ;
 
+        public List<String> match_domain;
+
     }
 
 
@@ -2864,6 +2866,8 @@ public class SingBoxOptions {
 
         // Legacy WireGuard outbound peer; retained for old JSON compatibility only.
         // Generate note: nested type ServerOptions
+        public String tag;
+
         public String server;
 
         public Integer server_port;
@@ -2883,6 +2887,8 @@ public class SingBoxOptions {
     }
 
     public static class Endpoint_WireGuardPeer extends SingBoxOption {
+
+        public String tag;
 
         public String address;
 
@@ -2981,24 +2987,57 @@ public class SingBoxOptions {
 
     public static class Inbound_TunOptions extends Inbound {
 
+        // schema synced with sing-box v1.15.0-beta.5 option.TunInboundOptions
         public String interface_name;
+
+        public String netns;
 
         public Integer mtu;
 
-        // Generate note: Listable（sing-box 1.12 起替代 inet4_address/inet6_address 的合并字段）
+        // Generate note: Listable
         public List<String> address;
+
+        public String dns_mode;
+
+        // Generate note: Listable
+        public List<String> dns_address;
 
         public Boolean auto_route;
 
+        public Integer iproute2_table_index;
+
+        public Integer iproute2_rule_index;
+
         public Boolean auto_redirect;
+
+        public String auto_redirect_input_mark;
+
+        public String auto_redirect_output_mark;
+
+        public String auto_redirect_reset_mark;
+
+        public Integer auto_redirect_nfqueue;
+
+        public Integer auto_redirect_iproute2_fallback_rule_index;
+
+        public Boolean exclude_mptcp;
+
+        // Generate note: Listable
+        public List<String> loopback_address;
 
         public Boolean strict_route;
 
         // Generate note: Listable
-        public List<String> inet4_route_address;
+        public List<String> route_address;
 
         // Generate note: Listable
-        public List<String> inet6_route_address;
+        public List<String> route_address_set;
+
+        // Generate note: Listable
+        public List<String> route_exclude_address;
+
+        // Generate note: Listable
+        public List<String> route_exclude_address_set;
 
         // Generate note: Listable
         public List<String> include_interface;
@@ -3027,24 +3066,23 @@ public class SingBoxOptions {
         // Generate note: Listable
         public List<String> exclude_package;
 
-        public Boolean endpoint_independent_nat;
+        // Generate note: Listable
+        public List<String> include_mac_address;
 
-        public Long udp_timeout;
+        // Generate note: Listable
+        public List<String> exclude_mac_address;
 
-        public String stack;
+        public String udp_timeout;
+
+        public String udp_mapping;
+
+        public String udp_filtering;
+
+        public Integer udp_nat_max;
+
+        public Boolean multi_queue;
 
         public TunPlatformOptions platform;
-
-        // Generate note: nested type InboundOptions
-        public Boolean sniff;
-
-        public Boolean sniff_override_destination;
-
-        public Long sniff_timeout;
-
-        public String domain_strategy;
-
-        // End of public InboundOptions ;
 
     }
 
@@ -4713,6 +4751,11 @@ public class SingBoxOptions {
         // Generate note: Listable
         public List<String> domain_regex;
 
+        // sing-box v1.15.0-beta.5 rule items
+        public Map<String, List<String>> dns_server_address;
+
+        public Map<String, List<String>> dns_search_domain;
+
         public List<String> rule_set;
 
         public Boolean source_ip_is_private;
@@ -4795,6 +4838,11 @@ public class SingBoxOptions {
 
         // Generate note: Listable
         public List<String> domain_regex;
+
+        // sing-box v1.15.0-beta.5 rule items
+        public Map<String, List<String>> dns_server_address;
+
+        public Map<String, List<String>> dns_search_domain;
 
         public List<String> rule_set;
 

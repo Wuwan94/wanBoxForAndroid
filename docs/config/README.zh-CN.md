@@ -10,7 +10,7 @@
 JSON 标准不允许注释，关键字段在本文注释。模板中的 Trojan 节点是占位示例：
 必须把 proxy.example.com、密码、TLS server_name 换成真实服务器配置，并同步 DNS 直连排除的服务器域名。
 你的 VLESS/Reality 节点应使用导出的完整 outbound 替换 node，保留 tag=node；不要把 Trojan 参数照搬给 VLESS。
-模板没有包含真实凭据，未经填写无法连通。模板按 sing-box 1.15.0-alpha.10 字段编写（NB4A 当前核心版本），不是 Mihomo YAML。
+模板没有包含真实凭据，未经填写无法连通。模板按 sing-box 1.15.0-beta.5 字段编写（配合同仓库兼容补丁），不是 Mihomo YAML。
 
 ## 关键字段注释
 
