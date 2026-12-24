@@ -56,12 +56,14 @@ class RouteRuleCompatibilityTest {
         for (config in listOf("", "{\"action\":\"reject\",\"method\":\"reply\",\"no_drop\":true}",
             "{\"action\":\"sniff\",\"sniffer\":[\"tls\",\"http\"]}", "{\"action\":\"resolve\",\"strategy\":\"ipv4_only\"}",
             "{\"action\":\"route-options\",\"override_port\":443}", "{\"action\":\"hijack-dns\"}",
+            "{\"action\":\"route\",\"outbound\":{\"tag\":\"proxy\"}}",
             "{\"domain_regex\":[\"a{1,3}\\\\.example\"]}", "{\"ip_version\":6,\"source_ip_is_private\":true}")) {
             val box = Libcore.newTestSingBoxInstance(RouteRuleEditor.validationConfig(RuleEntity(domains = "example.com", config = config)), null)
             box.close()
         }
         for (config in listOf("{\"domain_regex\":[\"(?<=a)b\"]}", "{\"action\":\"reject\",\"method\":\"drop\",\"no_drop\":true}",
-            "{\"action\":\"sniff\",\"override_destination\":true}", "{\"unknown_match_field\":true}")) {
+            "{\"action\":\"sniff\",\"override_destination\":true}", "{\"unknown_match_field\":true}",
+            "{\"action\":\"route\",\"outbound\":{}}")) {
             try {
                 Libcore.newTestSingBoxInstance(RouteRuleEditor.validationConfig(RuleEntity(domains = "example.com", config = config)), null).close()
                 fail("Core accepted $config")

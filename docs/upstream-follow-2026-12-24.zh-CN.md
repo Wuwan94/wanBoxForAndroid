@@ -172,3 +172,10 @@ beta.5 相关上游事实：
 - **不暴露设置项的新字段及理由**：Tailscale DERP/WireGuard dialer、MASQUE 服务端路由、SSTP/IKEv2 服务端字段、WireGuard peer 多 peer tag 与 `dns_mode` 高级枚举未暴露 UI：wanBox 当前只生成 Root/VPN 单出口客户端配置，未提供 Tailscale/MASQUE/SSTP/IKEv2 服务端管理；新增 UI 会增加存储与迁移面，留待对应协议接入阶段。规则 `dns_server_address`/`dns_search_domain` 可通过规则高级 JSON 使用，未新增专用控件。
 - **删除/改名与迁移**：生成侧未使用任何 beta.5 删除字段；`OutboundReference` 对象形态为新增可选写法，不要求存量配置迁移；`fallback_delay` 生成侧继续输出字符串时长，不输出已弃用的数字形态；WireGuard 生成器继续输出非空 `allowed_ips = ["0.0.0.0/0", "::/0"]`，不会触发 beta.5 空 allowed_ips 报错。旧版配置在新内核下由 `sing-box check` / Root 模块启动校验，未知字段继续按核心严格解析失败，不静默直连。
 - **快照与测试**：本仓库无常驻 schema 快照文件，配置由 Kotlin 对象每次生成；新增 `Beta5SchemaAlignmentTest` 覆盖 TUN beta.5 字段与旧字段清理、WireGuard peer `tag`/非空 `allowed_ips`、规则新字段序列化；`ConfigBuilderLoadBalanceTest` 覆盖生成配置不含 `stack`；真实核心 `sing-box check` 与 `RouteRuleCompatibilityTest` 由 CI 的 libcore / diagnostic 通道执行。全量默认值核对结论：TUN、路由、DNS、出站默认值无行为变化，唯一有意行为变化是阶段 3 的 TUN 新 Go 栈。
+
+## 9. 阶段 5 接口/API 与协议对齐记录
+
+- **管理器 ↔ 内核接口**：`rootmodule` channel（`/v1/route-trace` 的 trace/group-check/group-pin/speed-*/core-info）、`libcore/root_route_trace`、`root_strategy_group` 与 external control（Clash API / mode_sync）均为仓库自有协议与适配层，不依赖 beta.5 迁移到 `sing-ffi` 的官方 libbox 绑定；阶段 2 后 `libcore`、`rootmodule` 编译与 Go 测试（含 `channel_route_trace_test`、`mode_sync_test`、`root_strategy_group_test`）已在 CI 通过，本阶段不改变请求/响应契约。
+- **协议评估**：beta.5 中现有 wanBox 支持的协议（Shadowsocks/VMess/VLESS/Trojan/Hysteria/AnyTLS/WireGuard/TUNA 等）由 `ConfigBuilder`/解析器继续生成既有字段，由真实核心 `sing-box check` 与 libcore 测试覆盖；上游新增的 MASQUE、IKEv2、SSTP 服务端/客户端及重写后的 HTTP/2 传输需要新的 UI、凭据存储、订阅解析与回归矩阵，本阶段不接入（不在现有管理器功能范围内，避免仅生成无法配置的 schema）。后续计划：若主人要求支持这些协议，单独立项分别补协议配置生成、UI/存储与互通测试，不与内核升级混做。
+- **真实核心 schema 覆盖**：`RouteRuleCompatibilityTest` 的 diagnostic JNI 用例新增 beta.5 `OutboundReference` 对象形态作为合法 route 动作 `{"action":"route","outbound":{"tag":"proxy"}}`，并断言空对象 `{"outbound":{}}` 被核心拒绝（fail-closed，不静默放行）；原有 `route-options`/`hijack-dns`/`resolve`/`sniff` 与 RE2/未知字段拒绝用例保留。
+- **本地验证**：`sing-box check` 对上述合法对象引用配置返回 0；`tools` 288 项与版本文档检查通过；Android diagnostic 用例由 CI 验证。
