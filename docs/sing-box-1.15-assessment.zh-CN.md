@@ -37,3 +37,10 @@
 - 当前仓库固定 `v1.15.0-beta.4`；上游已出现 `v1.15.0-beta.5`（`ec013e24c229f04e61fe99d8e93d50af51798e98`），但现有 379 文件兼容补丁在 beta.5 上 `git apply --check` 有 16 处失败（dialer/httpclient/tls/option/tailscale 等），本轮不盲目升级，保留 beta.4。
 - 结论仍为「保留 `system` 并写明 1.17 迁移期限」：裁剪内核未验证省略 `stack` 后的新栈初始化，也缺少真机 TCP/UDP/DNS/IPv6、分应用 UID、Root 启停清理、网络切换、URLTest 与性能对比；待主人确认并完成验证后再迁移。
 - `DataStore.tunImplementation` 未被读取的迁移代码已删除；DocsFragment 改称固定 sing-tun（system 栈），不再把 system 栈描述为 1.15 新栈。
+
+## beta.5 阶段 3 复核与迁移（2026-12-24）
+
+- **结论**：迁移到 sing-box 1.15 新 Go TUN 栈，生成配置不再写已弃用的 `stack` 字段；Root / 非 Root TUN 路径不变。
+- **上游语义差异**：beta.5 的 `tun.NewStack` 在 `stack == ""`（或 `"go"`）时选择 `NewGo` 自研 Go 协议栈；`gVisor` 依赖已移除（`with_gvisor` 不再参与构建），旧 `stack="gvisor"/"mixed"` 在未编译 gVisor 时回退到默认栈。旧 `stack="system"` 仍可被上游接受但会触发弃用报告，计划 1.17 移除。`auto_redirect` 在栈创建前独立校验（要求 `auto_route` 且仅 Linux），不依赖旧 system 栈；`mtu=9000` 小于 `49152`，上游自动启用 GSO；`strict_route`、UID 过滤与 `auto_route` 字段语义保持不变。`auto_redirect_tproxy_mark` 已在 beta.5 删除，wanBox 生成侧未使用该字段。
+- **迁移策略**：wanBox 不持久化内核 JSON，连接/导出时由 `ConfigBuilder` 从设置重新生成，因此不存在旧配置文件改写；生成侧省略 `stack` 即等价迁移到新栈。Throne 桌面备份中的旧 `vpn_impl`（system/gvisor/mixed）继续映射为固定的 `SING_TUN` 实现值，不保留旧栈选择；无法识别的值不写入实现字段，也不会触发静默直连。`docs/config/tun-fakeip.json` 模板同步移除 `stack: "mixed"`。
+- **fail-closed 复核**：核心不可达报错、黑洞守护、订阅专用入站、回环绑定不依赖 TUN 栈选择；`ConfigBuilderLoadBalanceTest` 断言生成配置与序列化结果均不含 `stack`，`RootModuleContractTest` 继续锁定 Root TUN 的 `auto_redirect` 生成。CI 的 libcore/app 测试与 `sing-box check` 作为本阶段验收。未做真机性能测量，不宣称新栈性能优于旧栈；回退方式为装回 preview.7 成套包。

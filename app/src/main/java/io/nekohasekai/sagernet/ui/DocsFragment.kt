@@ -265,11 +265,11 @@ class DocsFragment : ToolbarFragment(R.layout.layout_docs) {
             DocListItem.Item(
                 category = "VPN 设置",
                 title = "TUN 实现模式 (tunImplementation)",
-                badge = "固定: System 协议栈 (stack=system)",
-                desc = "当前版本固定写入 stack=\"system\"（使用操作系统协议栈，而非 Sing-Tun 自研协议栈或 gVisor 用户态协议栈）；内核已裁掉 with_gvisor，不再提供 gVisor / Mixed 兼容模式选择。",
-                prosCons = "【利】system 协议栈经真实构建与 CI 验证，无需额外协议栈参数；【弊】sing-box 旧 stack 字段计划在 1.17 移除（新栈通过省略 stack 字段启用），需在 1.17 迁移前完成评估。",
-                recommendation = "【保持默认】当前固定 stack=\"system\"；迁移新栈的期限与方案按 D4 决策执行（评估记录见 docs/sing-box-1.15-assessment.zh-CN.md），旧配置不做栈类型迁移。",
-                keywords = "tun system stack 协议栈 网络栈",
+                badge = "固定: Sing-Tun Go 栈 (1.15 新栈)",
+                desc = "TUN 固定使用 sing-box 1.15 的 sing-tun 自研 Go 协议栈：生成配置省略已弃用的 stack 字段，不再提供 gVisor / System / Mixed 兼容模式选择。",
+                prosCons = "【利】由 sing-box 1.15 内置 Go 协议栈接管 TUN，配置统一、无旧 stack 字段（1.17 将移除）；【弊】本版未有真机性能实测结论，回退请安装回 preview.7 成套包。",
+                recommendation = "【无需设置】TUN 实现已固定为 sing-tun Go 栈；旧备份中的 gVisor/System/Mixed 模式值会迁移为同一固定实现。",
+                keywords = "tun sing-tun singtun 协议栈 网络栈",
             )
         )
         allItems.add(

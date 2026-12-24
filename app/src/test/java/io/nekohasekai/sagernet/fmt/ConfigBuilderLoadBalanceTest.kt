@@ -82,21 +82,22 @@ class ConfigBuilderLoadBalanceTest {
     }
 
     @Test
-    fun verifyTunStackFollowsGvisorTrim() {
-        /* B 路线：核心裁掉 with_gvisor 后，TUN 必须显式使用 system 栈 */
-        assertEquals("system", TUN_STACK)
-    }
-
-    @Test
-    fun verifySingTunStackSerialized() {
+    fun verifySingTunOmitsDeprecatedStackField() {
+        /* 1.15 新栈：省略 stack 字段启用 sing-tun Go 栈，旧 system 字段不再写入生成配置。 */
         val tunOptions = moe.matsuri.nb4a.SingBoxOptions.Inbound_TunOptions().apply {
             type = "tun"
             tag = "tun-in"
             interface_name = "tun0"
-            stack = TUN_STACK
+            mtu = 9000
+            auto_route = true
+            auto_redirect = true
+            strict_route = true
         }
         val map = tunOptions.asMap()
-        assertEquals("system", map["stack"])
+        assertFalse("生成配置不得再写弃用的 stack 字段", map.containsKey("stack"))
+        assertEquals(true, map["auto_redirect"])
+        val json = com.google.gson.Gson().toJsonTree(tunOptions).asJsonObject
+        assertFalse("Gson 序列化结果不得含 stack 字段", json.has("stack"))
     }
 
     @Test
