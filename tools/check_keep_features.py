@@ -104,11 +104,12 @@ def check_config_wiring() -> None:
         builder,
     ) and 'external_controller = "127.0.0.1:9090"' not in builder:
         fail("ConfigBuilder.kt: 缺少 external_controller 监听，首页仪表拿不到遥测")
-    if 'TUN_STACK' not in builder:
-        fail("ConfigBuilder.kt: TUN 栈未使用 TUN_STACK 常量")
-    if re.search(r'TUN_STACK\s*=\s*"gvisor"', builder):
-        fail('ConfigBuilder.kt: TUN_STACK 指回 gvisor，但 with_gvisor 已裁，运行时会起不来')
-    notes.append("Clash API / TUN 栈接线：正常")
+    code_only = re.sub(r'/\*.*?\*/', '', builder, flags=re.DOTALL)
+    if re.search(r'^\s*stack\s*=', code_only, re.MULTILINE):
+        fail("ConfigBuilder.kt: 仍在生成配置写入已弃用的 stack 字段；1.15 新栈应省略该字段")
+    if re.search(r'\bTUN_STACK\s*=\s*"gvisor"', code_only):
+        fail('ConfigBuilder.kt: TUN 栈指回 gvisor，但 with_gvisor 已裁，运行时会起不来')
+    notes.append("Clash API / TUN 新 Go 栈（省略 stack）接线：正常")
 
 
 def check_geo_assets() -> None:
