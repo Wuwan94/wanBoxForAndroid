@@ -1,5 +1,6 @@
 # @author 雾晚
 """Check both source and merged manifests; fail on exposed control broadcasts."""
+import inspect
 import re
 import sys
 import xml.etree.ElementTree as ET
@@ -10,9 +11,11 @@ manifest = root / "app/src/main/AndroidManifest.xml"
 android = "{http://schemas.android.com/apk/res/android}"
 
 def check(condition, message):
-    """Explicit gate failure (assert is stripped under python -O)."""
+    """Explicit gate failure with call-site location (survives python -O)."""
     if not condition:
-        raise AssertionError(message)
+        caller = inspect.currentframe().f_back
+        name = Path(caller.f_code.co_filename).name
+        raise AssertionError(f"{message} (at {name}:{caller.f_lineno})")
 
 
 
@@ -69,7 +72,7 @@ def main():
     private = [r for r in receivers if r.get(android+"name", "").endswith("WidgetControlReceiver")]
     check(len(private) == 1 and private[0].get(android + 'exported') == 'false', 'widget control must be private')
     widgets = [r for r in receivers if "OwnBoxWidget" in r.get(android+"name", "")]
-    check(len(widgets) == 5, 'assertion failed')
+    check(len(widgets) == 5, 'expected 5 ownbox widget receivers')
     for receiver in widgets:
         actions = [a.get(android+"name") for a in receiver.findall("./intent-filter/action")]
         check(actions == ['android.appwidget.action.APPWIDGET_UPDATE'], actions)
@@ -78,13 +81,13 @@ def main():
         check(len(activities) == 1 and activities[0].get(android + 'exported') == 'false', 'shortcut control must be private')
         matches = list((root/"app/src/main/java").rglob(name+".kt"))
         text = matches[0].read_text(encoding="utf-8")
-        check('connection.connect(this, this)' in text and 'connection.disconnect(this)' in text, 'assertion failed')
-        check('confirmControl' not in text and 'shortcut_control_confirm' not in text, 'assertion failed')
+        check('connection.connect(this, this)' in text and 'connection.disconnect(this)' in text, 'shortcut lifecycle connect/disconnect contract missing')
+        check('confirmControl' not in text and 'shortcut_control_confirm' not in text, 'unexpected confirm shortcut gate')
     db = (root/"app/src/main/java/io/nekohasekai/sagernet/database/SagerDatabase.kt").read_text(encoding="utf-8")
-    check('fallbackToDestructiveMigration' not in db and 'deleteDatabase' not in db, 'assertion failed')
+    check('fallbackToDestructiveMigration' not in db and 'deleteDatabase' not in db, 'SagerDatabase forbids fallbackToDestructiveMigration/deleteDatabase')
     security = ET.parse(root/"app/src/main/res/xml/network_security_config.xml").getroot()
-    check(security.find('base-config').get('cleartextTrafficPermitted') == 'false', 'assertion failed')
-    check({d.text for d in security.findall('./domain-config/domain')} == {'127.0.0.1', 'localhost'}, 'assertion failed')
+    check(security.find('base-config').get('cleartextTrafficPermitted') == 'false', 'network_security_config base cleartextTrafficPermitted must be false')
+    check({d.text for d in security.findall('./domain-config/domain')} == {'127.0.0.1', 'localhost'}, 'network_security_config cleartext domain whitelist mismatch')
     workflow = (root / ".github/workflows/verify-android.yml").read_text(encoding="utf-8")
     step_matches = list(re.finditer(r"(?m)^      - name: (.+)$", workflow))
     steps = {}
@@ -108,19 +111,33 @@ def main():
         check(trusted_release in steps[name], f'trusted-event gate missing: {name}')
 
     debug_tests = steps["Test debug unit suite and security contracts"]
-    check('app:testOssDebugUnitTest' in debug_tests and 'app:testPreviewDebugUnitTest' in debug_tests, 'assertion failed')
-    check('tools/check_android_security.py' in debug_tests, 'assertion failed')
-    check('WANBOX_KEYSTORE_' not in debug_tests and 'app:assembleOssRelease' not in debug_tests, 'assertion failed')
+    check('app:testOssDebugUnitTest' in debug_tests and 'app:testPreviewDebugUnitTest' in debug_tests, 'unit suite step must run both ossDebug and previewDebug unit tests')
+    check('tools/check_android_security.py' in debug_tests, 'unit suite step must run check_android_security.py')
+    check('WANBOX_KEYSTORE_' not in debug_tests and 'app:assembleOssRelease' not in debug_tests, 'fork-safe unit suite step must not use release signing keystore or build release APK')
     debug_emulator = steps["Validate database migrations and external control (debug)"]
-    check('app:connectedOssDebugAndroidTest' in debug_emulator, 'assertion failed')
-    check('WANBOX_KEYSTORE_' not in debug_emulator, 'assertion failed')
+    release_emulator = steps['Validate release database migrations']
+    common_lib = (root / 'tools/ci/lib/connected_common.sh').read_text(encoding='utf-8')
+    debug_script = (root / 'tools/ci/debug_device_tests.sh').read_text(encoding='utf-8')
+    release_script = (root / 'tools/ci/release_device_tests.sh').read_text(encoding='utf-8')
+    debug_all = debug_emulator + debug_script + common_lib
+    release_all = release_emulator + release_script + common_lib
+    check('app:connectedOssDebugAndroidTest' in debug_all, 'debug emulator step must run connectedOssDebugAndroidTest')
+    check('WANBOX_KEYSTORE_' not in debug_emulator and 'WANBOX_KEYSTORE_' not in debug_script and 'WANBOX_KEYSTORE_' not in common_lib, 'fork-safe debug emulator steps/scripts must not reference release signing keystore')
+    check('app:connectedOssReleaseAndroidTest' in release_all, 'release emulator step must run connectedOssReleaseAndroidTest')
+    check('verify_external_control.sh' in debug_all, 'debug emulator checks must run verify_external_control.sh')
+    check('verify_launcher_shortcuts.sh' not in debug_emulator and 'verify_launcher_shortcuts.sh' not in debug_script and 'verify_launcher_shortcuts.sh' not in common_lib, 'debug emulator checks must not run verify_launcher_shortcuts.sh')
+    check('verify_launcher_shortcuts.sh' in release_all, 'release emulator checks must run verify_launcher_shortcuts.sh')
+    check('ossDebugAndroidTest -name' in debug_all, 'debug emulator script must select ossDebugAndroidTest screenshots by name')
+    check('ossReleaseAndroidTest -name' in release_all, 'release emulator script must select ossReleaseAndroidTest screenshots by name')
+    # Anti-hang gates: step timeout, emulator boot timeout, bounded wait-for-device, ANR cleanup || true, logcat retention.
+    for body in (debug_emulator, release_emulator):
+        check('timeout-minutes: 25' in body, 'emulator step missing timeout-minutes: 25')
+        check('emulator-boot-timeout: 600' in body, 'emulator step missing emulator-boot-timeout: 600')
+    check('timeout 60 adb wait-for-device' in common_lib, 'adb wait-for-device missing timeout 60')
+    check('hide_error_dialogs 1 || true' in common_lib, 'ANR hide_error_dialogs missing || true')
+    check('emulator-logcat-evidence' in steps['Upload emulator and logcat evidence']
+          and 'always()' in steps['Upload emulator and logcat evidence'], 'missing always() emulator/logcat artifact step')
     print("Manifest, migration, TLS and fork-safe CI signing-boundary checks passed")
-
-    check('verify_external_control.sh' in debug_emulator, 'assertion failed')
-    check('verify_launcher_shortcuts.sh' not in debug_emulator, 'assertion failed')
-    check('verify_launcher_shortcuts.sh' in steps['Validate release database migrations'], 'assertion failed')
-    check('ossDebugAndroidTest -name' in debug_emulator, 'assertion failed')
-    check('ossReleaseAndroidTest -name' in steps['Validate release database migrations'], 'assertion failed')
 
 if __name__ == "__main__":
     main()

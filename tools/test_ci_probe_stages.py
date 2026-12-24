@@ -29,11 +29,23 @@ class ProbeStageTests(unittest.TestCase):
     def test_screenshot_counts_are_variant_scoped_and_both_probes_run(self):
         text = (ROOT / '.github/workflows/verify-android.yml').read_text()
         debug, release = text.split('      - name: Validate release database migrations')
-        self.assertIn('verify_external_control.sh', debug)
-        self.assertNotIn('bash tools/diagnostics/verify_launcher_shortcuts.sh', debug)
-        self.assertIn('ossDebugAndroidTest -name', debug)
-        self.assertIn('ossReleaseAndroidTest -name', release)
-        self.assertIn('bash tools/diagnostics/verify_launcher_shortcuts.sh', release)
+        debug_script = (ROOT / 'tools/ci/debug_device_tests.sh').read_text()
+        release_script = (ROOT / 'tools/ci/release_device_tests.sh').read_text()
+        common_lib = (ROOT / 'tools/ci/lib/connected_common.sh').read_text()
+        debug_all = debug + debug_script + common_lib
+        release_all = release + release_script
+        self.assertIn('bash tools/ci/debug_device_tests.sh', debug)
+        self.assertIn('bash tools/ci/release_device_tests.sh', release)
+        self.assertIn('verify_external_control.sh', debug_all)
+        self.assertNotIn('bash tools/diagnostics/verify_launcher_shortcuts.sh', debug_all)
+        self.assertIn('ossDebugAndroidTest -name', debug_all)
+        self.assertIn('ossReleaseAndroidTest -name', release_all)
+        self.assertIn('bash tools/diagnostics/verify_launcher_shortcuts.sh', release_all)
+
+    def test_ci_scripts_parse(self):
+        for rel in ('tools/ci/lib/connected_common.sh', 'tools/ci/debug_device_tests.sh',
+                    'tools/ci/release_device_tests.sh'):
+            subprocess.run(['bash', '-n', str(ROOT / rel)], check=True)
 
 
 if __name__ == '__main__':

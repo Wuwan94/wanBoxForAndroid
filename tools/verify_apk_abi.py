@@ -7,14 +7,17 @@ Thin mode (--thin, B-route manager) checks the opposite contract: the manager
 APK must carry no native libraries at all, because the core ships only inside
 the root module.
 """
+import inspect
 import struct
 import sys
 import zipfile
 
 def check(condition, message):
-    """Explicit gate failure (assert is stripped under python -O)."""
+    """Explicit gate failure with call-site location (survives python -O)."""
     if not condition:
-        raise AssertionError(message)
+        caller = inspect.currentframe().f_back
+        name = caller.f_code.co_filename.rsplit('/', 1)[-1]
+        raise AssertionError(f"{message} (at {name}:{caller.f_lineno})")
 
 
 

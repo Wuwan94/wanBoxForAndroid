@@ -34,7 +34,7 @@ if [ "$STOPPED" != "true" ]; then
         for pid in $(pgrep -x "$proc" 2>/dev/null); do
             exe=$(readlink "/proc/$pid/exe" 2>/dev/null)
             case "$exe" in
-                "$MODDIR/bin/$proc"|*/"$MODDIR"/bin/"$proc") PIDS="$PIDS $pid" ;;
+                "$MODDIR/bin/$proc"|*/"$MODDIR"/bin/"$proc"|"$MODDIR/bin/$proc (deleted)"|*/"$MODDIR"/bin/"$proc (deleted)") PIDS="$PIDS $pid" ;;
                 *) ;;
             esac
         done
@@ -47,7 +47,7 @@ if [ "$STOPPED" != "true" ]; then
             for pid in $(pgrep -x "$proc" 2>/dev/null); do
                 exe=$(readlink "/proc/$pid/exe" 2>/dev/null)
                 case "$exe" in
-                    "$MODDIR/bin/$proc"|*/"$MODDIR"/bin/"$proc") REMAIN="$REMAIN $pid" ;;
+                    "$MODDIR/bin/$proc"|*/"$MODDIR"/bin/"$proc"|"$MODDIR/bin/$proc (deleted)"|*/"$MODDIR"/bin/"$proc (deleted)") REMAIN="$REMAIN $pid" ;;
                     *) ;;
                 esac
             done
@@ -68,7 +68,8 @@ if ip link show wanbox-tun >/dev/null 2>&1; then
 fi
 
 # 清理 wanbox 专有策略路由（pref 9000 范围）
-ip rule show 2>/dev/null | grep -E '^9000:|wanbox' | while read -r line; do
+# 仅按精确 pref 9000 清理；不用 'wanbox' 子串匹配以免误删路由表名含 wanbox 的其他 pref 规则。
+ip rule show 2>/dev/null | grep -E '^9000:' | while read -r line; do
     pref=$(echo "$line" | sed -n 's/^\([0-9]\+\):.*/\1/p')
     if [ -n "$pref" ]; then
         ip rule del pref "$pref" 2>/dev/null

@@ -1,6 +1,7 @@
 // @author 雾晚
 package io.nekohasekai.sagernet.group
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -46,9 +47,65 @@ class SubscriptionUpdateWiringContractTest {
         val text = source("group/RawUpdater.kt")
         assertTrue(text.contains("): SubscriptionUpdateCounts {"))
         assertTrue(text.contains("SubscriptionUpdateCounts.of("))
-        // 既有覆写保留契约不变
-        assertTrue(text.contains("bean.customOutboundJson = existsBean.customOutboundJson"))
-        assertTrue(text.contains("bean.customConfigJson = existsBean.customConfigJson"))
+
+        // 行为验证：事务内提交沿用用户自定义覆写（customOutboundJson / customConfigJson）不被订阅覆盖。
+        val customOut = "{\"outbound\":\"custom-override\"}"
+        val customCfg = "{\"cfg\":\"custom-override\"}"
+        val existingBean = io.nekohasekai.sagernet.fmt.socks.SOCKSBean().apply {
+            protocol = 5; name = "NodeA"; serverAddress = "10.0.0.1"; serverPort = 1000
+            customOutboundJson = customOut; customConfigJson = customCfg
+            initializeDefaultValues()
+        }
+        val existingRow = io.nekohasekai.sagernet.database.ProxyEntity(
+            id = 7, groupId = 10, type = io.nekohasekai.sagernet.database.ProxyEntity.TYPE_SOCKS, userOrder = 1
+        ).apply { putBean(existingBean) }
+        val incoming = io.nekohasekai.sagernet.fmt.socks.SOCKSBean().apply {
+            protocol = 5; name = "NodeA"; serverAddress = "10.0.0.2"; serverPort = 2000
+            initializeDefaultValues()
+        }
+        var storedRows = listOf(existingRow.copy())
+        val group = io.nekohasekai.sagernet.database.ProxyGroup(id = 10, name = "My group", subscription =
+            io.nekohasekai.sagernet.database.SubscriptionBean().apply { link = "https://sub.example/list" })
+        val fakeStore = object : SubscriptionReconcile.Store {
+            override fun groupById(id: Long) = if (id == 10L) group else null
+            override fun proxiesByGroup(groupId: Long) = storedRows.filter { it.groupId == groupId }.map { it.copy() }
+            override fun addProxy(entity: io.nekohasekai.sagernet.database.ProxyEntity) {
+                storedRows = storedRows + entity.copy(id = 99)
+            }
+            override fun updateProxies(entities: List<io.nekohasekai.sagernet.database.ProxyEntity>) {
+                storedRows = entities.map { it.copy() }
+            }
+            override fun deleteProxies(entities: List<io.nekohasekai.sagernet.database.ProxyEntity>) {
+                val ids = entities.map { it.id }.toSet()
+                storedRows = storedRows.filterNot { it.id in ids }
+            }
+            override fun updateGroup(group: io.nekohasekai.sagernet.database.ProxyGroup) {}
+            override fun removeDeletedMembers(ids: Set<Long>) {}
+            override fun currentProfile() = 0L
+            override fun setCurrentProfile(id: Long) {}
+        }
+        SubscriptionReconcile.commit(
+            fakeStore,
+            SubscriptionReconcile.Params(
+                groupId = 10L,
+                expectedLink = "https://sub.example/list",
+                snapshotExists = listOf(existingRow.copy()),
+                fetchedSubscription = io.nekohasekai.sagernet.database.SubscriptionBean().apply { lastUpdated = 2000 },
+                responseUserinfoHeader = null,
+                baseline = SubscriptionReconcile.BaselineUserinfo.of(group.subscription!!),
+                fetched = listOf(incoming),
+                filterApplied = false,
+                groupNameCandidate = null,
+                checkPending = {},
+                cleanName = { SubscriptionCleanup.cleanName(it) },
+                dedupHash = { moe.matsuri.nb4a.Protocols.Deduplication(it, it.javaClass.name).hash() },
+                isDefaultGroupName = { true },
+            ),
+        )
+        assertTrue(storedRows.isNotEmpty())
+        val committedBean = storedRows.first().requireBean()
+        assertEquals(customOut, committedBean.customOutboundJson)
+        assertEquals(customCfg, committedBean.customConfigJson)
     }
 
     @Test

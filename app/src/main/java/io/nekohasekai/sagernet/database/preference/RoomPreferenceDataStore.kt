@@ -37,6 +37,17 @@ import java.util.concurrent.Executors
  * process kill cannot drop an acknowledged write. The persistence executor
  * never waits for the main thread, so the hop cannot deadlock.
  *
+ * Transaction consistency (R11): when running inside a transaction tracked by
+ * [PreferenceTransactionScope] (or [database].inTransaction), DAO writes stay on
+ * the transaction thread (never hop executors), getters read the DAO directly
+ * instead of the shared cache, and neither cache nor change listeners publish
+ * mid-transaction values. On commit, affected keys are evicted from the cache and
+ * listeners fire once per changed key (reads then see committed values). On
+ * rollback, affected keys are only evicted from the cache — no phantom cached
+ * values and no spurious listener callbacks. [invalidateCacheAndWait] inside a
+ * transaction throws [IllegalStateException] instead of blocking on a DB
+ * connection the transaction already holds.
+ *
  * Cross-process freshness: when the owning [RoomDatabase] is provided, an
  * [InvalidationTracker] observer (backed by Room's multi-instance
  * invalidation) enqueues a cache refresh whenever the table changes in any
@@ -53,6 +64,7 @@ open class RoomPreferenceDataStore(
     },
     private val isMainThread: () -> Boolean = DatabaseThreads::isMainThread,
     private val postToMain: (Runnable) -> Unit = ::postToMainLooper,
+    private val txScope: PreferenceTransactionScope? = RoomTransactionTracker.forDatabase(database),
 ) : PreferenceDataStore() {
 
     private val cache = ConcurrentHashMap<String, KeyValuePair>()
@@ -91,10 +103,19 @@ open class RoomPreferenceDataStore(
      * external writes/deletes (another process, a direct DAO writer, or a
      * backup restore that bypassed Room's invalidation) become visible. */
     fun invalidateCache() {
+        if (isInRoomTx()) {
+            // Never read the table mid-transaction from another thread; refresh after commit.
+            if (txScope?.isInTransaction() == true) {
+                txScope.deferKeyed("\u0000cache-sync", { invalidateCache() }, {})
+            }
+            return
+        }
         // Capture at enqueue time so a task queued before reset() cannot resurrect cleared rows.
         val gen = storeGeneration
         enqueue { syncFromDatabase(warmUp = false, generation = gen) }
     }
+
+    private fun isInRoomTx(): Boolean = txScope?.isInTransaction() == true || database?.inTransaction() == true
 
     private fun enqueue(task: () -> Unit) {
         persistenceExecutor.execute { markPersistence(task) }
@@ -132,6 +153,9 @@ open class RoomPreferenceDataStore(
      * Must not be called on the persistence executor thread.
      */
     fun invalidateCacheAndWait() {
+        check(!isInRoomTx()) {
+            "invalidateCacheAndWait() must not be called inside a database transaction"
+        }
         // Capture at enqueue time so a task queued before reset() cannot resurrect cleared rows.
         val gen = storeGeneration
         onPersistence { syncFromDatabase(warmUp = false, generation = gen) }
@@ -175,6 +199,10 @@ open class RoomPreferenceDataStore(
     }
 
     private fun cachedPair(key: String): KeyValuePair? {
+        // Inside a transaction, read our own uncommitted DAO state directly (never
+        // serve pre-transaction cache and never cache uncommitted values). Must run
+        // inline on the transaction thread — do not hop to persistenceExecutor.
+        if (isInRoomTx()) return kvPairDao[key]?.let(::snapshot)
         cache[key]?.let { return snapshot(it) }
         // Miss (not warmed up yet, or a key written outside this store):
         // one synchronous query + backfill; absence is not cached.
@@ -203,12 +231,45 @@ open class RoomPreferenceDataStore(
      * use cacheLock/keyVersions so a racing snapshot cannot clobber them.
      */
     private fun <T> runWrite(task: () -> T): T {
+        // Inside a Room transaction the caller already owns the database connection.
+        // Waiting on writeLock here deadlocks on real SQLite (JournalMode.TRUNCATE):
+        // the persistence executor can hold writeLock inside syncFromDatabase while
+        // blocked in SQLiteConnectionPool waiting for the connection this transaction
+        // holds. Transaction writes go straight to the DAO on this thread; cache and
+        // listener publication is deferred to commit/rollback via txScope/cacheLock.
+        if (isInRoomTx()) return task()
         if (onPersistenceThread.get() == true) return synchronized(writeLock) { task() }
-        if (database?.inTransaction() == true) return task()
         return onPersistence { synchronized(writeLock) { task() } }
     }
 
+    private fun evictLocal(key: String) {
+        synchronized(cacheLock) {
+            cache.remove(key)
+            bumpLocked(key)
+        }
+    }
+
     fun reset(): Int {
+        if (txScope?.isInTransaction() == true) {
+            val rows = runWrite { kvPairDao.reset() }
+            txScope.deferReset(
+                onCommit = {
+                    synchronized(cacheLock) {
+                        storeGeneration++
+                        cache.clear()
+                        keyVersions.clear()
+                    }
+                },
+                onRollback = {
+                    synchronized(cacheLock) {
+                        storeGeneration++
+                        cache.clear()
+                        keyVersions.clear()
+                    }
+                },
+            )
+            return rows
+        }
         // Wait for queued refreshes and the reset itself: the caller restarts
         // the process right after, so an async reset could be lost.
         return runWrite {
@@ -241,6 +302,25 @@ open class RoomPreferenceDataStore(
     fun putLong(key: String, value: Long?) = if (value == null) remove(key) else putLong(key, value)
 
     private fun putPair(pair: KeyValuePair) {
+        val scope = txScope
+        if (scope != null && scope.isInTransaction()) {
+            runWrite { kvPairDao.put(snapshot(pair)) }
+            scope.deferKeyed(
+                pair.key,
+                onCommit = {
+                    evictLocal(pair.key)
+                    fireChangeListener(pair.key)
+                },
+                onRollback = { evictLocal(pair.key) },
+            )
+            return
+        }
+        if (isInRoomTx()) {
+            // Untracked Room transaction fallback: never leave phantom cache values.
+            runWrite { kvPairDao.put(snapshot(pair)) }
+            evictLocal(pair.key)
+            return
+        }
         runWrite {
             kvPairDao.put(snapshot(pair))
             synchronized(cacheLock) {
@@ -277,6 +357,24 @@ open class RoomPreferenceDataStore(
         }
 
     fun remove(key: String) {
+        val scope = txScope
+        if (scope != null && scope.isInTransaction()) {
+            runWrite { kvPairDao.delete(key) }
+            scope.deferKeyed(
+                key,
+                onCommit = {
+                    evictLocal(key)
+                    fireChangeListener(key)
+                },
+                onRollback = { evictLocal(key) },
+            )
+            return
+        }
+        if (isInRoomTx()) {
+            runWrite { kvPairDao.delete(key) }
+            evictLocal(key)
+            return
+        }
         runWrite {
             kvPairDao.delete(key)
             synchronized(cacheLock) {
