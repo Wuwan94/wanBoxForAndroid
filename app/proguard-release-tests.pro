@@ -400,6 +400,10 @@
 # GroupEditorPersistenceTest:122,139-140 saves/restores the temporary profile cache.
 -keep class moe.matsuri.nb4a.TempDatabase$Companion {
     public io.nekohasekai.sagernet.database.preference.KeyValuePair$Dao getProfileCacheDao();
+    # ProfileCacheTransactionInstrumentedTest:28 opens the real Room DB across APKs;
+    # R8 otherwise devirtualizes this companion method to static and the release test
+    # APK fails with IncompatibleClassChangeError.
+    public moe.matsuri.nb4a.TempDatabase roomDatabase();
 }
 # GroupEditorBlockedUiTest:24,64,81-86 and PersistenceTest:165-167,218-235,243-266:
 # durable preparation, fault compensation and pending-journal cleanup.

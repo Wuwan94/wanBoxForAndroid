@@ -103,6 +103,9 @@ type State struct {
 	LastReason string `json:"lastReason,omitempty"`
 	LastExitAt int64  `json:"lastExitAt,omitempty"`
 	RetryCount int    `json:"retryCount,omitempty"`
+	// GuardRetained reflects whether a failed hot update left a pref-9001 blackhole
+	// marker (local marker files only, never shelling out ip(8) in Status()).
+	GuardRetained bool `json:"guardRetained"`
 }
 type Event struct {
 	Time int64  `json:"time"`
@@ -932,6 +935,7 @@ func (r *Runtime) Status() State {
 		r.fillTelemetry(&s)
 	}
 	selection, selectionError := r.installSelection()
+	s.GuardRetained = r.hasRetainedGuardMarker()
 	s.InstallData = selection
 	if selectionError != nil {
 		s.Error = "install_data_selection_invalid"
@@ -1050,6 +1054,9 @@ func (r *Runtime) Apply(ctx context.Context, s Snapshot) (State, error) {
 				}
 				return errors.New("new_core_failed_rolled_back")
 			}
+		}
+		if e = r.releaseRetainedRouteGuard(ctx); e != nil {
+			return e
 		}
 		out = r.Status()
 		r.recordEvent("config_applied")
@@ -1226,7 +1233,10 @@ func (r *Runtime) Restart(ctx context.Context) error {
 		if e := r.stop(ctx); e != nil {
 			return e
 		}
-		return r.start(ctx)
+		if e := r.start(ctx); e != nil {
+			return e
+		}
+		return r.releaseRetainedRouteGuard(ctx)
 	})
 }
 
@@ -1266,6 +1276,9 @@ func (r *Runtime) Rollback(ctx context.Context) error {
 			if e = r.start(ctx); e != nil {
 				return e
 			}
+		}
+		if e = r.releaseRetainedRouteGuard(ctx); e != nil {
+			return e
 		}
 		r.recordEvent("config_rolled_back")
 		return nil

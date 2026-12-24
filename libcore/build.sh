@@ -1,5 +1,10 @@
 #!/bin/bash
 set -euo pipefail
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# 显式指定 WANBOX_ROOTBOX_ABIS 可只编需要的架构（如 arm64-v8a）；不设则四架构全编。
+# 在任何联网/编译前先逐个校验 ABI，混拼非法 ABI 立即失败。
+ROOTBOX_ABIS="${WANBOX_ROOTBOX_ABIS:-armeabi-v7a arm64-v8a x86 x86_64}"
+source "$SCRIPT_DIR/../buildScript/init/validate_abis.sh"
 
 if [ -f ./env_java.sh ]; then source ./env_java.sh; fi
 source ../buildScript/init/env_ndk.sh
@@ -28,17 +33,8 @@ for i in 1 2 3; do
 done
 
 # 官方 sing-box 的 constant.Version 默认为 "unknown"，需经 ldflags -X 在链接期注入；
-# 版本号取自 nb4a.properties 的 SINGBOX_VERSION（与 get_source.sh 克隆的源码版本一致）
-SINGBOX_VERSION_LINES=$(grep -c '^SINGBOX_VERSION=' ../nb4a.properties || true)
-if [ "$SINGBOX_VERSION_LINES" -ne 1 ]; then
-  echo ">> ERROR: expected exactly one SINGBOX_VERSION in nb4a.properties, found $SINGBOX_VERSION_LINES" >&2
-  exit 1
-fi
-SINGBOX_VERSION=$(grep '^SINGBOX_VERSION=' ../nb4a.properties | cut -d'=' -f2 | tr -d '\r[:space:]')
-if ! printf '%s' "$SINGBOX_VERSION" | grep -qE '^v[0-9]+\.[0-9]+\.[0-9]+([-.][0-9A-Za-z.-]+)?$'; then
-  echo ">> ERROR: invalid SINGBOX_VERSION tag (must keep v prefix): $SINGBOX_VERSION" >&2
-  exit 1
-fi
+# 版本号取自 nb4a.properties 的 SINGBOX_VERSION（与 get_source.sh 共用 singbox_version.sh 校验）
+SINGBOX_VERSION="$(bash "$SCRIPT_DIR/../buildScript/lib/core/singbox_version.sh" "$SCRIPT_DIR/../nb4a.properties")"
 
 export GOBIND=gobind-matsuri
 
@@ -77,8 +73,6 @@ echo ">> install $(realpath "$proj")/libcore.aar"
 
 # @author 雾晚: package a separate PIE executable for genuine root TUN.
 NDK_BIN="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
-# 显式指定 WANBOX_ROOTBOX_ABIS 可只编需要的架构（如 arm64-v8a）；不设则四架构全编。
-ROOTBOX_ABIS="${WANBOX_ROOTBOX_ABIS:-armeabi-v7a arm64-v8a x86 x86_64}"
 built_abis=0
 for target in "armeabi-v7a:arm:armv7a-linux-androideabi21-clang" \
               "arm64-v8a:arm64:aarch64-linux-android21-clang" \

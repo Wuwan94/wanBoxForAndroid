@@ -3,6 +3,7 @@ package libcore
 
 import (
 	"bytes"
+	"strings"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -83,5 +84,50 @@ func TestFileLogWriterDisabledAndClosed(t *testing.T) {
 	writer.disabled = false
 	if _, e := writer.Write([]byte("failure")); e == nil {
 		t.Fatal("closed file reported success")
+	}
+}
+
+// @author 雾晚: F30 — reopen failure must leave the previously opened log file handle open and working.
+func TestSetupLogOpenFailureKeepsPreviousLogWriterWorking(t *testing.T) {
+	dir := t.TempDir()
+	goodPath := filepath.Join(dir, "good.log")
+	savedWriter := platformLog
+	platformLog = new(fileLogWriter)
+	defer func() {
+		platformLog.access.Lock()
+		if platformLog.file != nil {
+			_ = platformLog.file.Close()
+		}
+		platformLog.access.Unlock()
+		platformLog = savedWriter
+	}()
+
+	setupLog(8192, goodPath, false, false)
+	if _, err := platformLog.Write([]byte("first-line\n")); err != nil {
+		t.Fatalf("initial write failed: %v", err)
+	}
+
+	// Parent directory does not exist -> OpenFile fails deterministically.
+	badPath := filepath.Join(dir, "missing-parent", "fail.log")
+	setupLog(8192, badPath, true, false)
+
+	platformLog.access.Lock()
+	currentPath := platformLog.path
+	platformLog.access.Unlock()
+	if currentPath != goodPath {
+		t.Fatalf("failed reopen must not overwrite current log path: got %q want %q", currentPath, goodPath)
+	}
+	if _, err := platformLog.Write([]byte("after-failed-reopen\n")); err != nil {
+		t.Fatalf("previous log handle must remain open after failed reopen: %v", err)
+	}
+	data, err := os.ReadFile(goodPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(data), "first-line") || !strings.Contains(string(data), "after-failed-reopen") {
+		t.Fatalf("expected both pre- and post-failure lines in original log, got: %q", data)
+	}
+	if _, err := os.Stat(badPath); !os.IsNotExist(err) {
+		t.Fatalf("failed target log should not exist: %v", err)
 	}
 }
