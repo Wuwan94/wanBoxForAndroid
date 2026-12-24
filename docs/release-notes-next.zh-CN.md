@@ -1,6 +1,6 @@
-# v3.0.22-preview.8 发行说明（候选）
+# v3.0.22-preview.8 发行说明
 
-**状态：未发布的稳定性预览版候选。** 尚无 tag/Release。正式版为 [v3.0.19](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.19)；最近已发布预览为 [v3.0.22-preview.6](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.22-preview.6)。preview.7 升版草案未发布；本候选完成 sing-box beta.5 上游全量跟进（PR #223–#227），并收录 PR #219 的剩余修复与 PR #220 的 D1/D3/D4 拍板项。
+**状态：已发布的稳定性预览版。** 尚无 tag/Release。正式版为 [v3.0.19](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.19)；最近已发布预览为 [v3.0.22-preview.6](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.22-preview.6)。preview.7 升版草案未发布；本候选完成 sing-box beta.5 上游全量跟进（PR #223–#227），并收录 PR #219 的剩余修复与 PR #220 的 D1/D3/D4 拍板项。
 
 本版是一次上游内核全面跟进，并带上 preview.7 的剩余修复：sing-box 由 `v1.15.0-beta.4` 升级到 `v1.15.0-beta.5`（pin `ec013e24c229f04e61fe99d8e93d50af51798e98`），重建仓库兼容补丁并适配 libcore；TUN 迁移到 sing-box 1.15 新 Go 协议栈；配置 schema 与管理器生成侧对齐 beta.5；同时修好 Root 模块、订阅、偏好设置、数据库与 CI 的若干稳定性问题。Go 工具链升到 1.27.5。纯 Root 架构、包名与签名不变。
 

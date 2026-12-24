@@ -8,7 +8,7 @@
 
   <p>
     <a href="https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.19"><img src="https://img.shields.io/badge/Stable-v3.0.19-14B8A6?style=flat-square&labelColor=0F172A" alt="Stable v3.0.19" /></a>
-    <a href="https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.22-preview.6"><img src="https://img.shields.io/badge/Preview-v3.0.22--preview.6-F59E0B?style=flat-square&labelColor=0F172A" alt="Published preview v3.0.22-preview.6" /></a>
+    <a href="https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.22-preview.8"><img src="https://img.shields.io/badge/Preview-v3.0.22--preview.8-F59E0B?style=flat-square&labelColor=0F172A" alt="Published preview v3.0.22-preview.8" /></a>
     <a href="https://github.com/Wuwan94/wanBoxForAndroid/stargazers"><img src="https://img.shields.io/github/stars/Wuwan94/wanBoxForAndroid?style=flat-square&labelColor=0F172A&color=14B8A6" alt="GitHub stars" /></a>
     <a href="https://www.gnu.org/licenses/gpl-3.0"><img src="https://img.shields.io/badge/License-GPL--3.0-64748B?style=flat-square&labelColor=0F172A" alt="GPL-3.0 License" /></a>
   </p>
@@ -24,9 +24,9 @@
   <p><sub>Android 12+ (API 31+) · arm64-v8a · Magisk / KernelSU / APatch · 开源</sub></p>
 </div>
 
-> **版本发布**：当前已发布正式版为 [v3.0.19](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.19)，已发布预览版为 [v3.0.22-preview.6](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.22-preview.6)。上一正式版 [v3.0.17](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.17)、[v3.0.14](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.14) 与 [v3.0.11](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.11) 保留可回退。
+> **版本发布**：当前已发布正式版为 [v3.0.19](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.19)，已发布预览版为 [v3.0.22-preview.8](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.22-preview.8)。上一正式版 [v3.0.17](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.17)、[v3.0.14](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.14) 与 [v3.0.11](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.11) 保留可回退。
 
-Published releases: stable v3.0.19 and preview v3.0.22-preview.6.
+Published releases: stable v3.0.19 and preview v3.0.22-preview.8.
 
 ---
 
@@ -76,9 +76,9 @@ flowchart TB
 |:--|:--|:--|
 | 管理器 | Kotlin · Material 3，APK 无原生库 | 只经回环读状态；所有变更走 `wanboxctl` |
 | 守护模块 | Magisk / KernelSU / APatch 脚本 + supervisor | 启停、Canary 看门狗、cgroup 治理、规则下发 |
-| 数据平面 | sing-box（已发布预览 `v1.15.0-beta.4`；源码主线 / preview.8 候选已升至 `v1.15.0-beta.5`；正式版 `v3.0.19` 为 `v1.15.0-alpha.13-reF1nd`） | TUN + `auto_route` 策略路由，按分应用规则出站 |
+| 数据平面 | sing-box（已发布预览 `v1.15.0-beta.5`；正式版 `v3.0.19` 为 `v1.15.0-alpha.13-reF1nd`） | TUN + `auto_route` 策略路由，按分应用规则出站 |
 
-内核版本以对应 tag 下的 `nb4a.properties` 为准：已发布预览 `v3.0.22-preview.6` 为 `v1.15.0-beta.4`，正式版 `v3.0.19` 为 `v1.15.0-alpha.13-reF1nd`；当前源码预览候选 `v3.0.22-preview.8` 为 `v1.15.0-beta.5`（阶段 2–6 跟进，尚未发布）。
+内核版本以对应 tag 下的 `nb4a.properties` 为准：已发布预览 `v3.0.22-preview.8` 为 `v1.15.0-beta.5`，上一已发布预览 `v3.0.22-preview.6` 为 `v1.15.0-beta.4`，正式版 `v3.0.19` 为 `v1.15.0-alpha.13-reF1nd`。
 
 ## 运行要求
 
@@ -90,9 +90,9 @@ Android 12+（API 31+）、`arm64-v8a`，以及 Magisk / KernelSU / APatch 之�
 
 | 渠道 | 正式版 | 尝鲜预览 |
 |:--|:--|:--|
-| 版本 | [v3.0.19](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.19)（非 prerelease） | [v3.0.22-preview.6](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.22-preview.6)（prerelease） |
-| 版本码 | APK `10220` · 模块码 `2044` | APK `10266` · 模块码 `2052` |
-| 体积 | APK 6.09 MiB · 模块 17.48 MiB · 合一包 22.88 MiB | APK 6.36 MiB · 模块 19.57 MiB · 合一包 25.24 MiB |
+| 版本 | [v3.0.19](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.19)（非 prerelease） | [v3.0.22-preview.8](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.22-preview.8)（prerelease） |
+| 版本码 | APK `10220` · 模块码 `2044` | APK `10268` · 模块码 `2052` |
+| 体积 | APK 6.09 MiB · 模块 17.48 MiB · 合一包 22.88 MiB | APK 6.37 MiB · 模块 19.70 MiB · 合一包 25.39 MiB |
 
 **怎么选包**：
 
@@ -108,26 +108,26 @@ Android 12+（API 31+）、`arm64-v8a`，以及 Magisk / KernelSU / APatch 之�
 
 <!-- wanbox:published-preview-details:begin -->
 <details>
-<summary><strong>尝鲜预览 · v3.0.22-preview.6</strong>（与正式版并行发布，各自成套使用）</summary>
+<summary><strong>尝鲜预览 · v3.0.22-preview.8</strong>（与正式版并行发布，各自成套使用）</summary>
 <br />
 
-`Preview Build` [run `51054909384`](https://github.com/Wuwan94/wanBoxForAndroid/actions/runs/51054909384) 于 Tue 2026-12-22 8:15 PM CST (UTC+08:00) 发布本版；tag 与发布 job 的 `APPROVED_SHA` 同为 `8dc83b2113f7f941713afb6632634f5a62594751`。本段由已验证的发布证据生成，逐项改动、边界与真机验证状态见 [PREVIEW_NOTES.md](PREVIEW_NOTES.md)。
+`Preview Build` [run `51678016396`](https://github.com/Wuwan94/wanBoxForAndroid/actions/runs/51678016396) 于 Fri 2026-12-25 6:25 AM CST (UTC+08:00) 发布本版；tag 与发布 job 的 `APPROVED_SHA` 同为 `d37ff842b2fbae0f71f62d5ed434ff22d1b665d8`。本段由已验证的发布证据生成，逐项改动、边界与真机验证状态见 [PREVIEW_NOTES.md](PREVIEW_NOTES.md)。
 
 | 资产 | 文件名 | 体积 |
 |:--|:--|--:|
-| 瘦身管理器 APK（`versionCode=10266`） | `wanBoxForAndroid-3.0.22-preview.6-arm64-v8a-release.apk` | 6.36 MiB |
-| Root 模块 ZIP（模块码 `2052`） | `wanbox-root-module-arm64-v8a.zip` | 19.57 MiB |
-| 模块 + 管理器合一 ZIP | `wanbox-root-module-with-manager-arm64-v8a.zip` | 25.24 MiB |
+| 瘦身管理器 APK（`versionCode=10268`） | `wanBoxForAndroid-3.0.22-preview.8-arm64-v8a-release.apk` | 6.37 MiB |
+| Root 模块 ZIP（模块码 `2052`） | `wanbox-root-module-arm64-v8a.zip` | 19.70 MiB |
+| 模块 + 管理器合一 ZIP | `wanbox-root-module-with-manager-arm64-v8a.zip` | 25.39 MiB |
 
-- 下载：[v3.0.22-preview.6 Release](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.22-preview.6)
-- 直链（合一包）：[wanbox-root-module-with-manager-arm64-v8a.zip](https://github.com/Wuwan94/wanBoxForAndroid/releases/download/v3.0.22-preview.6/wanbox-root-module-with-manager-arm64-v8a.zip)
-- 直链（管理器 APK）：[wanBoxForAndroid-3.0.22-preview.6-arm64-v8a-release.apk](https://github.com/Wuwan94/wanBoxForAndroid/releases/download/v3.0.22-preview.6/wanBoxForAndroid-3.0.22-preview.6-arm64-v8a-release.apk)
-- 直链（Root 模块）：[wanbox-root-module-arm64-v8a.zip](https://github.com/Wuwan94/wanBoxForAndroid/releases/download/v3.0.22-preview.6/wanbox-root-module-arm64-v8a.zip)
-- 直链（SHA-256 清单）：[SHA256SUMS](https://github.com/Wuwan94/wanBoxForAndroid/releases/download/v3.0.22-preview.6/SHA256SUMS)
+- 下载：[v3.0.22-preview.8 Release](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.22-preview.8)
+- 直链（合一包）：[wanbox-root-module-with-manager-arm64-v8a.zip](https://github.com/Wuwan94/wanBoxForAndroid/releases/download/v3.0.22-preview.8/wanbox-root-module-with-manager-arm64-v8a.zip)
+- 直链（管理器 APK）：[wanBoxForAndroid-3.0.22-preview.8-arm64-v8a-release.apk](https://github.com/Wuwan94/wanBoxForAndroid/releases/download/v3.0.22-preview.8/wanBoxForAndroid-3.0.22-preview.8-arm64-v8a-release.apk)
+- 直链（Root 模块）：[wanbox-root-module-arm64-v8a.zip](https://github.com/Wuwan94/wanBoxForAndroid/releases/download/v3.0.22-preview.8/wanbox-root-module-arm64-v8a.zip)
+- 直链（SHA-256 清单）：[SHA256SUMS](https://github.com/Wuwan94/wanBoxForAndroid/releases/download/v3.0.22-preview.8/SHA256SUMS)
 - 校验：同一 Release 页的 `SHA256SUMS`（APK 与两个模块包逐行对得上，安装前先 `sha256sum --check`）。
 - 回退：换回正式版 [v3.0.19](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.19) 的 APK 与配套模块（模块码 `2044`）成套重装，不要跨 Release 混用。
 
-四件套经发布证据核对（Release asset digest、公开 `SHA256SUMS` 与下载回读一致）：APK `6671765` B / `67c285ef…dc42640b`、普通 Root ZIP `20520039` B / `c7888d07…7ee27cc2`、合一 ZIP `26467984` B / `f597a454…243f880d`、`SHA256SUMS` `412` B / `521f8698…454f245e`。APK + 普通模块合计 `27191804` B（25.93 MiB），低于 30 MiB 上限 `31457280` B。
+四件套经发布证据核对（Release asset digest、公开 `SHA256SUMS` 与下载回读一致）：APK `6680843` B / `5b1f4161…349cf370`、普通 Root ZIP `20657387` B / `fbd29bbd…0fa7da52`、合一 ZIP `26618488` B / `865ac0b0…13b80f81`、`SHA256SUMS` `412` B / `a3c4ddf3…6cdb4114`。APK + 普通模块合计 `27338230` B（26.07 MiB），低于 30 MiB 上限 `31457280` B。
 
 </details>
 <!-- wanbox:published-preview-details:end -->

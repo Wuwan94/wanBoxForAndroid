@@ -4,6 +4,16 @@
 
 ## wanBox 3.0.x 发布记录
 
+### v3.0.22-preview.8（已发布预览）
+
+<!-- wanbox:published-preview-changelog:v3.0.22-preview.8:begin -->
+- 发布：[GitHub Release v3.0.22-preview.8](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.22-preview.8) 由 `Preview Build` [run `51678016396`](https://github.com/Wuwan94/wanBoxForAndroid/actions/runs/51678016396) 于 Fri 2026-12-25 6:25 AM CST (UTC+08:00) 发布；tag 与 `APPROVED_SHA` 同为 `d37ff842b2fbae0f71f62d5ed434ff22d1b665d8`。四件套：APK `6680843` B / `5b1f4161…349cf370`、普通 Root ZIP `20657387` B / `fbd29bbd…0fa7da52`、合一 ZIP `26618488` B / `865ac0b0…13b80f81`、`SHA256SUMS` `412` B / `a3c4ddf3…6cdb4114`。APK + 普通模块合计 `27338230` B（26.07 MiB），低于 30 MiB 上限 `31457280` B。
+<!-- wanbox:published-preview-changelog:v3.0.22-preview.8:end -->
+- 内容：sing-box 升级到 `v1.15.0-beta.5`（pin `ec013e24c229f04e61fe99d8e93d50af51798e98`），重建仓库兼容补丁并适配 libcore；TUN 迁移到 sing-box 1.15 新 Go 协议栈（生成配置省略已弃用的 `stack` 字段）；配置 schema 与管理器生成侧对齐 beta.5；Go 工具链升到 1.27.5 并复核接口/协议契约。
+- 状态：上游跟进 PR [#223](https://github.com/Wuwan94/wanBoxForAndroid/pull/223)、[#224](https://github.com/Wuwan94/wanBoxForAndroid/pull/224)、[#225](https://github.com/Wuwan94/wanBoxForAndroid/pull/225)、[#226](https://github.com/Wuwan94/wanBoxForAndroid/pull/226)、[#227](https://github.com/Wuwan94/wanBoxForAndroid/pull/227) 与 preview.7 剩余修复 PR #219、拍板项 PR #220（D1/D3/D4）均已合入 `main`；`PRE_VERSION_NAME=3.0.22-preview.8` / `PRE_VERSION_CODE=2052`，派生 APK `versionCode=10268`、Root 模块码 `2052`。
+- 内容：另含 Root 模块守护规则残留清理、订阅事务内重算与并发保护、偏好设置事务缓存提交后发布、SQLite 连接池死锁修复、诊断包落盘与卸载回收加固、CI 连接测试防挂起与模拟器 ANR 清理，以及「入口旁路 / 内核路由直连」文案区分与 `test_pack.py` 结构化 shell token 删除守卫。
+- 验证边界：Root 真机未测；CI 构建、单测与模拟器结果不代表真机签核，TUN 新 Go 栈未做真机性能测量。
+
 ### v3.0.22-preview.6（已发布预览）
 
 <!-- wanbox:published-preview-changelog:v3.0.22-preview.6:begin -->
