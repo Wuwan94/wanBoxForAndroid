@@ -185,3 +185,10 @@ beta.5 相关上游事实：
 - **已跟进**：Go 工具链由 `1.27.4` 升到 `1.27.5`，同步更新 `.github/workflows/{verify-android,preview,release}.yml` 的 `WANBOX_GO_VERSION`、`libcore/go.mod` 的 `go` 指令、`CONTRIBUTING.md` 与 `docs/release-checklist.zh-CN.md`；与上游 beta.5 提交 `d9dca75 Update Go to 1.27.5` 对齐。阶段 2 已在 Go 1.27.5 下完成 sing-box 全标签构建与 libcore test/race 验证。
 - **暂缓项及再评估时机**（沿用阶段 1 清单）：Gradle 8.13 / AGP 8.11.1 / Kotlin 2.2.21 / KSP、targetSdk 36、NDK 31、JDK 25、compileSdk 36（已最新）、gomobile pin 均保持：大版本或 SDK 组合需要独立迁移与真机/CI 验证，不与 beta.5 内核升级混做；AndroidX/第三方依赖升级（core-ktx、recyclerview、activity、browser、swiperefreshlayout、preference、profileinstaller、gson、xz、okhttp 等）留待后续单独 PR 逐项升级并复测体积，本阶段不改 APK 体积基线；`material-about-library` JitPack 较旧单独评估。
 - **体积与验证**：升级 Go 小版本不改变运行时依赖与 APK/模块产物大小预算；Go 1.27.5 构建与 libcore/rootmodule 测试由本阶段 CI 验证，基线仍按 APK + Root 模块 ≤30 MiB（兼顾旧偏好 ≤26 MiB）核对。
+
+## 11. 阶段 7 全量验证与 preview.8 候选记录
+
+- **版本三件套**：`PRE_VERSION_NAME=3.0.22-preview.8`、`PRE_VERSION_CODE=2052`（APK `versionCode = 2052×5+8 = 10268`，Root 模块码保持 `2052`），`SINGBOX_VERSION=v1.15.0-beta.5`；同步 `tools/diagnostics/check_current_version_docs.py` 的 `SOURCE_PREVIEW`、README/版本对照/发布清单当前区与 `PREVIEW_NOTES.md`、`docs/release-notes-next.zh-CN.md`。最近已发布预览仍为 `v3.0.22-preview.6`（`v1.15.0-beta.4`），未变更发布徽章与发布资产证据。
+- **候选边界**：本候选是 beta.5 全面跟进（阶段 1–6），不包含未合并的 PR #219/#220 修复及 D1/D2/D3/D5 决策；preview.7 升版草案未发布，不在线上，回退目标为 preview.6 或正式版 v3.0.19。
+- **验证状态**：阶段 2 本地与 CI 已全绿；阶段 3–7 分支的 `Verify Android Build` 正在运行，合并前要求每个 PR 的 Build LibCore / Root WebUI / Build Android Debug APK 全绿。未执行 Root 真机验收，不将 CI 结果替代真机签核；未在候选版本上执行 `Preview Build` 产物核对。
+- **发布流程（等待主人拍板）**：阶段 PR 审核合并（按阶段顺序，独立可 revert）→ 在合并后的精确 `main` SHA 上 dispatch `Preview Build`（`publish_release=false`）→ 核对 APK `10268` / 模块 `2052` / 签名 / SHA-256 / 30 MiB 门禁与 `version.json` → 主人确认后发布 prerelease preview.8。本阶段不擅自合并、不发布。
