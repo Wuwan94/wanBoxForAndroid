@@ -156,3 +156,11 @@ beta.5 相关上游事实：
 - **已完成取证**：184 个上游提交分类、254 文件 diff 统计、379 文件补丁对 beta.5 实测 25 个冲突（6 个删除、19 个文本/语义）、24 个重叠但可套用文件清单、fail-closed 冲突专节、工具链与依赖对照表。
 - **待主人确认**：① 确认跟 beta.5 预发布线（或改跟稳定 v1.14.11）；② 确认按清单进入阶段 2（先接口/API、再 schema、再 TUN，每区一提交，保持 TUN 旧字段）；③ fail-closed 相关 6 个删除文件与 TLS/EBPF/GSO 冲突按第 3 节红线处理。
 - **本 PR 不变更**：`nb4a.properties`、`libcore` 代码/构建、`ConfigBuilder.kt` TUN `stack`、任何补丁文件、依赖版本与发布流程。
+
+## 7. 阶段 2 实施记录（v1.15.0-beta.5 兼容补丁适配）
+
+- **内核与补丁**：`SINGBOX_VERSION=v1.15.0-beta.5`，pin `ec013e24c229f04e61fe99d8e93d50af51798e98`；旧 `sing-box-beta4-wanbox-compat.patch` 删除，新 `sing-box-beta5-wanbox-compat.patch` 由 beta.4 补丁在干净 beta.5 上 `git apply --reject` 适配生成（372 文件，+41,914 / -1,268，SHA-256 `31dcfb55e17bef98ace932efdd05dad52caf5c0c8a3cf1a7df6c5c28e9afccfd`）。上游已吸收或删除的 6 个文件改动丢弃；19 个 reject 语义冲突逐项适配。
+- **语义冲突处理**：`common/dialer` 保留补丁 `disableGSO` 并沿用 beta.5 `OutboundReference`；`common/httpclient` 采用 beta.5 新 `HTTPClientOptions.Detour` 引用结构；`common/tls` 在 beta.5 `resolveServerName` 流程中保留 `CertificateServerName` 与证书 pin 校验；`option/group`、`adapter/provider` 的字符串 detour 全部迁移到 `OutboundReference` 并保留 `Providers/Exclude/Include/UseAllProviders`；`option/tailscale`、`transport/device` 补齐 `TCPCongestionControl` / `GSO` / `InnerDomainResolver`，不传 beta.5 已移除的旧字段；OpenVPN/Tailscale DNS transport 按 `NewHTTPSRaw` 新签名传 Method。fail-closed 相关逻辑保持原语义，未弱化。
+- **libcore 适配**：`loadbalance`、`vless` 入站、`autoselect`/`urltest`/`root_route_trace` 测试与 mock 同步到 `OutboundReference` / `BindReference`；`go.mod`/`go.sum` 对齐 beta.5 的 sing 系列模块版本并移除旧 `sagernet/tailscale`、`sagernet/wireguard-go` 间接依赖。
+- **版本与文档三件套**：`nb4a.properties`、`buildScript/lib/core/get_source.sh`、`libcore` 与 Root 模块文档同提交原子更新；已发布预览仍记录 beta.4，主线 / preview.8 候选标注 beta.5。TUN 仍保持旧字段，仅替换内核；preview.8 版本号三元组与发行说明留待阶段 7。
+- **提交说明**：兼容补丁为单文件原子应用，阶段 2 未拆成“接口/API → schema → TUN”三个可独立构建提交，而是在一个可回退的阶段 2 提交中按区说明适配；避免产生无法单独编译的中间提交。TUN 新栈迁移仍留待后续阶段。

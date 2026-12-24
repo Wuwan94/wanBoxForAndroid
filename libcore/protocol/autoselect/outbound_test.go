@@ -15,6 +15,7 @@ import (
 	"github.com/sagernet/sing-box/common/interrupt"
 	"github.com/sagernet/sing-box/common/urltest"
 	"github.com/sagernet/sing-box/log"
+	"github.com/sagernet/sing-box/option"
 	"github.com/sagernet/sing/common/bufio"
 	"github.com/sagernet/sing/common/metadata"
 	N "github.com/sagernet/sing/common/network"
@@ -61,6 +62,10 @@ func (m *mockOutboundManager) Outbounds() []adapter.Outbound {
 func (m *mockOutboundManager) Outbound(tag string) (adapter.Outbound, bool) {
 	v, ok := m.items[tag]
 	return v, ok
+}
+func (m *mockOutboundManager) BindReference(reference option.OutboundReference, tag *string) error {
+	*tag = reference.Tag
+	return nil
 }
 func (m *mockOutboundManager) Default() adapter.Outbound { return nil }
 func (m *mockOutboundManager) Create(ctx context.Context, router adapter.Router, logger log.ContextLogger, tag string, outboundType string, options any) error {

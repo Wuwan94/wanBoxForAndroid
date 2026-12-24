@@ -21,7 +21,7 @@ func TestRootTraceUsesEngineLogicalOrAndOrderedFallback(t *testing.T) {
 	for _, mode := range []string{"or", "and"} {
 		compiled, err := R.NewLogicalRule(context.Background(), nil, option.LogicalRule{
 			RawLogicalRule: option.RawLogicalRule{Mode: mode, Rules: []option.Rule{childDomain, childPort}},
-			RuleAction:     option.RuleAction{Action: "route", RouteOptions: option.RouteActionOptions{Outbound: "chosen"}},
+			RuleAction:     option.RuleAction{Action: "route", RouteOptions: option.RouteActionOptions{Outbound: option.OutboundReference{Tag: "chosen"}}},
 		})
 		if err != nil {
 			t.Fatal(err)

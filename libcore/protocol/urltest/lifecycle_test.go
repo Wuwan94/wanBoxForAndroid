@@ -40,7 +40,7 @@ func manager(t *testing.T, kind, member, link string, expectInitErr bool) (*outb
 		return &loopbackOutbound{outbound.NewAdapter("loopback", tag, []string{"tcp", "udp"}, nil)}, nil
 	})
 	endpoints := endpoint.NewManager(endpoint.NewRegistry())
-	m := outbound.NewManager(registry, endpoints, "probe")
+	m := outbound.NewManager(registry, endpoints, option.OutboundReference{Tag: "probe"})
 	logger := log.NewNOPFactory().Logger()
 	ctx := service.ContextWithDefaultRegistry(context.Background())
 	ctx = service.ContextWith[adapter.OutboundManager](ctx, m)
@@ -56,7 +56,7 @@ func manager(t *testing.T, kind, member, link string, expectInitErr bool) (*outb
 	}
 	var options any = &custom.URLTestOptions{Outbounds: []string{member}, URL: link}
 	if kind == "loadbalance" {
-		options = &loadbalance.LoadBalanceOptions{URLTestOutboundOptions: option.URLTestOutboundOptions{GroupCommonOption: option.GroupCommonOption{Outbounds: []string{member}}, URL: link}, Strategy: "round-robin"}
+		options = &loadbalance.LoadBalanceOptions{URLTestOutboundOptions: option.URLTestOutboundOptions{GroupCommonOption: option.GroupCommonOption{Outbounds: []option.OutboundReference{{Tag: member}}}, URL: link}, Strategy: "round-robin"}
 	}
 	if err := m.Create(ctx, nil, logger, "probe", kind, options); err != nil {
 		t.Fatal(err)
