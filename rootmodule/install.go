@@ -278,8 +278,10 @@ func (r *Runtime) activateMode(ctx context.Context, target string, managerFinish
 			guardOn = false
 			if e := r.routeGuard(context.Background(), false); e != nil {
 				r.recordEvent("module_hot_update_guard_release_failed")
+				r.retainRouteGuard()
 			} else {
 				_ = os.Remove(r.path("runtime", guardRetainedMarker))
+				_ = os.Remove(r.path(guardRetainedFallbackMarker))
 			}
 		}
 		if needGuard {
@@ -319,15 +321,23 @@ func (r *Runtime) activateMode(ctx context.Context, target string, managerFinish
 			}
 			hadOld = true
 		}
+		retainIfGuardOn := func() {
+			if guardOn {
+				r.retainRouteGuard()
+			}
+		}
 		rollback := func() error {
-			if e = old.stop(context.Background()); e != nil {
+			if e = stop(context.Background()); e != nil {
+				retainIfGuardOn()
 				return errors.New("install_rollback_cleanup_failed")
 			}
 			if e = os.RemoveAll(target); e != nil {
+				retainIfGuardOn()
 				return errors.New("install_rollback_failed")
 			}
 			if hadOld {
 				if e = os.Rename(backup, target); e != nil {
+					retainIfGuardOn()
 					return errors.New("install_rollback_failed")
 				}
 			}
@@ -335,7 +345,7 @@ func (r *Runtime) activateMode(ctx context.Context, target string, managerFinish
 				if e = start(context.Background()); e != nil {
 					// Nothing is running: keep the blackhole guard on so the
 					// device stays fail-closed instead of leaking direct.
-					r.retainRouteGuard()
+					retainIfGuardOn()
 					return errors.New("install_rollback_start_failed")
 				}
 			}
@@ -345,6 +355,7 @@ func (r *Runtime) activateMode(ctx context.Context, target string, managerFinish
 		if e = os.Rename(stage, target); e != nil {
 			if hadOld {
 				if restore := os.Rename(backup, target); restore != nil {
+					retainIfGuardOn()
 					return errors.New("install_rollback_failed")
 				}
 			}
