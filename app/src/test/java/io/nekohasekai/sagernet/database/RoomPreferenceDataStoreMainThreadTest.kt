@@ -213,7 +213,7 @@ class RoomPreferenceDataStoreMainThreadTest {
     }
 
     @Test
-    fun backgroundPutStaysSynchronousOnCallerThread() {
+    fun backgroundPutIsSerializedOnPersistenceThreadBeforeReturning() {
         val dao = ThreadRecordingDao()
         val executor = persistenceExecutor()
         try {
@@ -222,7 +222,10 @@ class RoomPreferenceDataStoreMainThreadTest {
             dao.callThreads.clear()
             store.putLong("k", 9L)
             assertEquals(9L, dao.rows["k"]?.long)
-            assertEquals(listOf(testThread), dao.callThreads.toList())
+            // Writes now share the single persistence queue with sync/reset;
+            // the call still waits for durability before returning.
+            assertTrue(dao.callThreads.isNotEmpty())
+            assertTrue(dao.callThreads.none { it === testThread })
         } finally {
             executor.shutdownNow()
         }
