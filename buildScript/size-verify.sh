@@ -102,7 +102,7 @@ if [ "${1:-}" = "--b-route" ]; then
   log "single bundle: module zip + thin APK (NetProxy 同构)"
   python3 rootmodule/bundle_manager.py \
     --source rootmodule/build/wanbox-root-module-arm64-v8a.zip \
-    --apk "$THIN" --output "$OUT/bundle-thin.zip"
+    --apk "$THIN" --output "$OUT/bundle-thin.zip" --overwrite
   sz "$OUT/bundle-thin.zip" "bundle (module + thin APK)"
 
   log "B-route ledger"

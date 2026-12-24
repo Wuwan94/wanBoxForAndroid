@@ -240,7 +240,7 @@ func (r *Runtime) startChannelServer(ctx context.Context) *channelServer {
 func (cs *channelServer) serve(listener net.Listener) {
 	if e := cs.server.Serve(listener); e != nil && !errors.Is(e, http.ErrServerClosed) {
 		cs.runtime.recordEvent("channel_serve_failed")
-		_ = os.Remove(cs.file)
+		cs.removeOwnFile()
 		cs.stop()
 	}
 }
@@ -253,9 +253,22 @@ func (cs *channelServer) stop() {
 	cs.once.Do(func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 		defer cancel()
-		_ = cs.server.Shutdown(ctx)
-		_ = os.Remove(cs.file)
+		if cs.server != nil {
+			_ = cs.server.Shutdown(ctx)
+		}
+		cs.removeOwnFile()
 	})
+}
+
+// removeOwnFile deletes channel.json only while its token still belongs to this
+// server instance. A newer server rewrites channel.json via jsonWrite (atomic
+// replace with its own random token), so a late stop/error from an old server
+// cannot delete the new server's endpoint file.
+func (cs *channelServer) removeOwnFile() {
+	var cur channelFile
+	if e := readJSON(cs.file, &cur, 4<<10); e == nil && cur.Token == cs.token {
+		_ = os.Remove(cs.file)
+	}
 }
 
 func (cs *channelServer) authorized(req *http.Request) bool {
