@@ -68,6 +68,10 @@ object RawUpdater : GroupUpdater() {
     ): SubscriptionUpdateCounts {
 
         val link = subscription.link
+        val baselineUserinfo = SubscriptionReconcile.BaselineUserinfo.of(subscription)
+        val snapshotRowsBeforeFetch = SagerDatabase.proxyDao.getByGroup(proxyGroup.id)
+        var extractedGroupName: String? = null
+        var lastRespHeaderUserinfoLocal: String? = null
         var proxies: List<AbstractBean>
         // @author 雾晚: E per-node parse failures of the strategy that produced the nodes.
         val parseFailures = SubscriptionParseFailures()
@@ -212,6 +216,7 @@ object RawUpdater : GroupUpdater() {
 
             if (!lastRespHeaderUserinfo.isNullOrBlank()) {
                 subscription.subscriptionUserinfo = lastRespHeaderUserinfo
+                lastRespHeaderUserinfoLocal = lastRespHeaderUserinfo
             }
 
             // 自动提取机场名称（依次从 HTTP 响应头、URL query、二级域名、节点公共前缀提取）
@@ -224,7 +229,7 @@ object RawUpdater : GroupUpdater() {
             if (!extractedName.isNullOrBlank()) {
                 val currentName = proxyGroup.name.orEmpty().trim()
                 if (isDefaultGroupName(currentName)) {
-                    proxyGroup.name = extractedName
+                    extractedGroupName = extractedName
                     Logs.i("RawUpdater: Auto-extracted airport name for group: $extractedName")
                 }
             }
@@ -259,30 +264,19 @@ object RawUpdater : GroupUpdater() {
 
         val filterMode = subscription.filterMode ?: SubscriptionFilterMode.DISABLED
         val filterRegex = subscription.filterRegex ?: ""
-        val isFilterActive = filterMode != SubscriptionFilterMode.DISABLED && filterRegex.isNotBlank()
-        val beforeFilter = proxies.size
-        var filterApplied = false
-        if (isFilterActive) {
-            val regex = try {
-                filterRegex.trim().toRegex(RegexOption.IGNORE_CASE)
-            } catch (e: Exception) {
-                Logs.w("Invalid subscription filter regex (${e.javaClass.simpleName})")
-                throw SubscriptionUpdateException(SubscriptionFailureReason.INVALID_FILTER)
+        val filterOutcome = try {
+            SubscriptionFilterPolicy.apply(proxies, filterMode, filterRegex)
+        } catch (e: SubscriptionUpdateException) {
+            if (e.reason == SubscriptionFailureReason.INVALID_FILTER) {
+                Logs.w("Invalid subscription filter regex")
             }
-            filterApplied = true
-            proxies = when (filterMode) {
-                SubscriptionFilterMode.INCLUDE -> proxies.filter { regex.containsMatchIn(it.displayName()) }
-                SubscriptionFilterMode.EXCLUDE -> proxies.filterNot { regex.containsMatchIn(it.displayName()) }
-                else -> proxies
-            }
-            Logs.d("After filter (mode=$filterMode): ${proxies.size}")
-            if (proxies.isEmpty()) {
-                throw SubscriptionUpdateException(SubscriptionFailureReason.NO_NODES)
-            }
+            throw e
         }
-        val filteredOut = beforeFilter - proxies.size
+        val filterApplied = filterOutcome.filterApplied
+        proxies = filterOutcome.nodes
+        Logs.d("After filter (mode=$filterMode): ${proxies.size}")
+        val filteredOut = filterOutcome.filteredOut
 
-        val exists = SagerDatabase.proxyDao.getByGroup(proxyGroup.id)
         val duplicate = ArrayList<String>()
         if (subscription.deduplication) {
             Logs.d("Before deduplication: ${proxies.size}")
@@ -312,79 +306,8 @@ object RawUpdater : GroupUpdater() {
 
         Logs.d("New profiles: ${proxies.size}")
 
-        val remainingExists = exists.toMutableList()
-        val toInsert = mutableListOf<ProxyEntity>()
-        val toUpdate = mutableListOf<ProxyEntity>()
-        val added = mutableListOf<String>()
-        val updated = mutableMapOf<String, String>()
-        var userOrder = 1L
-        var changed = 0
-        var unchanged = 0
-
-        for (bean in proxies) {
-            val name = bean.displayName()
-            val existingIndex = remainingExists.indexOfFirst {
-                SubscriptionCleanup.cleanName(it.displayName()) == name &&
-                    Protocols.Deduplication(it.requireBean(), it.requireBean().javaClass.name).hash() ==
-                    Protocols.Deduplication(bean, bean.javaClass.name).hash()
-            }.takeIf { it >= 0 } ?: remainingExists.indexOfFirst {
-                SubscriptionCleanup.cleanName(it.displayName()) == name
-            }
-            if (existingIndex >= 0) {
-                val entity = remainingExists.removeAt(existingIndex)
-                val existsBean = entity.requireBean()
-                // 更新订阅，保留自定义覆写设置
-                bean.customOutboundJson = existsBean.customOutboundJson
-                bean.customConfigJson = existsBean.customConfigJson
-                when {
-                    existsBean != bean -> {
-                        changed++
-                        entity.putBean(bean)
-                        entity.userOrder = userOrder
-                        toUpdate.add(entity)
-                        updated[entity.displayName()] = name
-                        Logs.d("Updated profile: $name")
-                    }
-                    entity.userOrder != userOrder -> {
-                        changed++
-                        entity.putBean(bean)
-                        entity.userOrder = userOrder
-                        toUpdate.add(entity)
-                        Logs.d("Reordered profile: $name")
-                    }
-                    else -> {
-                        unchanged++
-                        Logs.d("Ignored profile: $name")
-                    }
-                }
-            } else {
-                changed++
-                toInsert.add(
-                    ProxyEntity(
-                        groupId = proxyGroup.id,
-                        userOrder = userOrder
-                    ).apply {
-                        putBean(bean)
-                    }
-                )
-                added.add(name)
-                Logs.d("Inserted profile: $name")
-            }
-            userOrder++
-        }
-
-        val toDelete = remainingExists
-        val isShrunkTooMuch = !filterApplied && exists.size >= 10 && proxies.size < exists.size * 0.70
-        if (isShrunkTooMuch) {
-            Logs.w("RawUpdater circuit breaker triggered: exists=${exists.size}, fetched=${proxies.size}, skipping deletion")
-        } else if (toDelete.isNotEmpty()) {
-            changed += toDelete.size
-        }
-        val deleted = if (isShrunkTooMuch) emptyList() else toDelete.map { it.displayName() }
-
-        Logs.d("toDelete profiles (orphans/removed/duplicates): ${toDelete.size}, isShrunkTooMuch=$isShrunkTooMuch")
-        Logs.d("toInsert profiles: ${toInsert.size}")
-        Logs.d("toUpdate profiles: ${toUpdate.size}")
+        Logs.d("New profiles: ${proxies.size}")
+        Logs.d("toInsert/toUpdate/toDelete will be computed by SubscriptionReconcile")
 
         // 补充节点文本回退提取机制（正则匹配 剩余流量 / 已用流量 / 套餐到期 并持久化到 subscription 实体）
         if (subscription.bytesRemaining == null || subscription.bytesRemaining <= 0L ||
@@ -441,54 +364,62 @@ object RawUpdater : GroupUpdater() {
         }
 
         subscription.lastUpdated = (System.currentTimeMillis() / 1000).toInt()
-        // @author 雾晚: the pending journal is shared with the remote worker process.
-        // Re-read the group inside the transaction and merge only updater-owned fields,
-        // so a settings change made while fetch was in flight is never rolled back.
-        SagerDatabase.instance.runInTransaction {
-            check(!io.nekohasekai.sagernet.bg.RootModuleDataUpdate.pending()) { "data_update_pending" }
-            val live = SagerDatabase.groupDao.getById(proxyGroup.id) ?: error("subscription_changed")
-            val liveSubscription = live.subscription ?: error("subscription_changed")
-            check(liveSubscription.link == subscription.link) { "subscription_changed" }
-            toInsert.forEach {
-                SagerDatabase.proxyDao.addProxy(it)
-            }
-            if (toUpdate.isNotEmpty()) {
-                SagerDatabase.proxyDao.updateProxy(toUpdate).also {
-                    Logs.d("Updated profiles: $it")
-                }
-            }
-            if (!isShrunkTooMuch && toDelete.isNotEmpty()) {
-                SagerDatabase.proxyDao.deleteProxy(toDelete).also {
-                    io.nekohasekai.sagernet.group.editor.GroupEditorStore.removeDeletedMembers(toDelete.map { it.id }.toSet())
-                    Logs.d("Deleted profiles: $it")
-                }
-            }
-            // @author 雾晚: if the active profile was removed by the update,
-            // fall back to the first remaining node in the group.
-            val currentId = DataStore.currentProfile
-            if (currentId > 0 && toDelete.any { it.id == currentId }) {
-                val fallback = SagerDatabase.proxyDao.getByGroup(proxyGroup.id).firstOrNull()
-                if (fallback != null) {
-                    DataStore.currentProfile = fallback.id
-                    Logs.i("RawUpdater: active profile deleted, fallback to ${fallback.displayName()}")
-                }
-            }
-            liveSubscription.lastUpdated = subscription.lastUpdated
-            liveSubscription.subscriptionUserinfo = subscription.subscriptionUserinfo
-            liveSubscription.bytesRemaining = subscription.bytesRemaining
-            liveSubscription.bytesUsed = subscription.bytesUsed
-            liveSubscription.expiryDate = subscription.expiryDate
-            if (!proxyGroup.name.isNullOrBlank() && isDefaultGroupName(live.name.orEmpty().trim())) {
-                live.name = proxyGroup.name
-            }
-            SagerDatabase.groupDao.updateGroup(live)
+        val groupNameCandidate = extractedGroupName
+        val fetchedSub = SubscriptionBean().apply {
+            lastUpdated = subscription.lastUpdated
+            subscriptionUserinfo = subscription.subscriptionUserinfo
+            bytesRemaining = subscription.bytesRemaining
+            bytesUsed = subscription.bytesUsed
+            expiryDate = subscription.expiryDate
         }
+        val commitResult = SagerDatabase.instance.runInTransaction(java.util.concurrent.Callable {
+            SubscriptionReconcile.commit(
+                store = object : SubscriptionReconcile.Store {
+                    override fun groupById(id: Long) = SagerDatabase.groupDao.getById(id)
+                    override fun proxiesByGroup(groupId: Long) = SagerDatabase.proxyDao.getByGroup(groupId)
+                    override fun addProxy(entity: ProxyEntity) { SagerDatabase.proxyDao.addProxy(entity) }
+                    override fun updateProxies(entities: List<ProxyEntity>) {
+                        SagerDatabase.proxyDao.updateProxy(entities).also { Logs.d("Updated profiles: $it") }
+                    }
+                    override fun deleteProxies(entities: List<ProxyEntity>) {
+                        SagerDatabase.proxyDao.deleteProxy(entities).also { Logs.d("Deleted profiles: $it") }
+                    }
+                    override fun updateGroup(group: ProxyGroup) { SagerDatabase.groupDao.updateGroup(group) }
+                    override fun removeDeletedMembers(ids: Set<Long>) {
+                        io.nekohasekai.sagernet.group.editor.GroupEditorStore.removeDeletedMembers(ids)
+                    }
+                    override fun currentProfile(): Long = DataStore.currentProfile
+                    override fun setCurrentProfile(id: Long) { DataStore.currentProfile = id }
+                },
+                p = SubscriptionReconcile.Params(
+                    groupId = proxyGroup.id,
+                    expectedLink = subscription.link,
+                    snapshotExists = snapshotRowsBeforeFetch,
+                    fetchedSubscription = fetchedSub,
+                    responseUserinfoHeader = lastRespHeaderUserinfoLocal,
+                    baseline = baselineUserinfo,
+                    fetched = proxies,
+                    filterApplied = filterApplied,
+                    groupNameCandidate = groupNameCandidate,
+                    checkPending = {
+                        check(!io.nekohasekai.sagernet.bg.RootModuleDataUpdate.pending()) { "data_update_pending" }
+                    },
+                    cleanName = { SubscriptionCleanup.cleanName(it) },
+                    dedupHash = { Protocols.Deduplication(it, it.javaClass.name).hash() },
+                    isDefaultGroupName = { isDefaultGroupName(it) },
+                )
+            )
+        })
 
-        val existCount = SagerDatabase.proxyDao.countByGroup(proxyGroup.id).toInt()
-
-        if (existCount != proxies.size) {
-            Logs.e("Exist profiles: $existCount, new profiles: ${proxies.size}")
+        proxyGroup.name = commitResult.finalGroupName ?: proxyGroup.name
+        val existCount = commitResult.remainingCount
+        if (existCount != commitResult.targetCount) {
+            Logs.e("Exist profiles: $existCount, new profiles: ${commitResult.targetCount}")
         }
+        val changed = commitResult.changed
+        val added = commitResult.added
+        val updated = commitResult.updated
+        val deleted = commitResult.deleted
 
         GroupManager.postUpdate(proxyGroup)
         finishUpdate(proxyGroup)
@@ -498,13 +429,13 @@ object RawUpdater : GroupUpdater() {
         )
         // Counted only now: everything above was committed in one transaction.
         return SubscriptionUpdateCounts.of(
-            inserted = toInsert.size,
-            changed = toUpdate.size,
+            inserted = commitResult.insertedCount,
+            changed = commitResult.updatedCount,
             deleted = deleted.size,
-            unchanged = unchanged,
+            unchanged = commitResult.unchanged,
             duplicates = duplicatesRemoved,
             filteredOut = filteredOut,
-            deletionSkipped = if (isShrunkTooMuch) toDelete.size else 0,
+            deletionSkipped = commitResult.deletionSkipped,
             parseFailures = parseFailures.count,
         )
     }

@@ -42,6 +42,10 @@ class RootModuleDataPolicyTest {
         val updater = File("src/main/java/io/nekohasekai/sagernet/group/RawUpdater.kt").readText()
         assertTrue(updater.contains("RootModuleDataUpdate.pending()"))
         assertTrue(updater.contains("runInTransaction"))
-        assertTrue(updater.contains("subscription_changed"))
+        val txStart = updater.indexOf("runInTransaction")
+        val reconcileCall = updater.indexOf("SubscriptionReconcile.commit")
+        assertTrue(txStart >= 0 && reconcileCall > txStart)
+        val reconcileSource = File("src/main/java/io/nekohasekai/sagernet/group/SubscriptionReconcile.kt").readText()
+        assertTrue(reconcileSource.contains("subscription_changed"))
     }
 }
