@@ -1,0 +1,158 @@
+# wanBox 全面跟进上游：阶段 1 上游变更全清单（2026-12-24）
+
+状态：**阶段 1 取证完成，尚未修改内核、TUN、schema、接口或依赖行为**；按工作词「清单随 PR 提交，主人可见后再适配」，后续阶段在主人看过本清单后开始。
+
+- 仓库基线：`origin/main` = `e9790ec`（含 PR #216 `48730b1`、PR #218 `e9790ec`）；本清单分支 `docs/upstream-follow-20261224` 从 `origin/main` 切出，不包含未合并的 PR #219/#220 与 D1/D2/D3/D5。
+- 上游对照：SagerNet/sing-box `v1.15.0-beta.4`（`cabe4b2386ce26fac20e9309bc1e59d45e84170d`）→ `v1.15.0-beta.5`（`ec013e24c229f04e61fe99d8e93d50af51798e98`，2026-12-23 预发布）。
+- 当前发布线：工作词默认继续 beta 线；同日上游稳定版为 `v1.14.11`。若主人改跟稳定线，本清单第 2–5 阶段需改用 beta.4 → v1.14.11 的 diff 重新取证，不能混用 beta.5 结论。
+
+## 1. 上游 beta.4 → beta.5 全量统计
+
+实测命令与结果：
+
+- `gh api repos/SagerNet/sing-box/compare/v1.15.0-beta.4...v1.15.0-beta.5` → `ahead_by=184`、`status=diverged`、`total_commits=184`。
+- `git diff --shortstat v1.15.0-beta.4 v1.15.0-beta.5` → **254 files changed, 6,446 insertions(+), 9,404 deletions(-)**。
+- `git diff --name-status` → **M 213 / A 23 / D 18**。
+- 补丁规模：`buildScript/lib/core/patches/sing-box-beta4-wanbox-compat.patch` 共 **379 文件**、`+41,856/-1,269` 行，SHA-256 `866ac62723df28ed8d4dc5bf6d8d67037a88f2302f9de0c178d2433c07b56624`。
+- 历史自述「beta.5 有 16 处补丁冲突」无逐文件清单，**以本次实测 25 个冲突文件替代**（见第 2 节）。
+
+### 1.1 184 个上游提交按主题分类
+
+按提交主题关键词归类（一提交只归一个主类，避免重复计数；逐条可回溯 `v1.15.0-beta.4..v1.15.0-beta.5`）：
+
+| 分类 | 提交数 | 代表提交（短哈希 + 主题） |
+|---|---:|---|
+| TUN / gVisor / auto_redirect / 路由 | 25 | `c529b18` Add go TUN stack；`e1d8e51` Remove dependency on gVisor；`b7e6547` Implement fully functional auto redirect for Android；`f424599` Remove auto_redirect_tproxy_mark option；`87fb989` Unify auto-redirect route address sets；`686d270` Fall back gVisor TUN stacks without with_gvisor；`59524ab` Fix Android auto-redirect routing；`79ebc67` Fix IPv6 DNS hijack in auto-redirect on Android；`db6cbab` Fix Android platform auto-redirect VPN routes；`f96ad2c` Fix TUN auto-redirect hijacking |
+| 配置 schema / option / 规则 | 21 | `a04a53c` Format plural list options as arrays；`19c7f5c` Use Prefixable for ip_cidr rule options；`5ff08b3` Add dns_server_address and dns_search_domain rule items；`653a4a1` Deprecate numeric fallback_delay；`8f5dd6b` Deprecate allowed IPs in WireGuard peers；`785547a` Support parameterized outbound references；`ec013e2` Unify VPN endpoint and DERP server options；`587b46f` Validate IP addresses and prefixes in JSON schema |
+| 接口 / API / libbox / daemon / Windows | 26 | `aa83408` Migrate libbox bindings to sing-ffi；`5a2f527` Use async DNS callbacks and native collections in libbox；`afd8860` Pass libbox data types by value；`079bd10` Unify connection queries and search in libbox；`0570918` Add Windows platform support to libbox；`9b11c3e` Fix daemon stream subscriptions；`ceafd1e` Support per-user VPN address pools；`3e17a28` Unify VPN endpoint status and authentication |
+| 协议 / 传输实现 | 79 | `f92c069` Migrate anytls into our own library；`f5b3dca` Add MASQUE support；`7930ba9` Rewrite HTTP proxy protocol；`ccb0994` Rewrite HTTP/2 tunnel client；`44c5462` Migrate WireGuard and Tailscale to sing-wireguard and sing-tailscale；`965f0d7` Add IKEv2 endpoints and DNS support；`6b4c1c9` Add SSTP client and server endpoints；`e802918` 等 |
+| 构建 / 工具链 / 依赖 / 文档 | 9 | `8e0e646` Require Go 1.26 and update base dependencies；`2306894` Update Go to 1.27.4；`d9dca75` Update Go to 1.27.5；`602d8f4` Update quic-go to v0.66.0；`77fb277` / `22782dd` Update tailscale to v1.106.1 / v1.106.3；`bcb056d` Move documentation to sing-box.sagernet.org |
+| 其他修复（质量 / 性能 / 进程 / 测试等） | 24 | 包括 `717d2bd` 限制 Linux 进程扫描并发、`bfd88e7` FakeIP 同步批量写入、`ed70164` multiplex min_streams、`ee74f45` 52 种语言本地化、`7ea68fd` 缓存文件写入缓冲等 |
+
+### 1.2 现有 379 文件兼容补丁对 beta.5 的实测结果
+
+在干净 worktree（`v1.15.0-beta.5`）执行：
+
+```bash
+git apply --check buildScript/lib/core/patches/sing-box-beta4-wanbox-compat.patch
+```
+
+结果：**rc=1，25 个文件冲突**（错误 25 条，去重后 25 个路径）；`git apply --numstat` 与上游 diff 交集为 **49 个文件**，其中 25 个文本/删除冲突，另外 24 个文件补丁文本上可套用但上游同文件有改动，阶段 2 必须逐个人工复核语义：
+
+- 可套用但需语义复核（24）：`adapter/outbound.go`、`adapter/platform.go`、`box.go`、`common/dialer/dialer.go`、`common/tls/windows_client.go`、`daemon/started_service.go`、`dns/transport/https.go`、`experimental/deprecated/constants.go`、`option/outbound.go`、`option/route.go`、`option/rule.go`、`option/rule_set.go`、`protocol/group/selector.go`、`protocol/group/urltest.go`、`protocol/tun/redirect_platform_linux.go`、`route/conn.go`、`route/rule/rule_default.go`、`service/api/server.go`、`test/openvpn_test.go`、`test/tailcat_test.go`、`test/wireguard_test.go`、`transport/device/stack.go`、`transport/http/client.go`、`transport/http/client_h3.go`。
+- 补丁未触及上游变更的文件（330 个）按原补丁内容保留；阶段 2 仍需全量 `go test` 检查上游 API 变化导致的间接编译失败。
+
+## 2. 25 个冲突文件逐项清单（实测）
+
+分类列含义：**删除** = 上游删除该文件；**文本** = 上下文/签名/类型变化导致 `git apply --check` 失败；**语义** = 文本可改但需核对行为（本表含文本冲突中需语义判断的项）。处理方式为阶段 2 计划，不是已实施改动。
+
+| # | 文件 | 冲突类型 | 上游 beta.5 变化（文件级） | 补丁改动意图 | 阶段 2 处理方式 |
+|---|---|---|---|---|---|
+| 1 | `common/dialer/default.go` | 文本 / fail-closed | 42+/8-；拨号器与 Go 版本/依赖调整 | 增加 `appendEBPFSelfBypass`、`bindEBPFSelfBypass*Lifecycle`、`disableGSO` + `gsobufio`、TCPKeepAliveCount | 保留 EBPF 自旁路与 GSO 关闭语义，按 beta.5 新 API 重放；不得为过编译移除 EBPF 旁路保护 |
+| 2 | `common/dialer/detour.go` | 文本 / fail-closed | 9+/4-；detour 初始化与接口 | 去掉 `sync.Once` 惰性初始化差异，增加 `DisableGSO()` 透传 | 对照 beta.5 detour API 重新落位，保留 `DirectDialer` 空直连报错与 `DisableGSO` |
+| 3 | `common/httpclient/client.go` | 文本 | 2+/2-；`Detour` 改为 `OutboundReference`（`.Tag`） | 补丁调用 `newAppleTransport`/`newTransport` 带 `resourceDownload` 参数与 `rebuild(epoch,..)` | 在 beta.5 新 factory 签名上保留 resourceDownload 拨号器逻辑，避免覆盖 `OutboundReference` 改动 |
+| 4 | `common/tls/std_client.go` | 文本 / fail-closed | 3+/8-；`resolveServerName` 重构与证书 pinning API | 增加 `CertificateServerName`、`certificatePinSHA256`、`verificationServerName()`、`VerifyCertificatePinSHA256` 校验回调 | 合并上游 `resolveServerName` 与 pin API，保留 pin 替换系统链校验/服务器名校验的 fail-closed 语义 |
+| 5 | `common/tls/system_client_engine.go` | 文本 / fail-closed | 3+/8-；系统 TLS 引擎与 pin 校验 | 增加 `certificateServerName`、`certificatePinSHA256`、验证名计算方法 | 同上，确认系统 TLS 引擎在 pin 时不会静默跳过校验 |
+| 6 | `common/tls/utls_client.go` | 文本 / fail-closed | 3+/8-；uTLS 新 API/配置 | 增加 `CertificateServerName`、pin 回调与 `verifyServerName` 组合条件 | 同上；保留 `DisableSNI` 报错与 SNI 变更后 pin 仍生效 |
+| 7 | `go.mod` | 文本 | 18+/36-；Go/依赖升级、`sing-box` 依赖变化 | 增加 `sing-ebpf`、`genetlink`、`wifi`、`proxyproto`、`yaml`、`sing-snell`/`tailscale` replace | 以 beta.5 `go.mod` 为底重建；保留 EBPF、sing-snell、tailscale replace 与 wanBox 直接依赖，重新 `go mod tidy`，不手抄旧版本 |
+| 8 | `go.sum` | 文本 | 53+/89-；依赖校验和变化 | 旧补丁新增依赖校验和 | 不手工合并；在 `go.mod` 定稿后由 `go mod tidy` 重新生成并 `go mod verify` |
+| 9 | `option/experimental.go` | 文本 / schema | 1+/1-；`ExternalUIDownloadDetour` 改 `OutboundReference` | 增加 `ObservabilityOptions`、`URLTestUnifiedDelay`、ClashAPI `ExternalUIHTTPClient`/`ExternalUIUpdateInterval`，旧 detour 标弃用 | 以 beta.5 字段为准合并新增字段；生成侧 ConfigBuilder 如使用 `external_ui_download_detour` 需同步类型，删/改字段出迁移说明 |
+| 10 | `option/group.go` | 文本 / schema | 9+/9-；`Selector`/`URLTest` 的 `Outbounds` 改为 `[]OutboundReference` | 增加 `GroupCommonOption`、`URLTestFallbackOptions`、`LoadBalanceOutboundOptions` | 合并为 `GroupCommonOption` 使用 `OutboundReference`（或确认是否保留兼容字符串类型），核对管理器生成配置 schema |
+| 11 | `option/tailscale.go` | 文本 / schema | 61+/21-；Tailscale endpoint 选项统一格式 | 增加 `InnerDomainResolver`、`TCPCongestionControl`、`SystemInterfaceGSO` | 按 beta.5 结构重放字段；确认生成侧是否暴露设置项，未暴露写明理由 |
+| 12 | `protocol/openvpn/dns_transport.go` | 文本 | 2+/8-；使用 `badhttp.FormatHostPort` | `NewHTTPSRaw` 增加 `http.MethodGet` 参数 | 在 beta.5 新签名上重放 HTTP method；确认 GET/HEAD 语义 |
+| 13 | `protocol/tailscale/dns_transport.go` | 文本 / fail-closed | 109+/467-；Tailscale DNS 重构，大量删除 | `NewHTTPSRaw` 增加 `http.MethodPost` 参数 | 随上游新 Tailscale 实现迁移，核对 DNS 查询失败路径不静默直连 |
+| 14 | `protocol/tailscale/endpoint.go` | 文本 / fail-closed | 303+/808-；Tailscale endpoint 重构 | 增加 GSO 开关、TCP congestion control、inner DNS resolver、`FlowDomainResolveOptions` 断言 | 在 beta.5 新 endpoint 上重放；保留 inner domain resolver 与 GSO 禁用语义 |
+| 15 | `protocol/tailscale/port.go` | 文本 | 179+/90-；`PreMatchFlow`/端口逻辑变化 | 增加 `FlowDomainResolveOptions()` | 按 beta.5 接口重放；若接口已移除则改为新回调并记录 |
+| 16 | `protocol/tailscale/system_binding.go` | 删除 / fail-closed | **上游删除（-149）**；迁移到 sing-tailscale | 原补丁向 `netmon.Hooks` 传 `DisableUDPGSO` | 文件随上游迁移删除；把 `DisableUDPGSO` 语义落到新 sing-tailscale/netmon hook；验证禁用 GSO 仍生效 |
+| 17 | `protocol/tailscale/tailcat_node.go` | 文本 | 31+/622-；tailcat 迁移/重构 | `netstack.Create(..., "")` 增加拥塞控制参数 | 按 beta.5 新 `netstack.Create` 签名重放拥塞控制参数 |
+| 18 | `protocol/tailscale/tun_device_unix.go` | 删除 / fail-closed | **上游删除（-160）**；迁移到 sing-tailscale | 修正 Linux TUN `FrontHeadroom() > 0` 判断（virtio header） | 文件删除；把该 headroom 保护迁移到新模块/新 TUN 封装并补行为测试 |
+| 19 | `service/derp/service.go` | 文本 | 108+/342-；DERP 服务重构 | `stunConn.(*net.UDPConn)` 改 `common.MustCast[*net.UDPConn]` | 按 beta.5 重构后的类型断言/安全检查重放，不放松错误处理 |
+| 20 | `transport/device/device.go` | 文本 / fail-closed | 28+/17-；新增 `StackFlow`、`InterfaceRoute`、`Routes`、buffer 生命周期修复 | 增加 `TCPCongestionControl`、`GSO` 字段与传递 | 合并字段与上游 buffer 修复；保证 GSO/TCP 拥塞参数从选项传到设备，配合阶段 3 新栈 |
+| 21 | `transport/device/system.go` | 文本 / fail-closed | 21+/15-；system stack 重构 | `GSO: true` 改为 `GSO: d.options.GSO` | 在 beta.5 system stack 保留可配置 GSO，默认值需在阶段 3 评估并写快照 |
+| 22 | `transport/wireguard/device.go` | 删除 | **上游删除（-74）**；迁移到 sing-wireguard | 增加 `TCPCongestionControl`/`GSO` 字段 | 随上游删除；在新 `sing-wireguard` 依赖/封装层重放字段，验证 `with_wireguard` 构建 |
+| 23 | `transport/wireguard/device_system.go` | 删除 | **上游删除（-220）**；迁移到 sing-wireguard | `GSO: w.options.GSO` 与 import 调整 | 同上；确认 GSO 开关仍可关闭，不把系统栈硬编码为开启 |
+| 24 | `transport/wireguard/endpoint_options.go` | 删除 | **上游删除（-48）**；迁移到 sing-wireguard | 增加 `GSO`/`DisableUDPGSO` | 同上，必要时通过 sing-wireguard 选项结构传入 |
+| 25 | `transport/wireguard/port.go` | 删除 | **上游删除（-162）**；迁移到 sing-wireguard | `UpstreamPort` 启动改为 `Start(false)`（不等待网络唤醒） | 迁移到新 sing-wireguard API；保留共享 TUN 接收循环不阻塞语义 |
+
+### 2.1 上游已吸收 / 可删除内容（阶段 2 逐项验证）
+
+- **6 个上游删除文件**（上表 16、18、22–25）：补丁段不再适用，阶段 2 必须删除旧文件补丁并将仍需要的行为移植到新上游模块（`sing-tailscale` / `sing-wireguard` 及 `transport/device` 新字段）。
+- 49 个重叠文件中，凡属于上游 beta.5 新功能重名或重构的（如 TLS pinning、`OutboundReference`、`GroupCommonOption`、Tailscale/WireGuard 迁移、TUN `StackFlow/Routes`），优先采用上游实现，再重放 wanBox 独有补丁；不得整段覆盖上游文件。
+- 24 个「可套用但上游同文件有改动」文件在阶段 2 不做自动接受：逐文件 review diff 后再 `git apply`，语义不清的写明确认项。
+
+## 3. Fail-Closed 相关冲突专节
+
+以下冲突直接涉及 fail-closed 或网络隔离，阶段 2/3 禁止为通过编译弱化：
+
+1. **TLS 证书 pin 与服务器名校验**（`common/tls/std_client.go`、`system_client_engine.go`、`utls_client.go`）：补丁增加 `CertificateServerName` + `CertificatePinSHA256` 校验；上游 beta.5 自身也有 `VerifyPinnedCertificate` / `CertificateSHA256` 变更（`54b3041`）。必须保留「pin 存在时不跳过校验、SNI 改名后仍校验、disable_sni 不被静默放宽」的测试证据；若上游已提供等价能力，删除重复补丁并补回归测试证明等价。
+2. **EBPF 自旁路**（`common/dialer/default.go`、`detour.go`）：`appendEBPFSelfBypass` / `bindEBPFSelfBypassConnLifecycle` / `bindEBPFSelfBypassPacketConnLifecycle` 与 `DisableGSO()` 必须迁移；不能因 beta.5 dialer API 变化而丢失自旁路或把 detour 空直连改成静默直连。
+3. **Tailscale / WireGuard GSO 与 TUN 转发**（`protocol/tailscale/*`、`transport/device/*`、`transport/wireguard/*`）：`DisableUDPGSO`、`GSO: d.options.GSO`、Linux TUN `FrontHeadroom` 保护与共享 TUN 接收循环 `Start(false)` 语义需逐项迁移并测试；上游删除 6 个文件不能直接当作“无需处理”。
+4. **TUN 新栈与 auto_redirect**（阶段 3 验收）：beta.5 引入 `c529b18 Add go TUN stack`、`e1d8e51 Remove dependency on gVisor`、`b7e6547` Android auto redirect、`f424599` 移除 `auto_redirect_tproxy_mark`、`87fb989` 合并地址族路由集合；迁移后必须复验「核心不可达报错、黑洞守护、订阅专用入站、回环绑定」四项，不允许回退为静默直连。
+5. **schema/选项**（`option/experimental.go`、`group.go`、`tailscale.go`、`protocol/openvpn/dns_transport.go`）：新字段解析失败或未知字段按既有 fail-closed 配置校验处理；不得为兼容旧配置默默忽略错误字段。旧配置迁移需有快照测试与明确报错路径。
+
+## 4. TUN 新栈与阶段 3 预判（尚未实施）
+
+beta.5 相关上游事实：
+
+- `option/tun.go` 仍有 `Stack string json:"stack,omitempty" schema:"omit"`，旧字段未被完全移除；`f424599` 删除 `auto_redirect_tproxy_mark`，`87fb989` 统一 auto-redirect 地址集，`59524ab`/`db6cbab`/`79ebc67`/`f96ad2c` 修 Android auto-redirect 与 TUN 路由/劫持。
+- `e1d8e51` 移除 gVisor 依赖，`c529b18` 新增 Go TUN stack；现有 `libcore/build.sh` 的默认 `CORE_TAGS` 已不含 `with_gvisor`，但补丁与注释仍提及 `with_gvisor` 回退，阶段 2/3 需同步清理。
+- 阶段 3 迁移时再决定新栈字段写法、`auto_redirect` 完整性与 `stack="system"` 旧配置迁移；本清单不改变 `ConfigBuilder.kt` 当前的 `stack="system"`。
+
+## 5. 工具链与依赖盘点（核对日期 2026-12-24）
+
+数据来源：`buildSrc/build.gradle.kts`、`buildSrc/src/main/kotlin/Helpers.kt`、`gradle/wrapper/gradle-wrapper.properties`、`app/build.gradle.kts`、`libcore/init.sh`、`.github/workflows/*.yml`；最新版来自 Gradle `versions/current`、Google Maven / Maven Central metadata、go.dev/dl、Android SDK `repository2-3.xml`、GitHub API。未做本地升级或构建验证。
+
+### 5.1 构建工具链 / SDK / 内核构建链
+
+| 项目 | 当前 | 上游最新稳定 | 阶段 6 结论 | 理由 / 再评估时机 |
+|---|---|---|---|---|
+| Gradle | 8.13（wrapper，SHA-256 固定） | 9.9.4 | 暂缓 | AGP 8.11.1 与 Gradle 9 大版本组合需单独评估；不与内核跟进混做 |
+| Android Gradle Plugin | 8.11.1 | 9.5.3 | 暂缓 | AGP 9 内置 Kotlin/变体 API breaking change；需单独迁移 PR 与 CI 验证 |
+| Kotlin | 2.2.21 | 2.5.0 | 暂缓 / 跟随 AGP 排期 | 与 KSP、Room、AGP 强耦合；先保持 2.2.21 保证内核升级可定位 |
+| KSP | 2.2.21-2.0.4 | 2.3.16（KSP 独立版本线） | 暂缓 / 跟随 Kotlin | Room/KSP 处理器需同步验证，避免与 beta.5 变更互相污染 |
+| compileSdk | 36 | 36（Android 平台最新稳定） | 保持 | 当前已对齐最新稳定平台 |
+| targetSdk | 35 | 36 | 暂缓 | 已有 `docs/target-sdk-36-assessment.zh-CN.md`，需 UI/后台/设备矩阵单独验收；compileSdk 36 不等于 target 36 |
+| Build Tools | 35.0.1 | 37.0.0 | 暂缓（随 AGP 升级） | 与 AGP/compileSdk 绑定；跨两级需单独评估 |
+| NDK | 25.0.8775105 | 31.0.16996043 | 暂缓 | rootmodule C/Go/ebpf 交叉编译链大版本，需单独验证 ABI 与体积；不与 beta.5 内核混做 |
+| JDK | 17 | 25（LTS；当前 CI 用 Temurin 17） | 暂缓 | AGP 8/Gradle 8.13 与现有 CI 固定 JDK 17 兼容；下次 AGP 大版本时再评估 |
+| Go | 1.27.4（CI 与 `libcore/go.mod`） | 1.27.5（go.dev/dl；上游 beta.5 提交 `d9dca75` 也更新到 1.27.5） | 跟进（小版本） | 阶段 2/6 评估后原子更新 CI `WANBOX_GO_VERSION` 与 `libcore/go.mod`，补构建验证；beta.5 `go.mod` 自身 `go 1.26.11` |
+| gomobile | MatsuriDayo/gomobile pin `17d6af34f6bd6d7e1e428e0c652c8b54a46bda4f`（2025-08-30） | 仓库 `master` head `9582413`（2022-08-27，旧于当前 pin） | 保持当前 pin | 当前 pin 更新；`libcore/init.sh` 已有 Go 1.27 删除 `gotypesalias` 的处理，升级 Go 后复验 gomobile 绑定 |
+| sing-box 内核 | v1.15.0-beta.4 / `cabe4b2` | beta.5 / `ec013e2`（预发布，2026-12-23）；同稳定版 v1.14.11 | 默认跟进 beta.5（工作词 beta 线） | beta.5 为预发布；如主人改跟稳定线，改用 v1.14.11 重新取证，不混用本清单 |
+
+### 5.2 AndroidX / 第三方依赖（app 模块）
+
+| 依赖 | 当前 | 最新稳定 | 阶段 6 结论 | 说明 |
+|---|---|---|---|---|
+| `androidx.core:core-ktx` | 1.9.0 | 1.20.0 | 跟进候选 | 跨多个 minor，需配合 compileSdk 与 lint |
+| `androidx.recyclerview:recyclerview` | 1.3.0 | 1.4.0 | 跟进候选 | 小版本 |
+| `androidx.activity:activity-ktx` | 1.10.1 | 1.13.1 | 跟进候选 | 小版本 |
+| `androidx.fragment:fragment-ktx` | 1.5.6 | 1.9.2 | 评估 | 需回归 Fragment/生命周期行为 |
+| `androidx.browser:browser` | 1.5.0 | 1.10.0 | 跟进候选 | 外部浏览器/自定义 tab 行为回归 |
+| `androidx.swiperefreshlayout` | 1.1.0 | 1.2.0 | 跟进候选 | 小版本 |
+| `androidx.navigation:navigation-*-ktx` | 2.5.3 | 2.10.2 | 暂缓/单独 | 跨多 minor，导航/深链回归面大 |
+| `androidx.preference:preference-ktx` | 1.2.0 | 1.2.1（1.3.0-rc01 为预发布不跟） | 跟进候选 | 仅稳定版 |
+| `androidx.appcompat:appcompat` | 1.6.1 | 1.8.0 | 评估 | 主题/系统栏回归 |
+| `androidx.work:work-runtime-ktx` / `work-multiprocess` | 2.8.1 | 2.12.0 | 暂缓/单独 | 后台任务与 RemoteWorkManager 行为需重点验收 |
+| `com.google.android.material:material` | 1.12.0 | 1.14.0 | 评估 | UI/主题/大屏回归 |
+| `androidx.profileinstaller:profileinstaller` | 1.3.1 | 1.4.1 | 跟进候选 | 启动 profile 体积/性能复测 |
+| `androidx.room:room-runtime/compiler/ktx/testing` | 2.7.2 | 2.8.5 | 暂缓/单独 | Room/KSP 处理器升级需与数据库迁移测试一起 |
+| `org.jetbrains.kotlinx:kotlinx-coroutines-*` | 1.6.4 | 1.11.0 | 评估 | 大跨度，并发/测试行为回归 |
+| `com.google.code.gson:gson` | 2.10.1 | 2.15.0 | 跟进候选 | 配置序列化快照回归 |
+| `org.tukaani:xz` | 1.10 | 1.13 | 跟进候选 | 资源解压回归 |
+| `com.github.jenly1314:zxing-lite` | 2.1.1 | 3.5.0 | 评估 | 主版本跨度，二维码功能回归 |
+| `com.blacksquircle.ui:editorkit/language-*` | 2.6.0 | 2.9.0 | 评估 | 编辑器 UI 回归 |
+| `com.squareup.okhttp3:okhttp` | 5.4.0 | 5.5.1 | 跟进候选 | 小版本 |
+| `org.yaml:snakeyaml` | 2.7 | 2.7 | 保持 | 已是最新稳定 |
+| `com.github.daniel-stoneuk:material-about-library` | 3.2.0-rc01 | 未查到更新（JitPack 源） | 保持 | 源较旧，单独评估替代 |
+| `com.jakewharton:process-phoenix` | 2.1.2 | 3.0.0 | 评估 | 主版本，进程重启行为回归 |
+| `com.esotericsoftware:kryo` | 5.7.1 | 5.7.1 | 保持 | 已是最新稳定 |
+| `com.google.guava:guava` | 33.8.0-android | 33.8.0-jre（同版本线，Android artifact 沿用） | 保持 | 无更新版本线 |
+| `com.github.MatrixDev.Roomigrant` | 0.3.4 | 未查到更新（JitPack 源） | 保持 | 数据库迁移编译器，随 Room 评估 |
+
+说明：JitPack 坐标（`material-about-library`、`Roomigrant`）未独立回读最新版本，按「未查到更新、保持」记录；阶段 6 逐项升级时必须重新核对 Maven/JitPack 并记录实测结果。依赖升级按工作词每项单独提交、CI 全绿再下一项，不把工具链大幅升级与内核 beta.5/TUN 新栈混做。
+
+## 6. 阶段 1 结论与下阶段门禁
+
+- **已完成取证**：184 个上游提交分类、254 文件 diff 统计、379 文件补丁对 beta.5 实测 25 个冲突（6 个删除、19 个文本/语义）、24 个重叠但可套用文件清单、fail-closed 冲突专节、工具链与依赖对照表。
+- **待主人确认**：① 确认跟 beta.5 预发布线（或改跟稳定 v1.14.11）；② 确认按清单进入阶段 2（先接口/API、再 schema、再 TUN，每区一提交，保持 TUN 旧字段）；③ fail-closed 相关 6 个删除文件与 TLS/EBPF/GSO 冲突按第 3 节红线处理。
+- **本 PR 不变更**：`nb4a.properties`、`libcore` 代码/构建、`ConfigBuilder.kt` TUN `stack`、任何补丁文件、依赖版本与发布流程。
