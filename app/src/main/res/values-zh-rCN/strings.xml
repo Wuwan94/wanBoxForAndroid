@@ -209,7 +209,7 @@
     <string name="route_proxy">代理</string>
     <string name="route_bypass">绕过</string>
     <string name="route_block">屏蔽</string>
-    <string name="route_opt_bypass_lan">绕过局域网地址</string>
+    <string name="route_opt_bypass_lan">绕过局域网（入口旁路）</string>
     <string name="route_opt_block_ads">屏蔽广告</string>
     <string name="route_opt_block_quic">屏蔽 QUIC</string>
     <string name="traffic_sniffing">启用流量探测</string>
@@ -285,7 +285,7 @@
     <string name="anytls_client_certificate">客户端证书（PEM）</string>
     <string name="anytls_client_private_key">客户端私钥（PEM）</string>
     <string name="anytls_mtls_local_only_summary">仅保存在本机配置档中，不会写入分享链接。</string>
-    <string name="bypass_lan_in_core">在核心中绕过 LAN</string>
+    <string name="bypass_lan_in_core">内核路由直连局域网</string>
     <string name="ignore_battery_optimizations">忽略电池优化</string>
     <string name="ignore_battery_optimizations_sum">移除一些限制</string>
     <string name="early_data_header_name">前置数据标头</string>
@@ -1486,8 +1486,8 @@
     <string name="network_rules_toggle_summary">当前网络命中规则时自动暂停核心，规则在下方配置。</string>
     <string name="network_rules_configure_title">配置网络规则</string>
     <string name="smart_auto_stop_permission_title">通知权限</string>
-    <string name="bypass_lan_summary">在系统路由表与核心路由中排除私有网段（192.168.x.x 等），访问路由器/NAS/投屏时直连</string>
-    <string name="bypass_lan_in_core_summary">把私有网段先接入核心，再由核心路由规则（ip_is_private）直连；仅在系统级绕过不可用时开启，流量会经过核心</string>
+    <string name="bypass_lan_summary">入口旁路：在 TUN/eBPF 入口跳过私有网段，并在核心路由规则前段发出 ip_cidr -> direct 直连规则，流量不经过代理；访问路由器/NAS/投屏优先使用此项</string>
+    <string name="bypass_lan_in_core_summary">仅内核路由直连：在 clash_mode 与用户规则前写入 ip_cidr -> bypass 规则，不改变入口旁路；仅在入口旁路不可用时开启，流量仍会经过核心</string>
     <!-- Phase 3 §P3.2：设置搜索 -->
     <string name="settings_search_hint">搜索设置</string>
     <string name="settings_search_empty">没有匹配的设置项</string>
