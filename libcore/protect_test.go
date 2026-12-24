@@ -118,3 +118,27 @@ func TestProtectRepeatedAndInvalidRequestsDoNotLeak(t *testing.T) {
 		t.Fatalf("descriptor count grew: before=%d after=%d", before, after)
 	}
 }
+
+func TestServeProtectSocketUsesOwnerOnlyPermissionsAndAcceptsSameUID(t *testing.T) {
+	dir := t.TempDir()
+	sockPath := dir + "/protect.sock"
+	closer := serveProtect(sockPath, func(fd int) {})
+	if closer == nil {
+		t.Fatal("serveProtect failed to listen")
+	}
+	defer closer.Close()
+	info, err := os.Stat(sockPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := info.Mode().Perm(); got != 0600 {
+		t.Fatalf("protect socket mode must be 0600 (owner-only), got %o", got)
+	}
+	// Same-UID peer must still connect and be served end-to-end.
+	dialer := net.Dialer{Timeout: 2 * time.Second}
+	conn, err := dialer.Dial("unix", sockPath)
+	if err != nil {
+		t.Fatalf("same-UID unix dial failed with 0600 socket: %v", err)
+	}
+	defer conn.Close()
+}

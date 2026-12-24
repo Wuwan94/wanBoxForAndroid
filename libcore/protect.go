@@ -36,7 +36,13 @@ func serveProtect(path string, callback func(fd int)) io.Closer {
 		log.Println("serveProtect listen failed:", err)
 		return nil
 	}
-	_ = os.Chmod(path, 0666)
+	// Socket lives inside the private no_backup dir and only serves same-UID peers
+	// (enforced via SO_PEERCRED below); owner-only 0600 removes world-writable fd rights.
+	if err := os.Chmod(path, 0600); err != nil {
+		log.Println("serveProtect chmod 0600 failed:", err)
+		_ = listener.Close()
+		return nil
+	}
 	server := &protectServer{listener: listener, done: make(chan struct{})}
 	go server.loop(callback)
 	return server

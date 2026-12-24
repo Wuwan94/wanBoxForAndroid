@@ -221,7 +221,7 @@ class DocsFragment : ToolbarFragment(R.layout.layout_docs) {
                 category = "VPN 设置",
                 title = "绕过局域网 (bypassLan)",
                 badge = "推荐: 开启",
-                desc = "TUN 模式通过 Android 路由表将私有内网网段（10.0.0.0/8、100.64.0.0/10、172.16.0.0/12、192.168.0.0/16、fc00::/7）排除在 VPN 网卡之外；Root eBPF 模式不建 TUN，改由核心路由规则把同一组网段直连。",
+                desc = "TUN 模式通过 Android 路由表将私有内网网段（10.0.0.0/8、100.64.0.0/10、172.16.0.0/12、192.168.0.0/16、fc00:4000::/18、fc00:8000::/17、fd00::/8，排除 FakeIP fc00::/18）排除在 VPN 网卡之外；Root eBPF 模式不建 TUN，改由核心路由规则把同一组网段直连。",
                 prosCons = "【利】访问家用路由器后台、NAS 存储、局域网打印机、投屏设备畅通无阻，内网千兆传输不消耗手机 CPU；【弊】极罕见需要通过远程代理访问公司内网时需关闭。",
                 recommendation = "【最稳推荐：强烈推荐开启】家用及办公网络环境绝对必备的稳定性基石。",
                 keywords = "局域网 内网 bypassLan 路由器 nas 投屏",
@@ -232,7 +232,7 @@ class DocsFragment : ToolbarFragment(R.layout.layout_docs) {
                 category = "VPN 设置",
                 title = "内核绕过局域网 (bypassLanInCore)",
                 badge = "推荐: 关闭",
-                desc = "在核心路由规则最前段（clash_mode 与用户规则之前）把上述私有网段路由到 bypass 直连出站，TUN 与 Root eBPF 模式均生效；Fake-IP 198.18.0.0/15 不受影响。",
+                desc = "在核心路由规则最前段（clash_mode 与用户规则之前）把私有内网网段（10.0.0.0/8、100.64.0.0/10、172.16.0.0/12、192.168.0.0/16、fc00:4000::/18、fc00:8000::/17、fd00::/8）路由到 bypass 直连出站，TUN 与 Root eBPF 模式均生效；IPv4 Fake-IP 198.18.0.0/15 与 IPv6 Fake-IP fc00::/18 不受影响。",
                 prosCons = "【利】在少数不支持路由表排除的极度阉割定制安卓设备上有较好兼容；【弊】所有内网大流量拷贝均需经过内核用户态拷贝，消耗额外 CPU 与发热。",
                 recommendation = "【最稳推荐：保持默认关闭】除非系统底层不支持系统级路由排除，否则优先使用系统级“绕过局域网”。",
                 keywords = "内核 局域网 bypassLanInCore",
@@ -265,11 +265,11 @@ class DocsFragment : ToolbarFragment(R.layout.layout_docs) {
             DocListItem.Item(
                 category = "VPN 设置",
                 title = "TUN 实现模式 (tunImplementation)",
-                badge = "固定: Sing-Tun (官方原生)",
-                desc = "preview.17 起仅保留 Sing-Tun 官方原生 TUN 实现，不再提供 gVisor / System / Mixed 兼容模式选择。",
-                prosCons = "【利】Sing-Tun 为 sing-box 1.15 官方自研高能效协议栈，峰值吞吐、内存占用与发热均大幅优化；配置统一，无需选择；【弊】无，旧配置自动迁移。",
-                recommendation = "【无需设置】TUN 实现已固定为 Sing-Tun，旧备份中的 gVisor/System/Mixed 配置会自动迁移。",
-                keywords = "tun sing-tun singtun 协议栈 网络栈",
+                badge = "固定: System 协议栈 (stack=system)",
+                desc = "当前版本固定写入 stack=\"system\"（使用操作系统协议栈，而非 Sing-Tun 自研协议栈或 gVisor 用户态协议栈）；内核已裁掉 with_gvisor，不再提供 gVisor / Mixed 兼容模式选择。",
+                prosCons = "【利】system 协议栈经真实构建与 CI 验证，无需额外协议栈参数；【弊】sing-box 旧 stack 字段计划在 1.17 移除（新栈通过省略 stack 字段启用），需在 1.17 迁移前完成评估。",
+                recommendation = "【保持默认】当前固定 stack=\"system\"；迁移新栈的期限与方案按 D4 决策执行（评估记录见 docs/sing-box-1.15-assessment.zh-CN.md），旧配置不做栈类型迁移。",
+                keywords = "tun system stack 协议栈 网络栈",
             )
         )
         allItems.add(
