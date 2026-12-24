@@ -17,8 +17,10 @@ class ThinBuildContractTest(unittest.TestCase):
         self.assertIn('python3 tools/verify_apk_abi.py --thin public-apks/*.apk', workflow)
         self.assertIn('python3 tools/check_keep_features.py --apk public-apks/*arm64-v8a*.apk', workflow)
         self.assertIn('--enforce-limit --baseline docs/rebuild/size-baseline.json', workflow)
-        self.assertIn('-PwanboxThin=false -Pandroid.testInstrumentationRunnerArguments.class=', workflow)
-        self.assertIn('cp -a app/build/outputs/androidTest-results audit-thin/results', workflow)
+        debug_script = (ROOT / 'tools/ci/debug_device_tests.sh').read_text()
+        self.assertIn('bash tools/ci/debug_device_tests.sh', workflow)
+        self.assertIn('-PwanboxThin=false -Pandroid.testInstrumentationRunnerArguments.class=', debug_script)
+        self.assertIn('cp -a app/build/outputs/androidTest-results audit-thin/results', debug_script)
 
     def test_release_instrumentation_retains_only_called_thin_http_facades(self):
         gradle = (ROOT / 'app/build.gradle.kts').read_text()
