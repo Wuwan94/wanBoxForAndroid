@@ -24,4 +24,5 @@
     <string name="diagnostics_reason_publish_failed">The storage refused to place the diagnostics package in Download (both atomic rename and exclusive create failed).</string>
     <string name="diagnostics_reason_destination">The Download directory is unavailable, or the target is not a regular file.</string>
     <string name="diagnostics_reason_export_failed">Failed to write the diagnostics package.</string>
+    <string name="diagnostics_reason_dir_sync_failed">The diagnostics package was written to Download, but syncing the directory failed. Check the file before exporting again.</string>
 </resources>

@@ -69,3 +69,11 @@ func TestDiagnosticsExportStableTokenHasNoDetailAndDetailIsBounded(t *testing.T)
 		t.Fatalf("detail not bounded/sanitized: %d bytes %q", len(detail), detail[:40])
 	}
 }
+
+// 复审 #9：目录同步失败（文件已落位）以独立稳定码返回，App 据此提示「已写入」。
+func TestDiagnosticsExportDirSyncFailureKeepsDedicatedCode(t *testing.T) {
+	code, detail := runExportWithError(t, fmt.Errorf("diagnostics_dir_sync_failed: %w", syscall.EIO))
+	if code != "diagnostics_dir_sync_failed" || !strings.Contains(detail, "input/output error") {
+		t.Fatalf("code = %q detail = %q", code, detail)
+	}
+}

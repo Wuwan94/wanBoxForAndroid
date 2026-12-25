@@ -24,4 +24,5 @@
     <string name="diagnostics_reason_publish_failed">存储拒绝把诊断包放入 Download（原子重命名与独占创建都失败）。</string>
     <string name="diagnostics_reason_destination">Download 目录不可用，或目标不是普通文件。</string>
     <string name="diagnostics_reason_export_failed">写入诊断包失败。</string>
+    <string name="diagnostics_reason_dir_sync_failed">诊断包已写入 Download，但目录同步失败。请先检查该文件，再决定是否重新导出。</string>
 </resources>

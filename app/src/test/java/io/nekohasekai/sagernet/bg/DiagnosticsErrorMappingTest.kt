@@ -12,7 +12,8 @@ import java.io.IOException
 class DiagnosticsErrorMappingTest {
     @Test fun diagnosticsCodesHaveDedicatedMessages() {
         for (code in listOf("diagnostics_target_exists", "diagnostics_publish_failed", "diagnostics_destination_unavailable",
-            "diagnostics_target_not_regular", "diagnostics_invalid_request", "diagnostics_export_failed")) {
+            "diagnostics_target_not_regular", "diagnostics_invalid_request", "diagnostics_export_failed",
+            "diagnostics_dir_sync_failed")) {
             assertNotEquals(code, R.string.root_module_action_failed, RootModuleErrors.resource(code))
         }
     }

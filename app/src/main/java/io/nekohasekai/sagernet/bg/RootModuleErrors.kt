@@ -50,6 +50,8 @@ object RootModuleErrors {
         "diagnostics_destination_unavailable", "diagnostics_target_not_regular",
         "diagnostics_invalid_request" -> R.string.diagnostics_reason_destination
         "diagnostics_export_failed" -> R.string.diagnostics_reason_export_failed
+        // 复审 #9：文件已写入 Download，只是目录同步失败——提示先检查文件，避免盲目重试。
+        "diagnostics_dir_sync_failed" -> R.string.diagnostics_reason_dir_sync_failed
         else -> R.string.root_module_action_failed
     }
 
