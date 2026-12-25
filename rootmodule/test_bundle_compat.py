@@ -90,7 +90,13 @@ class VersionMetadataConsistencyTest(unittest.TestCase):
         props = dict(line.split('=', 1) for line in (ROOT / 'nb4a.properties').read_text(encoding='utf-8').splitlines()
                      if '=' in line and not line.startswith('#'))
         floor = json.loads((ROOT / 'tools/published_version_floor.json').read_text(encoding='utf-8'))
-        self.assertGreater(int(props['PRE_VERSION_CODE']), floor['published']['preview']['module_version_code'])
+        published = floor['published']['preview']
+        if props['PRE_VERSION_NAME'] == published['version_name']:
+            # 源码预览线就是最近已发布预览（发布回填后、下一次升版前）：模块码必须与之相同。
+            self.assertEqual(int(props['PRE_VERSION_CODE']), published['module_version_code'])
+        else:
+            # 未发布候选：模块码必须严格高于已发布预览，杜绝内容已变而模块码重复。
+            self.assertGreater(int(props['PRE_VERSION_CODE']), published['module_version_code'])
 
 
 if __name__ == '__main__':

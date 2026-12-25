@@ -95,7 +95,7 @@ S6 收尾 PR：把 run ID、实测字节与 SHA-256 回填到本清单与版本�
 
 ## 上一已发布预览线（v3.0.22-preview.3，已由 preview.4 取代）
 
-- 内容：收录 preview.2 复审 P2-1～P2-4 稳定性修复，详见 [PR #198](https://github.com/Wuwan94/wanBoxForAndroid/pull/198) 及 [preview.3 发行说明](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.22-preview.3)；内核为 `v1.15.0-beta.1`。
+- 内容：收录 preview.2 复审 P2-1～P2-4 稳定性修复，详见 [PR #198](https://github.com/Wuwan94/wanBoxForAndroid/pull/198) 及 preview.3 发行说明（`v3.0.22-preview.3` Release 已清理，原链接现为 404）；内核为 `v1.15.0-beta.1`。
 - 版本与发布：APK `versionCode=10263` / Root 模块码 `2052`；tag 与批准提交同为 `408e2701ba94c2bfc33d6d3fcbea3e237c5836cb`，由 [Preview Build run `50735150781`](https://github.com/Wuwan94/wanBoxForAndroid/actions/runs/50735150781) 于 2026-12-21 发布。
 - 发布资产回读：APK `6777361` B、普通 Root ZIP `20431362` B、合一 ZIP `26457545` B、`SHA256SUMS` `412` B、`version.json` `178` B；APK + 普通模块 `27208723` B（25.95 MiB），低于 30 MiB（`31457280` B）。资产与 SHA-256 见[版本对照](./current-version.zh-CN.md)。
 

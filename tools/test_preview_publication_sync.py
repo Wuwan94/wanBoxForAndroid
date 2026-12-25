@@ -172,6 +172,7 @@ CHANGELOG_REL_FOR_TEST = "CHANGELOG.md"
 TREE_FILES = (
     "README.md", "docs/README.md", "docs/current-version.zh-CN.md", "docs/release-checklist.zh-CN.md", "PREVIEW_NOTES.md",
     "docs/release-notes-next.zh-CN.md", "CHANGELOG.md", "nb4a.properties", CHECKER_REL,
+    "tools/published_version_floor.json",
 )
 
 
@@ -201,11 +202,14 @@ def make_candidate_tree(tag: str = "v9.9.1-preview.2", code: int = 9902) -> tupl
                re.sub(r"(?m)^PRE_VERSION_NAME=.*$", f"PRE_VERSION_NAME={tag[1:]}", props.read_text(encoding="utf-8"))),
         encoding="utf-8",
     )
+    # 发行说明当前区段必须写明构建内核（check_current_version_docs 7b）。
+    kernel = re.search(r"(?m)^SINGBOX_VERSION=(.*)$", props.read_text(encoding="utf-8"))[1].strip()
     for rel in ("PREVIEW_NOTES.md", "docs/release-notes-next.zh-CN.md"):
         path = root / rel
         old = path.read_text(encoding="utf-8")
         path.write_text(
-            f"# {tag} 发行说明（候选）\n\n**状态：未发布的稳定性预览版候选。** 合成候选，仅供测试。\n\n"
+            f"# {tag} 发行说明（候选）\n\n**状态：未发布的稳定性预览版候选。** 合成候选，仅供测试。"
+            f"内核 `{kernel}`。\n\n"
             f"---\n\n## 历史归档\n\n### {published} 已发布说明\n\n" + old,
             encoding="utf-8",
         )
