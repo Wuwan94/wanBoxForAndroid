@@ -36,3 +36,6 @@ __pycache__/
 /golang_status
 /libcore_status
 /root-module-tests.jsonl
+# libcore/init.sh 把 MatsuriDayo/gomobile 克隆到 libcore/gomobile 后未删除（pushd/popd 不配对），
+# PR #235 首轮 CI 的构建前告警即列出它是 rootbox / wanboxctl 仍为 vcs.modified=true 的剩余原因。
+/libcore/gomobile/

@@ -43,7 +43,8 @@ class CiScratchFilesTest(unittest.TestCase):
         # preview.yml / release.yml 在 Native Build 前写 golang_status、libcore_status，
         # 在 rootmodule/build.sh 前 tee root-module-tests.jsonl；未忽略的未跟踪文件会让
         # Go 的 VCS 戳记 vcs.modified=true（已在干净 worktree 复现）。
-        names = ['golang_status', 'libcore_status', 'root-module-tests.jsonl']
+        # libcore/init.sh 留下的 gomobile 克隆目录同理（PR #235 首轮 CI 构建前告警实测）。
+        names = ['golang_status', 'libcore_status', 'root-module-tests.jsonl', 'libcore/gomobile/']
         result = subprocess.run(['git', '-C', str(ROOT), 'check-ignore', '--no-index', *names],
                                 capture_output=True, text=True)
         self.assertEqual(sorted(names), sorted(result.stdout.split()), result.stderr)
