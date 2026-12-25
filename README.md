@@ -76,9 +76,9 @@ flowchart TB
 |:--|:--|:--|
 | 管理器 | Kotlin · Material 3，APK 无原生库 | 只经回环读状态；所有变更走 `wanboxctl` |
 | 守护模块 | Magisk / KernelSU / APatch 脚本 + supervisor | 启停、Canary 看门狗、cgroup 治理、规则下发 |
-| 数据平面 | sing-box（已发布预览 `v1.15.0-beta.5`；正式版 `v3.0.19` 为 `v1.15.0-alpha.13-reF1nd`） | TUN + `auto_route` 策略路由，按分应用规则出站 |
+| 数据平面 | sing-box（已发布预览 `v1.15.0-beta.5`；源码主线 / preview.9 候选已升至 `v1.15.0-beta.6`；正式版 `v3.0.19` 为 `v1.15.0-alpha.13-reF1nd`） | TUN + `auto_route` 策略路由，按分应用规则出站 |
 
-内核版本以对应 tag 下的 `nb4a.properties` 为准：已发布预览 `v3.0.22-preview.8` 为 `v1.15.0-beta.5`，上一已发布预览 `v3.0.22-preview.6` 为 `v1.15.0-beta.4`，正式版 `v3.0.19` 为 `v1.15.0-alpha.13-reF1nd`。
+内核版本以对应 tag 下的 `nb4a.properties` 为准：已发布预览 `v3.0.22-preview.8` 为 `v1.15.0-beta.5`，上一已发布预览 `v3.0.22-preview.6` 为 `v1.15.0-beta.4`，正式版 `v3.0.19` 为 `v1.15.0-alpha.13-reF1nd`；源码主线 / preview.9 候选内核已升至官方 `v1.15.0-beta.6`（commit `ad93cbc1`，补丁 `sing-box-beta6-wanbox-compat.patch`，尚未发布）。
 
 ## 运行要求
 

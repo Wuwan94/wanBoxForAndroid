@@ -26,12 +26,15 @@ else
   git fetch --force --depth 1 origin "+refs/tags/$SINGBOX_VERSION:refs/tags/$SINGBOX_VERSION" || \
     git fetch --force origin "+refs/tags/$SINGBOX_VERSION:refs/tags/$SINGBOX_VERSION"
   git checkout --detach --force "$SINGBOX_VERSION"
+  # 复用目录时清掉上次补丁新建的未跟踪文件，否则二次 git apply --check 会报 already exists。
+  # 仅作用于 ../sing-box-netproxy 子目录，绝不在主仓执行。
+  git clean -fdx
   popd
 fi
 
 pushd sing-box-netproxy
 EXPECTED_COMMIT=$(git rev-parse "$SINGBOX_VERSION^{commit}")
-PINNED_COMMIT="ec013e24c229f04e61fe99d8e93d50af51798e98"
+PINNED_COMMIT="ad93cbc1c4088f025dcc57842f66e76cb8c29085"
 if [ "$EXPECTED_COMMIT" != "$PINNED_COMMIT" ]; then
   echo ">> ERROR: $SINGBOX_VERSION resolves to $EXPECTED_COMMIT, expected pinned commit $PINNED_COMMIT" >&2
   exit 1
@@ -51,7 +54,7 @@ echo ">> Verified official sing-box $SINGBOX_VERSION at $ACTUAL_COMMIT"
 # 不会把 fork 冒充成上游 Tag。
 # sing-juicity 只由 libcore/go.mod 的 replace 引用仓库内 third_party/sing-juicity；
 # sing-box 模块本身不依赖它，因此这里不再向仓库外的兄弟目录写入任何内容。
-PATCH_FILE="$REPO_ROOT/buildScript/lib/core/patches/sing-box-beta5-wanbox-compat.patch"
+PATCH_FILE="$REPO_ROOT/buildScript/lib/core/patches/sing-box-beta6-wanbox-compat.patch"
 # 审计闭环：应用前先验证可应用性，并输出补丁校验和与变更统计，保证大补丁可复核。
 git apply --check "$PATCH_FILE"
 echo ">> wanBox compat patch sha256: $(sha256sum "$PATCH_FILE" | awk '{print $1}')"

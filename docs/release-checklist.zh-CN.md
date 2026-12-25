@@ -5,7 +5,7 @@
 ## 当前基线与不可变约束
 
 - Android 12+ / minSdk 31 / arm64-v8a / targetSdk 35 / JDK 17 / Build Tools 35.0.1；Gradle 8.13 / AGP 8.11.1 / Kotlin 2.2.21 / KSP 2.2.21-2.0.4 / compileSdk 36 / Room 2.7.2。
-- 内核：正式版 `v3.0.19` 为 `reF1nd/sing-box v1.15.0-alpha.13-reF1nd`；已发布预览 `v3.0.22-preview.8` 为官方 `v1.15.0-beta.5`（PR #223–#227 上游全量跟进，含 TUN 新 Go 栈与 schema 对齐）；上一已发布预览 `v3.0.22-preview.6`、`v3.0.22-preview.5` 与 `v3.0.22-preview.4` 为官方 `v1.15.0-beta.4`（随 PR #201 合入）；`v3.0.22-preview.3` 与 `v3.0.22-preview.2` 为官方 `v1.15.0-beta.1`（随 PR #183 合入）加仓库内可复核兼容补丁。preview.5 为前端大改、preview.6 为精简清理，preview.7 为更新与修复（未发布，沿用 `v1.15.0-beta.4`）。
+- 内核：正式版 `v3.0.19` 为 `reF1nd/sing-box v1.15.0-alpha.13-reF1nd`；已发布预览 `v3.0.22-preview.8` 为官方 `v1.15.0-beta.5`（PR #223–#227 上游全量跟进，含 TUN 新 Go 栈与 schema 对齐）；上一已发布预览 `v3.0.22-preview.6`、`v3.0.22-preview.5` 与 `v3.0.22-preview.4` 为官方 `v1.15.0-beta.4`（随 PR #201 合入）；`v3.0.22-preview.3` 与 `v3.0.22-preview.2` 为官方 `v1.15.0-beta.1`（随 PR #183 合入）加仓库内可复核兼容补丁。preview.5 为前端大改、preview.6 为精简清理，preview.7 为更新与修复（未发布，沿用 `v1.15.0-beta.4`）；源码主线 / preview.9 候选内核已升至官方 `v1.15.0-beta.6`（commit `ad93cbc1`，补丁 `sing-box-beta6-wanbox-compat.patch`，尚未发布）。
 - 模块拥有代理生命周期；管理器为瘦 APK，不引入多内核、不恢复 VPN、不重做 UI。不删除或改名设置键、不改默认值；TLS 默认证书验证；日志不得含备份内容、节点凭据、订阅原文。
 - 本版元数据：正式线 `3.0.19 / 2044`（APK `10220`、模块 `2044`）；已发布预览 `3.0.22-preview.8 / 2052`（APK `10268`、模块 `2052`）；源码预览线 `3.0.22-preview.9 / 2053`（未发布候选，APK `10274`、模块 `2053`）；正式线 `SINGBOX_VERSION` 口径不变。
 
