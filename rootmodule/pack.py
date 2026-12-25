@@ -10,6 +10,8 @@ import hashlib
 import json
 import re
 
+import build_provenance
+
 VALID_CHANNELS = {'formal', 'preview'}
 PACKAGE_FILES = {
     'README.md', 'customize.sh', 'example.snapshot.json', 'installer-options.sh',
@@ -137,7 +139,9 @@ def main():
     files['LICENSE'] = (pathlib.Path(__file__).parent.parent / 'LICENSE').read_bytes()
     files['LIBCORE-LICENSE'] = (pathlib.Path(__file__).parent.parent / 'libcore' / 'LICENSE').read_bytes()
     files['bin/rootbox'], files['bin/wanboxctl'] = core, cli
-    files['package-manifest.json'] = manifest(files, False)
+    build = build_provenance.collect({'bin/rootbox': args.core, 'bin/wanboxctl': args.cli})
+    print('>> build provenance: ' + build_provenance.summary(build))
+    files['package-manifest.json'] = manifest(files, False, build)
     # @author 雾晚 (size-budget): level 9 实测比默认 level 6 再省 ~0.1MB（rootbox 二进制）
     with zipfile.ZipFile(args.output, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as out:
         for name, data in files.items(): out.writestr(name, data)
@@ -154,13 +158,17 @@ def module_version_code(module_prop):
         raise ValueError('module.prop versionCode missing or invalid')
     return int(codes[0])
 
-def manifest(files, with_manager):
-    return json.dumps({'schemaVersion': 1, 'withManager': with_manager,
+def manifest(files, with_manager, build=None):
+    """build：复审 #2 的构建来源（build_provenance.collect）；None 时不写该段（仅供单元测试夹具）。"""
+    out = {'schemaVersion': 1, 'withManager': with_manager,
         'moduleVersionCode': module_version_code(files['module.prop']),
         'configProtocol': CONFIG_PROTOCOL_VERSION, 'files': {
         name: {'size': len(data), 'sha256': hashlib.sha256(data).hexdigest()}
         for name, data in files.items() if name != 'package-manifest.json'
-    }}, separators=(',', ':')).encode()
+    }}
+    if build is not None:
+        out['build'] = build
+    return json.dumps(out, separators=(',', ':')).encode()
 
 if __name__ == '__main__':
     main()

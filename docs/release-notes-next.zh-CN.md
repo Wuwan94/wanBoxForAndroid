@@ -27,7 +27,7 @@
 ### 已知限制
 
 - 体积：preview.8 实测 APK + 普通 Root 模块 27,338,230 B（26.07 MiB），低于 30 MiB 硬门禁，但**未达成** ≤26 MiB 目标；本版未做削减，以 CI 体积门禁实测为准。
-- 构建可追溯性：preview.8 模块二进制带 `buildvcs.modified=true`，sing-box 依赖记录为本地替换路径 `../../sing-box-netproxy (devel)`，不能据 revision 元数据宣称二进制逐字节对应干净 tag；本版须在干净工作区构建或把源树/补丁哈希写入构建 manifest 后再发布。
+- 构建可追溯性：preview.8 与本版（preview.9）已发布的 `rootbox` / `wanboxctl` 经 `go version -m` 核对均为 `vcs.modified=true`，sing-box 依赖记录为本地替换路径 `../../sing-box-netproxy (devel)`，不能据 revision 元数据宣称二进制逐字节对应干净 tag。根因已在干净 worktree 复现：CI 在 Go 构建前于仓库根写入未被忽略的 `golang_status` / `libcore_status` / `root-module-tests.jsonl`。`main` 上的后续修复（未发布，下一预览生效）：这些临时文件加入 `.gitignore`，构建前打印工作区改动；`package-manifest.json` 新增 `build` 段，写明内核 tag 与 pin（`ad93cbc1c4088f025dcc57842f66e76cb8c29085`）、兼容补丁 SHA-256、sing-box 替换来源与打补丁后源树哈希、各二进制的 Go 工具链与 `vcs.revision` / `vcs.modified`，由 `bundle_manager.py` 按仓库权威值核对、模块安装校验读取格式。sing-box 的本地 `replace` 必须保留：官方 tag 需叠加仓库内兼容补丁，未发布为可引用的 Go module，补丁来源以补丁哈希与源树哈希复核。
 - D2（N1 行为定义）仍缺目标行为说明；上游新增协议与 AndroidX/SDK 大版本升级不在本版范围。
 
 ### 下载与校验

@@ -8,6 +8,7 @@ import tempfile
 import unittest
 import zipfile
 
+import build_provenance
 from bundle_manager import bundle
 from pack import CONFIG_PROTOCOL_VERSION, manifest, module_version_code
 
@@ -46,10 +47,18 @@ class ManifestBundleFieldsTest(unittest.TestCase):
         self.assertEqual(CONFIG_PROTOCOL_VERSION, data['configProtocol'])
 
 
+def fixture_build():
+    """仓库权威值的构建来源夹具（二进制为测试桩，没有 Go buildinfo）。"""
+    return {'singBoxVersion': build_provenance.singbox_version(), 'singBoxPinnedCommit': build_provenance.pinned_commit(),
+            'compatPatch': build_provenance.compat_patch(),
+            'singBoxSource': {'replace': build_provenance.singbox_replace(), 'treeSha256': None, 'head': None},
+            'binaries': {'bin/rootbox': {'available': False}, 'bin/wanboxctl': {'available': False}}}
+
+
 class BundleManagerFailClosedTest(unittest.TestCase):
     def _module(self, path, mutate):
         files = entries(2053)
-        m = json.loads(manifest(files, False))
+        m = json.loads(manifest(files, False, fixture_build()))
         mutate(m)
         with zipfile.ZipFile(path, 'w') as z:
             for k, v in files.items():

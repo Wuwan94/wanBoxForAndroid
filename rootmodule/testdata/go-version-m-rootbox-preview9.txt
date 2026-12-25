@@ -1,0 +1,18 @@
+bin/rootbox: go1.27.5
+	path	libcore/cmd/rootbox
+	mod	libcore	(devel)	
+	dep	github.com/sagernet/sing-box	v0.0.0
+	=>	../../sing-box-netproxy	(devel)	
+	dep	github.com/sagernet/sing-tun	v0.9.7-0.20261222125858-302c4921e72c	h1:nALA8eanbfwoF2E4BRs6Rh7SECp3cBw2lpqNJ63EML0=
+	build	-buildmode=pie
+	build	-compiler=gc
+	build	-tags=rootmodule,with_conntrack,with_quic,with_wireguard,with_utls,with_clash_api,with_ebpf
+	build	-trimpath=true
+	build	CGO_ENABLED=1
+	build	GOARCH=arm64
+	build	GOOS=android
+	build	GOARM64=v8.0
+	build	vcs=git
+	build	vcs.revision=0979268095548583206110d4d91ad1353976d1db
+	build	vcs.time=2026-12-25T09:46:12Z
+	build	vcs.modified=true
