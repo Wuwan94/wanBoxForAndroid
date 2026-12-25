@@ -17,7 +17,7 @@ func TestWriteDiagnosticsArchiveRefusesOverwriteAndCleansTemp(t *testing.T) {
 	if err := os.WriteFile(dest, original, 0600); err != nil {
 		t.Fatal(err)
 	}
-	err := writeDiagnosticsArchive(dest, nil, []diagnosticsEntry{{name: "a.txt", content: []byte("hello")}})
+	err := writeDiagnosticsArchive(dest, []diagnosticsEntry{{name: "a.txt", content: []byte("hello")}})
 	if err == nil {
 		t.Fatal("writeDiagnosticsArchive must refuse to overwrite an existing dest file")
 	}
@@ -34,7 +34,7 @@ func TestWriteDiagnosticsArchiveRefusesOverwriteAndCleansTemp(t *testing.T) {
 func TestWriteDiagnosticsArchiveWritesFreshArchiveAtomically(t *testing.T) {
 	dir := t.TempDir()
 	dest := filepath.Join(dir, "fresh-diagnostics.tar.gz")
-	err := writeDiagnosticsArchive(dest, nil, []diagnosticsEntry{{name: "a.txt", content: []byte("hello")}})
+	err := writeDiagnosticsArchive(dest, []diagnosticsEntry{{name: "a.txt", content: []byte("hello")}})
 	if err != nil {
 		t.Fatalf("fresh diagnostics write failed: %v", err)
 	}
