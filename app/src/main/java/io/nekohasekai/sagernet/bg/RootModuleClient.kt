@@ -129,12 +129,8 @@ object RootModuleClient {
     private val _moduleVersionFlow = MutableStateFlow(0)
     val moduleVersionFlow: StateFlow<Int> = _moduleVersionFlow.asStateFlow()
 
-    private fun noteModuleEvents(events: List<ModuleEvent>) {
-        for (event in events) {
-            if (!event.code.startsWith("module_hot_update_committed:")) continue
-            val code = event.code.substringAfter(':').toIntOrNull() ?: continue
-            if (code > _moduleVersionFlow.value) _moduleVersionFlow.value = code
-        }
+    private fun hotUpdateCodes(events: List<ModuleEvent>): List<Int> = events.mapNotNull { event ->
+        event.code.takeIf { it.startsWith("module_hot_update_committed:") }?.substringAfter(':')?.toIntOrNull()
     }
     data class InstallSelection(val id: String, val mode: Int)
     data class Status(val phase: String, val revision: String, val runningRevision: String,
@@ -223,7 +219,6 @@ object RootModuleClient {
             val code = obj.safeString("code").takeIf { it.isNotEmpty() } ?: return@mapNotNull null
             ModuleEvent(obj["time"]?.takeIf { it.isJsonPrimitive }?.asLong ?: 0L, code)
         }.orEmpty()
-        noteModuleEvents(events)
         return Status(phase, state["revision"]?.asString.orEmpty(), state["runningRevision"]?.asString.orEmpty(),
             state["profileId"]?.asLong ?: 0, state["profileName"]?.asString.orEmpty(), stats,
             state["error"]?.asString.orEmpty().takeIf { it.matches(Regex("[a-z_]{1,80}")) }.orEmpty(), selection,
@@ -243,7 +238,7 @@ object RootModuleClient {
             clashApiPort = verifiedClashApiPort(state),
             guardRetained = state["guardRetained"]?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isBoolean }?.asBoolean ?: false,
             moduleVersionCode = state.positiveInt("moduleVersionCode").also { code ->
-                if (code > _moduleVersionFlow.value) _moduleVersionFlow.value = code
+                _moduleVersionFlow.value = ModuleVersionReading.next(_moduleVersionFlow.value, code, hotUpdateCodes(events))
             },
             configProtocol = state.positiveInt("configProtocol"))
     }
