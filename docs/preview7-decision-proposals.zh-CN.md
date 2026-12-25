@@ -29,6 +29,8 @@
 
 ## D4 TUN stack 迁移二选一
 
+> **已被取代（2026-12-25 标注）**：下文方案 A 与拍板记录中的「固定 `stack="system"`」未进入发布版本。最终实现（PR #223，随 `v3.0.22-preview.8` 发布）在升级到 sing-box `v1.15.0-beta.5` 后**省略 `stack` 字段**，由 beta.5 的 sing-tun 新 Go 协议栈接管 TUN；以 `docs/sing-box-1.15-assessment.zh-CN.md` 与代码为准。
+
 方案 A（推荐）：继续固定 sing-tun system 栈，不写 `stack` 新字段；旧 `tunImplementation` 配置键不再读取，相关弃用常量已删，文档与字段注释已对齐。理由是当前 beta.5 与本仓库 379 文件兼容补丁有 16 处冲突，迁移新栈缺少实包与回归证据。
 
 方案 B：单独排期升级到支持新栈的 sing-box（先解 beta.5 补丁），用 `stack` 新字段替换旧字段并做 Root 实机矩阵回归。工作量与风险独立，不与 preview.7 混做。
@@ -43,5 +45,5 @@
 - D1：采用方案 A（保留 `bypassLan` 与 `bypassLanInCore` 两个独立开关，零行为变化），设置页与文档已明确区分「入口旁路」与「内核路由直连」；四开关组合 × 规则/全局模式快照测试已覆盖（`F2F12RouteSnapshotTest`）。
 - D2：仍缺 N1 的目标行为、触发条件与影响面定义，未改行为，等待补充定义后先出差异说明与红测。
 - D3：批准按结构化 token 方案加固 `rootmodule/test_pack.py` 并已实施（去注释/拆分命令 + `shlex` 解析，拒绝命令替换、`eval`、变量展开与数据根/上级路径删除，仅允许 `uninstall.sh` 在 `.purge_user_data` 判定后唯一一次删除数据根，含变体负面测试与白名单夹具）。
-- D4：采用方案 A，继续固定 `stack="system"` 不写新字段，并在 `docs/sing-box-1.15-assessment.zh-CN.md` 写明 sing-box 1.17 移除旧字段的迁移期限与检查点。
+- D4：当日拍板为方案 A（继续固定 `stack="system"` 不写新字段）。**此结论已被后续实现取代**：PR #223 / `v3.0.22-preview.8` 最终省略 `stack`、走 beta.5 新 Go TUN 栈，见上文 D4 标注。
 - D5：本轮不转正式版、不新增阻断式 CI 闸门；PR 合并与 preview.8 发布仍等待主人单独拍板。

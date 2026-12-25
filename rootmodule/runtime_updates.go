@@ -12,7 +12,7 @@ import (
 // plugin, policy or profile must still take the validated transaction path.
 func identicalSnapshotContent(a, b Snapshot) bool {
 	if a.SchemaVersion != b.SchemaVersion || a.PerformancePriority != b.PerformancePriority ||
-		a.AutoStart != b.AutoStart || a.ProfileID != b.ProfileID || a.ProfileName != b.ProfileName ||
+		a.AutoStart != b.AutoStart || a.ConfigProtocol != b.ConfigProtocol || a.ProfileID != b.ProfileID || a.ProfileName != b.ProfileName ||
 		!bytes.Equal(a.Config, b.Config) || len(a.Files) != len(b.Files) || len(a.Plugins) != len(b.Plugins) {
 		return false
 	}

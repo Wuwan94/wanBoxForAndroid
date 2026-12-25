@@ -15,7 +15,7 @@ import (
 
 func packageFixture(t *testing.T, r *Runtime) {
 	t.Helper()
-	manifest := PackageManifest{SchemaVersion: 1, Files: map[string]PackageFile{}}
+	manifest := PackageManifest{SchemaVersion: 1, ModuleVersionCode: 2053, ConfigProtocol: ConfigProtocolVersion, Files: map[string]PackageFile{}}
 	elf := make([]byte, 64)
 	copy(elf, []byte("\x7fELF\x02\x01"))
 	binary.LittleEndian.PutUint16(elf[16:18], 3)
@@ -24,7 +24,7 @@ func packageFixture(t *testing.T, r *Runtime) {
 		"webroot/index.html", "webroot/app.mjs", "webroot/controller.mjs", "webroot/style.css"} {
 		data := []byte("fixture\n")
 		if name == "module.prop" {
-			data = []byte("id=wanbox\nversion=new\n")
+			data = []byte("id=wanbox\nversion=new\nversionCode=2053\n")
 		}
 		if filepath.Dir(name) == "bin" {
 			data = elf
@@ -66,7 +66,7 @@ func TestHotInstallPreservesDataAndDoesNotStartInactiveCore(t *testing.T) {
 	if rev, _, e := r.Current(); e != nil || rev != out.Revision {
 		t.Fatal("lost data", e)
 	}
-	if b, e := os.ReadFile(filepath.Join(target, "module.prop")); e != nil || string(b) != "id=wanbox\nversion=new\n" {
+	if b, e := os.ReadFile(filepath.Join(target, "module.prop")); e != nil || string(b) != "id=wanbox\nversion=new\nversionCode=2053\n" {
 		t.Fatal("missing package", e)
 	}
 	if SameProcess(r.Status().Core) {

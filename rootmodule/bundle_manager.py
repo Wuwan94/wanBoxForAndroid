@@ -6,7 +6,7 @@ import hashlib
 import json
 import pathlib
 import zipfile
-from pack import manifest
+from pack import CONFIG_PROTOCOL_VERSION, manifest, module_version_code
 
 ALLOWED = {'module.prop', 'service.sh', 'customize.sh', 'installer-options.sh', 'uninstall.sh', 'README.md',
  'example.snapshot.json', 'LICENSE', 'LIBCORE-LICENSE', 'bin/rootbox', 'bin/wanboxctl',
@@ -30,6 +30,9 @@ def bundle(source, apk, output):
         raise ValueError('invalid module identity')
     m = json.loads(files.pop('package-manifest.json'))
     if m['schemaVersion'] != 1 or m['withManager'] or set(m['files']) != set(files): raise ValueError('invalid manifest')
+    # 配套字段缺失（旧打包器产物）或与 module.prop / 协议不一致：fail-closed。
+    if m.get('configProtocol') != CONFIG_PROTOCOL_VERSION or m.get('moduleVersionCode') != module_version_code(files['module.prop']):
+        raise ValueError('module bundle metadata missing or mismatched')
     for name, data in files.items():
         if m['files'][name] != {'size': len(data), 'sha256': hashlib.sha256(data).hexdigest()}: raise ValueError('checksum mismatch')
     with zipfile.ZipFile(apk) as z:

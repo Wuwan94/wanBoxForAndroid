@@ -142,8 +142,22 @@ def main():
     with zipfile.ZipFile(args.output, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as out:
         for name, data in files.items(): out.writestr(name, data)
 
+# APK ↔ Root 模块配套协议版本，必须与 runtime.go 的 ConfigProtocolVersion、
+# App 侧 RootModuleBundle.CONFIG_PROTOCOL 一致（test_pack.py 交叉校验）。
+CONFIG_PROTOCOL_VERSION = 2
+
+def module_version_code(module_prop):
+    """从 module.prop 读取 versionCode；缺失或非法即失败（manifest 不得缺配套字段）。"""
+    text = module_prop.decode('utf-8') if isinstance(module_prop, bytes) else module_prop
+    codes = [line.split('=', 1)[1].strip() for line in text.splitlines() if line.startswith('versionCode=')]
+    if len(codes) != 1 or not re.fullmatch(r'[1-9][0-9]{0,9}', codes[0]):
+        raise ValueError('module.prop versionCode missing or invalid')
+    return int(codes[0])
+
 def manifest(files, with_manager):
-    return json.dumps({'schemaVersion': 1, 'withManager': with_manager, 'files': {
+    return json.dumps({'schemaVersion': 1, 'withManager': with_manager,
+        'moduleVersionCode': module_version_code(files['module.prop']),
+        'configProtocol': CONFIG_PROTOCOL_VERSION, 'files': {
         name: {'size': len(data), 'sha256': hashlib.sha256(data).hexdigest()}
         for name, data in files.items() if name != 'package-manifest.json'
     }}, separators=(',', ':')).encode()

@@ -423,30 +423,18 @@ func (r *Runtime) ExportDiagnostics(req DiagnosticsRequest) ([]string, error) {
 	if info, err := os.Stat(dir); err != nil || !info.IsDir() {
 		return nil, errors.New("diagnostics_destination_unavailable")
 	}
-	// Claim the final path atomically before collecting. A concurrent export or
-	// file creation at the same name gets EEXIST and is never overwritten.
-	placeholder, err := os.OpenFile(dest, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
-	if err != nil {
-		if os.IsExist(err) {
-			if info, statErr := os.Lstat(dest); statErr == nil && !info.Mode().IsRegular() {
-				return nil, errors.New("diagnostics_target_not_regular")
-			}
-			return nil, errors.New("diagnostics_target_exists")
+	// 预检：目标已存在则直接拒绝（真正的不覆盖保证在最终落位时由
+	// renameat2(RENAME_NOREPLACE) 或 O_EXCL 独占创建提供）。不再预建占位文件：
+	// 旧方案依赖 link(2)，在 Android FUSE（/storage/emulated/0）上被拒绝（EPERM），
+	// 且失败前已删掉占位文件，导致导出失败、目标为空。
+	if info, statErr := os.Lstat(dest); statErr == nil {
+		if !info.Mode().IsRegular() {
+			return nil, errors.New("diagnostics_target_not_regular")
 		}
-		return nil, err
-	}
-	placeholderInfo, statErr := placeholder.Stat()
-	_ = placeholder.Close()
-	if statErr != nil {
-		_ = os.Remove(dest)
+		return nil, errors.New("diagnostics_target_exists")
+	} else if !os.IsNotExist(statErr) {
 		return nil, statErr
 	}
-	defer func() {
-		// If archiving failed before rename, remove only our own placeholder.
-		if cur, e := os.Lstat(dest); e == nil && os.SameFile(placeholderInfo, cur) {
-			_ = os.Remove(dest)
-		}
-	}()
 
 	collector := &diagnosticsCollector{}
 	generation := ""
@@ -558,7 +546,7 @@ func (r *Runtime) ExportDiagnostics(req DiagnosticsRequest) ([]string, error) {
 	collector.add("README.txt", []byte(r.diagnosticsReadme(req, moduleCode, collector.notes, remoteMetas)))
 
 	sort.Slice(collector.entries, func(i, j int) bool { return collector.entries[i].name < collector.entries[j].name })
-	if err := writeDiagnosticsArchive(dest, placeholderInfo, collector.entries); err != nil {
+	if err := writeDiagnosticsArchive(dest, collector.entries); err != nil {
 		return nil, err
 	}
 	return collector.notes, nil
@@ -622,7 +610,7 @@ func (r *Runtime) diagnosticsReadme(req DiagnosticsRequest, moduleCode int, note
 	return b.String()
 }
 
-func writeDiagnosticsArchive(dest string, expectedPlaceholder os.FileInfo, entries []diagnosticsEntry) error {
+func writeDiagnosticsArchive(dest string, entries []diagnosticsEntry) error {
 	dir := filepath.Dir(dest)
 	tmp, err := os.CreateTemp(dir, ".diagnostics-")
 	if err != nil {
@@ -661,30 +649,84 @@ func writeDiagnosticsArchive(dest string, expectedPlaceholder os.FileInfo, entri
 	if err := errors.Join(archiveErr, tmp.Sync(), tmp.Close()); err != nil {
 		return err
 	}
-	// 先把权限固定在临时文件上，再用 link+unlink 原子落盘：目标同名文件已存在时
-	// link 原子失败（EEXIST），绝不覆盖他人已存在的诊断包，也消除 Rename 覆盖窗口。
-	// ExportDiagnostics 已通过 O_EXCL 预占自己的 placeholder inode：仅当 dest 仍是
-	// 这个已登记的 placeholder（SameFile）时才先撤下它，再 link 新归档；若期间有
-	// 第三方创建/替换了目标，link 会因 EEXIST 或 SameFile 检查失败而拒绝覆盖。
+	// 先把权限固定在临时文件上，再原子落位且绝不覆盖既有文件：
+	//  1. renameat2(RENAME_NOREPLACE)：目标存在时 EEXIST；
+	//  2. 文件系统/内核不支持该标志（Android FUSE 可能返回 EINVAL/EPERM/ENOSYS）时，
+	//     回退为 O_CREATE|O_EXCL 独占创建目标并复制完整内容、fsync；复制失败只删
+	//     自己刚建的目标，不会留下半截文件，也不碰他人已存在的文件。
+	// 不再使用 link(2)：FUSE 模拟存储拒绝硬链接。
 	if err := os.Chmod(tmpName, 0644); err != nil {
 		return err
 	}
-	if expectedPlaceholder != nil {
-		cur, statErr := os.Lstat(dest)
-		if statErr != nil || !os.SameFile(expectedPlaceholder, cur) {
-			return os.ErrExist
-		}
-		if err := os.Remove(dest); err != nil && !os.IsNotExist(err) {
-			return err
-		}
-	}
-	if err := os.Link(tmpName, dest); err != nil {
+	if err := publishDiagnosticsNoReplace(tmpName, dest); err != nil {
 		return err
 	}
-	_ = os.Remove(tmpName)
 	// 落盘后交给目标目录属主；chown 失败按非 root 环境安全降级，不阻断导出。
 	applyDiagnosticsOwnership(dest, dir)
 	return syncDir(dir)
+}
+
+// renameNoReplaceFunc / exclusiveCopyFunc 为测试注入点（模拟 FUSE 不支持
+// RENAME_NOREPLACE、复制中途失败等）。
+var (
+	renameNoReplaceFunc = renameNoReplaceSyscall
+	exclusiveCopyFunc   = exclusiveCopyFile
+)
+
+// errDiagnosticsTargetExists 表示最终落位时目标已被占用（未覆盖）。
+var errDiagnosticsTargetExists = errors.New("diagnostics_target_exists")
+
+func publishDiagnosticsNoReplace(tmpName, dest string) error {
+	err := renameNoReplaceFunc(tmpName, dest)
+	if err == nil {
+		return nil
+	}
+	if errors.Is(err, os.ErrExist) {
+		return errDiagnosticsTargetExists
+	}
+	// 其它错误（EINVAL/ENOSYS/EPERM/EACCES/EOPNOTSUPP…）视为不支持该语义，走独占创建回退。
+	if copyErr := exclusiveCopyFunc(tmpName, dest); copyErr != nil {
+		if errors.Is(copyErr, os.ErrExist) {
+			return errDiagnosticsTargetExists
+		}
+		return fmt.Errorf("diagnostics_publish_failed: rename: %v; exclusive create: %w", err, copyErr)
+	}
+	return nil
+}
+
+// exclusiveCopyFile 以 O_CREATE|O_EXCL 创建 dest 并写入 src 全部内容后 fsync。
+// 任一步失败都删除自己创建的 dest（只删本函数新建的 inode）。
+func exclusiveCopyFile(src, dest string) (err error) {
+	in, err := os.Open(src)
+	if err != nil {
+		return err
+	}
+	defer in.Close()
+	out, err := os.OpenFile(dest, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0644)
+	if err != nil {
+		return err
+	}
+	created, statErr := out.Stat()
+	defer func() {
+		if err != nil {
+			if cur, e := os.Lstat(dest); e == nil && statErr == nil && os.SameFile(created, cur) {
+				_ = os.Remove(dest)
+			}
+		}
+	}()
+	if statErr != nil {
+		_ = out.Close()
+		return statErr
+	}
+	if _, err = io.Copy(out, in); err != nil {
+		_ = out.Close()
+		return err
+	}
+	if err = out.Sync(); err != nil {
+		_ = out.Close()
+		return err
+	}
+	return out.Close()
 }
 
 // --- 运行期日志落盘（供 supervisor 使用；尽力而为，失败不阻断启动） ---

@@ -267,7 +267,7 @@ class DocsFragment : ToolbarFragment(R.layout.layout_docs) {
                 title = "TUN 实现模式 (tunImplementation)",
                 badge = "固定: Sing-Tun Go 栈 (1.15 新栈)",
                 desc = "TUN 固定使用 sing-box 1.15 的 sing-tun 自研 Go 协议栈：生成配置省略已弃用的 stack 字段，不再提供 gVisor / System / Mixed 兼容模式选择。",
-                prosCons = "【利】由 sing-box 1.15 内置 Go 协议栈接管 TUN，配置统一、无旧 stack 字段（1.17 将移除）；【弊】本版未有真机性能实测结论，回退请安装回 preview.7 成套包。",
+                prosCons = "【利】由 sing-box 1.15 内置 Go 协议栈接管 TUN，配置统一、无旧 stack 字段（1.17 将移除）；【弊】本版未有真机性能实测结论，回退请成套安装正式版 v3.0.19（APK 与 Root 模块同一 Release）。",
                 recommendation = "【无需设置】TUN 实现已固定为 sing-tun Go 栈；旧备份中的 gVisor/System/Mixed 模式值会迁移为同一固定实现。",
                 keywords = "tun sing-tun singtun 协议栈 网络栈",
             )

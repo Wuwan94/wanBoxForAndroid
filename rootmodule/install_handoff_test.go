@@ -105,7 +105,7 @@ func TestInstallerFinalWritesHappenBeforeActivationAndStagingRetires(t *testing.
 		t.Fatal(e)
 	}
 	b, _ := os.ReadFile(filepath.Join(target, "module.prop"))
-	if string(b) != "id=wanbox\nversion=new\n" {
+	if string(b) != "id=wanbox\nversion=new\nversionCode=2053\n" {
 		t.Fatal("manager overwrote final package")
 	}
 	if _, e = os.Stat(filepath.Join(target, "update")); !os.IsNotExist(e) {

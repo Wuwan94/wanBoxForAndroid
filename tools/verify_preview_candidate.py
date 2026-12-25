@@ -14,7 +14,7 @@ from version_code import VERSION_JSON_NAME, check_upgrade, parse_properties, res
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "rootmodule"))
 from bundle_manager import ALLOWED
-from pack import module_properties
+from pack import CONFIG_PROTOCOL_VERSION, module_properties
 
 
 def probe_apk(path, *, aapt, apksigner):
@@ -138,6 +138,10 @@ def validate(directory, properties, evidence, *, aapt, apksigner):
                     raise ValueError("Invalid module package manifest")
                 if metadata["schemaVersion"] != 1 or metadata["withManager"] != (name == names[2]):
                     raise ValueError("Invalid module variant")
+                # 配套元数据：缺字段（旧打包器）或与本候选模块码 / 协议不一致即失败（fail-closed）。
+                if (metadata.get("configProtocol") != CONFIG_PROTOCOL_VERSION or
+                        metadata.get("moduleVersionCode") != channels["preview"]["module_version_code"]):
+                    raise ValueError("Module bundle metadata missing or mismatched")
                 for entry in files:
                     data = module.read(entry)
                     if metadata["files"][entry] != {"size": len(data), "sha256": hashlib.sha256(data).hexdigest()}:

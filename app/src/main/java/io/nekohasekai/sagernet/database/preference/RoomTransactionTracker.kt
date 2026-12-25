@@ -23,6 +23,21 @@ object RoomTransactionTracker {
     @Synchronized
     fun forDatabase(database: RoomDatabase?): PreferenceTransactionScope? =
         database?.let { scopesByHelper[it.openHelper] }
+
+    /**
+     * Ends the database transaction, then the tracked scope exactly once. Only a normal
+     * return from [endDb] counts as committed; if it throws (commit failed and SQLite rolled
+     * back), the scope runs rollback callbacks only and the original exception propagates.
+     */
+    internal fun endTracked(scope: PreferenceTransactionScope, endDb: () -> Unit) {
+        var committed = false
+        try {
+            endDb()
+            committed = true
+        } finally {
+            scope.end(committed)
+        }
+    }
 }
 
 /** OpenHelper factory installed on Room builders so transaction boundaries feed RoomTransactionTracker. */
@@ -71,11 +86,7 @@ class RoomTxOpenHelperFactory(
                     }
 
                     override fun endTransaction() {
-                        try {
-                            db.endTransaction()
-                        } finally {
-                            scope.end()
-                        }
+                        RoomTransactionTracker.endTracked(scope) { db.endTransaction() }
                     }
                 }.also { wrappedDb = it }
             }

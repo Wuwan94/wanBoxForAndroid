@@ -34,6 +34,8 @@ object RootModuleErrors {
         "cleanup_required" -> R.string.module_reason_cleanup_required
         "root_required" -> R.string.module_reason_root_required
         "module_protocol_mismatch" -> R.string.module_reason_protocol_mismatch
+        // 配套校验（APK 侧启动前 / 模块侧快照与安装包 manifest）：要求成套更新。
+        RootModuleBundle.MISMATCH, "package_bundle_metadata_missing", "package_version_mismatch" -> R.string.module_reason_bundle_mismatch
         "module_disabled_or_missing" -> R.string.module_reason_disabled
         "node_failover_no_candidate" -> R.string.module_failover_no_candidate
         // 开机自启：下发后回读不一致 / 没有取得可用结论——都已回滚为原设置。

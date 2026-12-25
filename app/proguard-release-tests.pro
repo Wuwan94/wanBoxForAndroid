@@ -577,3 +577,6 @@
 -keep,allowobfuscation class io.nekohasekai.sagernet.group.editor.GroupEditorService {
     public static final io.nekohasekai.sagernet.group.editor.GroupEditorService INSTANCE;
 }
+# @author 雾晚: GroupDraftAbandonPersistenceTest / OutboundReferenceAlarmTest build fake module status
+# with RootModuleBundle.requiredModuleVersion() so the start-time bundle gate passes (run 51736945467).
+-keep class io.nekohasekai.sagernet.bg.RootModuleBundle { *; }

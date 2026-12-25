@@ -35,13 +35,19 @@ class PreferenceTransactionScope {
         stackLocal.get()?.lastOrNull()?.success = true
     }
 
-    fun end() {
+    /**
+     * Ends the innermost frame. [committed] = false means the underlying database
+     * transaction did not commit (e.g. `endTransaction()` threw): the frame is treated
+     * as rolled back even if `setSuccessful()` was called, so only rollback callbacks run.
+     */
+    fun end(committed: Boolean = true) {
         val frames = stackLocal.get() ?: return
         if (frames.isEmpty()) {
             stackLocal.remove()
             return
         }
         val frame = frames.removeAt(frames.lastIndex)
+        if (!committed) frame.failed = true
         if (frames.isNotEmpty()) {
             val parent = frames.last()
             if (!frame.success || frame.failed) parent.failed = true

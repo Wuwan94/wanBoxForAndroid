@@ -91,6 +91,7 @@ func TestSnapshotComparisonCoversEveryContentField(t *testing.T) {
 		"AutoStart":           func(s *Snapshot) { s.AutoStart = false },
 		"ProfileID":           func(s *Snapshot) { s.ProfileID++ },
 		"ProfileName":         func(s *Snapshot) { s.ProfileName = "other" },
+		"ConfigProtocol":      func(s *Snapshot) { s.ConfigProtocol++ },
 	}
 	for i := 0; i < reflect.TypeOf(base).NumField(); i++ {
 		field := reflect.TypeOf(base).Field(i).Name

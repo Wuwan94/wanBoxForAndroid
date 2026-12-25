@@ -22,9 +22,13 @@ type PackageFile struct {
 	SHA256 string `json:"sha256"`
 }
 type PackageManifest struct {
-	SchemaVersion int                    `json:"schemaVersion"`
-	WithManager   bool                   `json:"withManager"`
-	Files         map[string]PackageFile `json:"files"`
+	SchemaVersion int  `json:"schemaVersion"`
+	WithManager   bool `json:"withManager"`
+	// ModuleVersionCode 必须等于包内 module.prop 的 versionCode；ConfigProtocol 必须等于
+	// 本模块的 ConfigProtocolVersion。缺字段（旧打包器产物）一律 fail-closed。
+	ModuleVersionCode int                    `json:"moduleVersionCode"`
+	ConfigProtocol    int                    `json:"configProtocol"`
+	Files             map[string]PackageFile `json:"files"`
 }
 
 var packageFiles = map[string]bool{
@@ -53,6 +57,15 @@ func packageManifest(dir string) (PackageManifest, error) {
 	}
 	if webUIFiles != 0 && webUIFiles != len(packageWebUIFiles) {
 		return m, errors.New("package_webui_incomplete")
+	}
+	if m.ConfigProtocol == 0 || m.ModuleVersionCode <= 0 {
+		return m, errors.New("package_bundle_metadata_missing")
+	}
+	if m.ConfigProtocol != ConfigProtocolVersion {
+		return m, errors.New("module_bundle_mismatch")
+	}
+	if code, ok := moduleVersionCode(dir); !ok || code != m.ModuleVersionCode {
+		return m, errors.New("package_version_mismatch")
 	}
 	_, hasAPK := m.Files["manager.apk"]
 	if hasAPK != m.WithManager {

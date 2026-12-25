@@ -1119,6 +1119,7 @@
     <string name="module_reason_cleanup_required">A leftover core process was found; stop and reconnect</string>
     <string name="module_reason_root_required">Root permission not granted</string>
     <string name="module_reason_protocol_mismatch">Module version does not match the app; update the module</string>
+    <string name="module_reason_bundle_mismatch">The app and Root module are not from the same release. Update the app and the Root module together from the same Release.</string>
     <string name="module_reason_disabled">Root module disabled or missing</string>
     <string name="module_failover_no_candidate">No usable fallback node in this group</string>
     <string name="module_cat_core_exit">core exit</string>
