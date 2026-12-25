@@ -34,7 +34,7 @@ App 完整备份在私有 `files/module-update-backups/OwnBox_backup_*.json`，�
 若报 `cleanup_timeout_no_restart`，先停止操作并检查设备，不能强制重复启动制造双重路由。
 SIGKILL、内核崩溃、SELinux/cgroup 限制下的残留路由恢复仍须真机验证。
 
-核心为官方 SagerNet/sing-box v1.15.0-beta.5（commit ec013e24c229f04e61fe99d8e93d50af51798e98，版本以 nb4a.properties 的 SINGBOX_VERSION 为准），构建时应用仓库内 wanBox 兼容补丁并启用了 eBPF 入站；Root 模式默认使用 eBPF，失败时回退到 TUN，普通 VPN 和导出配置仍用 TUN。
+核心为官方 SagerNet/sing-box v1.15.0-beta.6（commit ad93cbc1c4088f025dcc57842f66e76cb8c29085，版本以 nb4a.properties 的 SINGBOX_VERSION 为准），构建时应用仓库内 wanBox 兼容补丁并启用了 eBPF 入站；Root 模式默认使用 eBPF，失败时回退到 TUN，普通 VPN 和导出配置仍用 TUN。
 模块监督器和配置事务由雾晚在 wanBox 中新写，只研究 NetProxy-Magisk 的架构模式，未复制其代码。
 构建配方与完整源码见配套本地仓库 `rootmodule/`、`libcore/`。
 本包不得作为已验证正式版传播；对外分发需同时提供对应源码及第三方许可材料。

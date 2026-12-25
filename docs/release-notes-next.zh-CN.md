@@ -2,7 +2,7 @@
 
 **状态：未发布的稳定性预览版候选。** 尚无 tag / Release；当前已发布预览为 [v3.0.22-preview.8](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.22-preview.8)，正式版为 [v3.0.19](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.19)。`v3.0.22-preview.7` 从未发布，不是回退目标。
 
-本版是针对 `v3.0.22-preview.8` 复审结论的修复预览，不升级内核、不做大范围重构：sing-box 仍为 `v1.15.0-beta.5`，TUN 仍走 sing-box 1.15 新 Go 协议栈（生成配置省略 `stack`），纯 Root 架构、包名与签名不变。
+本版是针对 `v3.0.22-preview.8` 复审结论的修复预览，不做大范围重构；内核由 `v1.15.0-beta.5` 升到官方 `v1.15.0-beta.6`（pin `ad93cbc1c4088f025dcc57842f66e76cb8c29085`，兼容补丁重建为 `sing-box-beta6-wanbox-compat.patch`，option schema 与 libbox 绑定无字段变化；beta.6 收紧 WebSocket Origin 校验，WebUI / Clash API 连接待真机实测），TUN 仍走 sing-box 1.15 新 Go 协议栈（生成配置省略 `stack`），纯 Root 架构、包名与签名不变。
 
 ### 升级前先看
 

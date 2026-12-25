@@ -2987,7 +2987,7 @@ public class SingBoxOptions {
 
     public static class Inbound_TunOptions extends Inbound {
 
-        // schema synced with sing-box v1.15.0-beta.5 option.TunInboundOptions
+        // schema synced with sing-box v1.15.0-beta.6 option.TunInboundOptions
         public String interface_name;
 
         public String netns;
@@ -4751,7 +4751,7 @@ public class SingBoxOptions {
         // Generate note: Listable
         public List<String> domain_regex;
 
-        // sing-box v1.15.0-beta.5 rule items
+        // sing-box v1.15.0-beta.6 rule items
         public Map<String, List<String>> dns_server_address;
 
         public Map<String, List<String>> dns_search_domain;
@@ -4839,7 +4839,7 @@ public class SingBoxOptions {
         // Generate note: Listable
         public List<String> domain_regex;
 
-        // sing-box v1.15.0-beta.5 rule items
+        // sing-box v1.15.0-beta.6 rule items
         public Map<String, List<String>> dns_server_address;
 
         public Map<String, List<String>> dns_search_domain;

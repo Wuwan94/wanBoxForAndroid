@@ -44,7 +44,7 @@ export GOBIND=gobind-matsuri
 #
 # 裁剪依据是实测（.gopclntab 逐函数切字节 + 真实 deflate-9，见 docs/apk-size-report-20261028.md），
 # 不是估算：
-#   - with_gvisor     **已裁**。实测每端 .text 1.31MiB / 压缩后 1.04MiB。sing-box beta.5 已移除
+#   - with_gvisor     **已裁**。实测每端 .text 1.31MiB / 压缩后 1.04MiB。sing-box 自 beta.5 起（当前 beta.6）已移除
 #                     gVisor 依赖，TUN 默认走 sing-tun 自研 Go 栈（ConfigBuilder 省略 stack 字段），
 #                     TCP/UDP、auto_route 与 auto_redirect 保留。
 #                     注：root 模式走 ebpf inbound，本就不经过 gVisor，此裁剪对 root 渠道零影响。
