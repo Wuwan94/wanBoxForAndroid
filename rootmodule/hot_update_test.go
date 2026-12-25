@@ -127,6 +127,7 @@ func TestHotInstallCanaryPassCommitsBroadcastsAndClearsMarker(t *testing.T) {
 	}
 	sum := sha256.Sum256(prop)
 	manifest.Files["module.prop"] = PackageFile{int64(len(prop)), hex.EncodeToString(sum[:])}
+	manifest.ModuleVersionCode, _ = moduleVersionCode(r.ModuleDir)
 	if e := jsonWrite(filepath.Join(r.ModuleDir, "package-manifest.json"), manifest); e != nil {
 		t.Fatal(e)
 	}

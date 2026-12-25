@@ -230,8 +230,8 @@ def load_published_floor(path: str | Path) -> dict[str, object]:
 def check_published_floor(resolved: Mapping[str, object], floor: Mapping[str, object]) -> dict[str, object]:
     """候选 APK 码必须严格大于已发布最高 APK 码（正式线与预览线合并取最高）。
 
-    模块码：正式候选必须严格大于已发布最高模块码；预览候选不得低于它
-    （同一预览线的多个序号历来共用 PRE_VERSION_CODE，模块码相等是既有做法）。
+    模块码：正式与预览候选都必须严格大于已发布最高模块码（自 3.0.22-preview.9 /
+    2053 起；此前预览线多个序号共用 PRE_VERSION_CODE，导致换核后模块码重复）。
     """
     reasons: list[str] = []
     apk = int(resolved["apk_version_code"])
@@ -240,10 +240,13 @@ def check_published_floor(resolved: Mapping[str, object], floor: Mapping[str, ob
     floor_module = int(floor["module_version_code"])
     if apk <= floor_apk:
         reasons.append(f"APK versionCode {apk} 未严格大于已发布最高码 {floor_apk}")
-    if resolved.get("channel") == "formal" and module <= floor_module:
-        reasons.append(f"模块 versionCode {module} 未严格大于已发布最高模块码 {floor_module}")
-    elif module < floor_module:
-        reasons.append(f"模块 versionCode {module} 低于已发布最高模块码 {floor_module}")
+    # 两条线都要求模块码严格递增：preview.8 曾在换核（beta.5/Go 1.27.5）后仍复用
+    # preview.6 的 2052，模块内容已变而版本码重复，无人察觉。自 2053 起预览线也不得复用。
+    if module <= floor_module:
+        reasons.append(
+            f"模块 versionCode {module} 未严格大于已发布最高模块码 {floor_module}"
+            "（模块内容每次发布都会变化，版本码不得复用）"
+        )
     return {"ok": not reasons, "reasons": reasons, "floor_apk": floor_apk, "floor_module": floor_module}
 
 

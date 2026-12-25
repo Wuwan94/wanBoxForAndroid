@@ -22,6 +22,12 @@ import (
 )
 
 const Version = 1
+
+// ConfigProtocolVersion 是 APK ↔ Root 模块的配套协议版本：同一 Release 的 APK
+// 与模块必须相同。App 提交的快照、模块状态与 package-manifest.json 都携带它；
+// 缺失或不一致一律 fail-closed（module_bundle_mismatch），提示成套更新。
+// 只有快照/状态/命令契约变化时才 +1；与 schemaVersion（JSON 外形）分开演进。
+const ConfigProtocolVersion = 2
 const MaxSnapshotBytes = 192 << 20
 const MaxConfigBytes = 8 << 20
 const MaxFiles = 512
@@ -41,6 +47,8 @@ type Snapshot struct {
 	AutoStart           bool              `json:"autoStart"`
 	ProfileID           int64             `json:"profileId"`
 	ProfileName         string            `json:"profileName"`
+	// ConfigProtocol 必须等于 ConfigProtocolVersion；旧 App 不带该字段（0）即视为不配套。
+	ConfigProtocol int `json:"configProtocol"`
 }
 type Plugin struct {
 	Kind        string `json:"kind"`
@@ -54,19 +62,23 @@ type ProcessIdentity struct {
 	Executable string `json:"executable"`
 }
 type State struct {
-	SchemaVersion   int                   `json:"schemaVersion"`
-	Phase           string                `json:"phase"`
-	Revision        string                `json:"revision"`
-	RunningRevision string                `json:"runningRevision"`
-	ProfileID       int64                 `json:"profileId"`
-	ProfileName     string                `json:"profileName"`
-	Supervisor      ProcessIdentity       `json:"supervisor"`
-	Core            ProcessIdentity       `json:"core"`
-	Error           string                `json:"error,omitempty"`
-	Stats           json.RawMessage       `json:"stats,omitempty"`
-	Telemetry       *Telemetry            `json:"telemetry,omitempty"`
-	Events          []Event               `json:"events,omitempty"`
-	InstallData     *InstallDataSelection `json:"installData,omitempty"`
+	SchemaVersion int `json:"schemaVersion"`
+	// ModuleVersionCode / ConfigProtocol 由 Status() 每次现读 module.prop 与常量填充，
+	// 供 App 启动前做配套校验；旧模块不返回这两个字段。
+	ModuleVersionCode int                   `json:"moduleVersionCode,omitempty"`
+	ConfigProtocol    int                   `json:"configProtocol,omitempty"`
+	Phase             string                `json:"phase"`
+	Revision          string                `json:"revision"`
+	RunningRevision   string                `json:"runningRevision"`
+	ProfileID         int64                 `json:"profileId"`
+	ProfileName       string                `json:"profileName"`
+	Supervisor        ProcessIdentity       `json:"supervisor"`
+	Core              ProcessIdentity       `json:"core"`
+	Error             string                `json:"error,omitempty"`
+	Stats             json.RawMessage       `json:"stats,omitempty"`
+	Telemetry         *Telemetry            `json:"telemetry,omitempty"`
+	Events            []Event               `json:"events,omitempty"`
+	InstallData       *InstallDataSelection `json:"installData,omitempty"`
 	// ProfileTags is populated only by the read-only `node tags` CLI response.
 	// It is copied from the active generation and never contains controller secrets.
 	ProfileTags map[string]string `json:"profileTags,omitempty"`
@@ -295,6 +307,10 @@ func DecodeSnapshot(in io.Reader) (Snapshot, error) {
 	var extra any
 	if d.Decode(&extra) != io.EOF {
 		return s, errors.New("trailing_input")
+	}
+	// 配套校验只针对 App 新提交的快照：磁盘上已生效的旧代次快照（开机自启）不受影响。
+	if s.ConfigProtocol != ConfigProtocolVersion {
+		return s, errors.New("module_bundle_mismatch")
 	}
 	if e = CheckSnapshot(s); e != nil {
 		return s, e
@@ -886,6 +902,11 @@ func (r *Runtime) DashboardTelemetry() *Telemetry {
 func (r *Runtime) Status() State {
 	s := State{SchemaVersion: Version, Phase: "stopped"}
 	_ = readJSON(r.path("state.json"), &s, 1<<20)
+	s.ConfigProtocol = ConfigProtocolVersion
+	s.ModuleVersionCode = 0
+	if code, ok := moduleVersionCode(r.ModuleDir); ok {
+		s.ModuleVersionCode = code
+	}
 	// 每次状态读取都重算实际生效的自启设置：state.json 里的旧值不得冒充当前值。
 	// 无法确定时（配置损坏/不可读）MUST 报未知 + 错误码，不能退回快照值假装生效。
 	autoStart, autoStartSource, autoStartErr := r.EffectiveAutoStart()

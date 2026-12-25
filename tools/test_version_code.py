@@ -307,13 +307,13 @@ class PublishedFloorTest(unittest.TestCase):
         self.assertEqual("v3.0.19", published["formal"]["tag"])
         self.assertEqual(10220, published["formal"]["apk_version_code"])
         self.assertEqual(2044, published["formal"]["module_version_code"])
-        self.assertEqual("v3.0.22-preview.5", published["preview"]["tag"])
-        self.assertEqual(10265, published["preview"]["apk_version_code"])
+        self.assertEqual("v3.0.22-preview.8", published["preview"]["tag"])
+        self.assertEqual(10268, published["preview"]["apk_version_code"])
         self.assertEqual(2052, published["preview"]["module_version_code"])
 
     def test_loaded_floor_is_highest_published(self):
         floor = load_published_floor(self.FLOOR)
-        self.assertEqual(10265, floor["apk_version_code"])
+        self.assertEqual(10268, floor["apk_version_code"])
         self.assertEqual(2052, floor["module_version_code"])
 
     def test_floor_entry_inconsistent_with_rule_is_rejected(self):
@@ -343,11 +343,20 @@ class PublishedFloorTest(unittest.TestCase):
         self.assertEqual(0, self._cli(base + "VERSION_CODE=2054\n", "formal"))
 
     def test_cli_preview_equal_to_published_preview_is_rejected(self):
-        # 当前已发布 preview.5（2052 × 5 + 5 = 10265）不能再次作为候选。
-        same = "VERSION_NAME=3.0.19\nVERSION_CODE=2044\nPRE_VERSION_NAME=3.0.22-preview.5\nPRE_VERSION_CODE=2052\n"
+        # 当前已发布 preview.8（2052 × 5 + 8 = 10268）不能再次作为候选。
+        same = "VERSION_NAME=3.0.19\nVERSION_CODE=2044\nPRE_VERSION_NAME=3.0.22-preview.8\nPRE_VERSION_CODE=2052\n"
         self.assertEqual(1, self._cli(same, "preview"))
-        nxt = "VERSION_NAME=3.0.19\nVERSION_CODE=2044\nPRE_VERSION_NAME=3.0.22-preview.6\nPRE_VERSION_CODE=2052\n"
+        nxt = "VERSION_NAME=3.0.19\nVERSION_CODE=2044\nPRE_VERSION_NAME=3.0.22-preview.9\nPRE_VERSION_CODE=2053\n"
         self.assertEqual(0, self._cli(nxt, "preview"))
+
+    def test_preview_reusing_published_module_code_is_rejected(self):
+        # 回归：preview.8 换核后仍复用 2052；即使 APK 码更高，模块码相同也必须失败。
+        reused = "VERSION_NAME=3.0.19\nVERSION_CODE=2044\nPRE_VERSION_NAME=3.0.22-preview.9\nPRE_VERSION_CODE=2052\n"
+        self.assertEqual(1, self._cli(reused, "preview"))
+        verdict = check_published_floor(resolve(self._props(2044, pre_code=2052, pre_name="3.0.22-preview.9"), "preview"),
+                                        load_published_floor(self.FLOOR))
+        self.assertFalse(verdict["ok"])
+        self.assertTrue(any("未严格大于已发布最高模块码" in r for r in verdict["reasons"]), verdict)
 
     def test_preview_candidate_stays_above_formal_candidate(self):
         props = self._props(2053, pre_code=2053, pre_name="3.0.22-preview.1")

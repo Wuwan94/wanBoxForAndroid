@@ -45,7 +45,7 @@ func assertNoHotLeftovers(t *testing.T, dir string) {
 func assertStagingKeepsPackage(t *testing.T, r *Runtime) {
 	t.Helper()
 	b, e := os.ReadFile(filepath.Join(r.ModuleDir, "module.prop"))
-	if e != nil || string(b) != "id=wanbox\nversion=new\n" {
+	if e != nil || string(b) != "id=wanbox\nversion=new\nversionCode=2053\n" {
 		t.Fatal("staging package lost:", e)
 	}
 }
@@ -69,7 +69,7 @@ func TestHotInstallModesJournalExactSelectionAndKeepSnapshot(t *testing.T) {
 			if e := r.activateMode(context.Background(), target, false, mode); e != nil {
 				t.Fatal(e)
 			}
-			if b, e := os.ReadFile(filepath.Join(target, "module.prop")); e != nil || string(b) != "id=wanbox\nversion=new\n" {
+			if b, e := os.ReadFile(filepath.Join(target, "module.prop")); e != nil || string(b) != "id=wanbox\nversion=new\nversionCode=2053\n" {
 				t.Fatal("new code not active", e)
 			}
 			if _, e := os.Stat(filepath.Join(target, "old")); !os.IsNotExist(e) {
@@ -250,7 +250,7 @@ func TestHotInstallPreserveWithNoSnapshotInstallsCode(t *testing.T) {
 	if e := r.Activate(context.Background(), target); e != nil {
 		t.Fatal(e)
 	}
-	if b, e := os.ReadFile(filepath.Join(target, "module.prop")); e != nil || string(b) != "id=wanbox\nversion=new\n" {
+	if b, e := os.ReadFile(filepath.Join(target, "module.prop")); e != nil || string(b) != "id=wanbox\nversion=new\nversionCode=2053\n" {
 		t.Fatal("new code not active", e)
 	}
 	if rev, e := r.CurrentRevision(); e != nil || rev != "" {
@@ -311,6 +311,7 @@ func TestHotInstallGuardReleaseFailureStillCommits(t *testing.T) {
 	}
 	sum := sha256.Sum256(prop)
 	manifest.Files["module.prop"] = PackageFile{int64(len(prop)), hex.EncodeToString(sum[:])}
+	manifest.ModuleVersionCode, _ = moduleVersionCode(r.ModuleDir)
 	if e := jsonWrite(filepath.Join(r.ModuleDir, "package-manifest.json"), manifest); e != nil {
 		t.Fatal(e)
 	}

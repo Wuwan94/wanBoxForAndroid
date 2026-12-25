@@ -158,7 +158,10 @@ object RootModuleClient {
         // core). 0 = unverified/unknown: never send the controller secret then.
         val clashApiPort: Int = 0,
         // R1: failed hot update left a pref-9001 blackhole guard marker pending drain.
-        val guardRetained: Boolean = false) {
+        val guardRetained: Boolean = false,
+        // 配套校验：模块现读 module.prop 的 versionCode 与配套协议版本；旧模块不报 → 0。
+        val moduleVersionCode: Int = 0,
+        val configProtocol: Int = 0) {
         /** 异常: module failed / needs cleanup, or connected but the data plane is degraded. */
         val abnormal get() = installData == null && (phase == "failed" || phase == "cleanup_required" ||
             (phase == "connected" && health == "degraded"))
@@ -238,7 +241,15 @@ object RootModuleClient {
             // 而不是把开关画成开或关。
             autoStartError = state.safeString("autoStartError"),
             clashApiPort = verifiedClashApiPort(state),
-            guardRetained = state["guardRetained"]?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isBoolean }?.asBoolean ?: false)
+            guardRetained = state["guardRetained"]?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isBoolean }?.asBoolean ?: false,
+            moduleVersionCode = state.positiveInt("moduleVersionCode").also { code ->
+                if (code > _moduleVersionFlow.value) _moduleVersionFlow.value = code
+            },
+            configProtocol = state.positiveInt("configProtocol"))
+    }
+    private fun JsonObject.positiveInt(key: String): Int {
+        val raw = this[key]?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isNumber }?.asString ?: return 0
+        return raw.takeIf { it.matches(Regex("[1-9][0-9]{0,9}")) }?.toLongOrNull()?.takeIf { it <= Int.MAX_VALUE }?.toInt() ?: 0
     }
     private fun verifiedClashApiPort(state: JsonObject): Int {
         val api = state["clashApi"]?.takeIf { it.isJsonObject }?.asJsonObject ?: return 0
@@ -722,6 +733,9 @@ object RootModuleClient {
     }
 
     private suspend fun startOrReloadLocked(startIfStopped: Boolean, beforeStatus: Status? = null, confirmedWarning: OutboundReferenceWarning? = null, restoringGroupDraft: Boolean = false, routeSnapshot: io.nekohasekai.sagernet.route.RootRouteBuildSnapshot? = null, targetProfileId: Long = DataStore.selectedProxy): Status {
+        // 启动/重载前的配套校验：APK 与 Root 模块不是同一 Release 时明确阻断（fail-closed），
+        // 不下发快照、不启动核心。状态/日志/导出/热更新等只读或修复路径不受影响。
+        (beforeStatus ?: callFreshStatus()).let { RootModuleBundle.requireCompatible(it.moduleVersionCode, it.configProtocol) }
         val routes = routeSnapshot ?: io.nekohasekai.sagernet.route.RootRouteBuildSnapshot.capture()
         // C1：警告必须记住这次重建的目标，确认路径据此重建而非回落到旧节点。
         val warning = prepareOutboundWarningLocked(startIfStopped, routes, targetProfileId.takeIf { it != DataStore.selectedProxy })
@@ -938,7 +952,12 @@ object RootModuleClient {
                         val candidate = io.nekohasekai.sagernet.group.editor.GroupEditor.patchSnapshot(
                             baseline, draft, runtimeTag,
                             DataStore.connectionTestURL, profile.id.takeIf { draft.id == profile.groupId })
-                            .apply { addProperty("expectedRevision", expectedRevision) }
+                            .apply {
+                                addProperty("expectedRevision", expectedRevision)
+                                // 基线是模块保存的旧代次快照，可能来自旧 App（无 configProtocol）；
+                                // 重新提交时以本 APK 的配套协议为准，由模块侧 DecodeSnapshot 校验。
+                                addProperty("configProtocol", RootModuleBundle.CONFIG_PROTOCOL)
+                            }
                         fun canonical(value: com.google.gson.JsonElement): com.google.gson.JsonElement = when {
                             value.isJsonObject -> JsonObject().apply {
                                 value.asJsonObject.entrySet().sortedBy { it.key }.forEach { (key, child) -> add(key, canonical(child)) }
@@ -1173,7 +1192,7 @@ internal class RootModuleSnapshot(private val instance: ProxyInstance, private v
         }
         val encoded = JsonObject(); files.forEach { (name, bytes) -> encoded.addProperty(name, Base64.getEncoder().encodeToString(bytes)) }
         return JsonObject().apply {
-            addProperty("schemaVersion", 1); addProperty("expectedRevision", revision); add("config", config); add("files", encoded); add("plugins", plugins)
+            addProperty("schemaVersion", 1); addProperty("configProtocol", RootModuleBundle.CONFIG_PROTOCOL); addProperty("expectedRevision", revision); add("config", config); add("files", encoded); add("plugins", plugins)
             addProperty("autoStart", DataStore.persistAcrossReboot); addProperty("profileId", instance.profile.id); addProperty("profileName", instance.displayProfileName)
         }
     }

@@ -37,6 +37,8 @@ def make_valid_module_zip(path: Path, extra_payload: bytes = b'v1'):
     manifest = {
         'schemaVersion': 1,
         'withManager': False,
+        'moduleVersionCode': 1,
+        'configProtocol': 2,
         'files': {k: {'size': len(v), 'sha256': hashlib.sha256(v).hexdigest()} for k, v in entries.items()},
     }
     with zipfile.ZipFile(path, 'w') as z:

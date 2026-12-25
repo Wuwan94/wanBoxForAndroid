@@ -29,7 +29,7 @@ func fixture(t *testing.T) (*Runtime, Snapshot) {
 	}
 	r := New(filepath.Join(dir, "data"), mod)
 	r.Validate = func(context.Context, string, string) error { return nil }
-	return r, Snapshot{SchemaVersion: Version, Config: json.RawMessage(`{"inbounds":[{"type":"tun","interface_name":"tun0","auto_route":true}],"outbounds":[{"type":"direct","tag":"direct"}],"experimental":{"cache_file":{"enabled":true,"path":"cache.db"}}}`), Files: map[string][]byte{"assets/example.srs": {1, 2}}, ProfileID: 7, ProfileName: "fixture", AutoStart: true}
+	return r, Snapshot{SchemaVersion: Version, Config: json.RawMessage(`{"inbounds":[{"type":"tun","interface_name":"tun0","auto_route":true}],"outbounds":[{"type":"direct","tag":"direct"}],"experimental":{"cache_file":{"enabled":true,"path":"cache.db"}}}`), Files: map[string][]byte{"assets/example.srs": {1, 2}}, ProfileID: 7, ProfileName: "fixture", AutoStart: true, ConfigProtocol: ConfigProtocolVersion}
 }
 func TestActualSnapshotRoundTripAndConflict(t *testing.T) {
 	r, s := fixture(t)

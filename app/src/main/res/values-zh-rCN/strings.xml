@@ -1023,6 +1023,7 @@
     <string name="module_reason_cleanup_required">检测到残留核心进程，需要停止后重新连接</string>
     <string name="module_reason_root_required">未获得 Root 授权</string>
     <string name="module_reason_protocol_mismatch">模块版本与 App 不匹配，请更新模块</string>
+    <string name="module_reason_bundle_mismatch">APK 与 Root 模块不配套，已阻止启动。请从同一 Release 成套更新 APK 和 Root 模块。</string>
     <string name="module_reason_disabled">Root 模块已禁用或未安装</string>
     <string name="module_failover_no_candidate">同组内没有可用的备用节点</string>
     <string name="module_cat_core_exit">核心退出</string>

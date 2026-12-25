@@ -1,5 +1,6 @@
 {
   "schemaVersion": 1,
+  "configProtocol": 2,
   "expectedRevision": "",
   "profileId": 1,
   "profileName": "雾晚：仅供格式演示，不接管网络",
