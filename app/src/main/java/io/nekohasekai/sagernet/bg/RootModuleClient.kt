@@ -698,7 +698,7 @@ object RootModuleClient {
                     call("stop")
                     action
                 }
-                ServiceToggleAction.RESUME -> { call("resume"); action }
+                ServiceToggleAction.RESUME -> { resumeLocked(status); action }
                 ServiceToggleAction.START -> {
                     if (profileId >= 0L && status.state.canStop && status.profileId != profileId) {
                         // Already holding the module mutation lock; use the locked switch path.
@@ -727,7 +727,7 @@ object RootModuleClient {
         RootModuleDataUpdate.applyInstallerSelection()
         tryWithChangesLock {
             val status = callFreshStatus()
-            if (status.state == BaseService.State.Suspended) call("resume")
+            if (status.state == BaseService.State.Suspended) resumeLocked(status)
             else if (!status.state.canStop) startOrReloadLocked(startIfStopped = true, beforeStatus = status)
         }
     }
@@ -989,7 +989,18 @@ object RootModuleClient {
         }
 
     suspend fun stop() = changes.withLock { call("stop") }
-    suspend fun resume() = changes.withLock { call("resume") }
+    suspend fun resume() = changes.withLock { resumeLocked(callFreshStatus()) }
+
+    /**
+     * 复审 #5：所有 resume（主界面切换、enableService、智能自动停止通知「恢复」）的唯一出口。
+     * resume 会让模块按磁盘上的当前代次重新拉起核心，与 START/RELOAD 一样必须先过
+     * APK ↔ 模块配套校验；不配套 fail-closed（module_bundle_mismatch），不下发 resume。
+     * 调用方须持有 [changes] 锁。
+     */
+    private suspend fun resumeLocked(status: Status): Status {
+        RootModuleBundle.requireCompatible(status.moduleVersionCode, status.configProtocol)
+        return call("resume")
+    }
 
     /**
      * C3：进程在切换中途被杀后的启动对账。
