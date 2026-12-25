@@ -44,6 +44,12 @@ object RootModuleErrors {
         // 模块 boot 配置损坏/不可读：不是“已生效”也不是“已关闭”，给待处理提示。
         BootSettingsInvalid -> R.string.autostart_boot_config_invalid
         BootSettingsUnreadable -> R.string.autostart_boot_config_unreadable
+        // 复审 #6：诊断导出失败各自给出原因，不再落到「请授予 Root…」的通用文案。
+        "diagnostics_target_exists" -> R.string.diagnostics_reason_target_exists
+        "diagnostics_publish_failed" -> R.string.diagnostics_reason_publish_failed
+        "diagnostics_destination_unavailable", "diagnostics_target_not_regular",
+        "diagnostics_invalid_request" -> R.string.diagnostics_reason_destination
+        "diagnostics_export_failed" -> R.string.diagnostics_reason_export_failed
         else -> R.string.root_module_action_failed
     }
 
@@ -79,10 +85,15 @@ object RootModuleErrors {
         return context.getString(resource(safe)) + " ($safe)"
     }
 
+    /** 模块给出的（已脱敏的）底层原因；没有则 null。 */
+    fun detail(error: Throwable): String? =
+        generateSequence(error) { it.cause }.filterIsInstance<ModuleCommandError>().firstOrNull()
+            ?.detail?.takeIf { it.isNotEmpty() }
+
     fun message(context: Context, error: Exception): String {
         val code = RootModuleClient.safeError(error)
         if (error !is InstallerDataCommit.Failure || resource(code) != R.string.root_module_action_failed)
-            return message(context, code)
+            return message(context, code) + (detail(error)?.let { "\n$it" } ?: "")
         val stage = when (error.stage) {
             InstallerDataCommit.Stage.QUIESCE -> R.string.root_module_stage_quiesce
             InstallerDataCommit.Stage.BACKUP -> R.string.root_module_stage_backup

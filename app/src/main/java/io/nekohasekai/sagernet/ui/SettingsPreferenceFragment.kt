@@ -916,6 +916,8 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat(), OnPreferenceDataS
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
+                // 复审 #6：稳定码 + 模块给出的底层原因一并进日志，供应用日志/诊断排查。
+                io.nekohasekai.sagernet.ktx.Logs.w("diagnostics export failed: ${e.message}")
                 val reason = io.nekohasekai.sagernet.bg.RootModuleErrors.message(context, e)
                 Toast.makeText(
                     context,

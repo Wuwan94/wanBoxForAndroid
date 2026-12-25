@@ -557,8 +557,6 @@ object RootModuleClient {
         throw IOException("module_status_invalid")
     }
 
-    private fun resultError(json: JSONObject): String? =
-        json.optString("error").takeIf { it.isNotEmpty() }
 
     // B5（N2）：导出脱敏诊断包。stdin 传 DiagnosticsRequest JSON；成功时返回
     // 缺失条目清单（无缺失为空列表），失败时抛稳定错误 token 的 IOException。
@@ -577,7 +575,7 @@ object RootModuleClient {
                     put("singBoxVersion", versions.singBoxVersion)
                 }.toString())
                 val json = parseResultJson(doCallRaw("diagnostics export", file))
-                resultError(json)?.let { throw IOException(it) }
+                ModuleCommandError.fromResult(json)?.let { throw it }
                 val missing = json.optJSONArray("missing") ?: throw IOException("module_status_invalid")
                 List(missing.length()) { missing.optString(it) }
             } finally {
@@ -621,7 +619,7 @@ object RootModuleClient {
                     if (!amneziaWGJson.isNullOrEmpty()) put("amneziaWG", amneziaWGJson)
                 }.toString())
                 val json = parseResultJson(doCallRaw("node urltest $profileId", file))
-                resultError(json)?.let { throw IOException(it) }
+                ModuleCommandError.fromResult(json)?.let { throw it }
                 val delay = json.optInt("delayMs", -1)
                 if (delay !in 1..60_000) throw IOException("node_test_invalid_result")
                 delay
@@ -655,7 +653,7 @@ object RootModuleClient {
                 if (!amneziaWGJson.isNullOrEmpty()) put("amneziaWG", amneziaWGJson)
             }.toString())
             val json = parseResultJson(doCallRaw("node speedtest $profileId", file))
-            resultError(json)?.let { throw IOException(it) }
+            ModuleCommandError.fromResult(json)?.let { throw it }
             RootSpeedTestResult.parse(json)
         } finally {
             file.delete()

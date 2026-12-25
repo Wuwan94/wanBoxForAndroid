@@ -20,4 +20,8 @@
     <string name="root_module_stage_finish">完成模块数据处理</string>
     <string name="root_module_stage_acknowledge">确认安装器数据选择</string>
     <string name="root_module_stage_refresh">刷新应用设置</string>
+    <string name="diagnostics_reason_target_exists">Download 中已有同名诊断包，未覆盖。请稍候一秒再导出。</string>
+    <string name="diagnostics_reason_publish_failed">存储拒绝把诊断包放入 Download（原子重命名与独占创建都失败）。</string>
+    <string name="diagnostics_reason_destination">Download 目录不可用，或目标不是普通文件。</string>
+    <string name="diagnostics_reason_export_failed">写入诊断包失败。</string>
 </resources>
