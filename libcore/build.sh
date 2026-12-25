@@ -38,8 +38,9 @@ SINGBOX_VERSION="$(bash "$SCRIPT_DIR/../buildScript/lib/core/singbox_version.sh"
 
 export GOBIND=gobind-matsuri
 
-# @author 雾晚 (B 路线 · size-budget): 默认已裁掉 with_gvisor，可用环境变量整体覆盖：
-#   WANBOX_CORE_TAGS='with_conntrack,with_gvisor,...' ./build.sh   # 恢复 gVisor
+# @author 雾晚 (B 路线 · size-budget): 可用环境变量 WANBOX_CORE_TAGS 整体覆盖构建标签。
+# 注意：sing-box v1.15.0-beta.5 已移除 gVisor 依赖与 with_gvisor 构建标签，TUN 由
+# sing-tun 新 Go 协议栈提供；不要再期望用 with_gvisor「恢复 gVisor」。
 #
 # 裁剪依据是实测（.gopclntab 逐函数切字节 + 真实 deflate-9，见 docs/apk-size-report-20261028.md），
 # 不是估算：
