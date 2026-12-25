@@ -1,6 +1,6 @@
 diff --git a/.github/workflows/android-ebpf.yml b/.github/workflows/android-ebpf.yml
 new file mode 100644
-index 0000000..d8f1693
+index 000000000..d8f1693e0
 --- /dev/null
 +++ b/.github/workflows/android-ebpf.yml
 @@ -0,0 +1,58 @@
@@ -64,7 +64,7 @@ index 0000000..d8f1693
 +          path: sing-box
 diff --git a/.github/workflows/ebpf-verifier.yml b/.github/workflows/ebpf-verifier.yml
 new file mode 100644
-index 0000000..9e0f0f2
+index 000000000..9e0f0f21f
 --- /dev/null
 +++ b/.github/workflows/ebpf-verifier.yml
 @@ -0,0 +1,92 @@
@@ -161,7 +161,7 @@ index 0000000..9e0f0f2
 +          if-no-files-found: warn
 +          retention-days: 14
 diff --git a/.gitignore b/.gitignore
-index d2b74d0..ccf3310 100644
+index d2b74d08c..ccf3310e6 100644
 --- a/.gitignore
 +++ b/.gitignore
 @@ -1,4 +1,5 @@
@@ -171,7 +171,7 @@ index d2b74d0..ccf3310 100644
  /*.json
  /*.srs
 diff --git a/README.md b/README.md
-index 7b1c833..468333c 100644
+index 7b1c833a4..468333cb5 100644
 --- a/README.md
 +++ b/README.md
 @@ -8,6 +8,96 @@ The universal proxy platform.
@@ -273,7 +273,7 @@ index 7b1c833..468333c 100644
  ```
 diff --git a/adapter/config_checker.go b/adapter/config_checker.go
 new file mode 100644
-index 0000000..cff459e
+index 000000000..cff459eba
 --- /dev/null
 +++ b/adapter/config_checker.go
 @@ -0,0 +1,9 @@
@@ -287,7 +287,7 @@ index 0000000..cff459e
 +	CheckConfig() error
 +}
 diff --git a/adapter/connections.go b/adapter/connections.go
-index a0b9c0e..3360910 100644
+index a0b9c0ef8..33609107b 100644
 --- a/adapter/connections.go
 +++ b/adapter/connections.go
 @@ -3,6 +3,7 @@ package adapter
@@ -311,7 +311,7 @@ index a0b9c0e..3360910 100644
  	NewConnection(ctx context.Context, this N.Dialer, conn net.Conn, metadata InboundContext, onClose N.CloseHandlerFunc)
 diff --git a/adapter/ebpf.go b/adapter/ebpf.go
 new file mode 100644
-index 0000000..7ec6120
+index 000000000..7ec6120a2
 --- /dev/null
 +++ b/adapter/ebpf.go
 @@ -0,0 +1,212 @@
@@ -528,7 +528,7 @@ index 0000000..7ec6120
 +	FakeIPICMPRewriteFailureDrops uint64
 +}
 diff --git a/adapter/endpoint.go b/adapter/endpoint.go
-index 0ff006d..d943010 100644
+index 0ff006d6a..d9430104a 100644
 --- a/adapter/endpoint.go
 +++ b/adapter/endpoint.go
 @@ -33,3 +33,11 @@ type EndpointManager interface {
@@ -544,7 +544,7 @@ index 0ff006d..d943010 100644
 +	Remove(tag string) error
 +}
 diff --git a/adapter/endpoint/manager.go b/adapter/endpoint/manager.go
-index c4abc31..7493bb8 100644
+index c4abc31a5..7493bb8d7 100644
 --- a/adapter/endpoint/manager.go
 +++ b/adapter/endpoint/manager.go
 @@ -12,9 +12,12 @@ import (
@@ -677,7 +677,7 @@ index c4abc31..7493bb8 100644
 +	return nil
 +}
 diff --git a/adapter/experimental.go b/adapter/experimental.go
-index 134053f..e349a1d 100644
+index 134053fcb..e349a1db5 100644
 --- a/adapter/experimental.go
 +++ b/adapter/experimental.go
 @@ -7,6 +7,7 @@ import (
@@ -747,7 +747,7 @@ index 134053f..e349a1d 100644
 +	URLTest(ctx context.Context) (map[string]uint16, error)
 +}
 diff --git a/adapter/inbound.go b/adapter/inbound.go
-index 236afe0..d49733a 100644
+index 236afe0db..d49733a6d 100644
 --- a/adapter/inbound.go
 +++ b/adapter/inbound.go
 @@ -62,8 +62,12 @@ type InboundContext struct {
@@ -766,7 +766,7 @@ index 236afe0..d49733a 100644
  	SniffContext any
  	SnifferNames []string
 diff --git a/adapter/lifecycle.go b/adapter/lifecycle.go
-index 1e9922e..5b7ed39 100644
+index 1e9922eb2..5b7ed3984 100644
 --- a/adapter/lifecycle.go
 +++ b/adapter/lifecycle.go
 @@ -14,6 +14,11 @@ import (
@@ -783,7 +783,7 @@ index 1e9922e..5b7ed39 100644
  	Close() error
 diff --git a/adapter/lifecycle_group.go b/adapter/lifecycle_group.go
 new file mode 100644
-index 0000000..c400ddc
+index 000000000..c400ddc91
 --- /dev/null
 +++ b/adapter/lifecycle_group.go
 @@ -0,0 +1,74 @@
@@ -862,7 +862,7 @@ index 0000000..c400ddc
 +	return err
 +}
 diff --git a/adapter/outbound.go b/adapter/outbound.go
-index f52f142..07cb2ca 100644
+index f52f14278..07cb2cace 100644
 --- a/adapter/outbound.go
 +++ b/adapter/outbound.go
 @@ -50,6 +50,11 @@ type FlowOutbound interface {
@@ -890,7 +890,7 @@ index f52f142..07cb2ca 100644
 +	Remove(tag string) error
 +}
 diff --git a/adapter/platform.go b/adapter/platform.go
-index 8dbb22f..661b284 100644
+index 8dbb22fd6..661b284da 100644
 --- a/adapter/platform.go
 +++ b/adapter/platform.go
 @@ -16,7 +16,7 @@ type PlatformInterface interface {
@@ -913,7 +913,7 @@ index 8dbb22f..661b284 100644
  
 diff --git a/adapter/provider.go b/adapter/provider.go
 new file mode 100644
-index 0000000..0bb8886
+index 000000000..0bb888606
 --- /dev/null
 +++ b/adapter/provider.go
 @@ -0,0 +1,51 @@
@@ -970,7 +970,7 @@ index 0000000..0bb8886
 +type ProviderUpdateCallback = func(tag string) error
 diff --git a/adapter/provider/adapter.go b/adapter/provider/adapter.go
 new file mode 100644
-index 0000000..df1f71f
+index 000000000..df1f71fd7
 --- /dev/null
 +++ b/adapter/provider/adapter.go
 @@ -0,0 +1,413 @@
@@ -1389,7 +1389,7 @@ index 0000000..df1f71f
 +}
 diff --git a/adapter/provider/hot_update_test.go b/adapter/provider/hot_update_test.go
 new file mode 100644
-index 0000000..69ea6ab
+index 000000000..69ea6ab92
 --- /dev/null
 +++ b/adapter/provider/hot_update_test.go
 @@ -0,0 +1,113 @@
@@ -1508,7 +1508,7 @@ index 0000000..69ea6ab
 +}
 diff --git a/adapter/provider/manager.go b/adapter/provider/manager.go
 new file mode 100644
-index 0000000..c6771fe
+index 000000000..c6771fee2
 --- /dev/null
 +++ b/adapter/provider/manager.go
 @@ -0,0 +1,176 @@
@@ -1690,7 +1690,7 @@ index 0000000..c6771fe
 +}
 diff --git a/adapter/provider/registry.go b/adapter/provider/registry.go
 new file mode 100644
-index 0000000..5d14738
+index 000000000..5d14738d3
 --- /dev/null
 +++ b/adapter/provider/registry.go
 @@ -0,0 +1,80 @@
@@ -1776,7 +1776,7 @@ index 0000000..5d14738
 +}
 diff --git a/adapter/provider/update.go b/adapter/provider/update.go
 new file mode 100644
-index 0000000..6485fe6
+index 000000000..6485fe66b
 --- /dev/null
 +++ b/adapter/provider/update.go
 @@ -0,0 +1,164 @@
@@ -1945,7 +1945,7 @@ index 0000000..6485fe6
 +	return updateErr
 +}
 diff --git a/adapter/router.go b/adapter/router.go
-index 0ae870e..3d8083f 100644
+index 0ae870e39..3d8083ff1 100644
 --- a/adapter/router.go
 +++ b/adapter/router.go
 @@ -6,6 +6,7 @@ import (
@@ -1971,7 +1971,7 @@ index 0ae870e..3d8083f 100644
  
  const (
 diff --git a/box.go b/box.go
-index 63d3c3d..e601d73 100644
+index 63d3c3dac..e601d73cb 100644
 --- a/box.go
 +++ b/box.go
 @@ -10,6 +10,7 @@ import (
@@ -2050,7 +2050,7 @@ index 63d3c3d..e601d73 100644
  		certificateProvider: certificateProviderManager,
 diff --git a/box_provider_test.go b/box_provider_test.go
 new file mode 100644
-index 0000000..23c234c
+index 000000000..23c234cbc
 --- /dev/null
 +++ b/box_provider_test.go
 @@ -0,0 +1,80 @@
@@ -2135,7 +2135,7 @@ index 0000000..23c234c
 +	require.NoError(t, instance.Close())
 +}
 diff --git a/cmd/internal/build_boxdd/main.go b/cmd/internal/build_boxdd/main.go
-index 76ac780..053ee94 100644
+index 76ac780de..053ee9497 100644
 --- a/cmd/internal/build_boxdd/main.go
 +++ b/cmd/internal/build_boxdd/main.go
 @@ -69,6 +69,9 @@ func build() error {
@@ -2150,7 +2150,7 @@ index 76ac780..053ee94 100644
  		"-v",
 diff --git a/cmd/sing-box/cmd_api_ebpf.go b/cmd/sing-box/cmd_api_ebpf.go
 new file mode 100644
-index 0000000..3735325
+index 000000000..3735325f9
 --- /dev/null
 +++ b/cmd/sing-box/cmd_api_ebpf.go
 @@ -0,0 +1,48 @@
@@ -2204,7 +2204,7 @@ index 0000000..3735325
 +}
 diff --git a/cmd/sing-box/cmd_generate_pinsha256.go b/cmd/sing-box/cmd_generate_pinsha256.go
 new file mode 100644
-index 0000000..68af952
+index 000000000..68af95271
 --- /dev/null
 +++ b/cmd/sing-box/cmd_generate_pinsha256.go
 @@ -0,0 +1,49 @@
@@ -2259,7 +2259,7 @@ index 0000000..68af952
 +}
 diff --git a/cmd/sing-box/cmd_tools_ebpf.go b/cmd/sing-box/cmd_tools_ebpf.go
 new file mode 100644
-index 0000000..eadef9e
+index 000000000..eadef9e45
 --- /dev/null
 +++ b/cmd/sing-box/cmd_tools_ebpf.go
 @@ -0,0 +1,95 @@
@@ -2359,7 +2359,7 @@ index 0000000..eadef9e
 +	return nil
 +}
 diff --git a/common/dialer/default.go b/common/dialer/default.go
-index 7fb4f69..37b7bce 100644
+index 7fb4f6967..37b7bce08 100644
 --- a/common/dialer/default.go
 +++ b/common/dialer/default.go
 @@ -13,7 +13,9 @@ import (
@@ -2442,7 +2442,7 @@ index 7fb4f69..37b7bce 100644
 +
 +func (d *DefaultDialer) DisableGSO() bool { return d.disableGSO }
 diff --git a/common/dialer/detour.go b/common/dialer/detour.go
-index f35a57d..624396b 100644
+index f35a57d30..624396b80 100644
 --- a/common/dialer/detour.go
 +++ b/common/dialer/detour.go
 @@ -18,6 +18,7 @@ type DirectDialer interface {
@@ -2460,7 +2460,7 @@ index f35a57d..624396b 100644
 +
 +func (d *DetourDialer) DisableGSO() bool { return d.disableGSO }
 diff --git a/common/dialer/dialer.go b/common/dialer/dialer.go
-index dd77a91..23c1aea 100644
+index dd77a913f..23c1aea5a 100644
 --- a/common/dialer/dialer.go
 +++ b/common/dialer/dialer.go
 @@ -7,6 +7,7 @@ import (
@@ -2499,7 +2499,7 @@ index dd77a91..23c1aea 100644
  		Strategy:               C.DomainStrategy(domainResolver.Strategy),
 diff --git a/common/dialer/dialer_test.go b/common/dialer/dialer_test.go
 new file mode 100644
-index 0000000..213cdd8
+index 000000000..213cdd841
 --- /dev/null
 +++ b/common/dialer/dialer_test.go
 @@ -0,0 +1,67 @@
@@ -2572,7 +2572,7 @@ index 0000000..213cdd8
 +}
 diff --git a/common/dialer/ebpf_self_bypass_gso_test.go b/common/dialer/ebpf_self_bypass_gso_test.go
 new file mode 100644
-index 0000000..6646e18
+index 000000000..6646e185f
 --- /dev/null
 +++ b/common/dialer/ebpf_self_bypass_gso_test.go
 @@ -0,0 +1,51 @@
@@ -2629,7 +2629,7 @@ index 0000000..6646e18
 +}
 diff --git a/common/dialer/ebpf_self_bypass_linux.go b/common/dialer/ebpf_self_bypass_linux.go
 new file mode 100644
-index 0000000..cb65236
+index 000000000..cb6523653
 --- /dev/null
 +++ b/common/dialer/ebpf_self_bypass_linux.go
 @@ -0,0 +1,235 @@
@@ -2870,7 +2870,7 @@ index 0000000..cb65236
 +}
 diff --git a/common/dialer/ebpf_self_bypass_linux_test.go b/common/dialer/ebpf_self_bypass_linux_test.go
 new file mode 100644
-index 0000000..ec0ff46
+index 000000000..ec0ff46fe
 --- /dev/null
 +++ b/common/dialer/ebpf_self_bypass_linux_test.go
 @@ -0,0 +1,115 @@
@@ -2991,7 +2991,7 @@ index 0000000..ec0ff46
 +}
 diff --git a/common/dialer/ebpf_self_bypass_stub.go b/common/dialer/ebpf_self_bypass_stub.go
 new file mode 100644
-index 0000000..70f8b8a
+index 000000000..70f8b8ac2
 --- /dev/null
 +++ b/common/dialer/ebpf_self_bypass_stub.go
 @@ -0,0 +1,36 @@
@@ -3032,7 +3032,7 @@ index 0000000..70f8b8a
 +	return dialerControl, listenerControl
 +}
 diff --git a/common/dialer/tfo.go b/common/dialer/tfo.go
-index c3f957e..182a1ea 100644
+index c3f957ebc..182a1ea4b 100644
 --- a/common/dialer/tfo.go
 +++ b/common/dialer/tfo.go
 @@ -17,17 +17,29 @@ import (
@@ -3096,7 +3096,7 @@ index c3f957e..182a1ea 100644
  	return nil
 diff --git a/common/expiringmap/map.go b/common/expiringmap/map.go
 new file mode 100644
-index 0000000..30767ba
+index 000000000..30767ba1d
 --- /dev/null
 +++ b/common/expiringmap/map.go
 @@ -0,0 +1,268 @@
@@ -3370,7 +3370,7 @@ index 0000000..30767ba
 +}
 diff --git a/common/expiringmap/map_test.go b/common/expiringmap/map_test.go
 new file mode 100644
-index 0000000..1dca68c
+index 000000000..1dca68c9c
 --- /dev/null
 +++ b/common/expiringmap/map_test.go
 @@ -0,0 +1,118 @@
@@ -3494,7 +3494,7 @@ index 0000000..1dca68c
 +}
 diff --git a/common/hash/hash.go b/common/hash/hash.go
 new file mode 100644
-index 0000000..b5f7744
+index 000000000..b5f7744e9
 --- /dev/null
 +++ b/common/hash/hash.go
 @@ -0,0 +1,62 @@
@@ -3561,7 +3561,7 @@ index 0000000..b5f7744
 +	return h != zero
 +}
 diff --git a/common/httpclient/apple_transport_darwin.go b/common/httpclient/apple_transport_darwin.go
-index 5b452a3..2b2a407 100644
+index 5b452a3f8..2b2a407c1 100644
 --- a/common/httpclient/apple_transport_darwin.go
 +++ b/common/httpclient/apple_transport_darwin.go
 @@ -15,6 +15,7 @@ import (
@@ -3661,7 +3661,7 @@ index 5b452a3..2b2a407 100644
  		pinned_certificate_sha256_len: C.size_t(len(s.config.pinnedCertificateSHA256s)),
  		pinned_public_key_sha256:      pinnedPublicKeyPointer,
 diff --git a/common/httpclient/apple_transport_darwin.h b/common/httpclient/apple_transport_darwin.h
-index 7d89cdb..7ecf627 100644
+index 7d89cdb7c..7ecf62796 100644
 --- a/common/httpclient/apple_transport_darwin.h
 +++ b/common/httpclient/apple_transport_darwin.h
 @@ -10,11 +10,14 @@ typedef struct box_apple_http_session_config {
@@ -3690,7 +3690,7 @@ index 7d89cdb..7ecf627 100644
 +	char *server_name, bool has_verify_time, int64_t verify_time_unix_millis
 +);
 diff --git a/common/httpclient/apple_transport_darwin.m b/common/httpclient/apple_transport_darwin.m
-index 5c1f67e..115d5e1 100644
+index 5c1f67e78..115d5e1fb 100644
 --- a/common/httpclient/apple_transport_darwin.m
 +++ b/common/httpclient/apple_transport_darwin.m
 @@ -36,10 +36,20 @@ static void box_set_error_from_nserror(char **error_out, NSError *error) {
@@ -3781,7 +3781,7 @@ index 5c1f67e..115d5e1 100644
  				delegate.anchors = (__bridge NSArray *)config->anchors_cf;
  			} else {
 diff --git a/common/httpclient/apple_transport_darwin_test.go b/common/httpclient/apple_transport_darwin_test.go
-index 163bc9e..59484b5 100644
+index 163bc9e5a..59484b5d1 100644
 --- a/common/httpclient/apple_transport_darwin_test.go
 +++ b/common/httpclient/apple_transport_darwin_test.go
 @@ -5,11 +5,18 @@ package httpclient
@@ -4386,7 +4386,7 @@ index 163bc9e..59484b5 100644
 +	}
 +}
 diff --git a/common/httpclient/client.go b/common/httpclient/client.go
-index 480078e..3c6ddd3 100644
+index 480078e5c..3c6ddd387 100644
 --- a/common/httpclient/client.go
 +++ b/common/httpclient/client.go
 @@ -64,8 +64,8 @@ func NewTransport(ctx context.Context, logger logger.ContextLogger, tag string,
@@ -4416,7 +4416,7 @@ index 480078e..3c6ddd3 100644
  		return nil, err
  	}
 diff --git a/common/httpclient/managed_transport.go b/common/httpclient/managed_transport.go
-index d7609d8..0371b74 100644
+index d7609d84e..0371b74f7 100644
 --- a/common/httpclient/managed_transport.go
 +++ b/common/httpclient/managed_transport.go
 @@ -8,6 +8,7 @@ import (
@@ -4545,7 +4545,7 @@ index d7609d8..0371b74 100644
  
  var _ adapter.HTTPTransport = (*sharedRef)(nil)
 diff --git a/common/httpclient/manager.go b/common/httpclient/manager.go
-index 3981e53..884c531 100644
+index 3981e53b9..884c53148 100644
 --- a/common/httpclient/manager.go
 +++ b/common/httpclient/manager.go
 @@ -66,11 +66,15 @@ func (m *Manager) Start(stage adapter.StartStage, scope *adapter.Scope) error {
@@ -4594,7 +4594,7 @@ index 3981e53..884c531 100644
  	}
 diff --git a/common/httpclient/resource_download.go b/common/httpclient/resource_download.go
 new file mode 100644
-index 0000000..c5804a6
+index 000000000..c5804a6be
 --- /dev/null
 +++ b/common/httpclient/resource_download.go
 @@ -0,0 +1,31 @@
@@ -4631,7 +4631,7 @@ index 0000000..c5804a6
 +}
 diff --git a/common/httpclient/resource_download_test.go b/common/httpclient/resource_download_test.go
 new file mode 100644
-index 0000000..3625805
+index 000000000..362580575
 --- /dev/null
 +++ b/common/httpclient/resource_download_test.go
 @@ -0,0 +1,135 @@
@@ -4771,7 +4771,7 @@ index 0000000..3625805
 +	require.Equal(t, "firstsecond", string(first)+string(rest))
 +}
 diff --git a/common/interrupt/context.go b/common/interrupt/context.go
-index 82dc2e7..032dfcc 100644
+index 82dc2e7bb..032dfccce 100644
 --- a/common/interrupt/context.go
 +++ b/common/interrupt/context.go
 @@ -12,3 +12,16 @@ func IsExternalConnectionFromContext(ctx context.Context) bool {
@@ -4792,7 +4792,7 @@ index 82dc2e7..032dfcc 100644
 +	return isResourceDownload
 +}
 diff --git a/common/interrupt/group.go b/common/interrupt/group.go
-index 6c6c3bb..a251cc7 100644
+index 6c6c3bb5a..a251cc780 100644
 --- a/common/interrupt/group.go
 +++ b/common/interrupt/group.go
 @@ -14,8 +14,9 @@ type Group struct {
@@ -4849,7 +4849,7 @@ index 6c6c3bb..a251cc7 100644
  		}
 diff --git a/common/interrupt/group_test.go b/common/interrupt/group_test.go
 new file mode 100644
-index 0000000..37f9a4c
+index 000000000..37f9a4c8c
 --- /dev/null
 +++ b/common/interrupt/group_test.go
 @@ -0,0 +1,72 @@
@@ -4926,7 +4926,7 @@ index 0000000..37f9a4c
 +	}
 +}
 diff --git a/common/listener/listener.go b/common/listener/listener.go
-index 1e47610..2fb64c2 100644
+index 1e47610ba..2fb64c225 100644
 --- a/common/listener/listener.go
 +++ b/common/listener/listener.go
 @@ -12,6 +12,7 @@ import (
@@ -4989,7 +4989,7 @@ index 1e47610..2fb64c2 100644
  
 diff --git a/common/listener/listener_udp_oob_batch_linux_test.go b/common/listener/listener_udp_oob_batch_linux_test.go
 new file mode 100644
-index 0000000..69e3ddb
+index 000000000..69e3ddb08
 --- /dev/null
 +++ b/common/listener/listener_udp_oob_batch_linux_test.go
 @@ -0,0 +1,92 @@
@@ -5087,7 +5087,7 @@ index 0000000..69e3ddb
 +}
 diff --git a/common/networkquality/http3_test.go b/common/networkquality/http3_test.go
 new file mode 100644
-index 0000000..7c776af
+index 000000000..7c776af85
 --- /dev/null
 +++ b/common/networkquality/http3_test.go
 @@ -0,0 +1,20 @@
@@ -5113,7 +5113,7 @@ index 0000000..7c776af
 +}
 diff --git a/common/process/process_path_cache_linux.go b/common/process/process_path_cache_linux.go
 new file mode 100644
-index 0000000..04963f4
+index 000000000..04963f492
 --- /dev/null
 +++ b/common/process/process_path_cache_linux.go
 @@ -0,0 +1,222 @@
@@ -5341,7 +5341,7 @@ index 0000000..04963f4
 +}
 diff --git a/common/process/process_path_cache_linux_test.go b/common/process/process_path_cache_linux_test.go
 new file mode 100644
-index 0000000..b5839fc
+index 000000000..b5839fce1
 --- /dev/null
 +++ b/common/process/process_path_cache_linux_test.go
 @@ -0,0 +1,167 @@
@@ -5513,7 +5513,7 @@ index 0000000..b5839fc
 +	require.LessOrEqual(t, len(c.misses), processPathMissCapacity)
 +}
 diff --git a/common/process/searcher.go b/common/process/searcher.go
-index 48c98cc..3ff357f 100644
+index 48c98cc29..3ff357fb1 100644
 --- a/common/process/searcher.go
 +++ b/common/process/searcher.go
 @@ -8,6 +8,7 @@ import (
@@ -5598,7 +5598,7 @@ index 48c98cc..3ff357f 100644
 +	info.PackageNames = common.Uniq(packageNames)
  }
 diff --git a/common/process/searcher_linux.go b/common/process/searcher_linux.go
-index ccb06b5..e83ca7b 100644
+index ccb06b596..e83ca7b74 100644
 --- a/common/process/searcher_linux.go
 +++ b/common/process/searcher_linux.go
 @@ -11,8 +11,8 @@ import (
@@ -6038,7 +6038,7 @@ index ccb06b5..e83ca7b 100644
 +}
 diff --git a/common/process/searcher_linux_test.go b/common/process/searcher_linux_test.go
 new file mode 100644
-index 0000000..fc26e74
+index 000000000..fc26e74f0
 --- /dev/null
 +++ b/common/process/searcher_linux_test.go
 @@ -0,0 +1,89 @@
@@ -6133,7 +6133,7 @@ index 0000000..fc26e74
 +}
 diff --git a/common/proxyproto/dialer.go b/common/proxyproto/dialer.go
 new file mode 100644
-index 0000000..f3fba6f
+index 000000000..f3fba6f4d
 --- /dev/null
 +++ b/common/proxyproto/dialer.go
 @@ -0,0 +1,50 @@
@@ -6189,7 +6189,7 @@ index 0000000..f3fba6f
 +}
 diff --git a/common/proxyproto/listener.go b/common/proxyproto/listener.go
 new file mode 100644
-index 0000000..c70d500
+index 000000000..c70d50012
 --- /dev/null
 +++ b/common/proxyproto/listener.go
 @@ -0,0 +1,63 @@
@@ -6258,7 +6258,7 @@ index 0000000..c70d500
 +}
 diff --git a/common/settings/wifi_android.go b/common/settings/wifi_android.go
 new file mode 100644
-index 0000000..a075b7d
+index 000000000..a075b7d4b
 --- /dev/null
 +++ b/common/settings/wifi_android.go
 @@ -0,0 +1,161 @@
@@ -6425,7 +6425,7 @@ index 0000000..a075b7d
 +}
 diff --git a/common/settings/wifi_android_stub.go b/common/settings/wifi_android_stub.go
 new file mode 100644
-index 0000000..de4a7a5
+index 000000000..de4a7a5b3
 --- /dev/null
 +++ b/common/settings/wifi_android_stub.go
 @@ -0,0 +1,14 @@
@@ -6444,7 +6444,7 @@ index 0000000..de4a7a5
 +	return nil, os.ErrInvalid
 +}
 diff --git a/common/settings/wifi_linux.go b/common/settings/wifi_linux.go
-index 8b5b349..e662faf 100644
+index 8b5b34937..e662fafa2 100644
 --- a/common/settings/wifi_linux.go
 +++ b/common/settings/wifi_linux.go
 @@ -5,14 +5,18 @@ import (
@@ -6468,7 +6468,7 @@ index 8b5b349..e662faf 100644
  		newIWDMonitor,
  		newWpaSupplicantMonitor,
 diff --git a/common/settings/wifi_stub.go b/common/settings/wifi_stub.go
-index 3bc776c..ab91c6b 100644
+index 3bc776c87..ab91c6bca 100644
 --- a/common/settings/wifi_stub.go
 +++ b/common/settings/wifi_stub.go
 @@ -8,11 +8,12 @@ import (
@@ -6486,7 +6486,7 @@ index 3bc776c..ab91c6b 100644
  }
  
 diff --git a/common/settings/wifi_windows.go b/common/settings/wifi_windows.go
-index 4ee9243..2d801a0 100644
+index 4ee92437a..2d801a0f7 100644
 --- a/common/settings/wifi_windows.go
 +++ b/common/settings/wifi_windows.go
 @@ -10,6 +10,7 @@ import (
@@ -6508,7 +6508,7 @@ index 4ee9243..2d801a0 100644
  		return nil, err
 diff --git a/common/singbufio/gso.go b/common/singbufio/gso.go
 new file mode 100644
-index 0000000..8217442
+index 000000000..82174425d
 --- /dev/null
 +++ b/common/singbufio/gso.go
 @@ -0,0 +1,19 @@
@@ -6532,7 +6532,7 @@ index 0000000..8217442
 +
 +func (*UDPConnWithoutGSO) DisableGSO() bool { return true }
 diff --git a/common/sniff/http.go b/common/sniff/http.go
-index 90c7397..e4fa2a8 100644
+index 90c7397a3..e4fa2a817 100644
 --- a/common/sniff/http.go
 +++ b/common/sniff/http.go
 @@ -25,6 +25,7 @@ func HTTPHost(_ context.Context, metadata *adapter.InboundContext, reader io.Rea
@@ -6544,7 +6544,7 @@ index 90c7397..e4fa2a8 100644
  	return nil
  }
 diff --git a/common/sniff/http_test.go b/common/sniff/http_test.go
-index 9f64efa..10794e8 100644
+index 9f64efa85..10794e8c8 100644
 --- a/common/sniff/http_test.go
 +++ b/common/sniff/http_test.go
 @@ -7,6 +7,7 @@ import (
@@ -6600,7 +6600,7 @@ index 9f64efa..10794e8 100644
 +	}
  }
 diff --git a/common/sniff/quic.go b/common/sniff/quic.go
-index e3ecfcf..d76522d 100644
+index e3ecfcf45..d76522df1 100644
 --- a/common/sniff/quic.go
 +++ b/common/sniff/quic.go
 @@ -317,6 +317,7 @@ func QUICClientHello(ctx context.Context, metadata *adapter.InboundContext, pack
@@ -6629,7 +6629,7 @@ index e3ecfcf..d76522d 100644
 +	return QUICClientHello(ctx, metadata, packet)
 +}
 diff --git a/common/sniff/quic_capture_test.go b/common/sniff/quic_capture_test.go
-index 7af3b6a..0eb1255 100644
+index 7af3b6a22..0eb1255f0 100644
 --- a/common/sniff/quic_capture_test.go
 +++ b/common/sniff/quic_capture_test.go
 @@ -63,14 +63,14 @@ func TestSniffQUICQuicGoFingerprint(t *testing.T) {
@@ -6688,7 +6688,7 @@ index 7af3b6a..0eb1255 100644
  
  			// Check client identification - quic-go should be identified as quic-go, not chromium
 diff --git a/common/sniff/quic_test.go b/common/sniff/quic_test.go
-index e2f5372..3e70a4c 100644
+index e2f537247..3e70a4c71 100644
 --- a/common/sniff/quic_test.go
 +++ b/common/sniff/quic_test.go
 @@ -29,7 +29,7 @@ func TestSniffQUICChromeNew(t *testing.T) {
@@ -6737,7 +6737,7 @@ index e2f5372..3e70a4c 100644
  
  func FuzzSniffQUIC(f *testing.F) {
 diff --git a/common/sniff/tls.go b/common/sniff/tls.go
-index 01508da..800b6f4 100644
+index 01508dada..800b6f495 100644
 --- a/common/sniff/tls.go
 +++ b/common/sniff/tls.go
 @@ -25,6 +25,7 @@ func TLSClientHello(ctx context.Context, metadata *adapter.InboundContext, reade
@@ -6749,7 +6749,7 @@ index 01508da..800b6f4 100644
  		return nil
  	}
 diff --git a/common/srs/binary.go b/common/srs/binary.go
-index aa02085..9a70546 100644
+index aa02085c1..9a7054606 100644
 --- a/common/srs/binary.go
 +++ b/common/srs/binary.go
 @@ -151,8 +151,14 @@ func readRule(reader varbin.Reader, recover bool, depth int, mmap *mmapReader) (
@@ -6769,7 +6769,7 @@ index aa02085..9a70546 100644
  		return E.New("unknown rule type: ", rule.Type)
 diff --git a/common/srs/domain_strategy_test.go b/common/srs/domain_strategy_test.go
 new file mode 100644
-index 0000000..0b08064
+index 000000000..0b0806473
 --- /dev/null
 +++ b/common/srs/domain_strategy_test.go
 @@ -0,0 +1,56 @@
@@ -6830,7 +6830,7 @@ index 0000000..0b08064
 +	require.NoError(t, err)
 +}
 diff --git a/common/tls/apple_client_platform.go b/common/tls/apple_client_platform.go
-index 597a389..e2e27fd 100644
+index 597a38908..e2e27fd55 100644
 --- a/common/tls/apple_client_platform.go
 +++ b/common/tls/apple_client_platform.go
 @@ -46,6 +46,8 @@ func (c *appleClientConfig) ClientHandshake(ctx context.Context, conn net.Conn)
@@ -6866,7 +6866,7 @@ index 597a389..e2e27fd 100644
  		err = VerifyPinnedCertificate(c.certificateSHA256, c.certificatePublicKeySHA256, rawCerts)
  		if err != nil {
 diff --git a/common/tls/apple_client_platform_darwin.h b/common/tls/apple_client_platform_darwin.h
-index 43b3e03..336699c 100644
+index 43b3e031d..336699c96 100644
 --- a/common/tls/apple_client_platform_darwin.h
 +++ b/common/tls/apple_client_platform_darwin.h
 @@ -18,6 +18,7 @@ typedef struct box_apple_tls_state {
@@ -6878,7 +6878,7 @@ index 43b3e03..336699c 100644
  	size_t alpn_len,
  	uint16_t min_version,
 diff --git a/common/tls/apple_client_platform_darwin.m b/common/tls/apple_client_platform_darwin.m
-index f27535f..c3e236f 100644
+index f27535f57..c3e236f70 100644
 --- a/common/tls/apple_client_platform_darwin.m
 +++ b/common/tls/apple_client_platform_darwin.m
 @@ -241,12 +241,23 @@ static NSArray<NSString *> *box_split_lines(const char *content, size_t content_
@@ -6932,7 +6932,7 @@ index f27535f..c3e236f 100644
  		}, NW_PARAMETERS_DEFAULT_CONFIGURATION);
  
 diff --git a/common/tls/apple_client_platform_test.go b/common/tls/apple_client_platform_test.go
-index c7b93a1..5863c74 100644
+index c7b93a1ba..5863c740c 100644
 --- a/common/tls/apple_client_platform_test.go
 +++ b/common/tls/apple_client_platform_test.go
 @@ -154,6 +154,60 @@ func TestAppleClientHandshakeRejectsServerNameMismatch(t *testing.T) {
@@ -6998,7 +6998,7 @@ index c7b93a1..5863c74 100644
  	testCases := []struct {
 diff --git a/common/tls/certificate_pin.go b/common/tls/certificate_pin.go
 new file mode 100644
-index 0000000..e3d8ae3
+index 000000000..e3d8ae306
 --- /dev/null
 +++ b/common/tls/certificate_pin.go
 @@ -0,0 +1,67 @@
@@ -7071,7 +7071,7 @@ index 0000000..e3d8ae3
 +}
 diff --git a/common/tls/certificate_pin_system_test.go b/common/tls/certificate_pin_system_test.go
 new file mode 100644
-index 0000000..e42ce18
+index 000000000..e42ce18df
 --- /dev/null
 +++ b/common/tls/certificate_pin_system_test.go
 @@ -0,0 +1,20 @@
@@ -7097,7 +7097,7 @@ index 0000000..e42ce18
 +}
 diff --git a/common/tls/certificate_pin_test.go b/common/tls/certificate_pin_test.go
 new file mode 100644
-index 0000000..f0d5539
+index 000000000..f0d5539b8
 --- /dev/null
 +++ b/common/tls/certificate_pin_test.go
 @@ -0,0 +1,239 @@
@@ -7342,7 +7342,7 @@ index 0000000..f0d5539
 +}
 diff --git a/common/tls/certificate_pin_utls_test.go b/common/tls/certificate_pin_utls_test.go
 new file mode 100644
-index 0000000..e3113a0
+index 000000000..e3113a076
 --- /dev/null
 +++ b/common/tls/certificate_pin_utls_test.go
 @@ -0,0 +1,23 @@
@@ -7370,7 +7370,7 @@ index 0000000..e3113a0
 +	require.ErrorContains(t, err, "certificate_pin_sha256")
 +}
 diff --git a/common/tls/client.go b/common/tls/client.go
-index 4a87470..2e59ad7 100644
+index 4a8747081..2e59ad7a3 100644
 --- a/common/tls/client.go
 +++ b/common/tls/client.go
 @@ -33,7 +33,11 @@ func resolveServerName(serverAddress string, options option.OutboundTLSOptions,
@@ -7387,7 +7387,7 @@ index 4a87470..2e59ad7 100644
  	}
  	return serverName, nil
 diff --git a/common/tls/reality_server.go b/common/tls/reality_server.go
-index 8d7db05..5523218 100644
+index 8d7db05ec..552321875 100644
 --- a/common/tls/reality_server.go
 +++ b/common/tls/reality_server.go
 @@ -28,11 +28,15 @@ var _ ServerConfigCompat = (*RealityServerConfig)(nil)
@@ -7460,7 +7460,7 @@ index 8d7db05..5523218 100644
  
 diff --git a/common/tls/reality_server_clone_test.go b/common/tls/reality_server_clone_test.go
 new file mode 100644
-index 0000000..b277e8f
+index 000000000..b277e8f7e
 --- /dev/null
 +++ b/common/tls/reality_server_clone_test.go
 @@ -0,0 +1,23 @@
@@ -7488,7 +7488,7 @@ index 0000000..b277e8f
 +	require.Equal(t, config.handshakeTimeout, clone.handshakeTimeout)
 +}
 diff --git a/common/tls/std_client.go b/common/tls/std_client.go
-index 37ab5e7..6e6dd7a 100644
+index 37ab5e7d0..6e6dd7a66 100644
 --- a/common/tls/std_client.go
 +++ b/common/tls/std_client.go
 @@ -22,13 +22,15 @@ import (
@@ -7608,7 +7608,7 @@ index 37ab5e7..6e6dd7a 100644
  	if options.ECH != nil && options.ECH.Enabled {
 diff --git a/common/tls/std_client_test.go b/common/tls/std_client_test.go
 new file mode 100644
-index 0000000..42d1983
+index 000000000..42d198357
 --- /dev/null
 +++ b/common/tls/std_client_test.go
 @@ -0,0 +1,98 @@
@@ -7711,7 +7711,7 @@ index 0000000..42d1983
 +	require.Empty(t, serverTLS.ConnectionState().ServerName)
 +}
 diff --git a/common/tls/system_client.go b/common/tls/system_client.go
-index 72439bb..bdda4bd 100644
+index 72439bb9c..bdda4bd29 100644
 --- a/common/tls/system_client.go
 +++ b/common/tls/system_client.go
 @@ -14,14 +14,19 @@ import (
@@ -7758,7 +7758,7 @@ index 72439bb..bdda4bd 100644
  }
  
 diff --git a/common/tls/system_client_engine.go b/common/tls/system_client_engine.go
-index dddc791..ab78509 100644
+index dddc79188..ab78509a4 100644
 --- a/common/tls/system_client_engine.go
 +++ b/common/tls/system_client_engine.go
 @@ -17,12 +17,14 @@ import (
@@ -7822,7 +7822,7 @@ index dddc791..ab78509 100644
  		certificatePublicKeySHA256: append([][]byte(nil), options.CertificatePublicKeySHA256...),
  		timeFunc:                   ntp.TimeFuncFromContext(ctx),
 diff --git a/common/tls/utls_client.go b/common/tls/utls_client.go
-index 2e59dd2..ed64492 100644
+index 2e59dd2e1..ed644929f 100644
 --- a/common/tls/utls_client.go
 +++ b/common/tls/utls_client.go
 @@ -26,14 +26,16 @@ import (
@@ -7952,7 +7952,7 @@ index 2e59dd2..ed64492 100644
  	if options.ECH != nil && options.ECH.Enabled {
 diff --git a/common/tls/utls_client_pin_test.go b/common/tls/utls_client_pin_test.go
 new file mode 100644
-index 0000000..808b4f5
+index 000000000..808b4f582
 --- /dev/null
 +++ b/common/tls/utls_client_pin_test.go
 @@ -0,0 +1,63 @@
@@ -8020,7 +8020,7 @@ index 0000000..808b4f5
 +	require.Zero(t, (&utls.SNIExtension{ServerName: uConfig.ServerName}).Len())
 +}
 diff --git a/common/tls/windows_client.go b/common/tls/windows_client.go
-index 18511a0..2a532dc 100644
+index 18511a037..2a532dc8f 100644
 --- a/common/tls/windows_client.go
 +++ b/common/tls/windows_client.go
 @@ -278,6 +278,9 @@ func buildConnectionState(serverName string, client *schannel.ClientContext) (tl
@@ -8043,7 +8043,7 @@ index 18511a0..2a532dc 100644
  
  type windowsTLSConn struct {
 diff --git a/common/tls/windows_client_test.go b/common/tls/windows_client_test.go
-index 23a2eee..a87c3f7 100644
+index 23a2eeebd..a87c3f7e2 100644
 --- a/common/tls/windows_client_test.go
 +++ b/common/tls/windows_client_test.go
 @@ -515,6 +515,33 @@ func TestWindowsClientHandshakeRejectsServerNameMismatch(t *testing.T) {
@@ -8081,7 +8081,7 @@ index 23a2eee..a87c3f7 100644
  	serverCertificate, _ := newWindowsTestCertificate(t, "localhost")
  	_, serverAddress := startWindowsTLSTestServer(t, &stdtls.Config{
 diff --git a/common/trafficcontrol/manager.go b/common/trafficcontrol/manager.go
-index 5e938cf..82965b0 100644
+index 5e938cf6f..82965b09d 100644
 --- a/common/trafficcontrol/manager.go
 +++ b/common/trafficcontrol/manager.go
 @@ -2,6 +2,7 @@ package trafficcontrol
@@ -8247,7 +8247,7 @@ index 5e938cf..82965b0 100644
 +}
 diff --git a/common/trafficcontrol/manager_test.go b/common/trafficcontrol/manager_test.go
 new file mode 100644
-index 0000000..29550ad
+index 000000000..29550ad5f
 --- /dev/null
 +++ b/common/trafficcontrol/manager_test.go
 @@ -0,0 +1,162 @@
@@ -8414,7 +8414,7 @@ index 0000000..29550ad
 +	require.Equal(t, int64(456), totalDownload)
 +}
 diff --git a/common/trafficcontrol/tracker.go b/common/trafficcontrol/tracker.go
-index 1a38908..c059d5d 100644
+index 1a38908b4..c059d5d65 100644
 --- a/common/trafficcontrol/tracker.go
 +++ b/common/trafficcontrol/tracker.go
 @@ -34,12 +34,29 @@ type Tracker interface {
@@ -8516,7 +8516,7 @@ index 1a38908..c059d5d 100644
  func (t *flowTracker) FlowEstablished() {
 diff --git a/common/trafficcontrol/tracker_test.go b/common/trafficcontrol/tracker_test.go
 new file mode 100644
-index 0000000..6726349
+index 000000000..672634975
 --- /dev/null
 +++ b/common/trafficcontrol/tracker_test.go
 @@ -0,0 +1,55 @@
@@ -8577,7 +8577,7 @@ index 0000000..6726349
 +}
 diff --git a/common/udpgso/gso.go b/common/udpgso/gso.go
 new file mode 100644
-index 0000000..f7d1507
+index 000000000..f7d1507b7
 --- /dev/null
 +++ b/common/udpgso/gso.go
 @@ -0,0 +1,13 @@
@@ -8596,7 +8596,7 @@ index 0000000..f7d1507
 +}
 diff --git a/common/udpgso/gso_test.go b/common/udpgso/gso_test.go
 new file mode 100644
-index 0000000..1946857
+index 000000000..194685758
 --- /dev/null
 +++ b/common/udpgso/gso_test.go
 @@ -0,0 +1,18 @@
@@ -8620,7 +8620,7 @@ index 0000000..1946857
 +}
 diff --git a/common/udpio/oob_batch.go b/common/udpio/oob_batch.go
 new file mode 100644
-index 0000000..78aede2
+index 000000000..78aede218
 --- /dev/null
 +++ b/common/udpio/oob_batch.go
 @@ -0,0 +1,33 @@
@@ -8659,7 +8659,7 @@ index 0000000..78aede2
 +}
 diff --git a/common/udpio/oob_batch_benchmark_test.go b/common/udpio/oob_batch_benchmark_test.go
 new file mode 100644
-index 0000000..4c84d82
+index 000000000..4c84d827e
 --- /dev/null
 +++ b/common/udpio/oob_batch_benchmark_test.go
 @@ -0,0 +1,54 @@
@@ -8719,7 +8719,7 @@ index 0000000..4c84d82
 +}
 diff --git a/common/udpio/oob_batch_linux.go b/common/udpio/oob_batch_linux.go
 new file mode 100644
-index 0000000..b20ec18
+index 000000000..b20ec1822
 --- /dev/null
 +++ b/common/udpio/oob_batch_linux.go
 @@ -0,0 +1,287 @@
@@ -9012,7 +9012,7 @@ index 0000000..b20ec18
 +}
 diff --git a/common/udpio/oob_batch_linux_test.go b/common/udpio/oob_batch_linux_test.go
 new file mode 100644
-index 0000000..94e8f40
+index 000000000..94e8f403a
 --- /dev/null
 +++ b/common/udpio/oob_batch_linux_test.go
 @@ -0,0 +1,266 @@
@@ -9284,7 +9284,7 @@ index 0000000..94e8f40
 +}
 diff --git a/common/udpio/oob_batch_stub.go b/common/udpio/oob_batch_stub.go
 new file mode 100644
-index 0000000..3116487
+index 000000000..311648711
 --- /dev/null
 +++ b/common/udpio/oob_batch_stub.go
 @@ -0,0 +1,13 @@
@@ -9303,7 +9303,7 @@ index 0000000..3116487
 +}
 diff --git a/common/urltest/unified_delay_test.go b/common/urltest/unified_delay_test.go
 new file mode 100644
-index 0000000..d826d50
+index 000000000..d826d5046
 --- /dev/null
 +++ b/common/urltest/unified_delay_test.go
 @@ -0,0 +1,59 @@
@@ -9367,7 +9367,7 @@ index 0000000..d826d50
 +	require.ErrorIs(t, err, context.Canceled)
 +}
 diff --git a/common/urltest/urltest.go b/common/urltest/urltest.go
-index 46461fe..f7b3456 100644
+index 46461feab..f7b3456cc 100644
 --- a/common/urltest/urltest.go
 +++ b/common/urltest/urltest.go
 @@ -22,6 +22,21 @@ import (
@@ -9413,7 +9413,7 @@ index 46461fe..f7b3456 100644
  	return
  }
 diff --git a/constant/dns.go b/constant/dns.go
-index 2fdeb94..25f779a 100644
+index 2fdeb94e8..25f779abe 100644
 --- a/constant/dns.go
 +++ b/constant/dns.go
 @@ -32,6 +32,7 @@ const (
@@ -9426,7 +9426,7 @@ index 2fdeb94..25f779a 100644
  const (
 diff --git a/constant/provider.go b/constant/provider.go
 new file mode 100644
-index 0000000..252b1af
+index 000000000..252b1af5c
 --- /dev/null
 +++ b/constant/provider.go
 @@ -0,0 +1,20 @@
@@ -9451,7 +9451,7 @@ index 0000000..252b1af
 +	}
 +}
 diff --git a/constant/proxy.go b/constant/proxy.go
-index 5388c17..87edce0 100644
+index 5388c175f..87edce0f1 100644
 --- a/constant/proxy.go
 +++ b/constant/proxy.go
 @@ -2,11 +2,13 @@ package constant
@@ -9507,7 +9507,7 @@ index 5388c17..87edce0 100644
  		return "Unknown"
  	}
 diff --git a/constant/rule.go b/constant/rule.go
-index f8670f7..3a3c777 100644
+index f8670f7d2..3a3c77702 100644
 --- a/constant/rule.go
 +++ b/constant/rule.go
 @@ -30,16 +30,17 @@ const (
@@ -9553,7 +9553,7 @@ index f8670f7..3a3c777 100644
 +	DomainMatchStrategySniffHostOnly
 +)
 diff --git a/daemon/started_service.go b/daemon/started_service.go
-index 5deb061..fe6625c 100644
+index 5deb061a0..fe6625c06 100644
 --- a/daemon/started_service.go
 +++ b/daemon/started_service.go
 @@ -35,7 +35,8 @@ import (
@@ -9599,7 +9599,7 @@ index 5deb061..fe6625c 100644
 +	return &EBPFDiagnosticsResponse{SchemaVersion: 0}, nil
 +}
 diff --git a/daemon/started_service.pb.go b/daemon/started_service.pb.go
-index e9da6a3..61f6fe0 100644
+index e9da6a3a0..61f6fe01f 100644
 --- a/daemon/started_service.pb.go
 +++ b/daemon/started_service.pb.go
 @@ -1,13 +1,18 @@
@@ -12478,7 +12478,7 @@ index e9da6a3..61f6fe0 100644
  			NumServices:   1,
  		},
 diff --git a/daemon/started_service.proto b/daemon/started_service.proto
-index 9f77618..ae32609 100644
+index 9f7761861..ae326098f 100644
 --- a/daemon/started_service.proto
 +++ b/daemon/started_service.proto
 @@ -27,6 +27,7 @@ service StartedService {
@@ -12693,7 +12693,7 @@ index 9f77618..ae32609 100644
 +  bool converged = 5;
 +}
 diff --git a/daemon/started_service_grpc.pb.go b/daemon/started_service_grpc.pb.go
-index 510f386..62fd466 100644
+index 510f3866c..62fd4662b 100644
 --- a/daemon/started_service_grpc.pb.go
 +++ b/daemon/started_service_grpc.pb.go
 @@ -1,8 +1,13 @@
@@ -12977,7 +12977,7 @@ index 510f386..62fd466 100644
  			Handler:    _StartedService_SetTailscaleExitNode_Handler,
 diff --git a/daemon/started_service_test.go b/daemon/started_service_test.go
 new file mode 100644
-index 0000000..e7b4176
+index 000000000..e7b4176ad
 --- /dev/null
 +++ b/daemon/started_service_test.go
 @@ -0,0 +1,23 @@
@@ -13006,7 +13006,7 @@ index 0000000..e7b4176
 +}
 diff --git a/dns/client_dedup_test.go b/dns/client_dedup_test.go
 new file mode 100644
-index 0000000..447582f
+index 000000000..447582fe3
 --- /dev/null
 +++ b/dns/client_dedup_test.go
 @@ -0,0 +1,118 @@
@@ -13130,7 +13130,7 @@ index 0000000..447582f
 +}
 diff --git a/dns/reset_scope_test.go b/dns/reset_scope_test.go
 new file mode 100644
-index 0000000..0f5e7f9
+index 000000000..0f5e7f9e0
 --- /dev/null
 +++ b/dns/reset_scope_test.go
 @@ -0,0 +1,52 @@
@@ -13187,7 +13187,7 @@ index 0000000..0f5e7f9
 +	}
 +}
 diff --git a/dns/router.go b/dns/router.go
-index 94855fd..6705560 100644
+index 94855fd56..670556014 100644
 --- a/dns/router.go
 +++ b/dns/router.go
 @@ -1096,6 +1096,8 @@ func (r *Router) prepareExchange(ctx context.Context, message *mDNS.Msg) (*dnsEx
@@ -13246,7 +13246,7 @@ index 94855fd..6705560 100644
  
 diff --git a/dns/router_sniff_test.go b/dns/router_sniff_test.go
 new file mode 100644
-index 0000000..9c2f914
+index 000000000..9c2f9143f
 --- /dev/null
 +++ b/dns/router_sniff_test.go
 @@ -0,0 +1,83 @@
@@ -13335,7 +13335,7 @@ index 0000000..9c2f914
 +}
 diff --git a/dns/transport/fakeip/store_ebpf.go b/dns/transport/fakeip/store_ebpf.go
 new file mode 100644
-index 0000000..6238280
+index 000000000..6238280bc
 --- /dev/null
 +++ b/dns/transport/fakeip/store_ebpf.go
 @@ -0,0 +1,11 @@
@@ -13352,7 +13352,7 @@ index 0000000..6238280
 +}
 diff --git a/dns/transport/group.go b/dns/transport/group.go
 new file mode 100644
-index 0000000..d59da50
+index 000000000..d59da50b1
 --- /dev/null
 +++ b/dns/transport/group.go
 @@ -0,0 +1,142 @@
@@ -13500,7 +13500,7 @@ index 0000000..d59da50
 +}
 diff --git a/dns/transport/group_test.go b/dns/transport/group_test.go
 new file mode 100644
-index 0000000..a356882
+index 000000000..a356882b0
 --- /dev/null
 +++ b/dns/transport/group_test.go
 @@ -0,0 +1,126 @@
@@ -13631,7 +13631,7 @@ index 0000000..a356882
 +	}
 +}
 diff --git a/dns/transport/https.go b/dns/transport/https.go
-index e065bc3..f36ceba 100644
+index e065bc3b1..f36ceba2e 100644
 --- a/dns/transport/https.go
 +++ b/dns/transport/https.go
 @@ -3,6 +3,7 @@ package transport
@@ -13712,7 +13712,7 @@ index e065bc3..f36ceba 100644
  	currentTransport := t.transport
 diff --git a/dns/transport/https_method_test.go b/dns/transport/https_method_test.go
 new file mode 100644
-index 0000000..24765a6
+index 000000000..24765a652
 --- /dev/null
 +++ b/dns/transport/https_method_test.go
 @@ -0,0 +1,81 @@
@@ -13798,7 +13798,7 @@ index 0000000..24765a6
 +	}
 +}
 diff --git a/dns/transport/local/local_resolved_stub.go b/dns/transport/local/local_resolved_stub.go
-index 1b767d6..d7a618c 100644
+index 1b767d626..d7a618cbe 100644
 --- a/dns/transport/local/local_resolved_stub.go
 +++ b/dns/transport/local/local_resolved_stub.go
 @@ -8,8 +8,13 @@ import (
@@ -13817,7 +13817,7 @@ index 1b767d6..d7a618c 100644
 +}
 diff --git a/dns/transport_manager_initialize_test.go b/dns/transport_manager_initialize_test.go
 new file mode 100644
-index 0000000..d8f57ca
+index 000000000..d8f57ca9e
 --- /dev/null
 +++ b/dns/transport_manager_initialize_test.go
 @@ -0,0 +1,42 @@
@@ -13864,7 +13864,7 @@ index 0000000..d8f57ca
 +	}
 +}
 diff --git a/experimental/boxdd/authorize_linux.go b/experimental/boxdd/authorize_linux.go
-index 9cdf043..a789aa5 100644
+index 9cdf04306..a789aa546 100644
 --- a/experimental/boxdd/authorize_linux.go
 +++ b/experimental/boxdd/authorize_linux.go
 @@ -21,8 +21,8 @@ const (
@@ -13879,7 +13879,7 @@ index 9cdf043..a789aa5 100644
  )
  
 diff --git a/experimental/boxdd/cmd_service_linux.go b/experimental/boxdd/cmd_service_linux.go
-index d9f4d7c..c5a6691 100644
+index d9f4d7c38..c5a6691eb 100644
 --- a/experimental/boxdd/cmd_service_linux.go
 +++ b/experimental/boxdd/cmd_service_linux.go
 @@ -15,7 +15,7 @@ import (
@@ -13892,7 +13892,7 @@ index d9f4d7c..c5a6691 100644
  )
  
 diff --git a/experimental/boxdd/cmd_service_windows.go b/experimental/boxdd/cmd_service_windows.go
-index a65b616..31e524b 100644
+index a65b6160f..31e524b01 100644
 --- a/experimental/boxdd/cmd_service_windows.go
 +++ b/experimental/boxdd/cmd_service_windows.go
 @@ -18,9 +18,9 @@ import (
@@ -13909,7 +13909,7 @@ index a65b616..31e524b 100644
  
  var commandServiceFlagAllowUnsafeInstallation bool
 diff --git a/experimental/boxdd/main.go b/experimental/boxdd/main.go
-index 40df83a..f2a1a16 100644
+index 40df83a08..f2a1a1654 100644
 --- a/experimental/boxdd/main.go
 +++ b/experimental/boxdd/main.go
 @@ -14,7 +14,7 @@ import (
@@ -13922,7 +13922,7 @@ index 40df83a..f2a1a16 100644
  var mainCommand = &cobra.Command{
  	Use:     serviceName,
 diff --git a/experimental/boxdd/peer_windows.go b/experimental/boxdd/peer_windows.go
-index 13e7fff..e6bf0c9 100644
+index 13e7ffff3..e6bf0c9c3 100644
 --- a/experimental/boxdd/peer_windows.go
 +++ b/experimental/boxdd/peer_windows.go
 @@ -24,7 +24,7 @@ import (
@@ -13935,7 +13935,7 @@ index 13e7fff..e6bf0c9 100644
  )
  
 diff --git a/experimental/boxdd/platform_linux.go b/experimental/boxdd/platform_linux.go
-index 551b2b4..4ee8a54 100644
+index 551b2b46d..4ee8a544c 100644
 --- a/experimental/boxdd/platform_linux.go
 +++ b/experimental/boxdd/platform_linux.go
 @@ -55,7 +55,7 @@ func (p *linuxPlatformInterface) UsePlatformInterface() bool {
@@ -13959,7 +13959,7 @@ index 551b2b4..4ee8a54 100644
  	return nil, os.ErrInvalid
  }
 diff --git a/experimental/boxdd/server_windows.go b/experimental/boxdd/server_windows.go
-index 0adfdca..d3ded52 100644
+index 0adfdca24..d3ded52fb 100644
 --- a/experimental/boxdd/server_windows.go
 +++ b/experimental/boxdd/server_windows.go
 @@ -23,7 +23,7 @@ const pipeSecurityDescriptor = `D:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;GRGW;;;AU)`
@@ -13972,7 +13972,7 @@ index 0adfdca..d3ded52 100644
  
  func listenEndpoint() (net.Listener, error) {
 diff --git a/experimental/cachefile/cache.go b/experimental/cachefile/cache.go
-index a1f61c5..ae88122 100644
+index a1f61c5e7..ae8812268 100644
 --- a/experimental/cachefile/cache.go
 +++ b/experimental/cachefile/cache.go
 @@ -21,16 +21,21 @@ import (
@@ -14050,7 +14050,7 @@ index a1f61c5..ae88122 100644
 +}
 diff --git a/experimental/cachefile/cache_helper_test.go b/experimental/cachefile/cache_helper_test.go
 new file mode 100644
-index 0000000..56e03c9
+index 000000000..56e03c941
 --- /dev/null
 +++ b/experimental/cachefile/cache_helper_test.go
 @@ -0,0 +1,27 @@
@@ -14082,7 +14082,7 @@ index 0000000..56e03c9
 +	}
 +}
 diff --git a/experimental/cachefile/dns_cache.go b/experimental/cachefile/dns_cache.go
-index 4e8e088..13040d8 100644
+index 4e8e08818..13040d8c5 100644
 --- a/experimental/cachefile/dns_cache.go
 +++ b/experimental/cachefile/dns_cache.go
 @@ -1,6 +1,7 @@
@@ -14134,7 +14134,7 @@ index 4e8e088..13040d8 100644
  }
 diff --git a/experimental/cachefile/external_ui_test.go b/experimental/cachefile/external_ui_test.go
 new file mode 100644
-index 0000000..58a0b03
+index 000000000..58a0b03e4
 --- /dev/null
 +++ b/experimental/cachefile/external_ui_test.go
 @@ -0,0 +1,24 @@
@@ -14164,7 +14164,7 @@ index 0000000..58a0b03
 +}
 diff --git a/experimental/cachefile/saved_binary.go b/experimental/cachefile/saved_binary.go
 new file mode 100644
-index 0000000..7f2798f
+index 000000000..7f2798f60
 --- /dev/null
 +++ b/experimental/cachefile/saved_binary.go
 @@ -0,0 +1,142 @@
@@ -14312,7 +14312,7 @@ index 0000000..7f2798f
 +}
 diff --git a/experimental/cachefile/saved_binary_test.go b/experimental/cachefile/saved_binary_test.go
 new file mode 100644
-index 0000000..e06e3e8
+index 000000000..e06e3e8f4
 --- /dev/null
 +++ b/experimental/cachefile/saved_binary_test.go
 @@ -0,0 +1,131 @@
@@ -14449,7 +14449,7 @@ index 0000000..e06e3e8
 +}
 diff --git a/experimental/clashapi/reload.go b/experimental/clashapi/reload.go
 new file mode 100644
-index 0000000..391459f
+index 000000000..391459fd8
 --- /dev/null
 +++ b/experimental/clashapi/reload.go
 @@ -0,0 +1,41 @@
@@ -14496,7 +14496,7 @@ index 0000000..391459f
 +}
 diff --git a/experimental/clashapi/restart.go b/experimental/clashapi/restart.go
 new file mode 100644
-index 0000000..f0e0fd4
+index 000000000..f0e0fd4d3
 --- /dev/null
 +++ b/experimental/clashapi/restart.go
 @@ -0,0 +1,83 @@
@@ -14584,7 +14584,7 @@ index 0000000..f0e0fd4
 +	return syscall.Exec(execPath, os.Args, os.Environ())
 +}
 diff --git a/experimental/deprecated/constants.go b/experimental/deprecated/constants.go
-index abd8a8d..4872fd1 100644
+index abd8a8df4..4872fd1f8 100644
 --- a/experimental/deprecated/constants.go
 +++ b/experimental/deprecated/constants.go
 @@ -150,9 +150,25 @@ var OptionStoreRDRC = Note{
@@ -14624,7 +14624,7 @@ index abd8a8d..4872fd1 100644
  	OptionTunStack,
  	OptionLegacyRouteOptionsFallbackDelay,
 diff --git a/experimental/deprecated/stderr.go b/experimental/deprecated/stderr.go
-index a999bae..9636166 100644
+index a999baea8..96361661f 100644
 --- a/experimental/deprecated/stderr.go
 +++ b/experimental/deprecated/stderr.go
 @@ -39,7 +39,7 @@ func (f *stderrManager) ReportDeprecated(feature Note) {
@@ -14638,7 +14638,7 @@ index a999bae..9636166 100644
  	}
 diff --git a/experimental/libbox/auto_redirect_stub.go b/experimental/libbox/auto_redirect_stub.go
 new file mode 100644
-index 0000000..7704f39
+index 000000000..7704f393c
 --- /dev/null
 +++ b/experimental/libbox/auto_redirect_stub.go
 @@ -0,0 +1,13 @@
@@ -14656,7 +14656,7 @@ index 0000000..7704f39
 +	return -1, errors.New("auto redirect listener unsupported in libbox")
 +}
 diff --git a/experimental/libbox/config.go b/experimental/libbox/config.go
-index ad987f4..cce7403 100644
+index ad987f40f..cce7403ec 100644
 --- a/experimental/libbox/config.go
 +++ b/experimental/libbox/config.go
 @@ -37,7 +37,7 @@ func baseContext(platformInterface PlatformInterface) context.Context {
@@ -14678,7 +14678,7 @@ index ad987f4..cce7403 100644
  }
  
 diff --git a/experimental/libbox/internal/oomprofile/linkname.go b/experimental/libbox/internal/oomprofile/linkname.go
-index f7ab271..55c2068 100644
+index f7ab27179..55c206854 100644
 --- a/experimental/libbox/internal/oomprofile/linkname.go
 +++ b/experimental/libbox/internal/oomprofile/linkname.go
 @@ -39,8 +39,5 @@ func runtimeFrameSymbolName(f *runtime.Frame) string
@@ -14691,7 +14691,7 @@ index f7ab271..55c2068 100644
  //go:linkname stdELFBuildID runtime/pprof.elfBuildID
  func stdELFBuildID(file string) (string, error)
 diff --git a/experimental/libbox/internal/oomprofile/mapping_linux.go b/experimental/libbox/internal/oomprofile/mapping_linux.go
-index ddb2eaa..ab05f77 100644
+index ddb2eaaab..ab05f7771 100644
 --- a/experimental/libbox/internal/oomprofile/mapping_linux.go
 +++ b/experimental/libbox/internal/oomprofile/mapping_linux.go
 @@ -2,13 +2,46 @@
@@ -14747,7 +14747,7 @@ index ddb2eaa..ab05f77 100644
  	}
 diff --git a/experimental/libbox/redirect_selinux_android_test.go b/experimental/libbox/redirect_selinux_android_test.go
 new file mode 100644
-index 0000000..9570311
+index 000000000..9570311b3
 --- /dev/null
 +++ b/experimental/libbox/redirect_selinux_android_test.go
 @@ -0,0 +1,68 @@
@@ -14821,7 +14821,7 @@ index 0000000..9570311
 +}
 diff --git a/experimental/libbox/redirect_selinux_linux.go b/experimental/libbox/redirect_selinux_linux.go
 new file mode 100644
-index 0000000..e524b0e
+index 000000000..e524b0efe
 --- /dev/null
 +++ b/experimental/libbox/redirect_selinux_linux.go
 @@ -0,0 +1,59 @@
@@ -14885,7 +14885,7 @@ index 0000000..e524b0e
 +	return resultValue.listener, resultValue.err
 +}
 diff --git a/experimental/libbox/service.go b/experimental/libbox/service.go
-index 8259dbb..41d9b5b 100644
+index 8259dbb20..41d9b5bff 100644
 --- a/experimental/libbox/service.go
 +++ b/experimental/libbox/service.go
 @@ -54,7 +54,7 @@ func (w *platformInterfaceWrapper) UsePlatformInterface() bool {
@@ -14899,7 +14899,7 @@ index 8259dbb..41d9b5b 100644
  	}
 diff --git a/experimental/observability/api_metrics.go b/experimental/observability/api_metrics.go
 new file mode 100644
-index 0000000..2f848f7
+index 000000000..2f848f794
 --- /dev/null
 +++ b/experimental/observability/api_metrics.go
 @@ -0,0 +1,66 @@
@@ -14971,7 +14971,7 @@ index 0000000..2f848f7
 +}
 diff --git a/experimental/observability/http.go b/experimental/observability/http.go
 new file mode 100644
-index 0000000..659f490
+index 000000000..659f490cd
 --- /dev/null
 +++ b/experimental/observability/http.go
 @@ -0,0 +1,264 @@
@@ -15241,7 +15241,7 @@ index 0000000..659f490
 +}
 diff --git a/experimental/observability/manager.go b/experimental/observability/manager.go
 new file mode 100644
-index 0000000..a752250
+index 000000000..a752250b3
 --- /dev/null
 +++ b/experimental/observability/manager.go
 @@ -0,0 +1,517 @@
@@ -15764,7 +15764,7 @@ index 0000000..a752250
 +}
 diff --git a/experimental/observability/manager_test.go b/experimental/observability/manager_test.go
 new file mode 100644
-index 0000000..50fa8b4
+index 000000000..50fa8b459
 --- /dev/null
 +++ b/experimental/observability/manager_test.go
 @@ -0,0 +1,253 @@
@@ -16023,7 +16023,7 @@ index 0000000..50fa8b4
 +}
 diff --git a/experimental/observability/metrics.go b/experimental/observability/metrics.go
 new file mode 100644
-index 0000000..e047c63
+index 000000000..e047c6334
 --- /dev/null
 +++ b/experimental/observability/metrics.go
 @@ -0,0 +1,185 @@
@@ -16214,7 +16214,7 @@ index 0000000..e047c63
 +}
 diff --git a/experimental/observability/query.go b/experimental/observability/query.go
 new file mode 100644
-index 0000000..7775fe5
+index 000000000..7775fe563
 --- /dev/null
 +++ b/experimental/observability/query.go
 @@ -0,0 +1,126 @@
@@ -16346,7 +16346,7 @@ index 0000000..7775fe5
 +}
 diff --git a/experimental/observability/tracker_integration_test.go b/experimental/observability/tracker_integration_test.go
 new file mode 100644
-index 0000000..f8ea99f
+index 000000000..f8ea99f8b
 --- /dev/null
 +++ b/experimental/observability/tracker_integration_test.go
 @@ -0,0 +1,100 @@
@@ -16452,7 +16452,7 @@ index 0000000..f8ea99f
 +}
 diff --git a/experimental/observability/types.go b/experimental/observability/types.go
 new file mode 100644
-index 0000000..772fd02
+index 000000000..772fd0210
 --- /dev/null
 +++ b/experimental/observability/types.go
 @@ -0,0 +1,113 @@
@@ -16570,7 +16570,7 @@ index 0000000..772fd02
 +	Maximum   string `json:"maximum,omitempty"`
 +}
 diff --git a/go.mod b/go.mod
-index 5870662..5fd8160 100644
+index aeace8436..1418cddb9 100644
 --- a/go.mod
 +++ b/go.mod
 @@ -4,6 +4,7 @@ go 1.26.11
@@ -16667,7 +16667,7 @@ index 5870662..5fd8160 100644
  	github.com/sagernet/cronet-go/lib/android_amd64 v0.0.0-20261219120536-6931229edef8 // indirect
  	github.com/sagernet/cronet-go/lib/android_arm v0.0.0-20261219120536-6931229edef8 // indirect
 @@ -163,6 +178,11 @@ require (
- 	github.com/sagernet/sing-ffi v0.1.0-beta.5 // indirect
+ 	github.com/sagernet/sing-ffi v0.1.0-beta.6 // indirect
  	github.com/smallstep/pkcs7 v0.1.1 // indirect
  	github.com/spf13/pflag v1.0.10 // indirect
 +	github.com/tailscale/certstore v0.1.1-0.20260409135935-3638fb84b77d // indirect
@@ -16700,7 +16700,7 @@ index 5870662..5fd8160 100644
 +
 +replace github.com/sagernet/tailscale => github.com/reF1nd/tailscale v1.106.3-sing-box-1.15-mod.1.0.20261204143253-d8e0fd9281c1
 diff --git a/go.sum b/go.sum
-index 575b813..2a6a90a 100644
+index 232aedb5d..78efd149f 100644
 --- a/go.sum
 +++ b/go.sum
 @@ -12,12 +12,18 @@ filippo.io/edwards25519 v1.2.0/go.mod h1:xzAOLCNug/yB62zG1bQ8uziwrIqIuxhctzJT18Q
@@ -16857,7 +16857,7 @@ index 575b813..2a6a90a 100644
 -github.com/sagernet/sing-snell v0.0.0-20261222102955-6be4ed9421fb/go.mod h1:SF2JfXMK6npXwF9pFLdszBd5aqMJG0FfS4/kJs11kFY=
  github.com/sagernet/sing-sstp v0.0.0-20261222094048-e0309992b8c5 h1:+MAGPJECSy9dDqNJaLkwpQMz5j8o9tkbEtUsXc58QPs=
  github.com/sagernet/sing-sstp v0.0.0-20261222094048-e0309992b8c5/go.mod h1:4rgJPFwkVkDeYCgKYW1vrxE7x2+Nk6XOQMlcsdQsLHA=
- github.com/sagernet/sing-tailscale v0.0.0-20261223011113-90dd15ba6454 h1:8OEIkLNZ9r73u3vzh2VOwhLEFI3mYDTZoImIeDZ7Gfc=
+ github.com/sagernet/sing-tailscale v0.0.0-20261224083223-aa4777dd2074 h1:BjZmU0a7SJWzAOf1y1kZ9omltNZwaQ/jF1kmukIFnEY=
 @@ -327,6 +356,8 @@ github.com/sagernet/sing-wireguard v0.0.0-20261222081551-31c33b456d95 h1:DqsU6W+
  github.com/sagernet/sing-wireguard v0.0.0-20261222081551-31c33b456d95/go.mod h1:g/z+MvPyBRuM0mWYz5groVg/Ppup9RKtqVQel3eeDwE=
  github.com/sagernet/smux v1.5.50-sing-box-mod.1 h1:XkJcivBC9V4wBjiGXIXZ229aZCU1hzcbp6kSkkyQ478=
@@ -16952,7 +16952,7 @@ index 575b813..2a6a90a 100644
  zombiezen.com/go/capnproto2 v2.18.2+incompatible/go.mod h1:XO5Pr2SbXgqZwn0m0Ru54QBqpOf4K5AYBO+8LAOBQEQ=
 diff --git a/http_client_clash_api_test.go b/http_client_clash_api_test.go
 new file mode 100644
-index 0000000..38cc327
+index 000000000..38cc32706
 --- /dev/null
 +++ b/http_client_clash_api_test.go
 @@ -0,0 +1,126 @@
@@ -17084,7 +17084,7 @@ index 0000000..38cc327
 +}
 diff --git a/http_client_provider_test.go b/http_client_provider_test.go
 new file mode 100644
-index 0000000..ea55442
+index 000000000..ea554427d
 --- /dev/null
 +++ b/http_client_provider_test.go
 @@ -0,0 +1,78 @@
@@ -17168,7 +17168,7 @@ index 0000000..ea55442
 +}
 diff --git a/http_client_test.go b/http_client_test.go
 new file mode 100644
-index 0000000..808eb87
+index 000000000..808eb870d
 --- /dev/null
 +++ b/http_client_test.go
 @@ -0,0 +1,143 @@
@@ -17317,7 +17317,7 @@ index 0000000..808eb87
 +}
 diff --git a/include/ebpf.go b/include/ebpf.go
 new file mode 100644
-index 0000000..6a0e55f
+index 000000000..6a0e55fe6
 --- /dev/null
 +++ b/include/ebpf.go
 @@ -0,0 +1,12 @@
@@ -17335,7 +17335,7 @@ index 0000000..6a0e55f
 +}
 diff --git a/include/ebpf_stub.go b/include/ebpf_stub.go
 new file mode 100644
-index 0000000..8ff2922
+index 000000000..8ff2922ad
 --- /dev/null
 +++ b/include/ebpf_stub.go
 @@ -0,0 +1,20 @@
@@ -17361,7 +17361,7 @@ index 0000000..8ff2922
 +}
 diff --git a/include/ebpf_test.go b/include/ebpf_test.go
 new file mode 100644
-index 0000000..9dfb42f
+index 000000000..9dfb42f66
 --- /dev/null
 +++ b/include/ebpf_test.go
 @@ -0,0 +1,104 @@
@@ -17470,7 +17470,7 @@ index 0000000..9dfb42f
 +	}
 +}
 diff --git a/include/registry.go b/include/registry.go
-index 6738e41..20b640c 100644
+index 6738e411d..20b640c48 100644
 --- a/include/registry.go
 +++ b/include/registry.go
 @@ -3,12 +3,13 @@ package include
@@ -17559,7 +17559,7 @@ index 6738e41..20b640c 100644
  	local.RegisterTransport(registry)
  	mdns.RegisterTransport(registry)
 diff --git a/option/anytls.go b/option/anytls.go
-index 24efbfc..6a2d533 100644
+index 24efbfc6c..6a2d53360 100644
 --- a/option/anytls.go
 +++ b/option/anytls.go
 @@ -23,4 +23,5 @@ type AnyTLSOutboundOptions struct {
@@ -17569,7 +17569,7 @@ index 24efbfc..6a2d533 100644
 +	DisableReuse             bool               `json:"disable_reuse,omitempty"`
  }
 diff --git a/option/bridge.go b/option/bridge.go
-index 0cbf4b4..187a987 100644
+index 0cbf4b40c..187a987c9 100644
 --- a/option/bridge.go
 +++ b/option/bridge.go
 @@ -1,8 +1,13 @@
@@ -17591,7 +17591,7 @@ index 0cbf4b4..187a987 100644
 +	return o.DomainResolver
  }
 diff --git a/option/dns.go b/option/dns.go
-index 7d015e5..4efddf2 100644
+index 7d015e50f..4efddf24a 100644
 --- a/option/dns.go
 +++ b/option/dns.go
 @@ -222,3 +222,7 @@ type MDNSDNSServerOptions struct {
@@ -17604,7 +17604,7 @@ index 7d015e5..4efddf2 100644
 +}
 diff --git a/option/ebpf.go b/option/ebpf.go
 new file mode 100644
-index 0000000..fb2474a
+index 000000000..fb2474a93
 --- /dev/null
 +++ b/option/ebpf.go
 @@ -0,0 +1,87 @@
@@ -17696,7 +17696,7 @@ index 0000000..fb2474a
 +	}, nil
 +}
 diff --git a/option/experimental.go b/option/experimental.go
-index 8ae58ef..3556bae 100644
+index 8ae58ef44..3556bae80 100644
 --- a/option/experimental.go
 +++ b/option/experimental.go
 @@ -6,10 +6,20 @@ import (
@@ -17734,7 +17734,7 @@ index 8ae58ef..3556bae 100644
  	DefaultMode                      string                     `json:"default_mode,omitempty"`
  	AccessControlAllowOrigin         badoption.Listable[string] `json:"access_control_allow_origin,omitempty"`
 diff --git a/option/group.go b/option/group.go
-index 9ae1ef7..cb3c096 100644
+index 9ae1ef70f..cb3c0967c 100644
 --- a/option/group.go
 +++ b/option/group.go
 @@ -2,17 +2,40 @@ package option
@@ -17789,7 +17789,7 @@ index 9ae1ef7..cb3c096 100644
  }
 diff --git a/option/h3_congestion.go b/option/h3_congestion.go
 new file mode 100644
-index 0000000..afb0b25
+index 000000000..afb0b258c
 --- /dev/null
 +++ b/option/h3_congestion.go
 @@ -0,0 +1,79 @@
@@ -17874,7 +17874,7 @@ index 0000000..afb0b25
 +}
 diff --git a/option/h3_congestion_test.go b/option/h3_congestion_test.go
 new file mode 100644
-index 0000000..4bd86c7
+index 000000000..4bd86c793
 --- /dev/null
 +++ b/option/h3_congestion_test.go
 @@ -0,0 +1,15 @@
@@ -17894,7 +17894,7 @@ index 0000000..4bd86c7
 +	require.NoError(t, H3CongestionNone.Validate([]int{1, 2, 3}, true))
 +}
 diff --git a/option/inbound.go b/option/inbound.go
-index 4fc3903..cc5f00a 100644
+index 4fc3903ef..cc5f00a23 100644
 --- a/option/inbound.go
 +++ b/option/inbound.go
 @@ -86,6 +86,8 @@ type ListenOptions struct {
@@ -17907,7 +17907,7 @@ index 4fc3903..cc5f00a 100644
  	TCPMultiPath         bool               `json:"tcp_multi_path,omitempty"`
  	UDPFragment          *bool              `json:"udp_fragment,omitempty"`
 diff --git a/option/outbound.go b/option/outbound.go
-index 037220c..d3321a6 100644
+index 037220cb9..d3321a6a1 100644
 --- a/option/outbound.go
 +++ b/option/outbound.go
 @@ -99,6 +99,8 @@ type AbstractDialerOptions struct {
@@ -17921,7 +17921,7 @@ index 037220c..d3321a6 100644
  	UDPFragment                *bool                             `json:"udp_fragment,omitempty"`
 diff --git a/option/provider.go b/option/provider.go
 new file mode 100644
-index 0000000..323e2c4
+index 000000000..323e2c415
 --- /dev/null
 +++ b/option/provider.go
 @@ -0,0 +1,234 @@
@@ -18161,7 +18161,7 @@ index 0000000..323e2c4
 +}
 diff --git a/option/provider_test.go b/option/provider_test.go
 new file mode 100644
-index 0000000..3ee6753
+index 000000000..3ee6753ba
 --- /dev/null
 +++ b/option/provider_test.go
 @@ -0,0 +1,29 @@
@@ -18195,7 +18195,7 @@ index 0000000..3ee6753
 +	}
 +}
 diff --git a/option/route.go b/option/route.go
-index 843b235..39e2550 100644
+index 843b235f1..39e2550fa 100644
 --- a/option/route.go
 +++ b/option/route.go
 @@ -21,6 +21,7 @@ type RouteOptions struct {
@@ -18207,7 +18207,7 @@ index 843b235..39e2550 100644
  
  type GeoIPOptions struct {
 diff --git a/option/rule.go b/option/rule.go
-index 9184fa8..d027d1c 100644
+index 9184fa8cf..d027d1c94 100644
 --- a/option/rule.go
 +++ b/option/rule.go
 @@ -75,19 +75,19 @@ func (r Rule) DescribeSchema(builder schema.Builder) (*schema.Node, error) {
@@ -18295,7 +18295,7 @@ index 9184fa8..d027d1c 100644
  
  type LogicalRule struct {
 diff --git a/option/rule_dns.go b/option/rule_dns.go
-index 702c262..0f146a2 100644
+index 702c262d1..0f146a2fc 100644
 --- a/option/rule_dns.go
 +++ b/option/rule_dns.go
 @@ -77,12 +77,12 @@ func (r DNSRule) DescribeSchema(builder schema.Builder) (*schema.Node, error) {
@@ -18315,7 +18315,7 @@ index 702c262..0f146a2 100644
  
 diff --git a/option/rule_domain_match_strategy_test.go b/option/rule_domain_match_strategy_test.go
 new file mode 100644
-index 0000000..6b6df86
+index 000000000..6b6df8666
 --- /dev/null
 +++ b/option/rule_domain_match_strategy_test.go
 @@ -0,0 +1,27 @@
@@ -18347,7 +18347,7 @@ index 0000000..6b6df86
 +	require.Equal(t, DomainMatchStrategy(C.DomainMatchStrategyFQDNOnly), options.Rules[1].LogicalOptions.DomainMatchStrategy)
 +}
 diff --git a/option/rule_set.go b/option/rule_set.go
-index 0cd0a38..e40b119 100644
+index 0cd0a38b5..e40b1196e 100644
 --- a/option/rule_set.go
 +++ b/option/rule_set.go
 @@ -243,7 +243,7 @@ func (r HeadlessRule) IsValid() bool {
@@ -18383,7 +18383,7 @@ index 0cd0a38..e40b119 100644
  
  func (r LogicalHeadlessRule) IsValid() bool {
 diff --git a/option/shadowsocks.go b/option/shadowsocks.go
-index 2fbaebf..b2e4498 100644
+index 2fbaebf9c..b2e4498fb 100644
 --- a/option/shadowsocks.go
 +++ b/option/shadowsocks.go
 @@ -1,6 +1,7 @@
@@ -18395,7 +18395,7 @@ index 2fbaebf..b2e4498 100644
  	Network      NetworkList              `json:"network,omitempty"`
  	Method       string                   `json:"method" enum:"none,aes-128-gcm,aes-192-gcm,aes-256-gcm,chacha20-ietf-poly1305,xchacha20-ietf-poly1305,2022-blake3-aes-128-gcm,2022-blake3-aes-256-gcm,2022-blake3-chacha20-poly1305"`
 diff --git a/option/simple.go b/option/simple.go
-index 4a0d47d..8e55159 100644
+index 4a0d47d50..8e55159fa 100644
 --- a/option/simple.go
 +++ b/option/simple.go
 @@ -26,6 +26,7 @@ type HTTPMixedInboundOptions struct {
@@ -18478,7 +18478,7 @@ index 4a0d47d..8e55159 100644
  	return node, nil
  }
 diff --git a/option/snell.go b/option/snell.go
-index fc0b358..f291911 100644
+index fc0b358a5..f29191169 100644
 --- a/option/snell.go
 +++ b/option/snell.go
 @@ -18,8 +18,9 @@ type _SnellInboundOptions struct {
@@ -18688,7 +18688,7 @@ index fc0b358..f291911 100644
 +}
 diff --git a/option/snell_test.go b/option/snell_test.go
 new file mode 100644
-index 0000000..190d7bc
+index 000000000..190d7bca3
 --- /dev/null
 +++ b/option/snell_test.go
 @@ -0,0 +1,100 @@
@@ -18793,7 +18793,7 @@ index 0000000..190d7bc
 +	require.EqualError(t, err, "snell: missing version")
 +}
 diff --git a/option/tailscale.go b/option/tailscale.go
-index fac612b..c001296 100644
+index fac612bf2..c001296f7 100644
 --- a/option/tailscale.go
 +++ b/option/tailscale.go
 @@ -15,6 +15,7 @@ import (
@@ -18828,7 +18828,7 @@ index fac612b..c001296 100644
  	DisablePTY        bool `json:"disable_pty,omitempty"`
 diff --git a/option/tcp_congestion.go b/option/tcp_congestion.go
 new file mode 100644
-index 0000000..5826b10
+index 000000000..5826b10d4
 --- /dev/null
 +++ b/option/tcp_congestion.go
 @@ -0,0 +1,42 @@
@@ -18875,7 +18875,7 @@ index 0000000..5826b10
 +	}
 +}
 diff --git a/option/tls.go b/option/tls.go
-index 0d52e84..3f77ef7 100644
+index 0d52e84c5..3f77ef7c4 100644
 --- a/option/tls.go
 +++ b/option/tls.go
 @@ -18,6 +18,7 @@ import (
@@ -18905,7 +18905,7 @@ index 0d52e84..3f77ef7 100644
  	ALPN                       badoption.Listable[string]      `json:"alpn,omitempty" examples:"http/1.1,h2,h3"`
  	MinVersion                 string                          `json:"min_version,omitempty" enum:"1.0,1.1,1.2,1.3"`
 diff --git a/option/types.go b/option/types.go
-index db549fb..16b82d7 100644
+index db549fb3f..16b82d7e2 100644
 --- a/option/types.go
 +++ b/option/types.go
 @@ -242,3 +242,69 @@ func (t InterfaceType) DescribeSchema(builder schema.Builder) (*schema.Node, err
@@ -18979,7 +18979,7 @@ index db549fb..16b82d7 100644
 +	})
 +}
 diff --git a/protocol/bridge/outbound.go b/protocol/bridge/outbound.go
-index eaaaa63..69a67ee 100644
+index eaaaa6333..69a67eec8 100644
 --- a/protocol/bridge/outbound.go
 +++ b/protocol/bridge/outbound.go
 @@ -8,6 +8,7 @@ import (
@@ -19052,7 +19052,7 @@ index eaaaa63..69a67ee 100644
  		return false
 diff --git a/protocol/ebpf/action_policy.go b/protocol/ebpf/action_policy.go
 new file mode 100644
-index 0000000..4728461
+index 000000000..472846125
 --- /dev/null
 +++ b/protocol/ebpf/action_policy.go
 @@ -0,0 +1,262 @@
@@ -19320,7 +19320,7 @@ index 0000000..4728461
 +}
 diff --git a/protocol/ebpf/action_policy_test.go b/protocol/ebpf/action_policy_test.go
 new file mode 100644
-index 0000000..6591ce4
+index 000000000..6591ce443
 --- /dev/null
 +++ b/protocol/ebpf/action_policy_test.go
 @@ -0,0 +1,205 @@
@@ -19531,7 +19531,7 @@ index 0000000..6591ce4
 +}
 diff --git a/protocol/ebpf/android_uid.go b/protocol/ebpf/android_uid.go
 new file mode 100644
-index 0000000..71182df
+index 000000000..71182df21
 --- /dev/null
 +++ b/protocol/ebpf/android_uid.go
 @@ -0,0 +1,98 @@
@@ -19635,7 +19635,7 @@ index 0000000..71182df
 +}
 diff --git a/protocol/ebpf/android_uid_test.go b/protocol/ebpf/android_uid_test.go
 new file mode 100644
-index 0000000..1819f55
+index 000000000..1819f55af
 --- /dev/null
 +++ b/protocol/ebpf/android_uid_test.go
 @@ -0,0 +1,150 @@
@@ -19791,7 +19791,7 @@ index 0000000..1819f55
 +}
 diff --git a/protocol/ebpf/cgroup_packet_writer.go b/protocol/ebpf/cgroup_packet_writer.go
 new file mode 100644
-index 0000000..ee8acce
+index 000000000..ee8acce19
 --- /dev/null
 +++ b/protocol/ebpf/cgroup_packet_writer.go
 @@ -0,0 +1,76 @@
@@ -19873,7 +19873,7 @@ index 0000000..ee8acce
 +var _ N.PacketBatchWriter = (*cgroupPacketWriter)(nil)
 diff --git a/protocol/ebpf/cgroup_recovery.go b/protocol/ebpf/cgroup_recovery.go
 new file mode 100644
-index 0000000..a79d224
+index 000000000..a79d224b6
 --- /dev/null
 +++ b/protocol/ebpf/cgroup_recovery.go
 @@ -0,0 +1,176 @@
@@ -20055,7 +20055,7 @@ index 0000000..a79d224
 +}
 diff --git a/protocol/ebpf/config.go b/protocol/ebpf/config.go
 new file mode 100644
-index 0000000..5de45e3
+index 000000000..5de45e3e7
 --- /dev/null
 +++ b/protocol/ebpf/config.go
 @@ -0,0 +1,382 @@
@@ -20443,7 +20443,7 @@ index 0000000..5de45e3
 +}
 diff --git a/protocol/ebpf/counters.go b/protocol/ebpf/counters.go
 new file mode 100644
-index 0000000..908bf0d
+index 000000000..908bf0d2a
 --- /dev/null
 +++ b/protocol/ebpf/counters.go
 @@ -0,0 +1,57 @@
@@ -20506,7 +20506,7 @@ index 0000000..908bf0d
 +}
 diff --git a/protocol/ebpf/diagnostics.go b/protocol/ebpf/diagnostics.go
 new file mode 100644
-index 0000000..e427125
+index 000000000..e42712550
 --- /dev/null
 +++ b/protocol/ebpf/diagnostics.go
 @@ -0,0 +1,1177 @@
@@ -21689,7 +21689,7 @@ index 0000000..e427125
 +}
 diff --git a/protocol/ebpf/diagnostics_test.go b/protocol/ebpf/diagnostics_test.go
 new file mode 100644
-index 0000000..9c32190
+index 000000000..9c32190e3
 --- /dev/null
 +++ b/protocol/ebpf/diagnostics_test.go
 @@ -0,0 +1,647 @@
@@ -22342,7 +22342,7 @@ index 0000000..9c32190
 +}
 diff --git a/protocol/ebpf/fakeip.go b/protocol/ebpf/fakeip.go
 new file mode 100644
-index 0000000..50b2bdd
+index 000000000..50b2bdd94
 --- /dev/null
 +++ b/protocol/ebpf/fakeip.go
 @@ -0,0 +1,64 @@
@@ -22412,7 +22412,7 @@ index 0000000..50b2bdd
 +}
 diff --git a/protocol/ebpf/fakeip_icmp_config_test.go b/protocol/ebpf/fakeip_icmp_config_test.go
 new file mode 100644
-index 0000000..bc281c5
+index 000000000..bc281c572
 --- /dev/null
 +++ b/protocol/ebpf/fakeip_icmp_config_test.go
 @@ -0,0 +1,122 @@
@@ -22540,7 +22540,7 @@ index 0000000..bc281c5
 +}
 diff --git a/protocol/ebpf/fakeip_icmp_counters_test.go b/protocol/ebpf/fakeip_icmp_counters_test.go
 new file mode 100644
-index 0000000..318586a
+index 000000000..318586aaa
 --- /dev/null
 +++ b/protocol/ebpf/fakeip_icmp_counters_test.go
 @@ -0,0 +1,53 @@
@@ -22599,7 +22599,7 @@ index 0000000..318586a
 +}
 diff --git a/protocol/ebpf/fakeip_icmp_route.go b/protocol/ebpf/fakeip_icmp_route.go
 new file mode 100644
-index 0000000..9dcccaa
+index 000000000..9dcccaad5
 --- /dev/null
 +++ b/protocol/ebpf/fakeip_icmp_route.go
 @@ -0,0 +1,78 @@
@@ -22683,7 +22683,7 @@ index 0000000..9dcccaa
 +}
 diff --git a/protocol/ebpf/fakeip_icmp_route_test.go b/protocol/ebpf/fakeip_icmp_route_test.go
 new file mode 100644
-index 0000000..adec472
+index 000000000..adec4728a
 --- /dev/null
 +++ b/protocol/ebpf/fakeip_icmp_route_test.go
 @@ -0,0 +1,117 @@
@@ -22806,7 +22806,7 @@ index 0000000..adec472
 +}
 diff --git a/protocol/ebpf/fakeip_test.go b/protocol/ebpf/fakeip_test.go
 new file mode 100644
-index 0000000..de6c7bc
+index 000000000..de6c7bc60
 --- /dev/null
 +++ b/protocol/ebpf/fakeip_test.go
 @@ -0,0 +1,53 @@
@@ -22865,7 +22865,7 @@ index 0000000..de6c7bc
 +}
 diff --git a/protocol/ebpf/inbound.go b/protocol/ebpf/inbound.go
 new file mode 100644
-index 0000000..8c3848f
+index 000000000..8c3848f97
 --- /dev/null
 +++ b/protocol/ebpf/inbound.go
 @@ -0,0 +1,406 @@
@@ -23277,7 +23277,7 @@ index 0000000..8c3848f
 +}
 diff --git a/protocol/ebpf/inbound_connection.go b/protocol/ebpf/inbound_connection.go
 new file mode 100644
-index 0000000..81f4e40
+index 000000000..81f4e4053
 --- /dev/null
 +++ b/protocol/ebpf/inbound_connection.go
 @@ -0,0 +1,263 @@
@@ -23546,7 +23546,7 @@ index 0000000..81f4e40
 +}
 diff --git a/protocol/ebpf/inbound_lifecycle.go b/protocol/ebpf/inbound_lifecycle.go
 new file mode 100644
-index 0000000..d7fadb9
+index 000000000..d7fadb9b5
 --- /dev/null
 +++ b/protocol/ebpf/inbound_lifecycle.go
 @@ -0,0 +1,795 @@
@@ -24347,7 +24347,7 @@ index 0000000..d7fadb9
 +}
 diff --git a/protocol/ebpf/inbound_lifecycle_test.go b/protocol/ebpf/inbound_lifecycle_test.go
 new file mode 100644
-index 0000000..ffa7b31
+index 000000000..ffa7b3189
 --- /dev/null
 +++ b/protocol/ebpf/inbound_lifecycle_test.go
 @@ -0,0 +1,285 @@
@@ -24638,7 +24638,7 @@ index 0000000..ffa7b31
 +}
 diff --git a/protocol/ebpf/inbound_policy.go b/protocol/ebpf/inbound_policy.go
 new file mode 100644
-index 0000000..eedcbb0
+index 000000000..eedcbb06b
 --- /dev/null
 +++ b/protocol/ebpf/inbound_policy.go
 @@ -0,0 +1,290 @@
@@ -24934,7 +24934,7 @@ index 0000000..eedcbb0
 +}
 diff --git a/protocol/ebpf/inbound_policy_test.go b/protocol/ebpf/inbound_policy_test.go
 new file mode 100644
-index 0000000..71713be
+index 000000000..71713be85
 --- /dev/null
 +++ b/protocol/ebpf/inbound_policy_test.go
 @@ -0,0 +1,481 @@
@@ -25421,7 +25421,7 @@ index 0000000..71713be
 +}
 diff --git a/protocol/ebpf/inbound_test.go b/protocol/ebpf/inbound_test.go
 new file mode 100644
-index 0000000..d6a9c77
+index 000000000..d6a9c77b2
 --- /dev/null
 +++ b/protocol/ebpf/inbound_test.go
 @@ -0,0 +1,527 @@
@@ -25954,7 +25954,7 @@ index 0000000..d6a9c77
 +}
 diff --git a/protocol/ebpf/interface_monitor.go b/protocol/ebpf/interface_monitor.go
 new file mode 100644
-index 0000000..81f1db4
+index 000000000..81f1db4ff
 --- /dev/null
 +++ b/protocol/ebpf/interface_monitor.go
 @@ -0,0 +1,771 @@
@@ -26731,7 +26731,7 @@ index 0000000..81f1db4
 +}
 diff --git a/protocol/ebpf/interface_monitor_retry_components_test.go b/protocol/ebpf/interface_monitor_retry_components_test.go
 new file mode 100644
-index 0000000..7979e20
+index 000000000..7979e20af
 --- /dev/null
 +++ b/protocol/ebpf/interface_monitor_retry_components_test.go
 @@ -0,0 +1,395 @@
@@ -27132,7 +27132,7 @@ index 0000000..7979e20
 +}
 diff --git a/protocol/ebpf/interface_monitor_retry_test.go b/protocol/ebpf/interface_monitor_retry_test.go
 new file mode 100644
-index 0000000..1dba563
+index 000000000..1dba56397
 --- /dev/null
 +++ b/protocol/ebpf/interface_monitor_retry_test.go
 @@ -0,0 +1,502 @@
@@ -27640,7 +27640,7 @@ index 0000000..1dba563
 +}
 diff --git a/protocol/ebpf/interface_monitor_test.go b/protocol/ebpf/interface_monitor_test.go
 new file mode 100644
-index 0000000..eb44c8f
+index 000000000..eb44c8f9e
 --- /dev/null
 +++ b/protocol/ebpf/interface_monitor_test.go
 @@ -0,0 +1,227 @@
@@ -27873,7 +27873,7 @@ index 0000000..eb44c8f
 +}
 diff --git a/protocol/ebpf/interface_topology.go b/protocol/ebpf/interface_topology.go
 new file mode 100644
-index 0000000..4781da9
+index 000000000..4781da996
 --- /dev/null
 +++ b/protocol/ebpf/interface_topology.go
 @@ -0,0 +1,101 @@
@@ -27980,7 +27980,7 @@ index 0000000..4781da9
 +}
 diff --git a/protocol/ebpf/ipv6.go b/protocol/ebpf/ipv6.go
 new file mode 100644
-index 0000000..1972ae8
+index 000000000..1972ae8e1
 --- /dev/null
 +++ b/protocol/ebpf/ipv6.go
 @@ -0,0 +1,15 @@
@@ -28001,7 +28001,7 @@ index 0000000..1972ae8
 +}
 diff --git a/protocol/ebpf/link_test_fixture_test.go b/protocol/ebpf/link_test_fixture_test.go
 new file mode 100644
-index 0000000..5f809dd
+index 000000000..5f809dde1
 --- /dev/null
 +++ b/protocol/ebpf/link_test_fixture_test.go
 @@ -0,0 +1,35 @@
@@ -28042,7 +28042,7 @@ index 0000000..5f809dd
 +}
 diff --git a/protocol/ebpf/listener.go b/protocol/ebpf/listener.go
 new file mode 100644
-index 0000000..078e07c
+index 000000000..078e07c00
 --- /dev/null
 +++ b/protocol/ebpf/listener.go
 @@ -0,0 +1,340 @@
@@ -28388,7 +28388,7 @@ index 0000000..078e07c
 +}
 diff --git a/protocol/ebpf/logging.go b/protocol/ebpf/logging.go
 new file mode 100644
-index 0000000..0b050bb
+index 000000000..0b050bb15
 --- /dev/null
 +++ b/protocol/ebpf/logging.go
 @@ -0,0 +1,20 @@
@@ -28414,7 +28414,7 @@ index 0000000..0b050bb
 +}
 diff --git a/protocol/ebpf/maintenance.go b/protocol/ebpf/maintenance.go
 new file mode 100644
-index 0000000..ae40d24
+index 000000000..ae40d24c4
 --- /dev/null
 +++ b/protocol/ebpf/maintenance.go
 @@ -0,0 +1,283 @@
@@ -28703,7 +28703,7 @@ index 0000000..ae40d24
 +}
 diff --git a/protocol/ebpf/maintenance_test.go b/protocol/ebpf/maintenance_test.go
 new file mode 100644
-index 0000000..9a859d8
+index 000000000..9a859d81d
 --- /dev/null
 +++ b/protocol/ebpf/maintenance_test.go
 @@ -0,0 +1,86 @@
@@ -28795,7 +28795,7 @@ index 0000000..9a859d8
 +}
 diff --git a/protocol/ebpf/netns_test_fixture_test.go b/protocol/ebpf/netns_test_fixture_test.go
 new file mode 100644
-index 0000000..281308c
+index 000000000..281308c40
 --- /dev/null
 +++ b/protocol/ebpf/netns_test_fixture_test.go
 @@ -0,0 +1,105 @@
@@ -28906,7 +28906,7 @@ index 0000000..281308c
 +}
 diff --git a/protocol/ebpf/policy_types.go b/protocol/ebpf/policy_types.go
 new file mode 100644
-index 0000000..d3b0dac
+index 000000000..d3b0dac4e
 --- /dev/null
 +++ b/protocol/ebpf/policy_types.go
 @@ -0,0 +1,24 @@
@@ -28936,7 +28936,7 @@ index 0000000..d3b0dac
 +}
 diff --git a/protocol/ebpf/prefix.go b/protocol/ebpf/prefix.go
 new file mode 100644
-index 0000000..cde1ad7
+index 000000000..cde1ad7fb
 --- /dev/null
 +++ b/protocol/ebpf/prefix.go
 @@ -0,0 +1,14 @@
@@ -28956,7 +28956,7 @@ index 0000000..cde1ad7
 +}
 diff --git a/protocol/ebpf/process_info_cache.go b/protocol/ebpf/process_info_cache.go
 new file mode 100644
-index 0000000..1cfefe5
+index 000000000..1cfefe5cb
 --- /dev/null
 +++ b/protocol/ebpf/process_info_cache.go
 @@ -0,0 +1,141 @@
@@ -29103,7 +29103,7 @@ index 0000000..1cfefe5
 +}
 diff --git a/protocol/ebpf/process_info_cache_test.go b/protocol/ebpf/process_info_cache_test.go
 new file mode 100644
-index 0000000..ec1fe22
+index 000000000..ec1fe2290
 --- /dev/null
 +++ b/protocol/ebpf/process_info_cache_test.go
 @@ -0,0 +1,156 @@
@@ -29265,7 +29265,7 @@ index 0000000..ec1fe22
 +}
 diff --git a/protocol/ebpf/redirect_route.go b/protocol/ebpf/redirect_route.go
 new file mode 100644
-index 0000000..47b4df3
+index 000000000..47b4df3f8
 --- /dev/null
 +++ b/protocol/ebpf/redirect_route.go
 @@ -0,0 +1,64 @@
@@ -29335,7 +29335,7 @@ index 0000000..47b4df3
 +}
 diff --git a/protocol/ebpf/redirect_route_conflict_test.go b/protocol/ebpf/redirect_route_conflict_test.go
 new file mode 100644
-index 0000000..ea7f58d
+index 000000000..ea7f58d7a
 --- /dev/null
 +++ b/protocol/ebpf/redirect_route_conflict_test.go
 @@ -0,0 +1,113 @@
@@ -29454,7 +29454,7 @@ index 0000000..ea7f58d
 +}
 diff --git a/protocol/ebpf/runtime_test_fixture_test.go b/protocol/ebpf/runtime_test_fixture_test.go
 new file mode 100644
-index 0000000..acf7b15
+index 000000000..acf7b1579
 --- /dev/null
 +++ b/protocol/ebpf/runtime_test_fixture_test.go
 @@ -0,0 +1,73 @@
@@ -29533,7 +29533,7 @@ index 0000000..acf7b15
 +func (r *testSharedKernelRuntime) Close() error          { r.closed = true; return nil }
 diff --git a/protocol/ebpf/selection_test.go b/protocol/ebpf/selection_test.go
 new file mode 100644
-index 0000000..04bb7d0
+index 000000000..04bb7d005
 --- /dev/null
 +++ b/protocol/ebpf/selection_test.go
 @@ -0,0 +1,101 @@
@@ -29640,7 +29640,7 @@ index 0000000..04bb7d0
 +}
 diff --git a/protocol/ebpf/shared_rewrite.go b/protocol/ebpf/shared_rewrite.go
 new file mode 100644
-index 0000000..07b26c2
+index 000000000..07b26c293
 --- /dev/null
 +++ b/protocol/ebpf/shared_rewrite.go
 @@ -0,0 +1,469 @@
@@ -30115,7 +30115,7 @@ index 0000000..07b26c2
 +}
 diff --git a/protocol/ebpf/shared_rewrite_connection.go b/protocol/ebpf/shared_rewrite_connection.go
 new file mode 100644
-index 0000000..30fd57a
+index 000000000..30fd57a80
 --- /dev/null
 +++ b/protocol/ebpf/shared_rewrite_connection.go
 @@ -0,0 +1,260 @@
@@ -30381,7 +30381,7 @@ index 0000000..30fd57a
 +}
 diff --git a/protocol/ebpf/shared_rewrite_test.go b/protocol/ebpf/shared_rewrite_test.go
 new file mode 100644
-index 0000000..76781e5
+index 000000000..76781e5cc
 --- /dev/null
 +++ b/protocol/ebpf/shared_rewrite_test.go
 @@ -0,0 +1,106 @@
@@ -30493,7 +30493,7 @@ index 0000000..76781e5
 +}
 diff --git a/protocol/ebpf/shared_rewrite_udp_state.go b/protocol/ebpf/shared_rewrite_udp_state.go
 new file mode 100644
-index 0000000..b0f133e
+index 000000000..b0f133e6a
 --- /dev/null
 +++ b/protocol/ebpf/shared_rewrite_udp_state.go
 @@ -0,0 +1,493 @@
@@ -30992,7 +30992,7 @@ index 0000000..b0f133e
 +}
 diff --git a/protocol/ebpf/shared_runtime.go b/protocol/ebpf/shared_runtime.go
 new file mode 100644
-index 0000000..5f7c342
+index 000000000..5f7c3424d
 --- /dev/null
 +++ b/protocol/ebpf/shared_runtime.go
 @@ -0,0 +1,28 @@
@@ -31026,7 +31026,7 @@ index 0000000..5f7c342
 +}
 diff --git a/protocol/ebpf/tc_connection.go b/protocol/ebpf/tc_connection.go
 new file mode 100644
-index 0000000..7e6175f
+index 000000000..7e6175f25
 --- /dev/null
 +++ b/protocol/ebpf/tc_connection.go
 @@ -0,0 +1,389 @@
@@ -31421,7 +31421,7 @@ index 0000000..7e6175f
 +}
 diff --git a/protocol/ebpf/tc_connection_test.go b/protocol/ebpf/tc_connection_test.go
 new file mode 100644
-index 0000000..e3c186c
+index 000000000..e3c186c5b
 --- /dev/null
 +++ b/protocol/ebpf/tc_connection_test.go
 @@ -0,0 +1,95 @@
@@ -31522,7 +31522,7 @@ index 0000000..e3c186c
 +}
 diff --git a/protocol/ebpf/tc_listener.go b/protocol/ebpf/tc_listener.go
 new file mode 100644
-index 0000000..3194c31
+index 000000000..3194c3126
 --- /dev/null
 +++ b/protocol/ebpf/tc_listener.go
 @@ -0,0 +1,45 @@
@@ -31573,7 +31573,7 @@ index 0000000..3194c31
 +}
 diff --git a/protocol/ebpf/tc_runtime.go b/protocol/ebpf/tc_runtime.go
 new file mode 100644
-index 0000000..4a83c8c
+index 000000000..4a83c8c69
 --- /dev/null
 +++ b/protocol/ebpf/tc_runtime.go
 @@ -0,0 +1,25 @@
@@ -31604,7 +31604,7 @@ index 0000000..4a83c8c
 +}
 diff --git a/protocol/ebpf/udp_nat.go b/protocol/ebpf/udp_nat.go
 new file mode 100644
-index 0000000..4b22390
+index 000000000..4b22390e6
 --- /dev/null
 +++ b/protocol/ebpf/udp_nat.go
 @@ -0,0 +1,617 @@
@@ -32227,7 +32227,7 @@ index 0000000..4b22390
 +}
 diff --git a/protocol/ebpf/udp_nat_cleanup.go b/protocol/ebpf/udp_nat_cleanup.go
 new file mode 100644
-index 0000000..898933b
+index 000000000..898933b94
 --- /dev/null
 +++ b/protocol/ebpf/udp_nat_cleanup.go
 @@ -0,0 +1,187 @@
@@ -32420,7 +32420,7 @@ index 0000000..898933b
 +}
 diff --git a/protocol/ebpf/udp_nat_test.go b/protocol/ebpf/udp_nat_test.go
 new file mode 100644
-index 0000000..196cc79
+index 000000000..196cc7918
 --- /dev/null
 +++ b/protocol/ebpf/udp_nat_test.go
 @@ -0,0 +1,583 @@
@@ -33009,7 +33009,7 @@ index 0000000..196cc79
 +}
 diff --git a/protocol/ebpf/udp_reply_socket_pool_test.go b/protocol/ebpf/udp_reply_socket_pool_test.go
 new file mode 100644
-index 0000000..6761d25
+index 000000000..6761d2562
 --- /dev/null
 +++ b/protocol/ebpf/udp_reply_socket_pool_test.go
 @@ -0,0 +1,341 @@
@@ -33356,7 +33356,7 @@ index 0000000..6761d25
 +}
 diff --git a/protocol/ebpf/udp_state.go b/protocol/ebpf/udp_state.go
 new file mode 100644
-index 0000000..90b51ac
+index 000000000..90b51ac81
 --- /dev/null
 +++ b/protocol/ebpf/udp_state.go
 @@ -0,0 +1,865 @@
@@ -34227,7 +34227,7 @@ index 0000000..90b51ac
 +}
 diff --git a/protocol/ebpf/udp_state_test.go b/protocol/ebpf/udp_state_test.go
 new file mode 100644
-index 0000000..e3ee294
+index 000000000..e3ee29432
 --- /dev/null
 +++ b/protocol/ebpf/udp_state_test.go
 @@ -0,0 +1,297 @@
@@ -34530,7 +34530,7 @@ index 0000000..e3ee294
 +}
 diff --git a/protocol/ebpf/uid_policy_log.go b/protocol/ebpf/uid_policy_log.go
 new file mode 100644
-index 0000000..bab6b64
+index 000000000..bab6b64ec
 --- /dev/null
 +++ b/protocol/ebpf/uid_policy_log.go
 @@ -0,0 +1,28 @@
@@ -34564,7 +34564,7 @@ index 0000000..bab6b64
 +}
 diff --git a/protocol/ebpf/uid_policy_log_test.go b/protocol/ebpf/uid_policy_log_test.go
 new file mode 100644
-index 0000000..d3445ae
+index 000000000..d3445aeea
 --- /dev/null
 +++ b/protocol/ebpf/uid_policy_log_test.go
 @@ -0,0 +1,23 @@
@@ -34593,7 +34593,7 @@ index 0000000..d3445ae
 +}
 diff --git a/protocol/ebpf/warning_limiter.go b/protocol/ebpf/warning_limiter.go
 new file mode 100644
-index 0000000..737e369
+index 000000000..737e3694f
 --- /dev/null
 +++ b/protocol/ebpf/warning_limiter.go
 @@ -0,0 +1,142 @@
@@ -34741,7 +34741,7 @@ index 0000000..737e369
 +}
 diff --git a/protocol/ebpf/warning_limiter_test.go b/protocol/ebpf/warning_limiter_test.go
 new file mode 100644
-index 0000000..679837b
+index 000000000..679837b78
 --- /dev/null
 +++ b/protocol/ebpf/warning_limiter_test.go
 @@ -0,0 +1,105 @@
@@ -34852,7 +34852,7 @@ index 0000000..679837b
 +}
 diff --git a/protocol/group/loadbalance.go b/protocol/group/loadbalance.go
 new file mode 100644
-index 0000000..fd7239b
+index 000000000..fd7239ba3
 --- /dev/null
 +++ b/protocol/group/loadbalance.go
 @@ -0,0 +1,842 @@
@@ -35700,7 +35700,7 @@ index 0000000..fd7239b
 +}
 diff --git a/protocol/group/loadbalance_pre_match_test.go b/protocol/group/loadbalance_pre_match_test.go
 new file mode 100644
-index 0000000..68786ea
+index 000000000..68786eac7
 --- /dev/null
 +++ b/protocol/group/loadbalance_pre_match_test.go
 @@ -0,0 +1,116 @@
@@ -35822,7 +35822,7 @@ index 0000000..68786ea
 +}
 diff --git a/protocol/group/loadbalance_reference_test.go b/protocol/group/loadbalance_reference_test.go
 new file mode 100644
-index 0000000..487245d
+index 000000000..487245da5
 --- /dev/null
 +++ b/protocol/group/loadbalance_reference_test.go
 @@ -0,0 +1,47 @@
@@ -35875,7 +35875,7 @@ index 0000000..487245d
 +}
 diff --git a/protocol/group/loadbalance_selection_test.go b/protocol/group/loadbalance_selection_test.go
 new file mode 100644
-index 0000000..5f0a644
+index 000000000..5f0a644bb
 --- /dev/null
 +++ b/protocol/group/loadbalance_selection_test.go
 @@ -0,0 +1,91 @@
@@ -35972,7 +35972,7 @@ index 0000000..5f0a644
 +}
 diff --git a/protocol/group/loadbalance_urltest_test.go b/protocol/group/loadbalance_urltest_test.go
 new file mode 100644
-index 0000000..e0c8255
+index 000000000..e0c8255b5
 --- /dev/null
 +++ b/protocol/group/loadbalance_urltest_test.go
 @@ -0,0 +1,177 @@
@@ -36155,7 +36155,7 @@ index 0000000..e0c8255
 +}
 diff --git a/protocol/group/pre_match_test.go b/protocol/group/pre_match_test.go
 new file mode 100644
-index 0000000..be404c0
+index 000000000..be404c02d
 --- /dev/null
 +++ b/protocol/group/pre_match_test.go
 @@ -0,0 +1,23 @@
@@ -36184,7 +36184,7 @@ index 0000000..be404c0
 +}
 diff --git a/protocol/group/provider_members.go b/protocol/group/provider_members.go
 new file mode 100644
-index 0000000..f26cb42
+index 000000000..f26cb427a
 --- /dev/null
 +++ b/protocol/group/provider_members.go
 @@ -0,0 +1,109 @@
@@ -36299,7 +36299,7 @@ index 0000000..f26cb42
 +}
 diff --git a/protocol/group/provider_update_concurrency_test.go b/protocol/group/provider_update_concurrency_test.go
 new file mode 100644
-index 0000000..6a44b71
+index 000000000..6a44b71a9
 --- /dev/null
 +++ b/protocol/group/provider_update_concurrency_test.go
 @@ -0,0 +1,137 @@
@@ -36441,7 +36441,7 @@ index 0000000..6a44b71
 +	return outbound, loaded
 +}
 diff --git a/protocol/group/selector.go b/protocol/group/selector.go
-index 169a8cf..4844548 100644
+index 169a8cff9..4844548e8 100644
 --- a/protocol/group/selector.go
 +++ b/protocol/group/selector.go
 @@ -162,7 +162,7 @@ func (s *Selector) DialContext(ctx context.Context, network string, destination
@@ -36463,7 +36463,7 @@ index 169a8cf..4844548 100644
  
  func RealTag(detour adapter.Outbound, network string) string {
 diff --git a/protocol/group/urltest.go b/protocol/group/urltest.go
-index 9766803..5cea41a 100644
+index 976680362..5cea41a15 100644
 --- a/protocol/group/urltest.go
 +++ b/protocol/group/urltest.go
 @@ -184,7 +184,7 @@ func (s *URLTest) DialContext(ctx context.Context, network string, destination M
@@ -36486,7 +36486,7 @@ index 9766803..5cea41a 100644
  	if !E.IsClosedOrCanceled(err) {
 diff --git a/protocol/group/urltest_recursive_test.go b/protocol/group/urltest_recursive_test.go
 new file mode 100644
-index 0000000..aa00a30
+index 000000000..aa00a30ef
 --- /dev/null
 +++ b/protocol/group/urltest_recursive_test.go
 @@ -0,0 +1,128 @@
@@ -36620,7 +36620,7 @@ index 0000000..aa00a30
 +}
 diff --git a/protocol/http/h3_congestion_test.go b/protocol/http/h3_congestion_test.go
 new file mode 100644
-index 0000000..cb00d34
+index 000000000..cb00d34d1
 --- /dev/null
 +++ b/protocol/http/h3_congestion_test.go
 @@ -0,0 +1,30 @@
@@ -36655,7 +36655,7 @@ index 0000000..cb00d34
 +	}
 +}
 diff --git a/protocol/http/outbound.go b/protocol/http/outbound.go
-index 65e723d..c171c6c 100644
+index 65e723dd2..c171c6ca2 100644
 --- a/protocol/http/outbound.go
 +++ b/protocol/http/outbound.go
 @@ -51,6 +51,7 @@ func NewOutbound(ctx context.Context, router adapter.Router, logger log.ContextL
@@ -36668,7 +36668,7 @@ index 65e723d..c171c6c 100644
  		return nil, err
 diff --git a/protocol/masque/endpoint_test.go b/protocol/masque/endpoint_test.go
 new file mode 100644
-index 0000000..0bcb147
+index 000000000..0bcb14753
 --- /dev/null
 +++ b/protocol/masque/endpoint_test.go
 @@ -0,0 +1,69 @@
@@ -36742,7 +36742,7 @@ index 0000000..0bcb147
 +	}
 +}
 diff --git a/protocol/naive/outbound.go b/protocol/naive/outbound.go
-index 0404753..5e54a4a 100644
+index 04047535f..5e54a4aa0 100644
 --- a/protocol/naive/outbound.go
 +++ b/protocol/naive/outbound.go
 @@ -63,6 +63,9 @@ func NewOutbound(ctx context.Context, router adapter.Router, logger log.ContextL
@@ -36757,7 +36757,7 @@ index 0404753..5e54a4a 100644
  	}
 diff --git a/protocol/naive/outbound_test.go b/protocol/naive/outbound_test.go
 new file mode 100644
-index 0000000..c910b0a
+index 000000000..c910b0a1d
 --- /dev/null
 +++ b/protocol/naive/outbound_test.go
 @@ -0,0 +1,25 @@
@@ -36787,7 +36787,7 @@ index 0000000..c910b0a
 +	require.ErrorContains(t, err, "certificate_server_name is not supported on naive outbound")
 +}
 diff --git a/protocol/openvpn/dns_transport.go b/protocol/openvpn/dns_transport.go
-index b591317..3e4adcf 100644
+index b5913179c..3e4adcf33 100644
 --- a/protocol/openvpn/dns_transport.go
 +++ b/protocol/openvpn/dns_transport.go
 @@ -273,7 +273,7 @@ func (t *DNSTransport) createResolver(server ovpntransport.DNSServer, address ne
@@ -36801,7 +36801,7 @@ index b591317..3e4adcf 100644
  func (t *DNSTransport) References() ([]string, []string) {
 diff --git a/protocol/pass/outbound.go b/protocol/pass/outbound.go
 new file mode 100644
-index 0000000..1946904
+index 000000000..194690454
 --- /dev/null
 +++ b/protocol/pass/outbound.go
 @@ -0,0 +1,40 @@
@@ -36846,7 +36846,7 @@ index 0000000..1946904
 +	return nil, syscall.EPERM
 +}
 diff --git a/protocol/shadowsocks/inbound.go b/protocol/shadowsocks/inbound.go
-index a313b07..cb1aa93 100644
+index a313b0789..cb1aa93d0 100644
 --- a/protocol/shadowsocks/inbound.go
 +++ b/protocol/shadowsocks/inbound.go
 @@ -13,6 +13,7 @@ import (
@@ -36923,7 +36923,7 @@ index a313b07..cb1aa93 100644
 +	}
 +}
 diff --git a/protocol/shadowsocks/inbound_multi.go b/protocol/shadowsocks/inbound_multi.go
-index 858c503..07e5a05 100644
+index 858c503b6..07e5a05d8 100644
 --- a/protocol/shadowsocks/inbound_multi.go
 +++ b/protocol/shadowsocks/inbound_multi.go
 @@ -41,6 +41,7 @@ type MultiInbound struct {
@@ -36960,7 +36960,7 @@ index 858c503..07e5a05 100644
  	if err != nil {
 diff --git a/protocol/shadowsocks/inbound_obfs_test.go b/protocol/shadowsocks/inbound_obfs_test.go
 new file mode 100644
-index 0000000..770eb58
+index 000000000..770eb5887
 --- /dev/null
 +++ b/protocol/shadowsocks/inbound_obfs_test.go
 @@ -0,0 +1,169 @@
@@ -37134,7 +37134,7 @@ index 0000000..770eb58
 +	return r.route(ctx, conn, metadata)
 +}
 diff --git a/protocol/shadowsocks/inbound_relay.go b/protocol/shadowsocks/inbound_relay.go
-index 3b255b2..414e8a7 100644
+index 3b255b269..414e8a754 100644
 --- a/protocol/shadowsocks/inbound_relay.go
 +++ b/protocol/shadowsocks/inbound_relay.go
 @@ -35,6 +35,7 @@ type RelayInbound struct {
@@ -37162,7 +37162,7 @@ index 3b255b2..414e8a7 100644
  	N.CloseOnHandshakeFailure(conn, onClose, err)
  	if err != nil {
 diff --git a/protocol/shadowsocks/outbound.go b/protocol/shadowsocks/outbound.go
-index 08f16c1..b33bb8b 100644
+index 08f16c184..b33bb8b6d 100644
 --- a/protocol/shadowsocks/outbound.go
 +++ b/protocol/shadowsocks/outbound.go
 @@ -13,6 +13,7 @@ import (
@@ -37205,7 +37205,7 @@ index 08f16c1..b33bb8b 100644
  		outConn, err := h.dialer.DialContext(ctx, N.NetworkUDP, h.serverAddr)
 diff --git a/protocol/shadowsocks/outbound_handshake_test.go b/protocol/shadowsocks/outbound_handshake_test.go
 new file mode 100644
-index 0000000..c473315
+index 000000000..c47331505
 --- /dev/null
 +++ b/protocol/shadowsocks/outbound_handshake_test.go
 @@ -0,0 +1,194 @@
@@ -37404,7 +37404,7 @@ index 0000000..c473315
 +	return err
 +}
 diff --git a/protocol/snell/inbound.go b/protocol/snell/inbound.go
-index 2d93007..04d3f0f 100644
+index 2d9300742..04d3f0f29 100644
 --- a/protocol/snell/inbound.go
 +++ b/protocol/snell/inbound.go
 @@ -12,10 +12,12 @@ import (
@@ -37710,7 +37710,7 @@ index 2d93007..04d3f0f 100644
 +}
 diff --git a/protocol/snell/inbound_test.go b/protocol/snell/inbound_test.go
 new file mode 100644
-index 0000000..da885de
+index 000000000..da885deef
 --- /dev/null
 +++ b/protocol/snell/inbound_test.go
 @@ -0,0 +1,241 @@
@@ -37957,7 +37957,7 @@ index 0000000..da885de
 +}
 diff --git a/protocol/snell/legacy/client.go b/protocol/snell/legacy/client.go
 new file mode 100644
-index 0000000..4335c74
+index 000000000..4335c7490
 --- /dev/null
 +++ b/protocol/snell/legacy/client.go
 @@ -0,0 +1,140 @@
@@ -38103,7 +38103,7 @@ index 0000000..4335c74
 +}
 diff --git a/protocol/snell/legacy/packet.go b/protocol/snell/legacy/packet.go
 new file mode 100644
-index 0000000..efdd4d3
+index 000000000..efdd4d3a2
 --- /dev/null
 +++ b/protocol/snell/legacy/packet.go
 @@ -0,0 +1,71 @@
@@ -38180,7 +38180,7 @@ index 0000000..efdd4d3
 +func (c *packetConn) SetWriteDeadline(t time.Time) error { return c.Conn.SetWriteDeadline(t) }
 diff --git a/protocol/snell/legacy/stream.go b/protocol/snell/legacy/stream.go
 new file mode 100644
-index 0000000..1c9d588
+index 000000000..1c9d5886b
 --- /dev/null
 +++ b/protocol/snell/legacy/stream.go
 @@ -0,0 +1,194 @@
@@ -38379,7 +38379,7 @@ index 0000000..1c9d588
 +	}
 +}
 diff --git a/protocol/snell/outbound.go b/protocol/snell/outbound.go
-index 3da966a..35f48eb 100644
+index 3da966a3e..35f48eb0b 100644
 --- a/protocol/snell/outbound.go
 +++ b/protocol/snell/outbound.go
 @@ -2,22 +2,32 @@ package snell
@@ -39169,7 +39169,7 @@ index 3da966a..35f48eb 100644
 +func (c *packetConnWrapper) RemoteAddr() net.Addr { return c.destination }
 diff --git a/protocol/snell/outbound_batch_test.go b/protocol/snell/outbound_batch_test.go
 new file mode 100644
-index 0000000..a4c6613
+index 000000000..a4c6613a9
 --- /dev/null
 +++ b/protocol/snell/outbound_batch_test.go
 @@ -0,0 +1,249 @@
@@ -39424,7 +39424,7 @@ index 0000000..a4c6613
 +}
 diff --git a/protocol/snell/outbound_test.go b/protocol/snell/outbound_test.go
 new file mode 100644
-index 0000000..200f4cd
+index 000000000..200f4cde5
 --- /dev/null
 +++ b/protocol/snell/outbound_test.go
 @@ -0,0 +1,496 @@
@@ -39926,7 +39926,7 @@ index 0000000..200f4cd
 +}
 diff --git a/protocol/snell/quic_auth.go b/protocol/snell/quic_auth.go
 new file mode 100644
-index 0000000..cacc9de
+index 000000000..cacc9de0e
 --- /dev/null
 +++ b/protocol/snell/quic_auth.go
 @@ -0,0 +1,191 @@
@@ -40123,7 +40123,7 @@ index 0000000..cacc9de
 +}
 diff --git a/protocol/snell/quic_nat.go b/protocol/snell/quic_nat.go
 new file mode 100644
-index 0000000..9bc1b81
+index 000000000..9bc1b816c
 --- /dev/null
 +++ b/protocol/snell/quic_nat.go
 @@ -0,0 +1,380 @@
@@ -40509,7 +40509,7 @@ index 0000000..9bc1b81
 +var _ N.PacketConn = (*quicProxyNATConn)(nil)
 diff --git a/protocol/snell/quic_nat_test.go b/protocol/snell/quic_nat_test.go
 new file mode 100644
-index 0000000..c513755
+index 000000000..c5137559f
 --- /dev/null
 +++ b/protocol/snell/quic_nat_test.go
 @@ -0,0 +1,123 @@
@@ -40637,7 +40637,7 @@ index 0000000..c513755
 +	require.Zero(t, writer.writes.Load())
 +}
 diff --git a/protocol/socks/outbound.go b/protocol/socks/outbound.go
-index b2bd78e..df0c184 100644
+index b2bd78e2c..df0c1845f 100644
 --- a/protocol/socks/outbound.go
 +++ b/protocol/socks/outbound.go
 @@ -28,11 +28,12 @@ var _ adapter.IPOnlyOutbound = (*Outbound)(nil)
@@ -40691,7 +40691,7 @@ index b2bd78e..df0c184 100644
  			return nil, err
  		}
 diff --git a/protocol/tailscale/dns_transport.go b/protocol/tailscale/dns_transport.go
-index 742676e..4c4f853 100644
+index 742676ef9..4c4f853df 100644
 --- a/protocol/tailscale/dns_transport.go
 +++ b/protocol/tailscale/dns_transport.go
 @@ -235,7 +235,7 @@ func (t *Endpoint) newResolverTransport(resolver *tailscale.Resolver) (*resolver
@@ -40704,7 +40704,7 @@ index 742676e..4c4f853 100644
  		dnsTransport = transport.NewUDPRaw(t.logger, transportAdapter, resolver, resolver.Server)
  	}
 diff --git a/protocol/tailscale/endpoint.go b/protocol/tailscale/endpoint.go
-index ca2e4d5..02d2244 100644
+index 1850f43dd..c9f14d700 100644
 --- a/protocol/tailscale/endpoint.go
 +++ b/protocol/tailscale/endpoint.go
 @@ -19,6 +19,7 @@ import (
@@ -40905,7 +40905,7 @@ index ca2e4d5..02d2244 100644
  }
 diff --git a/protocol/tailscale/gso_test.go b/protocol/tailscale/gso_test.go
 new file mode 100644
-index 0000000..4c8e63b
+index 000000000..4c8e63bfc
 --- /dev/null
 +++ b/protocol/tailscale/gso_test.go
 @@ -0,0 +1,24 @@
@@ -40934,7 +40934,7 @@ index 0000000..4c8e63b
 +	}
 +}
 diff --git a/protocol/tailscale/port.go b/protocol/tailscale/port.go
-index 1990260..cdc584b 100644
+index 1990260ee..cdc584b5f 100644
 --- a/protocol/tailscale/port.go
 +++ b/protocol/tailscale/port.go
 @@ -40,6 +40,10 @@ func (t *Endpoint) PreMatchFlow(network string, destination netip.Addr) adapter.
@@ -40950,7 +40950,7 @@ index 1990260..cdc584b 100644
  }
 diff --git a/protocol/tailscale/tcp_congestion_test.go b/protocol/tailscale/tcp_congestion_test.go
 new file mode 100644
-index 0000000..6a8d6eb
+index 000000000..6a8d6eb1b
 --- /dev/null
 +++ b/protocol/tailscale/tcp_congestion_test.go
 @@ -0,0 +1,45 @@
@@ -41001,7 +41001,7 @@ index 0000000..6a8d6eb
 +}
 diff --git a/protocol/tailscale/tun_device_linux_test.go b/protocol/tailscale/tun_device_linux_test.go
 new file mode 100644
-index 0000000..637d8e7
+index 000000000..637d8e75b
 --- /dev/null
 +++ b/protocol/tailscale/tun_device_linux_test.go
 @@ -0,0 +1,99 @@
@@ -41106,7 +41106,7 @@ index 0000000..637d8e7
 +}
 diff --git a/protocol/trojan/outbound_test.go b/protocol/trojan/outbound_test.go
 new file mode 100644
-index 0000000..b638b1d
+index 000000000..b638b1db4
 --- /dev/null
 +++ b/protocol/trojan/outbound_test.go
 @@ -0,0 +1,99 @@
@@ -41210,7 +41210,7 @@ index 0000000..b638b1d
 +	}
 +}
 diff --git a/protocol/tun/inbound.go b/protocol/tun/inbound.go
-index a7e4da4..c7d2d90 100644
+index a7e4da476..c7d2d9029 100644
 --- a/protocol/tun/inbound.go
 +++ b/protocol/tun/inbound.go
 @@ -479,7 +479,7 @@ func (t *Inbound) Start(stage adapter.StartStage, scope *adapter.Scope) error {
@@ -41224,7 +41224,7 @@ index a7e4da4..c7d2d90 100644
  		}
 diff --git a/protocol/tun/inbound_platform_linux_test.go b/protocol/tun/inbound_platform_linux_test.go
 new file mode 100644
-index 0000000..f895bd6
+index 000000000..f895bd6e4
 --- /dev/null
 +++ b/protocol/tun/inbound_platform_linux_test.go
 @@ -0,0 +1,84 @@
@@ -41314,7 +41314,7 @@ index 0000000..f895bd6
 +}
 diff --git a/protocol/tun/inbound_test.go b/protocol/tun/inbound_test.go
 new file mode 100644
-index 0000000..238add5
+index 000000000..238add570
 --- /dev/null
 +++ b/protocol/tun/inbound_test.go
 @@ -0,0 +1,47 @@
@@ -41366,7 +41366,7 @@ index 0000000..238add5
 +	}
 +}
 diff --git a/protocol/tun/redirect_platform_linux.go b/protocol/tun/redirect_platform_linux.go
-index 572c1da..d1332da 100644
+index 572c1daad..d1332dabf 100644
 --- a/protocol/tun/redirect_platform_linux.go
 +++ b/protocol/tun/redirect_platform_linux.go
 @@ -3,6 +3,7 @@
@@ -41419,7 +41419,7 @@ index 572c1da..d1332da 100644
  	var pipeFds [2]int
 diff --git a/protocol/tun/redirect_platform_linux_test.go b/protocol/tun/redirect_platform_linux_test.go
 new file mode 100644
-index 0000000..7e0fc81
+index 000000000..7e0fc8141
 --- /dev/null
 +++ b/protocol/tun/redirect_platform_linux_test.go
 @@ -0,0 +1,147 @@
@@ -41572,7 +41572,7 @@ index 0000000..7e0fc81
 +}
 diff --git a/protocol/vless/outbound_test.go b/protocol/vless/outbound_test.go
 new file mode 100644
-index 0000000..dbef799
+index 000000000..dbef79938
 --- /dev/null
 +++ b/protocol/vless/outbound_test.go
 @@ -0,0 +1,99 @@
@@ -41677,7 +41677,7 @@ index 0000000..dbef799
 +}
 diff --git a/provider/local/lcoal.go b/provider/local/lcoal.go
 new file mode 100644
-index 0000000..102068f
+index 000000000..102068f92
 --- /dev/null
 +++ b/provider/local/lcoal.go
 @@ -0,0 +1,180 @@
@@ -41863,7 +41863,7 @@ index 0000000..102068f
 +}
 diff --git a/provider/parser/clash.go b/provider/parser/clash.go
 new file mode 100644
-index 0000000..a2d0fde
+index 000000000..a2d0fde85
 --- /dev/null
 +++ b/provider/parser/clash.go
 @@ -0,0 +1,1081 @@
@@ -42950,7 +42950,7 @@ index 0000000..a2d0fde
 +}
 diff --git a/provider/parser/clash_test.go b/provider/parser/clash_test.go
 new file mode 100644
-index 0000000..557bb01
+index 000000000..557bb018c
 --- /dev/null
 +++ b/provider/parser/clash_test.go
 @@ -0,0 +1,55 @@
@@ -43011,7 +43011,7 @@ index 0000000..557bb01
 +}
 diff --git a/provider/parser/clash_vmess_test.go b/provider/parser/clash_vmess_test.go
 new file mode 100644
-index 0000000..70e8c2a
+index 000000000..70e8c2aac
 --- /dev/null
 +++ b/provider/parser/clash_vmess_test.go
 @@ -0,0 +1,86 @@
@@ -43103,7 +43103,7 @@ index 0000000..70e8c2a
 +}
 diff --git a/provider/parser/hysteria_test.go b/provider/parser/hysteria_test.go
 new file mode 100644
-index 0000000..6897873
+index 000000000..689787326
 --- /dev/null
 +++ b/provider/parser/hysteria_test.go
 @@ -0,0 +1,27 @@
@@ -43136,7 +43136,7 @@ index 0000000..6897873
 +}
 diff --git a/provider/parser/link.go b/provider/parser/link.go
 new file mode 100644
-index 0000000..cea3cff
+index 000000000..cea3cffb5
 --- /dev/null
 +++ b/provider/parser/link.go
 @@ -0,0 +1,801 @@
@@ -43943,7 +43943,7 @@ index 0000000..cea3cff
 +}
 diff --git a/provider/parser/link_test.go b/provider/parser/link_test.go
 new file mode 100644
-index 0000000..f86cce9
+index 000000000..f86cce9dd
 --- /dev/null
 +++ b/provider/parser/link_test.go
 @@ -0,0 +1,144 @@
@@ -44093,7 +44093,7 @@ index 0000000..f86cce9
 +}
 diff --git a/provider/parser/link_ws_test.go b/provider/parser/link_ws_test.go
 new file mode 100644
-index 0000000..f1c4488
+index 000000000..f1c448820
 --- /dev/null
 +++ b/provider/parser/link_ws_test.go
 @@ -0,0 +1,72 @@
@@ -44171,7 +44171,7 @@ index 0000000..f1c4488
 +}
 diff --git a/provider/parser/parser.go b/provider/parser/parser.go
 new file mode 100644
-index 0000000..481801f
+index 000000000..481801f69
 --- /dev/null
 +++ b/provider/parser/parser.go
 @@ -0,0 +1,261 @@
@@ -44438,7 +44438,7 @@ index 0000000..481801f
 +}
 diff --git a/provider/parser/parser_test.go b/provider/parser/parser_test.go
 new file mode 100644
-index 0000000..9ba6efd
+index 000000000..9ba6efd47
 --- /dev/null
 +++ b/provider/parser/parser_test.go
 @@ -0,0 +1,68 @@
@@ -44512,7 +44512,7 @@ index 0000000..9ba6efd
 +}
 diff --git a/provider/parser/raw.go b/provider/parser/raw.go
 new file mode 100644
-index 0000000..56fabcd
+index 000000000..56fabcd7e
 --- /dev/null
 +++ b/provider/parser/raw.go
 @@ -0,0 +1,50 @@
@@ -44568,7 +44568,7 @@ index 0000000..56fabcd
 +}
 diff --git a/provider/parser/sing_box.go b/provider/parser/sing_box.go
 new file mode 100644
-index 0000000..d5f4da9
+index 000000000..d5f4da95b
 --- /dev/null
 +++ b/provider/parser/sing_box.go
 @@ -0,0 +1,58 @@
@@ -44632,7 +44632,7 @@ index 0000000..d5f4da9
 +}
 diff --git a/provider/parser/sip008.go b/provider/parser/sip008.go
 new file mode 100644
-index 0000000..6b6c56a
+index 000000000..6b6c56a4e
 --- /dev/null
 +++ b/provider/parser/sip008.go
 @@ -0,0 +1,53 @@
@@ -44691,7 +44691,7 @@ index 0000000..6b6c56a
 +}
 diff --git a/provider/remote/remote.go b/provider/remote/remote.go
 new file mode 100644
-index 0000000..320f55f
+index 000000000..320f55fa5
 --- /dev/null
 +++ b/provider/remote/remote.go
 @@ -0,0 +1,614 @@
@@ -45311,7 +45311,7 @@ index 0000000..320f55f
 +}
 diff --git a/provider/remote/remote_test.go b/provider/remote/remote_test.go
 new file mode 100644
-index 0000000..d1fdf98
+index 000000000..d1fdf98cd
 --- /dev/null
 +++ b/provider/remote/remote_test.go
 @@ -0,0 +1,72 @@
@@ -45389,7 +45389,7 @@ index 0000000..d1fdf98
 +}
 diff --git a/provider/remote/resource_download_test.go b/provider/remote/resource_download_test.go
 new file mode 100644
-index 0000000..4d9c4b7
+index 000000000..4d9c4b771
 --- /dev/null
 +++ b/provider/remote/resource_download_test.go
 @@ -0,0 +1,40 @@
@@ -45434,7 +45434,7 @@ index 0000000..4d9c4b7
 +	require.True(t, called)
 +}
 diff --git a/route/conn.go b/route/conn.go
-index a5356f4..b7bee12 100644
+index a5356f400..b7bee1264 100644
 --- a/route/conn.go
 +++ b/route/conn.go
 @@ -82,6 +82,49 @@ func (m *ConnectionManager) CloseAll() {
@@ -45488,7 +45488,7 @@ index a5356f4..b7bee12 100644
  	tracked := &trackedConn{
  		Conn:        conn,
 diff --git a/route/network.go b/route/network.go
-index 0b02ac1..92028dd 100644
+index 0b02ac14d..92028dd6e 100644
 --- a/route/network.go
 +++ b/route/network.go
 @@ -47,6 +47,7 @@ type NetworkManager struct {
@@ -45560,7 +45560,7 @@ index 0b02ac1..92028dd 100644
  	for _, endpoint := range r.endpoint.Endpoints() {
 diff --git a/route/network_ebpf.go b/route/network_ebpf.go
 new file mode 100644
-index 0000000..bc6d3c8
+index 000000000..bc6d3c85a
 --- /dev/null
 +++ b/route/network_ebpf.go
 @@ -0,0 +1,33 @@
@@ -45599,7 +45599,7 @@ index 0000000..bc6d3c8
 +}
 diff --git a/route/network_ebpf_stub.go b/route/network_ebpf_stub.go
 new file mode 100644
-index 0000000..829029c
+index 000000000..829029c31
 --- /dev/null
 +++ b/route/network_ebpf_stub.go
 @@ -0,0 +1,5 @@
@@ -45610,7 +45610,7 @@ index 0000000..829029c
 +type ebpfSelfBypassState struct{}
 diff --git a/route/reset_scope_test.go b/route/reset_scope_test.go
 new file mode 100644
-index 0000000..c49c1dc
+index 000000000..c49c1dc4d
 --- /dev/null
 +++ b/route/reset_scope_test.go
 @@ -0,0 +1,102 @@
@@ -45717,7 +45717,7 @@ index 0000000..c49c1dc
 +	}
 +}
 diff --git a/route/router.go b/route/router.go
-index d69c09a..6a271ef 100644
+index d69c09a4c..6a271ef8d 100644
 --- a/route/router.go
 +++ b/route/router.go
 @@ -53,6 +53,7 @@ type Router struct {
@@ -45790,7 +45790,7 @@ index d69c09a..6a271ef 100644
  }
 diff --git a/route/router_fakes_test.go b/route/router_fakes_test.go
 new file mode 100644
-index 0000000..f49acfb
+index 000000000..f49acfb1b
 --- /dev/null
 +++ b/route/router_fakes_test.go
 @@ -0,0 +1,44 @@
@@ -45840,7 +45840,7 @@ index 0000000..f49acfb
 +}
 diff --git a/route/rule/domain_match_strategy.go b/route/rule/domain_match_strategy.go
 new file mode 100644
-index 0000000..0af74e7
+index 000000000..0af74e742
 --- /dev/null
 +++ b/route/rule/domain_match_strategy.go
 @@ -0,0 +1,93 @@
@@ -45939,7 +45939,7 @@ index 0000000..0af74e7
 +}
 diff --git a/route/rule/domain_strategy_test.go b/route/rule/domain_strategy_test.go
 new file mode 100644
-index 0000000..2525db1
+index 000000000..2525db168
 --- /dev/null
 +++ b/route/rule/domain_strategy_test.go
 @@ -0,0 +1,106 @@
@@ -46050,7 +46050,7 @@ index 0000000..2525db1
 +	}
 +}
 diff --git a/route/rule/rule_default.go b/route/rule/rule_default.go
-index 212a2da..fd4d296 100644
+index 212a2dab1..fd4d296c2 100644
 --- a/route/rule/rule_default.go
 +++ b/route/rule/rule_default.go
 @@ -65,6 +65,7 @@ func NewDefaultRule(ctx context.Context, logger log.ContextLogger, options optio
@@ -46106,7 +46106,7 @@ index 212a2da..fd4d296 100644
  		if err != nil {
  			return nil, E.Cause(err, "sub rule[", i, "]")
 diff --git a/route/rule/rule_headless.go b/route/rule/rule_headless.go
-index b131a5e..cf7dfd6 100644
+index b131a5ea6..cf7dfd637 100644
 --- a/route/rule/rule_headless.go
 +++ b/route/rule/rule_headless.go
 @@ -36,6 +36,7 @@ type DefaultHeadlessRule struct {
@@ -46168,7 +46168,7 @@ index b131a5e..cf7dfd6 100644
  		if err != nil {
  			return nil, E.Cause(err, "sub rule[", i, "]")
 diff --git a/route/rule/rule_item_adguard.go b/route/rule/rule_item_adguard.go
-index 84252e6..4032008 100644
+index 84252e606..403200807 100644
 --- a/route/rule/rule_item_adguard.go
 +++ b/route/rule/rule_item_adguard.go
 @@ -4,34 +4,31 @@ import (
@@ -46213,7 +46213,7 @@ index 84252e6..4032008 100644
  		return false
  	}
 diff --git a/route/rule/rule_item_domain.go b/route/rule/rule_item_domain.go
-index 7e6484e..52c36cb 100644
+index 7e6484ea8..52c36cb3b 100644
 --- a/route/rule/rule_item_domain.go
 +++ b/route/rule/rule_item_domain.go
 @@ -5,6 +5,7 @@ import (
@@ -46268,7 +46268,7 @@ index 7e6484e..52c36cb 100644
  		return false
  	}
 diff --git a/route/rule/rule_item_domain_keyword.go b/route/rule/rule_item_domain_keyword.go
-index 6e19a10..efde869 100644
+index 6e19a10cc..efde86943 100644
 --- a/route/rule/rule_item_domain_keyword.go
 +++ b/route/rule/rule_item_domain_keyword.go
 @@ -4,25 +4,22 @@ import (
@@ -46303,7 +46303,7 @@ index 6e19a10..efde869 100644
  		return false
  	}
 diff --git a/route/rule/rule_item_domain_regex.go b/route/rule/rule_item_domain_regex.go
-index b9752a4..0a02c84 100644
+index b9752a45a..0a02c84b9 100644
 --- a/route/rule/rule_item_domain_regex.go
 +++ b/route/rule/rule_item_domain_regex.go
 @@ -5,6 +5,7 @@ import (
@@ -46346,7 +46346,7 @@ index b9752a4..0a02c84 100644
  		return false
  	}
 diff --git a/route/rule/rule_item_preferred_by.go b/route/rule/rule_item_preferred_by.go
-index 3d0c19c..70ac6c1 100644
+index 3d0c19c03..70ac6c191 100644
 --- a/route/rule/rule_item_preferred_by.go
 +++ b/route/rule/rule_item_preferred_by.go
 @@ -5,6 +5,7 @@ import (
@@ -46381,7 +46381,7 @@ index 3d0c19c..70ac6c1 100644
  		for _, outbound := range r.outbounds {
  			if outbound.PreferredDomain(metadata, domainHost) {
 diff --git a/route/rule_conds.go b/route/rule_conds.go
-index 9534d88..1dfe351 100644
+index 9534d88be..1dfe35194 100644
 --- a/route/rule_conds.go
 +++ b/route/rule_conds.go
 @@ -62,11 +62,20 @@ func isNeighborDNSRule(rule option.DefaultDNSRule) bool {
@@ -46408,7 +46408,7 @@ index 9534d88..1dfe351 100644
  
  func hasLocalNeighborDNSServer(servers []option.DNSServerOptions) bool {
 diff --git a/schema/generator.go b/schema/generator.go
-index 2fb31f6..8976dc8 100644
+index 2fb31f6ee..8976dc8e0 100644
 --- a/schema/generator.go
 +++ b/schema/generator.go
 @@ -29,6 +29,7 @@ var (
@@ -46429,7 +46429,7 @@ index 2fb31f6..8976dc8 100644
  		return AnyOf(UnsignedNode(64), StringNode()), nil
  	}
 diff --git a/schema/schema.go b/schema/schema.go
-index 34c42ef..8a80fdc 100644
+index 34c42efcc..8a80fdc42 100644
 --- a/schema/schema.go
 +++ b/schema/schema.go
 @@ -20,6 +20,9 @@ type Node struct {
@@ -46443,7 +46443,7 @@ index 34c42ef..8a80fdc 100644
  	AnyOf                 []*Node                          `json:"anyOf,omitempty"`
  	OneOf                 []*Node                          `json:"oneOf,omitempty"`
 diff --git a/service/api/dashboard.go b/service/api/dashboard.go
-index 0f98171..649b04b 100644
+index 0f981716c..649b04b8f 100644
 --- a/service/api/dashboard.go
 +++ b/service/api/dashboard.go
 @@ -11,6 +11,7 @@ import (
@@ -46464,7 +46464,7 @@ index 0f98171..649b04b 100644
  	if err != nil {
 diff --git a/service/api/observability_test.go b/service/api/observability_test.go
 new file mode 100644
-index 0000000..9e19f9e
+index 000000000..9e19f9eb1
 --- /dev/null
 +++ b/service/api/observability_test.go
 @@ -0,0 +1,38 @@
@@ -46508,7 +46508,7 @@ index 0000000..9e19f9e
 +}
 diff --git a/service/api/resource_download_test.go b/service/api/resource_download_test.go
 new file mode 100644
-index 0000000..3302ed0
+index 000000000..3302ed089
 --- /dev/null
 +++ b/service/api/resource_download_test.go
 @@ -0,0 +1,40 @@
@@ -46553,7 +46553,7 @@ index 0000000..3302ed0
 +	require.True(t, called)
 +}
 diff --git a/service/api/server.go b/service/api/server.go
-index cae60df..6574fd5 100644
+index cae60dfe1..6574fd575 100644
 --- a/service/api/server.go
 +++ b/service/api/server.go
 @@ -13,12 +13,14 @@ import (
@@ -46608,7 +46608,7 @@ index cae60df..6574fd5 100644
 +	})
 +}
 diff --git a/service/api/web_bridge.go b/service/api/web_bridge.go
-index 6a677d6..4a8d777 100644
+index 6a677d650..4a8d77799 100644
 --- a/service/api/web_bridge.go
 +++ b/service/api/web_bridge.go
 @@ -25,7 +25,7 @@ const (
@@ -46653,7 +46653,7 @@ index 6a677d6..4a8d777 100644
  		b.serveWebSocket(writer, request)
  	case request.Method == http.MethodPost && strings.HasPrefix(contentType, contentTypeGRPCWeb):
 diff --git a/service/resolved/service.go b/service/resolved/service.go
-index a51f7e8..4d65475 100644
+index a51f7e8f3..4d65475dd 100644
 --- a/service/resolved/service.go
 +++ b/service/resolved/service.go
 @@ -5,6 +5,7 @@ package resolved
@@ -46703,7 +46703,7 @@ index a51f7e8..4d65475 100644
  	case adapter.StartStateInitialize:
 diff --git a/test/anytls_test.go b/test/anytls_test.go
 new file mode 100644
-index 0000000..68270e5
+index 000000000..68270e55e
 --- /dev/null
 +++ b/test/anytls_test.go
 @@ -0,0 +1,189 @@
@@ -46898,7 +46898,7 @@ index 0000000..68270e5
 +}
 diff --git a/test/http_udp_early_test.go b/test/http_udp_early_test.go
 new file mode 100644
-index 0000000..709f8af
+index 000000000..709f8af2b
 --- /dev/null
 +++ b/test/http_udp_early_test.go
 @@ -0,0 +1,110 @@
@@ -47014,7 +47014,7 @@ index 0000000..709f8af
 +func TestEarlyConnectUDPHTTP3Capsule(t *testing.T)  { testEarlyConnectUDPHTTP3(t, false) }
 diff --git a/test/http_udp_fast_open_test.go b/test/http_udp_fast_open_test.go
 new file mode 100644
-index 0000000..7832009
+index 000000000..7832009fd
 --- /dev/null
 +++ b/test/http_udp_fast_open_test.go
 @@ -0,0 +1,268 @@
@@ -47287,7 +47287,7 @@ index 0000000..7832009
 +	require.Equal(t, int32(1), http2Connections.Load())
 +}
 diff --git a/test/openconnect_test.go b/test/openconnect_test.go
-index 2ae43bd..911138e 100644
+index 2ae43bd7f..911138e11 100644
 --- a/test/openconnect_test.go
 +++ b/test/openconnect_test.go
 @@ -131,6 +131,27 @@ func TestOpenConnectDockerInterop(t *testing.T) {
@@ -47330,7 +47330,7 @@ index 2ae43bd..911138e 100644
  		Server:       server,
  		Flavor:       "anyconnect",
 diff --git a/test/openvpn_test.go b/test/openvpn_test.go
-index bd2330b..acee1ba 100644
+index bd2330b48..acee1bad0 100644
 --- a/test/openvpn_test.go
 +++ b/test/openvpn_test.go
 @@ -70,6 +70,8 @@ type openVPNSelfCase struct {
@@ -47378,7 +47378,7 @@ index bd2330b..acee1ba 100644
  		serverOptions.TLS.ControlWrap = &option.OpenVPNInboundControlWrapOptions{
 diff --git a/test/snell_test.go b/test/snell_test.go
 new file mode 100644
-index 0000000..feed72b
+index 000000000..feed72ba0
 --- /dev/null
 +++ b/test/snell_test.go
 @@ -0,0 +1,389 @@
@@ -47772,7 +47772,7 @@ index 0000000..feed72b
 +	require.Equal(t, M.ParseSocksaddrHostPort("127.0.0.1", destinationPort), source)
 +}
 diff --git a/test/tailcat_test.go b/test/tailcat_test.go
-index 62f55c5..5c7ec5d 100644
+index 62f55c5e2..5c7ec5dbd 100644
 --- a/test/tailcat_test.go
 +++ b/test/tailcat_test.go
 @@ -83,6 +83,8 @@ func TestTailcat(t *testing.T) {
@@ -47786,7 +47786,7 @@ index 62f55c5..5c7ec5d 100644
  			},
 diff --git a/test/tailscale_test.go b/test/tailscale_test.go
 new file mode 100644
-index 0000000..b0c4e19
+index 000000000..b0c4e191f
 --- /dev/null
 +++ b/test/tailscale_test.go
 @@ -0,0 +1,48 @@
@@ -47839,7 +47839,7 @@ index 0000000..b0c4e19
 +	}
 +}
 diff --git a/test/wireguard_test.go b/test/wireguard_test.go
-index d25c3b6..433b927 100644
+index d25c3b6f0..433b92799 100644
 --- a/test/wireguard_test.go
 +++ b/test/wireguard_test.go
 @@ -23,8 +23,16 @@ import (
@@ -47889,7 +47889,7 @@ index d25c3b6..433b927 100644
  								Address: "127.0.0.1", Port: serverPort,
  								PublicKey:  base64.StdEncoding.EncodeToString(serverKey.PublicKey().Bytes()),
 diff --git a/transport/device/device.go b/transport/device/device.go
-index 15a0711..c41f45e 100644
+index 15a0711b8..c41f45e62 100644
 --- a/transport/device/device.go
 +++ b/transport/device/device.go
 @@ -37,27 +37,29 @@ type Device interface {
@@ -47976,7 +47976,7 @@ index 15a0711..c41f45e 100644
  }
  
 diff --git a/transport/device/stack.go b/transport/device/stack.go
-index f6e15d2..c34a887 100644
+index f6e15d2a8..c34a887e4 100644
 --- a/transport/device/stack.go
 +++ b/transport/device/stack.go
 @@ -127,7 +127,7 @@ func (d *stackDevice) DialContext(ctx context.Context, network string, destinati
@@ -47998,7 +47998,7 @@ index f6e15d2..c34a887 100644
  
  func (d *stackDevice) bindAddressLocked(destination M.Socksaddr) (netip.Addr, *interrupt.Group, error) {
 diff --git a/transport/device/system.go b/transport/device/system.go
-index 335106e..dd8c65f 100644
+index 335106e26..dd8c65f06 100644
 --- a/transport/device/system.go
 +++ b/transport/device/system.go
 @@ -125,7 +125,7 @@ func (d *systemDevice) buildTunOptions() tun.Options {
@@ -48012,7 +48012,7 @@ index 335106e..dd8c65f 100644
  		InterfaceMonitor:     networkManager.InterfaceMonitor(),
 diff --git a/transport/device/tcp_congestion_test.go b/transport/device/tcp_congestion_test.go
 new file mode 100644
-index 0000000..c9c21b6
+index 000000000..c9c21b6a7
 --- /dev/null
 +++ b/transport/device/tcp_congestion_test.go
 @@ -0,0 +1,32 @@
@@ -48049,7 +48049,7 @@ index 0000000..c9c21b6
 +	}
 +}
 diff --git a/transport/http/client.go b/transport/http/client.go
-index 5930ae4..ad18846 100644
+index 5930ae4ff..ad18846fd 100644
 --- a/transport/http/client.go
 +++ b/transport/http/client.go
 @@ -49,6 +49,7 @@ type ClientOptions struct {
@@ -48076,7 +48076,7 @@ index 5930ae4..ad18846 100644
  			return conn, nil
 diff --git a/transport/http/client_fallback.go b/transport/http/client_fallback.go
 new file mode 100644
-index 0000000..be85967
+index 000000000..be8596727
 --- /dev/null
 +++ b/transport/http/client_fallback.go
 @@ -0,0 +1,46 @@
@@ -48128,7 +48128,7 @@ index 0000000..be85967
 +}
 diff --git a/transport/http/client_fallback_test.go b/transport/http/client_fallback_test.go
 new file mode 100644
-index 0000000..9123e33
+index 000000000..9123e332c
 --- /dev/null
 +++ b/transport/http/client_fallback_test.go
 @@ -0,0 +1,179 @@
@@ -48312,7 +48312,7 @@ index 0000000..9123e33
 +	require.True(t, client.http3Available())
 +}
 diff --git a/transport/http/client_h3.go b/transport/http/client_h3.go
-index c2cc73e..29b5242 100644
+index c2cc73ea8..29b52422d 100644
 --- a/transport/http/client_h3.go
 +++ b/transport/http/client_h3.go
 @@ -17,6 +17,7 @@ import (
@@ -48349,7 +48349,7 @@ index c2cc73e..29b5242 100644
  			})
 diff --git a/transport/http/congestion_h3.go b/transport/http/congestion_h3.go
 new file mode 100644
-index 0000000..e0df261
+index 000000000..e0df2612f
 --- /dev/null
 +++ b/transport/http/congestion_h3.go
 @@ -0,0 +1,22 @@
@@ -48376,7 +48376,7 @@ index 0000000..e0df261
 +	_ = server
 +}
 diff --git a/transport/http/tunnel_client.go b/transport/http/tunnel_client.go
-index b71e0b5..346d881 100644
+index b71e0b540..346d8813b 100644
 --- a/transport/http/tunnel_client.go
 +++ b/transport/http/tunnel_client.go
 @@ -60,7 +60,12 @@ func (c *Client) OpenTunnel(ctx context.Context, request *ClientTunnelRequest) (
@@ -48394,7 +48394,7 @@ index b71e0b5..346d881 100644
  			c.clearHTTP3Broken()
  			return nil, stream, nil
 diff --git a/transport/masque/client.go b/transport/masque/client.go
-index e884e4c..ccd005d 100644
+index e884e4cf4..ccd005d11 100644
 --- a/transport/masque/client.go
 +++ b/transport/masque/client.go
 @@ -213,6 +213,9 @@ func (c *Client) connect() (bool, error) {
@@ -48409,7 +48409,7 @@ index e884e4c..ccd005d 100644
  	established := current.ready
 diff --git a/transport/masque/session_test.go b/transport/masque/session_test.go
 new file mode 100644
-index 0000000..2fd4086
+index 000000000..2fd408601
 --- /dev/null
 +++ b/transport/masque/session_test.go
 @@ -0,0 +1,66 @@
@@ -48481,7 +48481,7 @@ index 0000000..2fd4086
 +}
 diff --git a/transport/simple-obfs/http_server.go b/transport/simple-obfs/http_server.go
 new file mode 100644
-index 0000000..0aaa62a
+index 000000000..0aaa62ae5
 --- /dev/null
 +++ b/transport/simple-obfs/http_server.go
 @@ -0,0 +1,69 @@
@@ -48556,7 +48556,7 @@ index 0000000..0aaa62a
 +}
 diff --git a/transport/simple-obfs/server_test.go b/transport/simple-obfs/server_test.go
 new file mode 100644
-index 0000000..b19fa17
+index 000000000..b19fa17b5
 --- /dev/null
 +++ b/transport/simple-obfs/server_test.go
 @@ -0,0 +1,65 @@
@@ -48627,7 +48627,7 @@ index 0000000..b19fa17
 +}
 diff --git a/transport/simple-obfs/tls_server.go b/transport/simple-obfs/tls_server.go
 new file mode 100644
-index 0000000..dbdbf91
+index 000000000..dbdbf9195
 --- /dev/null
 +++ b/transport/simple-obfs/tls_server.go
 @@ -0,0 +1,117 @@
@@ -48750,7 +48750,7 @@ index 0000000..dbdbf91
 +}
 diff --git a/transport/wireguard/tcp_congestion_test.go b/transport/wireguard/tcp_congestion_test.go
 new file mode 100644
-index 0000000..2efecb6
+index 000000000..2efecb668
 --- /dev/null
 +++ b/transport/wireguard/tcp_congestion_test.go
 @@ -0,0 +1,40 @@
