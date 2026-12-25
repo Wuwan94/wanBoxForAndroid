@@ -4,6 +4,15 @@
 
 ## wanBox 3.0.x 发布记录
 
+### v3.0.22-preview.9（已发布预览）
+
+<!-- wanbox:published-preview-changelog:v3.0.22-preview.9:begin -->
+- 发布：[GitHub Release v3.0.22-preview.9](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.22-preview.9) 由 `Preview Build` [run `51769714766`](https://github.com/Wuwan94/wanBoxForAndroid/actions/runs/51769714766) 于 Fri 2026-12-25 6:21 PM CST (UTC+08:00) 发布；tag 与 `APPROVED_SHA` 同为 `0979268095548583206110d4d91ad1353976d1db`。四件套：APK `6682118` B / `f6678402…a2cfbc04`、普通 Root ZIP `20657987` B / `de8b779f…9bb65fc7`、合一 ZIP `26618631` B / `8ca48eaf…06a4e141`、`SHA256SUMS` `412` B / `e237e5f5…701352a9`。APK + 普通模块合计 `27340105` B（26.07 MiB），低于 30 MiB 上限 `31457280` B。
+<!-- wanbox:published-preview-changelog:v3.0.22-preview.9:end -->
+- 内容：针对 preview.8 复审结论的修复（[#230](https://github.com/Wuwan94/wanBoxForAndroid/pull/230)）：诊断包导出改用 `renameat2(RENAME_NOREPLACE)` 原子落位（不支持时 `O_EXCL` 回退），修复公共 Download 下导出失败；APK 与 Root 模块成套校验（`configProtocol=2` + 模块码），不配套时明确阻断；偏好事务 `endTransaction()` 异常时只回滚一次；应用内回退目标改为正式版 `v3.0.19`。内核由 `v1.15.0-beta.5` 升到官方 `v1.15.0-beta.6`（[#231](https://github.com/Wuwan94/wanBoxForAndroid/pull/231)，pin `ad93cbc1c4088f025dcc57842f66e76cb8c29085`，兼容补丁重建为 `sing-box-beta6-wanbox-compat.patch`，option schema 与 libbox 绑定无字段变化）。
+- 状态：`PRE_VERSION_NAME=3.0.22-preview.9` / `PRE_VERSION_CODE=2053`，派生 APK `versionCode=10274`、Root 模块码 `2053`；新 APK 必须搭配本版 Root 模块。
+- 验证边界：Root 真机未测；beta.6 收紧 WebSocket Origin 校验，WebUI / Clash API 连接与诊断包在真机 `/storage/emulated/0/Download` 导出待真机实测。
+
 ### v3.0.22-preview.8（已发布预览）
 
 <!-- wanbox:published-preview-changelog:v3.0.22-preview.8:begin -->

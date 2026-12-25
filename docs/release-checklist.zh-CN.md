@@ -5,9 +5,9 @@
 ## 当前基线与不可变约束
 
 - Android 12+ / minSdk 31 / arm64-v8a / targetSdk 35 / JDK 17 / Build Tools 35.0.1；Gradle 8.13 / AGP 8.11.1 / Kotlin 2.2.21 / KSP 2.2.21-2.0.4 / compileSdk 36 / Room 2.7.2。
-- 内核：正式版 `v3.0.19` 为 `reF1nd/sing-box v1.15.0-alpha.13-reF1nd`；已发布预览 `v3.0.22-preview.8` 为官方 `v1.15.0-beta.5`（PR #223–#227 上游全量跟进，含 TUN 新 Go 栈与 schema 对齐）；上一已发布预览 `v3.0.22-preview.6`、`v3.0.22-preview.5` 与 `v3.0.22-preview.4` 为官方 `v1.15.0-beta.4`（随 PR #201 合入）；`v3.0.22-preview.3` 与 `v3.0.22-preview.2` 为官方 `v1.15.0-beta.1`（随 PR #183 合入）加仓库内可复核兼容补丁。preview.5 为前端大改、preview.6 为精简清理，preview.7 为更新与修复（未发布，沿用 `v1.15.0-beta.4`）；源码主线 / preview.9 候选内核已升至官方 `v1.15.0-beta.6`（commit `ad93cbc1`，补丁 `sing-box-beta6-wanbox-compat.patch`，尚未发布）。
+- 内核：正式版 `v3.0.19` 为 `reF1nd/sing-box v1.15.0-alpha.13-reF1nd`；已发布预览 `v3.0.22-preview.9` 为官方 `v1.15.0-beta.6`（PR #231，commit `ad93cbc1`，补丁 `sing-box-beta6-wanbox-compat.patch`，并收录 PR #230 复审修复）；上一已发布预览 `v3.0.22-preview.8` 为官方 `v1.15.0-beta.5`（PR #223–#227 上游全量跟进，含 TUN 新 Go 栈与 schema 对齐）；`v3.0.22-preview.6`、`v3.0.22-preview.5` 与 `v3.0.22-preview.4` 为官方 `v1.15.0-beta.4`（随 PR #201 合入）；`v3.0.22-preview.3` 与 `v3.0.22-preview.2` 为官方 `v1.15.0-beta.1`（随 PR #183 合入）加仓库内可复核兼容补丁。preview.5 为前端大改、preview.6 为精简清理，preview.7 为更新与修复（未发布，沿用 `v1.15.0-beta.4`）。
 - 模块拥有代理生命周期；管理器为瘦 APK，不引入多内核、不恢复 VPN、不重做 UI。不删除或改名设置键、不改默认值；TLS 默认证书验证；日志不得含备份内容、节点凭据、订阅原文。
-- 本版元数据：正式线 `3.0.19 / 2044`（APK `10220`、模块 `2044`）；已发布预览 `3.0.22-preview.8 / 2052`（APK `10268`、模块 `2052`）；源码预览线 `3.0.22-preview.9 / 2053`（未发布候选，APK `10274`、模块 `2053`）；正式线 `SINGBOX_VERSION` 口径不变。
+- 本版元数据：正式线 `3.0.19 / 2044`（APK `10220`、模块 `2044`）；已发布预览 `3.0.22-preview.9 / 2053`（APK `10274`、模块 `2053`，源码预览线同值）；上一已发布预览 `3.0.22-preview.8 / 2052`（APK `10268`、模块 `2052`）；正式线 `SINGBOX_VERSION` 口径不变。
 
 ## 版本规则（`nb4a.properties`）
 
@@ -15,9 +15,9 @@
 |---|---|---|
 | `VERSION_NAME` | `3.0.19` | tag 必须严格等于 `v$VERSION_NAME` → `v3.0.19` |
 | `VERSION_CODE` | `2044` | APK `versionCode = 2044 × 5 = 10220`；Root 模块码 `2044` |
-| `PRE_VERSION_NAME` | `3.0.22-preview.9` | 未发布候选；派生预览 APK `versionCode=10274`（已发布预览 `3.0.22-preview.8` 为 `10268`） |
+| `PRE_VERSION_NAME` | `3.0.22-preview.9` | 已发布预览；派生预览 APK `versionCode=10274`（上一已发布预览 `3.0.22-preview.8` 为 `10268`） |
 | `PRE_VERSION_CODE` | `2053` | 必须 `> VERSION_CODE`（`preview.yml` 硬断言）；模块码 `2053`，且必须严格高于已发布最高模块码（`version_code.py --published-floor`） |
-| `SINGBOX_VERSION` | `v1.15.0-alpha.13-reF1nd`（正式版 `v3.0.19`） | 与 v3.0.14 一致；已发布预览 `v3.0.22-preview.8` 为 `v1.15.0-beta.5`（`PRE_VERSION` 候选线同值）；`v3.0.22-preview.6` / `v3.0.22-preview.5` 为 `v1.15.0-beta.4`，`v3.0.22-preview.4` 同为 beta.4，`v3.0.22-preview.3` 为 `v1.15.0-beta.1` |
+| `SINGBOX_VERSION` | `v1.15.0-alpha.13-reF1nd`（正式版 `v3.0.19`） | 与 v3.0.14 一致；已发布预览 `v3.0.22-preview.9` 为 `v1.15.0-beta.6`（`PRE_VERSION` 预览线同值），`v3.0.22-preview.8` 为 `v1.15.0-beta.5`；`v3.0.22-preview.6` / `v3.0.22-preview.5` 为 `v1.15.0-beta.4`，`v3.0.22-preview.4` 同为 beta.4，`v3.0.22-preview.3` 为 `v1.15.0-beta.1` |
 
 `×5` 换算与渠道判定由 `tools/version_code.py` 统一实现，两条渠道不得各自用 shell 算术推断。升级方向硬门禁：APK `10220` 高于 `v3.0.17`（`10175`）、`v3.0.14`（`10130`）、`v3.0.11`（`10065`）；模块 `2044` 高于 `2035 / 2026 / 2013`。
 
@@ -62,7 +62,14 @@ S6 收尾 PR：把 run ID、实测字节与 SHA-256 回填到本清单与版本�
 - 阶段一候选 run `46145795043` 四作业全 success（`Publish Release` skipped）；候选 `SHA256SUMS` 自身 SHA-256 `0d9a403d…6fe0c0`（315 B），APK `6384919` B + 模块 `18333487` B = 23.57 MiB < 26 MiB。
 - 阶段二 run `46147428482`（带 `candidate_run_id` 与 `expected_checksums_sha256`），2026-11-28T13:25:53Z 上架；回读 `prerelease=false`、四处同源 `40a493b`、`v3.0.17 / v3.0.14 / v3.0.11` 保留。真机矩阵仍未执行。
 
-## 已发布预览（v3.0.22-preview.8）
+## 已发布预览（v3.0.22-preview.9）
+
+- 来源：已合入 `main` 的 preview.8 复审修复 [#230](https://github.com/Wuwan94/wanBoxForAndroid/pull/230)（诊断包原子落位、APK↔模块成套校验 `configProtocol=2`、偏好事务回滚、回退文案）与内核升级 [#231](https://github.com/Wuwan94/wanBoxForAndroid/pull/231)（官方 `v1.15.0-beta.6`，pin `ad93cbc1c4088f025dcc57842f66e76cb8c29085`）。
+- 版本：`PRE_VERSION_NAME=3.0.22-preview.9` / `PRE_VERSION_CODE=2053`，APK `versionCode=10274`，Root 模块码 `2053`；内核 `v1.15.0-beta.6`，APK 与模块必须成套。
+- 发布：合并提交 `0979268095548583206110d4d91ad1353976d1db`；候选 run `51765304760`（`SHA256SUMS` 自身 SHA-256 `e237e5f5…701352a9`）→ [Preview Build run `51769714766`](https://github.com/Wuwan94/wanBoxForAndroid/actions/runs/51769714766) 于 2026-12-25 18:21 CST 发布，tag 与批准提交同为该 SHA。发布 job 的「文档回填补丁」步骤因 CHANGELOG 缺 preview.9 条目锚点报错（Release 已上架、资产完整），本回填 PR 补上条目后用同一发布证据本地重跑 `sync_published_preview_docs.py` 生成；同 run 的两次重跑因 tag 已存在被门控拒绝，未产生副作用。
+- 资产：APK `6682118` B、普通 Root ZIP `20657987` B、合一 ZIP `26618631` B；APK + 普通模块 `27340105` B（26.07 MiB），低于 30 MiB 上限 `31457280` B。
+
+## 上一已发布预览（v3.0.22-preview.8）
 
 - 来源：已合入 `main` 的 sing-box beta.5 上游全量跟进 [#223](https://github.com/Wuwan94/wanBoxForAndroid/pull/223)（阶段 3 TUN 迁移新 Go 栈）、[#224](https://github.com/Wuwan94/wanBoxForAndroid/pull/224)（阶段 4 配置 schema 对齐）、[#225](https://github.com/Wuwan94/wanBoxForAndroid/pull/225)（阶段 5 接口/API 与协议）、[#226](https://github.com/Wuwan94/wanBoxForAndroid/pull/226)（阶段 6 Go 1.27.5）、[#227](https://github.com/Wuwan94/wanBoxForAndroid/pull/227)（阶段 7 preview.8 候选与发行说明），以及 preview.7 剩余修复 #219 与 D1/D3/D4 拍板项 #220（已含于 #227）。内核 `v1.15.0-beta.5`。
 - 版本：`PRE_VERSION_NAME=3.0.22-preview.8` / `PRE_VERSION_CODE=2052`，APK `versionCode=10268`（高于 preview.6 的 `10266`），Root 模块码 `2052`；内核 `v1.15.0-beta.5`，APK 与模块必须成套，不要跨版本混用。
