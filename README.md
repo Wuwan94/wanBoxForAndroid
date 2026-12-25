@@ -1,27 +1,25 @@
 <div align="center">
-  <img src="docs/logo.png" alt="wanBox for Android" width="112" height="112" />
+  <img src="docs/logo.png" alt="wanBox for Android" width="96" height="96" />
 
   <h1>wanBox for Android</h1>
 
-  <p><strong>面向已 Root 设备的系统级代理管理器</strong></p>
-  <p><sub>瘦管理器 APK · Root 守护模块 · sing-box 原生内核 · 内核态 TUN 透明路由 · 不走 VPN 框架</sub></p>
+  <p><strong>Root 设备上的系统级代理：界面归 App，代理归模块。</strong></p>
 
   <p>
     <a href="https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.19"><img src="https://img.shields.io/badge/Stable-v3.0.19-14B8A6?style=flat-square&labelColor=0F172A" alt="Stable v3.0.19" /></a>
     <a href="https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.22-preview.9"><img src="https://img.shields.io/badge/Preview-v3.0.22--preview.9-F59E0B?style=flat-square&labelColor=0F172A" alt="Published preview v3.0.22-preview.9" /></a>
-    <a href="https://github.com/Wuwan94/wanBoxForAndroid/stargazers"><img src="https://img.shields.io/github/stars/Wuwan94/wanBoxForAndroid?style=flat-square&labelColor=0F172A&color=14B8A6" alt="GitHub stars" /></a>
     <a href="https://www.gnu.org/licenses/gpl-3.0"><img src="https://img.shields.io/badge/License-GPL--3.0-64748B?style=flat-square&labelColor=0F172A" alt="GPL-3.0 License" /></a>
   </p>
 
   <p>
-    <b><a href="https://github.com/Wuwan94/wanBoxForAndroid/releases/latest">下载最新版</a></b> ·
-    <a href="#核心特性">核心特性</a> ·
-    <a href="#架构速览">架构速览</a> ·
-    <a href="#下载与安装">下载与安装</a> ·
-    <a href="#常见问题">常见问题</a>
+    <b><a href="https://github.com/Wuwan94/wanBoxForAndroid/releases/latest">下载正式版</a></b> ·
+    <a href="#下载">选包与安装</a> ·
+    <a href="#它怎么工作">它怎么工作</a> ·
+    <a href="#常见问题">常见问题</a> ·
+    <a href="#english">English</a>
   </p>
 
-  <p><sub>Android 12+ (API 31+) · arm64-v8a · Magisk / KernelSU / APatch · 开源</sub></p>
+  <p><sub>Android 12+ · arm64-v8a · Magisk / KernelSU / APatch</sub></p>
 </div>
 
 > **版本发布**：当前已发布正式版为 [v3.0.19](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.19)，已发布预览版为 [v3.0.22-preview.9](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.22-preview.9)。上一正式版 [v3.0.17](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.17)、[v3.0.14](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.14) 与 [v3.0.11](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.11) 保留可回退。
@@ -30,63 +28,20 @@ Published releases: stable v3.0.19 and preview v3.0.22-preview.9.
 
 ---
 
-## 项目简介
+## 为什么是 wanBox
 
-wanBox 把「界面」和「代理本体」拆开：管理器只是一个约 6 MiB 的 Material 3 界面，APK 里没有原生核心；代理由 Root 模块承载，sing-box 进程、TUN 接口与策略路由的生命周期都归它管。
+| | |
+|:--|:--|
+| **不占 VPN 位** | 不走 `VpnService`，状态栏没有钥匙图标，也不跟其他 VPN 类应用抢位置。 |
+| **管理器退了也不断** | sing-box、TUN 与策略路由由 Root 模块托管，App 被杀、被清后台都不影响连接。 |
+| **失败就停，不偷偷直连** | 更新检查与测速只走本机 `127.0.0.1` 入口；切换节点先挂黑洞守卫，5 秒探测不过自动回滚。 |
+| **轻** | 管理器 APK 约 6 MiB、不含原生核心；APK + 模块受 30 MiB 硬门禁约束。 |
 
-所以它不申请 VPN 权限，状态栏没有 VPN 钥匙图标，管理器退出或被系统回收也不掉线。wanBox 只提供客户端与模块工具，不内置、也不提供任何代理订阅或节点。
+wanBox 只提供客户端与模块，不内置、也不提供任何订阅或节点。
 
-## 核心特性
+## 下载
 
-- **🧩 瘦管理器**：约 6 MiB，界面进程里没有 JNI 常驻内存；应用图标走原生缓存，滚动不重复解码。
-- **🛡️ Root 系统级承载**：不走 `VpnService`，没有 VPN 钥匙图标，也没有前台服务保活焦虑，管理器退出也不掉线。
-- **🚧 Fail-Closed，绝不静默直连**：更新检查与测速只走 `127.0.0.1` 本地入口，代理没起来就直接失败并如实提示。
-- **⚡ 5 秒 Canary + 黑洞守卫**：切换前挂瞬态黑洞，切换后观察 5 秒，探测不过自动回滚；退出与卸载净空规则。
-- **📡 4 秒状态通道**：只读回环通道带 token 鉴权、状态快照缓存 4 秒，界面刷新不再频繁 fork `su`。
-- **🧮 内存与体积门禁**：守护进程驻入专属 cgroup 并限制内存上限；APK + 模块双产物 30 MiB 硬门禁（31,457,280 B），单测随 CI 全量把关。
-
-## 架构速览
-
-一个管理器、一个守护模块、一颗内核，三者只靠一条回环总线通话。
-
-```mermaid
-flowchart TB
-    subgraph APP["管理器 APK · Material 3"]
-        UI["界面 / 快捷磁贴"]
-    end
-    subgraph BUS["127.0.0.1 回环总线"]
-        CH["只读状态通道<br/>32 字符 token"]
-        CTL["wanboxctl<br/>su 桥 · 变更"]
-    end
-    subgraph MOD["Root 守护模块 · Magisk / KernelSU / APatch"]
-        SUP["supervisor<br/>启停 · Canary · cgroup"]
-    end
-    subgraph DATA["数据平面"]
-        SB["sing-box 内核"]
-        TUN["TUN·auto_route<br/>pref 9000"]
-        G["黑洞守卫<br/>pref 9001"]
-    end
-    UI --> CH --> SUP
-    UI --> CTL --> SUP
-    SUP --> SB --> TUN
-    SUP -.->|切换间隙| G
-```
-
-| 层 | 组成 | 职责 |
-|:--|:--|:--|
-| 管理器 | Kotlin · Material 3，APK 无原生库 | 只经回环读状态；所有变更走 `wanboxctl` |
-| 守护模块 | Magisk / KernelSU / APatch 脚本 + supervisor | 启停、Canary 看门狗、cgroup 治理、规则下发 |
-| 数据平面 | sing-box（已发布预览 `v1.15.0-beta.6`；正式版 `v3.0.19` 为 `v1.15.0-alpha.13-reF1nd`） | TUN + `auto_route` 策略路由，按分应用规则出站 |
-
-内核版本以对应 tag 下的 `nb4a.properties` 为准：已发布预览 `v3.0.22-preview.9` 为官方 `v1.15.0-beta.6`（commit `ad93cbc1`，补丁 `sing-box-beta6-wanbox-compat.patch`），上一已发布预览 `v3.0.22-preview.8` 为 `v1.15.0-beta.5`，正式版 `v3.0.19` 为 `v1.15.0-alpha.13-reF1nd`。
-
-## 运行要求
-
-Android 12+（API 31+）、`arm64-v8a`，以及 Magisk / KernelSU / APatch 之一；不需要 VPN 权限，也不需要常驻管理器进程。
-
-## 下载与安装
-
-安装包统一在 [GitHub Releases](https://github.com/Wuwan94/wanBoxForAndroid/releases) 发布：`latest` 指向正式版，预览版是列表里单独一页。
+所有安装包都在 [GitHub Releases](https://github.com/Wuwan94/wanBoxForAndroid/releases)：`latest` 是正式版，预览版单独一页。
 
 | 渠道 | 正式版 | 尝鲜预览 |
 |:--|:--|:--|
@@ -94,17 +49,19 @@ Android 12+（API 31+）、`arm64-v8a`，以及 Magisk / KernelSU / APatch 之�
 | 版本码 | APK `10220` · 模块码 `2044` | APK `10274` · 模块码 `2053` |
 | 体积 | APK 6.09 MiB · 模块 17.48 MiB · 合一包 22.88 MiB | APK 6.37 MiB · 模块 19.70 MiB · 合一包 25.39 MiB |
 
-**怎么选包**：
+**选哪个包**
 
-| 资产 | 用途 |
-|:--|:--|
-| **合一包 · 推荐** | `wanbox-root-module-with-manager-arm64-v8a.zip` —— 模块 + 管理器，刷入即用 |
-| 管理器 APK | `wanBoxForAndroid-3.0.19-arm64-v8a.apk` —— 只更新管理器（需已装同版模块） |
-| Root 模块 | `wanbox-root-module-arm64-v8a.zip` —— 只更新内核与 `wanboxctl` |
+- **合一包（推荐）** `wanbox-root-module-with-manager-arm64-v8a.zip`：模块 + 管理器，一次刷好。
+- **只更新管理器** `wanBoxForAndroid-3.0.19-arm64-v8a.apk`（预览版文件名为 `wanBoxForAndroid-<版本>-arm64-v8a-release.apk`）：前提是已装同版模块。
+- **只更新模块** `wanbox-root-module-arm64-v8a.zip`：内核与 `wanboxctl`。
 
-**安装**：下载同版合一包（或按需只下 APK / 模块 ZIP），在 Magisk / KernelSU / APatch 里本地刷入后重启手机；开机后打开管理器，导入订阅或节点配置即可。
+**安装**
 
-> ⚠️ **成套同版**：管理器 APK 内不含核心，必须与同一个 Release 页里的 Root 模块成套安装或更新，**严禁跨版本混用**。校验和在各 Release 页的 `SHA256SUMS`；双产物体积硬门禁为 30 MiB（31,457,280 B）。
+1. 从同一个 Release 页下载合一包，安装前可用页内 `SHA256SUMS` 校验。
+2. 在 Magisk / KernelSU / APatch 里本地刷入，重启手机。
+3. 打开管理器，导入订阅或节点配置，启动。
+
+> ⚠️ **APK 与模块必须来自同一个 Release。** 管理器不含核心，启动前会校验模块的配套协议与模块码，不配套会直接提示「请从同一 Release 成套更新」。回退请成套换回正式版。
 
 <!-- wanbox:published-preview-details:begin -->
 <details>
@@ -132,74 +89,71 @@ Android 12+（API 31+）、`arm64-v8a`，以及 Magisk / KernelSU / APatch 之�
 </details>
 <!-- wanbox:published-preview-details:end -->
 
+## 它怎么工作
+
+```mermaid
+flowchart LR
+    APP["管理器 APK<br/>Material 3"] -->|只读状态 · token| BUS["127.0.0.1<br/>回环通道"]
+    APP -->|变更 · su| CTL["wanboxctl"]
+    BUS --> SUP["Root 模块<br/>supervisor"]
+    CTL --> SUP
+    SUP --> SB["sing-box"] --> TUN["TUN + auto_route"]
+    SUP -.->|切换间隙| G["黑洞守卫"]
+```
+
+- **管理器**：Kotlin · Material 3，只经回环读状态，所有变更走 `wanboxctl`。
+- **Root 模块**：负责启停、5 秒 Canary 看门狗、cgroup 内存限额与规则下发；退出和卸载时清净规则。
+- **内核**：已发布预览 `v3.0.22-preview.9` 为官方 sing-box `v1.15.0-beta.6`（commit `ad93cbc1`，加仓库内兼容补丁 `sing-box-beta6-wanbox-compat.patch`）；上一预览 `v3.0.22-preview.8` 为 `v1.15.0-beta.5`；正式版 `v3.0.19` 为 `v1.15.0-alpha.13-reF1nd`。以对应 tag 下的 `nb4a.properties` 为准。
+
 ## 常见问题
 
 <details>
-<summary><strong>为什么状态栏没有 Android 系统的 VPN 钥匙图标？</strong></summary>
+<summary><strong>为什么没有 VPN 钥匙图标？</strong></summary>
 <br />
-wanBox 不走 <code>VpnService</code>：Root 模块在 Linux 内核层建立 TUN 接口，由 sing-box 的 <code>auto_route</code> 接管策略路由——更省电，也不会因为系统清理普通 VPN 应用而掉线。
+wanBox 不走 <code>VpnService</code>：Root 模块在内核层建 TUN，由 sing-box 的 <code>auto_route</code> 接管路由，所以不占 VPN 位，也不会被系统当成普通 VPN 应用清掉。
 </details>
 
 <details>
-<summary><strong>为什么更新或测速时提示本地代理未就绪？</strong></summary>
+<summary><strong>更新或测速提示「本地代理未就绪」？</strong></summary>
 <br />
-这是 <b>Fail-Closed</b> 在生效：更新检查与测速只向 <code>127.0.0.1</code> 发请求，代理没起来就直接失败，绝不静默直连。先用快捷磁贴或管理器把核心服务启动即可。
+这是 Fail-Closed 在生效：这些请求只发往 <code>127.0.0.1</code>，代理没起来就直接失败、绝不直连。先用快捷磁贴或管理器启动服务即可。
 </details>
 
 <details>
-<summary><strong>瘦管理器 APK 和 Root 模块 ZIP 的匹配原则是什么？</strong></summary>
+<summary><strong>提示 App 与模块不配套？</strong></summary>
 <br />
-严格执行<b>「成套同版」</b>：管理器不含核心二进制，配置生成规范、协议结构与版本戳检查都与同版模块绑定，务必从同一个 Release 页成套下载，不要跨版本混用。预览渠道还会校验控制端口：管理器自己挑一个空闲的本机端口，模块必须同版（模块码不低于 <code>2050</code>）才认；旧模块会明确提示升级，不会静默失效。
+管理器和模块从同一个 Release 页成套下载重装即可。预览渠道从 <code>v3.0.22-preview.9</code> 起会校验配套协议版本与模块码，跨版本拼装会被明确拦下，而不是静默出错。
 </details>
 
-## 项目文档
+## 文档与反馈
 
-| 文档 | 内容 |
+| | |
 |:--|:--|
-| [技术文档中心](docs/README.md) | 架构、路由、界面规范与验收报告导航 |
-| [版本发布对照](docs/current-version.zh-CN.md) | 正式版与已发布预览的提交、版本码与资产 SHA-256 |
+| [技术文档中心](docs/README.md) | 架构、路由、界面规范与验收报告 |
+| [版本对照](docs/current-version.zh-CN.md) | 各版本提交、版本码与资产 SHA-256 |
 | [预览说明](PREVIEW_NOTES.md) · [更新日志](CHANGELOG.md) | 当前预览内容与逐版变更 |
-| [分阶段发布清单](docs/release-checklist.zh-CN.md) | G1–G13 门禁与两阶段发布流程 |
-| [贡献指南](CONTRIBUTING.md) · [安全策略](SECURITY.md) | 参与开发、威胁模型与漏洞报告 |
+| [发布清单](docs/release-checklist.zh-CN.md) | 门禁与两阶段发布流程 |
+| [贡献指南](CONTRIBUTING.md) · [安全策略](SECURITY.md) | 参与开发与漏洞报告 |
+| [Telegram @OwnBoxs](https://t.me/OwnBoxs) · [Issues](https://github.com/Wuwan94/wanBoxForAndroid/issues) | 交流与问题反馈 |
 
-## 社区与反馈
+<a id="english"></a>
+<details>
+<summary><strong>English</strong></summary>
 
-| 渠道 | 地址 |
-|:--|:--|
-| Telegram 频道 | [@OwnBoxs](https://t.me/OwnBoxs) |
-| 问题反馈 | [GitHub Issues](https://github.com/Wuwan94/wanBoxForAndroid/issues) |
+### wanBox for Android
+
+A root-first proxy for Android: a thin Material 3 manager (~6 MiB, no native core) on top of a Magisk / KernelSU / APatch module that owns sing-box, the TUN interface and `auto_route` policy routing.
+
+- **No `VpnService`:** no VPN key icon, and the connection survives the manager being killed.
+- **Fail-Closed:** update checks and latency probes only go through `127.0.0.1`; a blackhole guard covers node switches and a failed 5-second canary rolls back.
+- **Matched pairs only:** the manager checks the module's config protocol and version code; take the APK and the module from the same release.
+
+Requirements: Android 12+ (API 31+), `arm64-v8a`, root via Magisk / KernelSU / APatch. Downloads are on [GitHub Releases](https://github.com/Wuwan94/wanBoxForAndroid/releases).
+
+</details>
 
 ---
 
 <div align="center">
-  <p><strong>wanBox · Clean, robust, root-powered proxy for Android.</strong></p>
-  <p><sub>基于 <a href="LICENSE">GPL-3.0</a> 开源 · 不内置任何代理订阅</sub></p>
+  <sub>基于 <a href="LICENSE">GPL-3.0</a> 开源 · 不内置任何代理订阅</sub>
 </div>
-
-<details>
-  <summary><strong>English</strong> — Show the English overview</summary>
-
-  <div align="center">
-    <h3>wanBox for Android</h3>
-    <p><strong>A root-first proxy manager: a thin Material 3 app on top of a root module that owns the core.</strong></p>
-    <p>
-      <a href="https://github.com/Wuwan94/wanBoxForAndroid/releases/latest">Download</a> ·
-      <a href="https://github.com/Wuwan94/wanBoxForAndroid/issues">Issues</a> ·
-      <a href="https://t.me/OwnBoxs">Telegram</a>
-    </p>
-  </div>
-
-  ### Highlights
-
-  - **Thin manager:** a ~6 MiB APK with no native core inside, so no JNI residency and no LMK collateral kill.
-  - **Root-owned data plane:** the Magisk / KernelSU / APatch module holds the sing-box process, the TUN interface and `auto_route` policy routing — no `VpnService`, no VPN key icon, and the connection survives the manager being killed.
-  - **Fail-Closed by default:** update checks and latency probes go strictly through `127.0.0.1`; nothing silently falls back to a direct connection.
-  - **5-second canary:** a transient blackhole covers the switch gap, and a failed post-switch probe rolls back automatically.
-  - **Gated by CI:** a 30 MiB budget covers the APK plus the module ZIP, enforced with the Python, Go and Android test suites.
-
-  ### Requirements
-
-  Android 12+ (API 31+), `arm64-v8a`, and Magisk / KernelSU / APatch. The manager APK and the root module ZIP must come from the same release; mixing versions is not supported.
-
-  Licensed under [GPL-3.0](LICENSE). wanBox ships no proxy subscription or nodes of any kind.
-</details>
