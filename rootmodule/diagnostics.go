@@ -669,8 +669,9 @@ func writeDiagnosticsArchive(dest string, entries []diagnosticsEntry) error {
 // renameNoReplaceFunc / exclusiveCopyFunc 为测试注入点（模拟 FUSE 不支持
 // RENAME_NOREPLACE、复制中途失败等）。
 var (
-	renameNoReplaceFunc = renameNoReplaceSyscall
-	exclusiveCopyFunc   = exclusiveCopyFile
+	renameNoReplaceFunc     = renameNoReplaceSyscall
+	exclusiveCopyFunc       = exclusiveCopyFile
+	diagnosticsFileStatFunc = (*os.File).Stat
 )
 
 // errDiagnosticsTargetExists 表示最终落位时目标已被占用（未覆盖）。
@@ -706,12 +707,21 @@ func exclusiveCopyFile(src, dest string) (err error) {
 	if err != nil {
 		return err
 	}
-	created, statErr := out.Stat()
+	// O_EXCL 成功即表示 dest 是本函数刚建的：从这一刻起任何失败都要清理（复审 #4）。
+	// 拿得到 inode 身份时只删同一 inode；Stat 失败拿不到身份时按路径删除——
+	// 该路径是本函数独占创建的，旧实现在此分支不删，留下空文件导致下次
+	// diagnostics_target_exists。
+	created, statErr := diagnosticsFileStatFunc(out)
 	defer func() {
-		if err != nil {
-			if cur, e := os.Lstat(dest); e == nil && statErr == nil && os.SameFile(created, cur) {
-				_ = os.Remove(dest)
-			}
+		if err == nil {
+			return
+		}
+		if statErr != nil {
+			_ = os.Remove(dest)
+			return
+		}
+		if cur, e := os.Lstat(dest); e == nil && os.SameFile(created, cur) {
+			_ = os.Remove(dest)
 		}
 	}()
 	if statErr != nil {
