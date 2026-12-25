@@ -202,7 +202,8 @@ class OutboundReferenceAlarmTest {
 
     /** No subprocess is spawned, and unexpected mutation commands fail at the CLI seam. */
     private class FakeRootStatusProcess : Process() {
-        private val response = """{"schemaVersion":1,"ok":true,"state":{"phase":"disabled"}}"""
+        // 与本 APK 配套的假模块：配套校验通过后，断言仍落在 module_disabled_or_missing。
+        private val response = """{"schemaVersion":1,"ok":true,"state":{"phase":"disabled","moduleVersionCode":${io.nekohasekai.sagernet.bg.RootModuleBundle.requiredModuleVersion()},"configProtocol":${io.nekohasekai.sagernet.bg.RootModuleBundle.CONFIG_PROTOCOL}}}"""
             .byteInputStream()
         override fun getInputStream(): java.io.InputStream = response
         override fun getErrorStream(): java.io.InputStream = java.io.ByteArrayInputStream(byteArrayOf())

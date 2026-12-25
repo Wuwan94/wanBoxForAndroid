@@ -44,7 +44,8 @@ class GroupDraftAbandonPersistenceTest {
         val beforeRevision = "a".repeat(64)
         val appliedRevision = "b".repeat(64)
         val mutations = java.util.Collections.synchronizedList(mutableListOf<String>())
-        fun response(p: String, revision: String) = """{"schemaVersion":1,"ok":true,"state":{"phase":"$p","revision":"$revision","runningRevision":"$revision"}}"""
+        // 假模块与本 APK 配套：带上配套协议与模块码，否则启动前配套校验会按预期阻断。
+        fun response(p: String, revision: String) = """{"schemaVersion":1,"ok":true,"state":{"phase":"$p","revision":"$revision","runningRevision":"$revision","moduleVersionCode":${io.nekohasekai.sagernet.bg.RootModuleBundle.requiredModuleVersion()},"configProtocol":${io.nekohasekai.sagernet.bg.RootModuleBundle.CONFIG_PROTOCOL}}}"""
         fun recoveryVisible(): Boolean {
             val menu = activity!!.findViewById<MaterialToolbar>(R.id.policy_toolbar).menu
             return (0 until menu.size()).any {
