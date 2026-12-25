@@ -25,8 +25,10 @@ object SnapshotProtocol {
             snapshot.addProperty("configProtocol", CURRENT)
             return snapshot
         }
-        val value = runCatching { field.asInt }.getOrNull()
-        if (value != CURRENT) throw IOException("module_bundle_mismatch")
+        // 只接受字面量为整数 CURRENT 的 JSON 数字（与模块 Go 侧解码进 int 一致）：
+        // 字符串 "2"、2.0、2.5 等在这里就 fail-closed，不交给模块再以解码错误拒绝。
+        val exact = field.isJsonPrimitive && field.asJsonPrimitive.isNumber && field.asString == CURRENT.toString()
+        if (!exact) throw IOException("module_bundle_mismatch")
         return snapshot
     }
 }

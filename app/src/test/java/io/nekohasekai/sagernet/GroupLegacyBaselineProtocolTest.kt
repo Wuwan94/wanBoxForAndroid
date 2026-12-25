@@ -126,4 +126,14 @@ class GroupLegacyBaselineProtocolTest {
         try { EditorBaselineReader.read(rev, { foreignBaseline.toByteArray() }, { rev }); fail() }
         catch (error: IOException) { assertEquals("module_bundle_mismatch", error.message) }
     }
+
+    @Test fun nonIntegerConfigProtocolFailsClosed() {
+        for (raw in listOf("\"2\"", "2.0", "2.5", "3", "true", "{}")) {
+            val json = JsonParser.parseString("""{"schemaVersion":1,"configProtocol":$raw}""").asJsonObject
+            try { SnapshotProtocol.upgradeLegacy(json); fail(raw) }
+            catch (error: IOException) { assertEquals("module_bundle_mismatch", error.message) }
+        }
+        val integral = JsonParser.parseString("""{"schemaVersion":1,"configProtocol":2}""").asJsonObject
+        assertSame(integral, SnapshotProtocol.upgradeLegacy(integral))
+    }
 }
