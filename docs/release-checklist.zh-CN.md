@@ -58,7 +58,8 @@ S6 收尾 PR：把 run ID、实测字节与 SHA-256 回填到本清单与版本�
 
 ## 本次发布（v3.0.22）证据
 
-- 升版 PR 合并提交（即 `APPROVED_SHA`）、阶段一候选 run 与 `SHA256SUMS` 哈希、阶段二正式 run、四件套字节与 SHA-256：发布后由收尾 PR 回填。
+- 升版 PR #236 合并提交 `059302e3`（即 `APPROVED_SHA`）；阶段一候选 run `51909604008`（`SHA256SUMS` 自身 SHA-256 `e2527e8c…abf4e16`，394 B），阶段二正式 run `51912086923` 于 2026-12-26 15:15 CST 上架。
+- 四件套：APK `6684307` B / `df662fdf…b160dcd`、普通 Root ZIP `20663026` B / `b00f185b…030ef7b`、合一 ZIP `26625676` B / `fc22fc21…3e3c2c59`、`SHA256SUMS` `394` B；APK + 普通模块 `27347333` B（26.08 MiB）< 30 MiB。`module.prop` 为 `3.0.22` / `2055`，二进制 `vcs.modified=false`。
 - 预期回读：`prerelease=false`、Latest 指向 `v3.0.22`；`v3.0.19` / `v3.0.17` / `v3.0.14` / `v3.0.11` 与预览 `v3.0.22-preview.9` 均保留（正式版不触发 prune）。
 
 ## 上一正式版（v3.0.19）发布证据

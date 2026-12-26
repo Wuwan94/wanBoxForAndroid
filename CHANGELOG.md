@@ -8,6 +8,7 @@
 
 - **晋升说明**：3.0.22 由预览线晋升为正式版，把 `v3.0.19` 之后的全部预览成果（`v3.0.20-preview.1`–`.4`、`v3.0.21-preview.1`–`.9`、`v3.0.22-preview.1`–`.9`，preview.7 从未发布）与 preview.9 之后的复审修复 PR #235 收进一个版本——内核由 `reF1nd v1.15.0-alpha.13` 换为官方 sing-box `v1.15.0-beta.6`（加仓库内兼容补丁）、TUN 迁移到 sing-box 1.15 新 Go 协议栈、Go 1.27.5、OwnBox 五专题同步（AmneziaWG、路由匹配与拓扑、出口诊断、工具箱）、前端大改版与设置 IA 重组、策略组统计与防假死、订阅拉取安全加固、APK ↔ Root 模块成套校验、诊断包原子导出与构建可追溯 `build` 段，以及多轮复审修复与精简清理。详见 `RELEASE_NOTES.md`。
 - 版本映射为 Root 模块码 `2055`、APK `versionCode=10275`（`VERSION_CODE=2055` × 5），严格高于已发布预览 `v3.0.22-preview.9`（`10274 / 2053`）与 `v3.0.19`（`10220 / 2044`），同包名同签名可覆盖安装；`PRE_VERSION_NAME=3.0.23-preview.1` / `PRE_VERSION_CODE=2056` 仅为下一预览线占位。发布走 `release.yml` 两阶段（候选 `publish_release=false` → 核对 `SHA256SUMS` → 正式 `publish_release=true` 带 `candidate_run_id` 与 `expected_checksums_sha256`），正式版不触发旧预览清理。
+- 发布：[GitHub Release v3.0.22](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.22) 由 `Release Build` [run `51912086923`](https://github.com/Wuwan94/wanBoxForAndroid/actions/runs/51912086923) 于 2026-12-26 15:15 CST 发布（候选 run `51909604008`）；tag 与 `APPROVED_SHA` 同为 `059302e3`。四件套：APK `6684307` B / `df662fdf…b160dcd`、普通 Root ZIP `20663026` B / `b00f185b…030ef7b`、合一 ZIP `26625676` B / `fc22fc21…3e3c2c59`、`SHA256SUMS` `394` B / `e2527e8c…abf4e16`。APK + 普通模块合计 `27347333` B（26.08 MiB），低于 30 MiB 上限 `31457280` B。
 - 验证边界：Root 真机矩阵未执行；beta.6 WebSocket Origin 校验下的 WebUI / Clash API、新 Go TUN 栈吞吐与长稳、诊断包在真机公共 Download 目录导出均待真机实测。
 
 ### v3.0.22-preview.9（已发布预览）
