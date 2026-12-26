@@ -8,6 +8,7 @@ import tempfile
 import unittest
 import zipfile
 
+import build_provenance
 from bundle_manager import bundle
 from pack import CONFIG_PROTOCOL_VERSION, manifest, module_version_code
 
@@ -46,10 +47,18 @@ class ManifestBundleFieldsTest(unittest.TestCase):
         self.assertEqual(CONFIG_PROTOCOL_VERSION, data['configProtocol'])
 
 
+def fixture_build():
+    """仓库权威值的构建来源夹具（二进制为测试桩，没有 Go buildinfo）。"""
+    return {'singBoxVersion': build_provenance.singbox_version(), 'singBoxPinnedCommit': build_provenance.pinned_commit(),
+            'compatPatch': build_provenance.compat_patch(),
+            'singBoxSource': {'replace': build_provenance.singbox_replace(), 'treeSha256': None, 'head': None},
+            'binaries': {'bin/rootbox': {'available': False}, 'bin/wanboxctl': {'available': False}}}
+
+
 class BundleManagerFailClosedTest(unittest.TestCase):
     def _module(self, path, mutate):
         files = entries(2053)
-        m = json.loads(manifest(files, False))
+        m = json.loads(manifest(files, False, fixture_build()))
         mutate(m)
         with zipfile.ZipFile(path, 'w') as z:
             for k, v in files.items():
@@ -90,7 +99,13 @@ class VersionMetadataConsistencyTest(unittest.TestCase):
         props = dict(line.split('=', 1) for line in (ROOT / 'nb4a.properties').read_text(encoding='utf-8').splitlines()
                      if '=' in line and not line.startswith('#'))
         floor = json.loads((ROOT / 'tools/published_version_floor.json').read_text(encoding='utf-8'))
-        self.assertGreater(int(props['PRE_VERSION_CODE']), floor['published']['preview']['module_version_code'])
+        published = floor['published']['preview']
+        if props['PRE_VERSION_NAME'] == published['version_name']:
+            # 源码预览线就是最近已发布预览（发布回填后、下一次升版前）：模块码必须与之相同。
+            self.assertEqual(int(props['PRE_VERSION_CODE']), published['module_version_code'])
+        else:
+            # 未发布候选：模块码必须严格高于已发布预览，杜绝内容已变而模块码重复。
+            self.assertGreater(int(props['PRE_VERSION_CODE']), published['module_version_code'])
 
 
 if __name__ == '__main__':

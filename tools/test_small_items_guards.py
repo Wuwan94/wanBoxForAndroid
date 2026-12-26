@@ -14,6 +14,16 @@ import zipfile
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'rootmodule'))
+import build_provenance  # noqa: E402
+
+
+def fixture_build():
+    """复审 #2：bundle_manager 要求 build 段与仓库权威值（nb4a.properties / get_source.sh / 补丁 / go.mod）一致。"""
+    return {'singBoxVersion': build_provenance.singbox_version(), 'singBoxPinnedCommit': build_provenance.pinned_commit(),
+            'compatPatch': build_provenance.compat_patch(),
+            'singBoxSource': {'replace': build_provenance.singbox_replace(), 'treeSha256': None, 'head': None},
+            'binaries': {'bin/rootbox': {'available': False}, 'bin/wanboxctl': {'available': False}}}
 
 
 def make_valid_module_zip(path: Path, extra_payload: bytes = b'v1'):
@@ -40,6 +50,7 @@ def make_valid_module_zip(path: Path, extra_payload: bytes = b'v1'):
         'moduleVersionCode': 1,
         'configProtocol': 2,
         'files': {k: {'size': len(v), 'sha256': hashlib.sha256(v).hexdigest()} for k, v in entries.items()},
+        'build': fixture_build(),
     }
     with zipfile.ZipFile(path, 'w') as z:
         for k, v in entries.items():

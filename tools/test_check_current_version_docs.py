@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import importlib.util
+import json
 import shutil
 import tempfile
 import unittest
@@ -255,6 +256,68 @@ class CurrentVersionDocsTest(unittest.TestCase):
                 any("CHANGELOG.md" in error and "v3.0.21-preview.6" in error for error in errors),
                 errors,
             )
+        finally:
+            tmp.cleanup()
+
+    # 复审 #3：preview.1–preview.8 的 Release 与 tag 均已删除（API 404），不得再被当作仍存续。
+    def test_deleted_previews_are_tombstoned_not_retained(self):
+        for number in range(1, 9):
+            tag = f"v3.0.22-preview.{number}"
+            self.assertNotIn(tag, checker.RETAINED_RELEASE_TAGS)
+            self.assertIn(tag, checker.CLEANED_RELEASE_TAGS)
+        self.assertNotIn(checker.ARCHIVED_PREVIEW, checker.live_release_tags())
+
+    def test_checker_flags_link_to_deleted_preview8(self):
+        root, tmp = make_tree()
+        try:
+            readme = root / checker.FILES["readme"]
+            readme.write_text(readme.read_text(encoding="utf-8") + (
+                "\n上一预览 [v3.0.22-preview.8](https://github.com/Wuwan94/wanBoxForAndroid/"
+                "releases/tag/v3.0.22-preview.8)\n"), encoding="utf-8")
+            errors = checker.failures(root)
+            self.assertTrue(any("README.md" in e and "v3.0.22-preview.8" in e for e in errors), errors)
+        finally:
+            tmp.cleanup()
+
+    def test_checker_flags_floor_referencing_deleted_release(self):
+        root, tmp = make_tree()
+        try:
+            floor = root / checker.FILES["floor"]
+            data = json.loads(floor.read_text(encoding="utf-8"))
+            data["published"]["preview"].update(tag="v3.0.22-preview.8", version_name="3.0.22-preview.8",
+                                                commit="d37ff842b2fbae0f71f62d5ed434ff22d1b665d8")
+            floor.write_text(json.dumps(data), encoding="utf-8")
+            errors = checker.failures(root)
+            self.assertTrue(any("published_version_floor.json" in e for e in errors), errors)
+        finally:
+            tmp.cleanup()
+
+    # 复审 #3：内核版本一致性——nb4a.properties、PREVIEW_NOTES.md、发行说明与
+    # PUBLISHED_SINGBOX_VERSION 必须一致，防止「检查器通过但版本写错」。
+    def test_checker_flags_release_notes_kernel_drift(self):
+        for key in ("notes", "next"):
+            with self.subTest(key=key):
+                root, tmp = make_tree()
+                try:
+                    path = root / checker.FILES[key]
+                    text = path.read_text(encoding="utf-8")
+                    marker = text.find(checker.HISTORY_MARKER)
+                    head, tail = text[:marker], text[marker:]
+                    head = head.replace(checker.PUBLISHED_SINGBOX_VERSION, "v1.15.0-beta.5")
+                    path.write_text(head + tail, encoding="utf-8")
+                    errors = checker.failures(root)
+                    self.assertTrue(any(checker.FILES[key] in e and "内核" in e for e in errors), errors)
+                finally:
+                    tmp.cleanup()
+
+    def test_checker_flags_properties_kernel_differing_from_published_source_preview(self):
+        root, tmp = make_tree()
+        try:
+            props = root / checker.FILES["properties"]
+            props.write_text(props.read_text(encoding="utf-8").replace(
+                f"SINGBOX_VERSION={checker.PUBLISHED_SINGBOX_VERSION}", "SINGBOX_VERSION=v1.15.0-beta.5"), encoding="utf-8")
+            errors = checker.failures(root)
+            self.assertTrue(any("nb4a.properties" in e and "内核" in e for e in errors), errors)
         finally:
             tmp.cleanup()
 

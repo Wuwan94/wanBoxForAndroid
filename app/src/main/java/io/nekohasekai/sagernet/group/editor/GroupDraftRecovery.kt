@@ -20,8 +20,10 @@ internal object GroupDraftRecovery {
         if (!host.pending()) return host.status()
         val before = host.status()
         if (before.phase !in setOf("connected", "stopped", "suspended")) throw IOException("module_not_ready")
-        val baseline = JsonParser.parseString(host.baseline() ?: throw IOException("baseline_unavailable"))
-            .asJsonObject.apply { addProperty("expectedRevision", before.revision) }
+        // 升级前遗留的草稿基线可能缺 configProtocol：补齐；其它协议值在任何命令前 fail-closed。
+        val baseline = SnapshotProtocol.upgradeLegacy(
+            JsonParser.parseString(host.baseline() ?: throw IOException("baseline_unavailable")).asJsonObject)
+            .apply { addProperty("expectedRevision", before.revision) }
         // Validate the complete saved baseline before touching local state.
         val candidate = CandidateSnapshot(baseline.toString(), "", before.revision)
         host.command("config validate", candidate)
@@ -65,7 +67,8 @@ internal object EditorBaselineReader {
         val payload = bytes()
         if (payload.size > 192 * 1024 * 1024) throw IOException("snapshot_too_large")
         if (currentRevision() != revision) throw IOException("revision_conflict")
-        return JsonParser.parseString(String(payload, Charsets.UTF_8)).asJsonObject.apply {
+        // 保存进草稿日志的基线同样补齐 configProtocol，回滚/恢复都以补齐后的基线为准。
+        return SnapshotProtocol.upgradeLegacy(JsonParser.parseString(String(payload, Charsets.UTF_8)).asJsonObject).apply {
             addProperty("expectedRevision", revision)
         }
     }

@@ -58,7 +58,8 @@ object GroupCandidateCommit {
                     // Keep the journal rather than overwrite it with our old baseline.
                     if (current.revision != before.revision && current.revision != appliedRevision)
                         throw IOException("external_revision_intervened")
-                    val json = com.google.gson.JsonParser.parseString(baseline).asJsonObject.apply {
+                    // 旧代次基线可能缺 configProtocol（preview.8 模块/升级前草稿）：补齐，其它协议 fail-closed。
+                    val json = SnapshotProtocol.upgradeLegacy(com.google.gson.JsonParser.parseString(baseline).asJsonObject).apply {
                         addProperty("expectedRevision", current.revision)
                     }.toString()
                     val rollback = CandidateSnapshot(json, inputVersion, current.revision)

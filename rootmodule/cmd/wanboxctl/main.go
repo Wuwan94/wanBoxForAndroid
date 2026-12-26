@@ -134,6 +134,38 @@ func printResultError(w io.Writer, err error) {
 	}{token})
 }
 
+var diagnosticsErrorCode = regexp.MustCompile(`^([a-z_]{1,80})(?::|$)`)
+
+// printDiagnosticsError 是诊断导出专用的错误输出（复审 #6）：
+//   - error 仍是稳定 token：整串或 "<token>: …" 前缀；其余（如含空格的 PathError）
+//     归为 diagnostics_export_failed，而不是折叠成通用 module_operation_failed；
+//   - detail 保留底层原因供 App 日志/提示显示：经 RedactText 脱敏、去控制字符、
+//     限长 512 字节；错误本身就是稳定 token 时不带 detail。
+func printDiagnosticsError(w io.Writer, err error) {
+	message := err.Error()
+	token := "diagnostics_export_failed"
+	if m := diagnosticsErrorCode.FindStringSubmatch(message); m != nil {
+		token = m[1]
+	}
+	detail := ""
+	if message != token {
+		detail = strings.TrimSpace(strings.TrimPrefix(message, token+":"))
+		detail = strings.Map(func(r rune) rune {
+			if r < 0x20 || r == 0x7f {
+				return ' '
+			}
+			return r
+		}, module.RedactText(detail))
+		if len(detail) > 512 {
+			detail = strings.ToValidUTF8(detail[:512], "")
+		}
+	}
+	_ = json.NewEncoder(w).Encode(struct {
+		Error  string `json:"error"`
+		Detail string `json:"detail,omitempty"`
+	}{token, detail})
+}
+
 // runNodeTestCommand 处理 `node urltest <id>` / `node speedtest <id>`。
 // stdin 为 JSON 请求（urltest：{config,url,timeoutMs,amneziaWG?}；
 // speedtest：{config,mode,timeoutMs,serverListURL,
@@ -222,6 +254,14 @@ func validateDiagnosticsDestination(destination string) error {
 	return errors.New("diagnostics_destination_unavailable")
 }
 
+// 测试注入点：模拟 Download 目录校验通过、导出在落位阶段失败等。
+var (
+	validateDiagnosticsDestinationFunc = validateDiagnosticsDestination
+	exportDiagnosticsFunc              = func(r *module.Runtime, req module.DiagnosticsRequest) ([]string, error) {
+		return r.ExportDiagnostics(req)
+	}
+)
+
 // runDiagnosticsExportCommand 处理 `diagnostics export`。
 // stdin 为 module.DiagnosticsRequest JSON；成功返回 0 且 stdout 为
 // {"missing":[...]}（无缺失时为空数组），失败返回 1 且 stdout 为错误 JSON。
@@ -235,13 +275,13 @@ func runDiagnosticsExportCommand(r *module.Runtime, euid int, stdin io.Reader, s
 		printResultError(stdout, errors.New("arguments_invalid"))
 		return 1
 	}
-	if err := validateDiagnosticsDestination(req.Destination); err != nil {
+	if err := validateDiagnosticsDestinationFunc(req.Destination); err != nil {
 		printResultError(stdout, err)
 		return 1
 	}
-	missing, err := r.ExportDiagnostics(req)
+	missing, err := exportDiagnosticsFunc(r, req)
 	if err != nil {
-		printResultError(stdout, err)
+		printDiagnosticsError(stdout, err)
 		return 1
 	}
 	if missing == nil {

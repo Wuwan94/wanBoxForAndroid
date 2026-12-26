@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -29,6 +30,60 @@ type PackageManifest struct {
 	ModuleVersionCode int                    `json:"moduleVersionCode"`
 	ConfigProtocol    int                    `json:"configProtocol"`
 	Files             map[string]PackageFile `json:"files"`
+	// Build 是 pack.py 写入的构建来源（复审 #2，见 rootmodule/build_provenance.py）：内核 tag 与 pin、
+	// 兼容补丁 SHA-256、sing-box 本地替换来源与源树哈希、各二进制的 Go 工具链与 VCS 信息。
+	// 存在时必须格式完整；缺失时接受（旧打包器产物 / 热更新兼容窗口），由发布侧 bundle_manager.py 强制。
+	Build *PackageBuild `json:"build,omitempty"`
+}
+
+type PackageBuild struct {
+	SingBoxVersion      string `json:"singBoxVersion"`
+	SingBoxPinnedCommit string `json:"singBoxPinnedCommit"`
+	CompatPatch         struct {
+		Name   string `json:"name"`
+		SHA256 string `json:"sha256"`
+	} `json:"compatPatch"`
+	SingBoxSource struct {
+		Replace    string  `json:"replace"`
+		TreeSHA256 *string `json:"treeSha256"`
+		Head       *string `json:"head"`
+	} `json:"singBoxSource"`
+	Binaries map[string]PackageBinaryBuild `json:"binaries"`
+}
+
+type PackageBinaryBuild struct {
+	Available   bool   `json:"available"`
+	Go          string `json:"go,omitempty"`
+	VCSRevision string `json:"vcsRevision,omitempty"`
+	VCSModified *bool  `json:"vcsModified,omitempty"`
+	SingBoxDep  string `json:"singBoxDep,omitempty"`
+}
+
+var (
+	buildKernelVersion = regexp.MustCompile(`^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$`)
+	buildCommit        = regexp.MustCompile(`^[0-9a-f]{40}$`)
+	buildPatchName     = regexp.MustCompile(`^[A-Za-z0-9._-]{1,128}\.patch$`)
+)
+
+func (b *PackageBuild) valid() bool {
+	if !buildKernelVersion.MatchString(b.SingBoxVersion) || !buildCommit.MatchString(b.SingBoxPinnedCommit) ||
+		!buildPatchName.MatchString(b.CompatPatch.Name) || !revisionName.MatchString(b.CompatPatch.SHA256) ||
+		b.SingBoxSource.Replace == "" || len(b.SingBoxSource.Replace) > 256 {
+		return false
+	}
+	if t := b.SingBoxSource.TreeSHA256; t != nil && !revisionName.MatchString(*t) {
+		return false
+	}
+	if len(b.Binaries) != 2 {
+		return false
+	}
+	for _, name := range []string{"bin/rootbox", "bin/wanboxctl"} {
+		bin, ok := b.Binaries[name]
+		if !ok || (bin.Available && (bin.Go == "" || len(bin.Go) > 64)) {
+			return false
+		}
+	}
+	return true
 }
 
 var packageFiles = map[string]bool{
@@ -66,6 +121,9 @@ func packageManifest(dir string) (PackageManifest, error) {
 	}
 	if code, ok := moduleVersionCode(dir); !ok || code != m.ModuleVersionCode {
 		return m, errors.New("package_version_mismatch")
+	}
+	if m.Build != nil && !m.Build.valid() {
+		return m, errors.New("package_build_metadata_invalid")
 	}
 	_, hasAPK := m.Files["manager.apk"]
 	if hasAPK != m.WithManager {

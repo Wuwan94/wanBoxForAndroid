@@ -43,6 +43,16 @@ class RootModuleBundleTest {
         assertFalse(RootModuleBundle.isCompatible(legacy.moduleVersionCode, legacy.configProtocol, required = 2053))
     }
 
+    @Test fun moduleVersionFlowFollowsTheCurrentlyConnectedModule() {
+        // 复审 #8：先连新模块，再换回旧模块（降级），版本流必须跟着降，不能停在历史最大值。
+        fun status(code: Int, events: String = "") = RootModuleClient.parseResponse(
+            """{"schemaVersion":1,"ok":true,"state":{"phase":"stopped","moduleVersionCode":$code,"configProtocol":2$events}}""")
+        status(2074)
+        assertEquals(2074, RootModuleClient.moduleVersionFlow.value)
+        status(2053, ""","events":[{"time":1,"code":"module_hot_update_committed:2074"}]""")
+        assertEquals(2053, RootModuleClient.moduleVersionFlow.value)
+    }
+
     @Test fun mismatchHasDedicatedMessage() {
         for (code in listOf(RootModuleBundle.MISMATCH, "package_bundle_metadata_missing", "package_version_mismatch")) {
             assertEquals(R.string.module_reason_bundle_mismatch, RootModuleErrors.resource(code))

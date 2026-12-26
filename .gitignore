@@ -30,3 +30,12 @@ jniLibs/
 # Python 工具的解释器缓存，不进版本树
 __pycache__/
 *.pyc
+
+# 复审 #2：CI 在 Go 构建前写入仓库根的临时文件。未被忽略的未跟踪文件会让
+# `go build` 的 VCS 戳记记为 vcs.modified=true（preview.9 的 rootbox/wanboxctl 即如此）。
+/golang_status
+/libcore_status
+/root-module-tests.jsonl
+# libcore/init.sh 把 MatsuriDayo/gomobile 克隆到 libcore/gomobile 后未删除（pushd/popd 不配对），
+# PR #235 首轮 CI 的构建前告警即列出它是 rootbox / wanboxctl 仍为 vcs.modified=true 的剩余原因。
+/libcore/gomobile/

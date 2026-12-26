@@ -7,6 +7,7 @@
 """
 from __future__ import annotations
 
+import json
 import re
 import sys
 from pathlib import Path
@@ -43,9 +44,8 @@ HISTORY_MARKER = "历史归档"
 # 允许链接的集合必须从本模块自身的发布常量推导，不能写死完整白名单：
 # 合成候选树（如 tools/test_preview_publication_sync.py 的 v9.9.1-preview.2）
 # 会改写 PUBLISHED_PREVIEW / ARCHIVED_PREVIEW，写死的白名单必然把它们误判为死链。
-# 2026-12-22 核对 GitHub 线上 Release：正式版 v3.0.11 / .14 / .17 / .19 保留；preview.5 为当前已发布预览，
-# preview.1 / preview.2 / preview.3 / preview.4 已被取代但仍在线、清理门控尚未执行。v3.0.21 线旧预览已按单预览策略清理，
-# 不属于允许链接集合。
+# 2026-12-26 核对 GitHub 线上 Release：正式版 v3.0.11 / .14 / .17 / .19 保留；预览只剩当前已发布的
+# v3.0.22-preview.9，v3.0.22-preview.1–8 与 v3.0.21 线旧预览均已清理，不属于允许链接集合。
 #
 # 这份集合显式列全「已核实存在」的 tag，不随 PUBLISHED_PREVIEW / ARCHIVED_PREVIEW
 # 被测试改写而丢失。原因：回填工具会把合成候选树的 ARCHIVED_PREVIEW 改写成
@@ -53,10 +53,6 @@ HISTORY_MARKER = "历史归档"
 # 只从被改写的常量推导会把真实存在的链接误判为死链。
 RETAINED_RELEASE_TAGS = frozenset({
     "v3.0.11", "v3.0.14", "v3.0.17", "v3.0.19",
-    # preview.1–preview.5 已被取代并清理（原链接 404）；preview.6 与 preview.8 在 preview.9 回填生效前仍在线上，
-    # 先列入仍存续集合，待清理门控删除后移入墓碑集合（与 PR #215 对 preview.5 的处理一致）。
-    "v3.0.22-preview.1", "v3.0.22-preview.2", "v3.0.22-preview.3", "v3.0.22-preview.4",
-    "v3.0.22-preview.5", "v3.0.22-preview.6", "v3.0.22-preview.8",
 })
 # 单预览清理门控已删除的旧版本。保留为显式墓碑，避免 ARCHIVED_PREVIEW 在发布流程
 # 尚未执行或合成测试改写时被误当作当前仍存续的 Release。
@@ -66,6 +62,10 @@ CLEANED_RELEASE_TAGS = frozenset({
     "v3.0.21-preview.7", "v3.0.21-preview.8",
     # 2026-12-17：v3.0.22-preview.1 发布回填合入后，由清理门控删除 preview.9 的 Release 与 tag。
     "v3.0.21-preview.9",
+    # 2026-12-26 经 GitHub API 核对：v3.0.22-preview.1–preview.8 的 Release 与 tag 均为 404
+    # （preview.7 从未发布）；线上预览只剩 v3.0.22-preview.9。
+    "v3.0.22-preview.1", "v3.0.22-preview.2", "v3.0.22-preview.3", "v3.0.22-preview.4",
+    "v3.0.22-preview.5", "v3.0.22-preview.6", "v3.0.22-preview.7", "v3.0.22-preview.8",
 })
 RELEASE_LINK = re.compile(r"releases/(?:tag|download)/(v[0-9][0-9A-Za-z.\-]*)")
 CLEANED_NOTE = "原链接现为 404"
@@ -111,6 +111,7 @@ FILES = {
     "next": "docs/release-notes-next.zh-CN.md",
     "changelog": "CHANGELOG.md",
     "properties": "nb4a.properties",
+    "floor": "tools/published_version_floor.json",
 }
 
 
@@ -149,7 +150,8 @@ def failures(root: Path = ROOT) -> list[str]:
         next_notes = read(root, "next")
         changelog = read(root, "changelog")
         props = parse_properties(read(root, "properties"))
-    except (FileNotFoundError, UnicodeDecodeError) as exc:
+        floor = json.loads(read(root, "floor"))
+    except (FileNotFoundError, UnicodeDecodeError, ValueError) as exc:
         return [f"读取当前版本文档失败: {exc}"]
 
     # 1. 源码元数据：正式线为 3.0.19 / 2044；源码预览线可与最近已发布预览相同（PRE > FORMAL）。
@@ -319,12 +321,48 @@ def failures(root: Path = ROOT) -> list[str]:
         ("docs/current-version.zh-CN.md", table),
         ("docs/release-checklist.zh-CN.md", checklist_head),
     )
-    # 发行说明不在此列：升版 / 发布回填流程会整段重写其当前区，内核口径由人工撰写时自行说明。
+    # 发行说明的内核口径另由 7b 断言（必须写明 nb4a.properties 的构建内核）。
     for name, text in core_targets:
         if PUBLISHED_SINGBOX_VERSION not in text:
             errors.append(f"{name} 当前区未写明已发布版本内核 {PUBLISHED_SINGBOX_VERSION}")
         if mainline_core and mainline_core != PUBLISHED_SINGBOX_VERSION and mainline_core not in text:
             errors.append(f"{name} 当前区未标注主线 / 下一预览内核 {mainline_core}")
+
+    # 7b. 复审 #3：内核版本一致性。nb4a.properties 的 SINGBOX_VERSION 是构建实际使用的内核：
+    #   · 源码预览线已发布（SOURCE == PUBLISHED）时，它必须等于 PUBLISHED_SINGBOX_VERSION；
+    #   · 两份发行说明（驱动 GitHub Release 正文）的当前区段必须写明该内核。
+    # 防止「说明写 beta.6、二进制还是 beta.5」或检查器常量与构建漂移而检查仍通过。
+    if not mainline_core:
+        errors.append("nb4a.properties 缺少 SINGBOX_VERSION（内核版本）")
+    else:
+        if SOURCE_PREVIEW == PUBLISHED_PREVIEW and mainline_core != PUBLISHED_SINGBOX_VERSION:
+            errors.append(
+                f"nb4a.properties 内核 SINGBOX_VERSION={mainline_core} 与已发布预览 {PUBLISHED_PREVIEW} 的内核 "
+                f"{PUBLISHED_SINGBOX_VERSION} 不一致（源码预览线与已发布预览相同时必须一致）"
+            )
+        for name, text in (("PREVIEW_NOTES.md", notes), ("docs/release-notes-next.zh-CN.md", next_notes)):
+            if mainline_core not in current_section(text):
+                errors.append(f"{name} 当前区段未写明构建内核 {mainline_core}（nb4a.properties SINGBOX_VERSION）")
+
+    # 7c. 复审 #3：已发布版本码地板只能引用仍存续的 Release；预览条目跟随最近已发布预览。
+    try:
+        floor_preview = floor["published"]["preview"]
+        floor_formal = floor["published"]["formal"]
+    except (KeyError, TypeError):
+        errors.append("tools/published_version_floor.json 缺少 published.formal / published.preview")
+    else:
+        # 只要求引用仍存续的 Release：发布回填（文档）与地板回填可分步合入，
+        # 被取代但尚未清理的 ARCHIVED_PREVIEW 仍属存续集合。
+        live = live_release_tags()
+        for label, entry in (("formal", floor_formal), ("preview", floor_preview)):
+            if entry.get("tag") not in live:
+                errors.append(
+                    f"tools/published_version_floor.json {label} 引用已不存在的 Release {entry.get('tag')}"
+                )
+        if floor_preview.get("tag") == PUBLISHED_PREVIEW and floor_preview.get("commit") != PUBLISHED_PREVIEW_COMMIT:
+            errors.append(
+                f"tools/published_version_floor.json preview {PUBLISHED_PREVIEW} 的 commit 应为 {PUBLISHED_PREVIEW_COMMIT}"
+            )
 
     # 5b. F3：只允许链接到当前仍存在的 Release；其他版本只能纯文字。
     allowed_tags = live_release_tags()

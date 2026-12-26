@@ -129,12 +129,8 @@ object RootModuleClient {
     private val _moduleVersionFlow = MutableStateFlow(0)
     val moduleVersionFlow: StateFlow<Int> = _moduleVersionFlow.asStateFlow()
 
-    private fun noteModuleEvents(events: List<ModuleEvent>) {
-        for (event in events) {
-            if (!event.code.startsWith("module_hot_update_committed:")) continue
-            val code = event.code.substringAfter(':').toIntOrNull() ?: continue
-            if (code > _moduleVersionFlow.value) _moduleVersionFlow.value = code
-        }
+    private fun hotUpdateCodes(events: List<ModuleEvent>): List<Int> = events.mapNotNull { event ->
+        event.code.takeIf { it.startsWith("module_hot_update_committed:") }?.substringAfter(':')?.toIntOrNull()
     }
     data class InstallSelection(val id: String, val mode: Int)
     data class Status(val phase: String, val revision: String, val runningRevision: String,
@@ -223,7 +219,6 @@ object RootModuleClient {
             val code = obj.safeString("code").takeIf { it.isNotEmpty() } ?: return@mapNotNull null
             ModuleEvent(obj["time"]?.takeIf { it.isJsonPrimitive }?.asLong ?: 0L, code)
         }.orEmpty()
-        noteModuleEvents(events)
         return Status(phase, state["revision"]?.asString.orEmpty(), state["runningRevision"]?.asString.orEmpty(),
             state["profileId"]?.asLong ?: 0, state["profileName"]?.asString.orEmpty(), stats,
             state["error"]?.asString.orEmpty().takeIf { it.matches(Regex("[a-z_]{1,80}")) }.orEmpty(), selection,
@@ -243,7 +238,7 @@ object RootModuleClient {
             clashApiPort = verifiedClashApiPort(state),
             guardRetained = state["guardRetained"]?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isBoolean }?.asBoolean ?: false,
             moduleVersionCode = state.positiveInt("moduleVersionCode").also { code ->
-                if (code > _moduleVersionFlow.value) _moduleVersionFlow.value = code
+                _moduleVersionFlow.value = ModuleVersionReading.next(_moduleVersionFlow.value, code, hotUpdateCodes(events))
             },
             configProtocol = state.positiveInt("configProtocol"))
     }
@@ -562,8 +557,6 @@ object RootModuleClient {
         throw IOException("module_status_invalid")
     }
 
-    private fun resultError(json: JSONObject): String? =
-        json.optString("error").takeIf { it.isNotEmpty() }
 
     // B5（N2）：导出脱敏诊断包。stdin 传 DiagnosticsRequest JSON；成功时返回
     // 缺失条目清单（无缺失为空列表），失败时抛稳定错误 token 的 IOException。
@@ -582,7 +575,7 @@ object RootModuleClient {
                     put("singBoxVersion", versions.singBoxVersion)
                 }.toString())
                 val json = parseResultJson(doCallRaw("diagnostics export", file))
-                resultError(json)?.let { throw IOException(it) }
+                ModuleCommandError.fromResult(json)?.let { throw it }
                 val missing = json.optJSONArray("missing") ?: throw IOException("module_status_invalid")
                 List(missing.length()) { missing.optString(it) }
             } finally {
@@ -626,7 +619,7 @@ object RootModuleClient {
                     if (!amneziaWGJson.isNullOrEmpty()) put("amneziaWG", amneziaWGJson)
                 }.toString())
                 val json = parseResultJson(doCallRaw("node urltest $profileId", file))
-                resultError(json)?.let { throw IOException(it) }
+                ModuleCommandError.fromResult(json)?.let { throw it }
                 val delay = json.optInt("delayMs", -1)
                 if (delay !in 1..60_000) throw IOException("node_test_invalid_result")
                 delay
@@ -660,7 +653,7 @@ object RootModuleClient {
                 if (!amneziaWGJson.isNullOrEmpty()) put("amneziaWG", amneziaWGJson)
             }.toString())
             val json = parseResultJson(doCallRaw("node speedtest $profileId", file))
-            resultError(json)?.let { throw IOException(it) }
+            ModuleCommandError.fromResult(json)?.let { throw it }
             RootSpeedTestResult.parse(json)
         } finally {
             file.delete()
@@ -698,7 +691,7 @@ object RootModuleClient {
                     call("stop")
                     action
                 }
-                ServiceToggleAction.RESUME -> { call("resume"); action }
+                ServiceToggleAction.RESUME -> { resumeLocked(status); action }
                 ServiceToggleAction.START -> {
                     if (profileId >= 0L && status.state.canStop && status.profileId != profileId) {
                         // Already holding the module mutation lock; use the locked switch path.
@@ -727,7 +720,7 @@ object RootModuleClient {
         RootModuleDataUpdate.applyInstallerSelection()
         tryWithChangesLock {
             val status = callFreshStatus()
-            if (status.state == BaseService.State.Suspended) call("resume")
+            if (status.state == BaseService.State.Suspended) resumeLocked(status)
             else if (!status.state.canStop) startOrReloadLocked(startIfStopped = true, beforeStatus = status)
         }
     }
@@ -989,7 +982,18 @@ object RootModuleClient {
         }
 
     suspend fun stop() = changes.withLock { call("stop") }
-    suspend fun resume() = changes.withLock { call("resume") }
+    suspend fun resume() = changes.withLock { resumeLocked(callFreshStatus()) }
+
+    /**
+     * 复审 #5：所有 resume（主界面切换、enableService、智能自动停止通知「恢复」）的唯一出口。
+     * resume 会让模块按磁盘上的当前代次重新拉起核心，与 START/RELOAD 一样必须先过
+     * APK ↔ 模块配套校验；不配套 fail-closed（module_bundle_mismatch），不下发 resume。
+     * 调用方须持有 [changes] 锁。
+     */
+    private suspend fun resumeLocked(status: Status): Status {
+        RootModuleBundle.requireCompatible(status.moduleVersionCode, status.configProtocol)
+        return call("resume")
+    }
 
     /**
      * C3：进程在切换中途被杀后的启动对账。

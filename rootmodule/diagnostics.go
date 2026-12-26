@@ -19,6 +19,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 )
 
@@ -620,7 +621,7 @@ func writeDiagnosticsArchive(dest string, entries []diagnosticsEntry) error {
 	defer os.Remove(tmpName)
 	// 中间文件保持 0600，避免生成过程中被其它应用读到半成品；重命名完成
 	// 后再统一设为 0644 并交给目标目录属主（Android root 场景）。
-	if err := tmp.Chmod(0600); err != nil {
+	if err := diagnosticsChmodFunc(tmpName, 0600); err != nil && !fuseModeUnsupported(err) {
 		tmp.Close()
 		return err
 	}
@@ -655,7 +656,7 @@ func writeDiagnosticsArchive(dest string, entries []diagnosticsEntry) error {
 	//     回退为 O_CREATE|O_EXCL 独占创建目标并复制完整内容、fsync；复制失败只删
 	//     自己刚建的目标，不会留下半截文件，也不碰他人已存在的文件。
 	// 不再使用 link(2)：FUSE 模拟存储拒绝硬链接。
-	if err := os.Chmod(tmpName, 0644); err != nil {
+	if err := diagnosticsChmodFunc(tmpName, 0644); err != nil && !fuseModeUnsupported(err) {
 		return err
 	}
 	if err := publishDiagnosticsNoReplace(tmpName, dest); err != nil {
@@ -663,14 +664,39 @@ func writeDiagnosticsArchive(dest string, entries []diagnosticsEntry) error {
 	}
 	// 落盘后交给目标目录属主；chown 失败按非 root 环境安全降级，不阻断导出。
 	applyDiagnosticsOwnership(dest, dir)
-	return syncDir(dir)
+	// 复审 #9：此时文件已完整落位（内容在落位前已 fsync）。目录 fsync 只影响掉电后
+	// 目录项的持久性：FUSE 不支持（EINVAL/ENOTSUP/ENOSYS）按平台语义视为成功；真实
+	// I/O 错误用独立的稳定码说明「文件已写入、目录同步失败」，绝不让用户以为没导出而
+	// 重试撞上 diagnostics_target_exists。
+	if err := diagnosticsSyncDirFunc(dir); err != nil {
+		if fuseDirSyncUnsupported(err) {
+			return nil
+		}
+		return fmt.Errorf("diagnostics_dir_sync_failed: %w", err)
+	}
+	return nil
+}
+
+// fuseDirSyncUnsupported：Android FUSE / sdcardfs 等对目录 fsync 不提供语义时的返回值。
+func fuseDirSyncUnsupported(err error) bool {
+	return errors.Is(err, syscall.EINVAL) || errors.Is(err, syscall.ENOTSUP) ||
+		errors.Is(err, syscall.EOPNOTSUPP) || errors.Is(err, syscall.ENOSYS)
+}
+
+// fuseModeUnsupported：FUSE 模拟存储按挂载参数合成权限位、拒绝 chmod 时的返回值。
+// 那里的可见性由 FUSE 自己的权限模型决定，chmod 被拒不影响导出内容。
+func fuseModeUnsupported(err error) bool {
+	return errors.Is(err, syscall.EPERM) || fuseDirSyncUnsupported(err)
 }
 
 // renameNoReplaceFunc / exclusiveCopyFunc 为测试注入点（模拟 FUSE 不支持
 // RENAME_NOREPLACE、复制中途失败等）。
 var (
-	renameNoReplaceFunc = renameNoReplaceSyscall
-	exclusiveCopyFunc   = exclusiveCopyFile
+	renameNoReplaceFunc     = renameNoReplaceSyscall
+	exclusiveCopyFunc       = exclusiveCopyFile
+	diagnosticsFileStatFunc = (*os.File).Stat
+	diagnosticsChmodFunc    = os.Chmod
+	diagnosticsSyncDirFunc  = syncDir
 )
 
 // errDiagnosticsTargetExists 表示最终落位时目标已被占用（未覆盖）。
@@ -706,12 +732,21 @@ func exclusiveCopyFile(src, dest string) (err error) {
 	if err != nil {
 		return err
 	}
-	created, statErr := out.Stat()
+	// O_EXCL 成功即表示 dest 是本函数刚建的：从这一刻起任何失败都要清理（复审 #4）。
+	// 拿得到 inode 身份时只删同一 inode；Stat 失败拿不到身份时按路径删除——
+	// 该路径是本函数独占创建的，旧实现在此分支不删，留下空文件导致下次
+	// diagnostics_target_exists。
+	created, statErr := diagnosticsFileStatFunc(out)
 	defer func() {
-		if err != nil {
-			if cur, e := os.Lstat(dest); e == nil && statErr == nil && os.SameFile(created, cur) {
-				_ = os.Remove(dest)
-			}
+		if err == nil {
+			return
+		}
+		if statErr != nil {
+			_ = os.Remove(dest)
+			return
+		}
+		if cur, e := os.Lstat(dest); e == nil && os.SameFile(created, cur) {
+			_ = os.Remove(dest)
 		}
 	}()
 	if statErr != nil {

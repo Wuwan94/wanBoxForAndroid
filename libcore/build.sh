@@ -72,6 +72,11 @@ mkdir -p "$proj"
 cp -f libcore.aar "$proj"
 echo ">> install $(realpath "$proj")/libcore.aar"
 
+# 复审 #2：构建 rootbox 前列出会让 Go VCS 戳记记为 vcs.modified=true 的工作区改动（只告警）。
+if dirty=$(git -C .. status --porcelain 2>/dev/null) && [ -n "$dirty" ]; then
+  echo ">> WARNING: worktree not clean before rootbox build (vcs.modified=true):" >&2
+  printf '%s\n' "$dirty" | head -n 50 >&2
+fi
 # @author 雾晚: package a separate PIE executable for genuine root TUN.
 NDK_BIN="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
 built_abis=0
