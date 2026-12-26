@@ -14,11 +14,12 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 
-# v3.0.19 正式版：正式线元数据为 3.0.19 / 2044（APK 10220），两阶段发布已完成并回填；
-# v3.0.17（10175 / 2035）转为回退目标，仍在 Releases 中保留。
-STABLE_TAG = "v3.0.19"
-STABLE_CODE = "2044"
-STABLE_APK_CODE = "10220"
+# v3.0.22 正式版：正式线元数据由 3.0.19 / 2044 晋升为 3.0.22 / 2055（APK 10275，严格高于
+# 已发布预览 v3.0.22-preview.9 的 10274），按 release.yml 两阶段发布；v3.0.19（10220 / 2044）
+# 转为回退目标，与 v3.0.17 / .14 / .11 一并保留在 Releases 中。
+STABLE_TAG = "v3.0.22"
+STABLE_CODE = "2055"
+STABLE_APK_CODE = "10275"
 # 当前已发布预览 v3.0.22-preview.5 实际携带的内核，依据该 tag 下的 nb4a.properties 核对：
 # preview.5 沿用 preview.4 随 PR #201 升级的官方 beta.4；preview.3 与 preview.2 为 beta.1，
 # 已发布正式版 v3.0.19 仍为 alpha.13-reF1nd，文档当前区需明确区分。
@@ -34,8 +35,9 @@ ARCHIVED_PREVIEW = "v3.0.22-preview.8"
 # wanbox:published-preview:end
 # 源码预览线（nb4a.properties 的 PRE_VERSION_NAME / PRE_VERSION_CODE），由升版 PR 维护：与 PUBLISHED_PREVIEW
 # 相同表示该预览已发布；不同表示未发布候选，发行说明当前区段必须明确标为「未发布候选」。
-SOURCE_PREVIEW = "v3.0.22-preview.9"
-SOURCE_PREVIEW_CODE = "2053"
+# v3.0.22 正式版升版时，预览线改为下一条线的未发布占位（PRE_VERSION_CODE 必须高于正式线 2055）。
+SOURCE_PREVIEW = "v3.0.23-preview.1"
+SOURCE_PREVIEW_CODE = "2056"
 HISTORY_MARKER = "历史归档"
 
 # F3：指向已清理 Release 的死链必须改成纯文字并注明「原链接现为 404」，
