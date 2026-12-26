@@ -279,7 +279,7 @@ class CombinedChecksTest(unittest.TestCase):
 class PublishedFloorTest(unittest.TestCase):
     """候选版本码必须严格大于已发布的最高 APK 码（正式与预览两条线合并取最高）。
 
-    地板数值来自 GitHub Release 页实测：v3.0.19 = 10220 / 2044，
+    地板数值来自 GitHub Release 页实测：v3.0.22 = 10275 / 2055，
     v3.0.22-preview.9 = 10274 / 2053（preview.9 的 APK 码为 2053 × 5 + 9）。
     """
 
@@ -304,17 +304,17 @@ class PublishedFloorTest(unittest.TestCase):
     def test_floor_file_records_published_releases(self):
         floor = json.loads(self.FLOOR.read_text(encoding="utf-8"))
         published = floor["published"]
-        self.assertEqual("v3.0.19", published["formal"]["tag"])
-        self.assertEqual(10220, published["formal"]["apk_version_code"])
-        self.assertEqual(2044, published["formal"]["module_version_code"])
+        self.assertEqual("v3.0.22", published["formal"]["tag"])
+        self.assertEqual(10275, published["formal"]["apk_version_code"])
+        self.assertEqual(2055, published["formal"]["module_version_code"])
         self.assertEqual("v3.0.22-preview.9", published["preview"]["tag"])
         self.assertEqual(10274, published["preview"]["apk_version_code"])
         self.assertEqual(2053, published["preview"]["module_version_code"])
 
     def test_loaded_floor_is_highest_published(self):
         floor = load_published_floor(self.FLOOR)
-        self.assertEqual(10274, floor["apk_version_code"])
-        self.assertEqual(2053, floor["module_version_code"])
+        self.assertEqual(10275, floor["apk_version_code"])
+        self.assertEqual(2055, floor["module_version_code"])
 
     def test_floor_entry_inconsistent_with_rule_is_rejected(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -331,23 +331,30 @@ class PublishedFloorTest(unittest.TestCase):
         verdict = check_published_floor(formal, load_published_floor(self.FLOOR))
         self.assertFalse(verdict["ok"], verdict)
 
-    def test_formal_2055_passes(self):
-        # 地板为 preview.9（10274 / 2053）：正式候选须 APK > 10274 且模块码 > 2053。
+    def test_formal_2055_is_rejected_after_release(self):
+        # 地板为 v3.0.22（10275 / 2055）：同一版本码不得再次作为候选。
         formal = resolve(self._props(2055), "formal")
         self.assertEqual(10275, formal["apk_version_code"])
         verdict = check_published_floor(formal, load_published_floor(self.FLOOR))
+        self.assertFalse(verdict["ok"], verdict)
+
+    def test_formal_2056_passes(self):
+        # 地板为 v3.0.22（10275 / 2055）：正式候选须 APK > 10275 且模块码 > 2055。
+        formal = resolve(self._props(2056), "formal")
+        self.assertEqual(10280, formal["apk_version_code"])
+        verdict = check_published_floor(formal, load_published_floor(self.FLOOR))
         self.assertTrue(verdict["ok"], verdict["reasons"])
 
-    def test_cli_formal_2054_exits_1_and_2055_exits_0(self):
-        base = "VERSION_NAME=3.0.21\nPRE_VERSION_NAME=3.0.22-preview.2\nPRE_VERSION_CODE=2055\n"
-        self.assertEqual(1, self._cli(base + "VERSION_CODE=2054\n", "formal"))
-        self.assertEqual(0, self._cli(base + "VERSION_CODE=2055\n", "formal"))
+    def test_cli_formal_2055_exits_1_and_2056_exits_0(self):
+        base = "VERSION_NAME=3.0.21\nPRE_VERSION_NAME=3.0.23-preview.1\nPRE_VERSION_CODE=2056\n"
+        self.assertEqual(1, self._cli(base + "VERSION_CODE=2055\n", "formal"))
+        self.assertEqual(0, self._cli(base + "VERSION_CODE=2056\n", "formal"))
 
     def test_cli_preview_equal_to_published_preview_is_rejected(self):
         # 当前已发布 preview.9（2053 × 5 + 9 = 10274）不能再次作为候选。
         same = "VERSION_NAME=3.0.19\nVERSION_CODE=2044\nPRE_VERSION_NAME=3.0.22-preview.9\nPRE_VERSION_CODE=2053\n"
         self.assertEqual(1, self._cli(same, "preview"))
-        nxt = "VERSION_NAME=3.0.19\nVERSION_CODE=2044\nPRE_VERSION_NAME=3.0.23-preview.1\nPRE_VERSION_CODE=2055\n"
+        nxt = "VERSION_NAME=3.0.22\nVERSION_CODE=2055\nPRE_VERSION_NAME=3.0.23-preview.1\nPRE_VERSION_CODE=2056\n"
         self.assertEqual(0, self._cli(nxt, "preview"))
 
     def test_preview_reusing_published_module_code_is_rejected(self):

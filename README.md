@@ -47,7 +47,7 @@ wanBox 只提供客户端与模块，不内置、也不提供任何订阅或节�
 |:--|:--|:--|
 | 版本 | [v3.0.22](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.22)（非 prerelease） | [v3.0.22-preview.9](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.22-preview.9)（prerelease） |
 | 版本码 | APK `10275` · 模块码 `2055` | APK `10274` · 模块码 `2053` |
-| 体积 | 以 Release 页为准（发布后回填） | APK 6.37 MiB · 模块 19.70 MiB · 合一包 25.39 MiB |
+| 体积 | APK 6.37 MiB · 模块 19.71 MiB · 合一包 25.39 MiB | APK 6.37 MiB · 模块 19.70 MiB · 合一包 25.39 MiB |
 
 **选哪个包**
 
