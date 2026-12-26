@@ -1,25 +1,25 @@
-# v3.0.19 正式版发布清单
+# v3.0.22 正式版发布清单
 
-本版 **v3.0.19 为正式版（非预览）**：正式线元数据由 `3.0.17 / 2035` 晋升为 `3.0.19 / 2044`（APK `versionCode=10220`、Root 模块码 `2044`），内容承接 `v3.0.17` 之后的全部预览与两项 AnyTLS 导入修复（PR #115 / #116）。按 `release.yml` **两阶段**流程发布：阶段一候选构建（`publish_release=false`）→ 核对 `SHA256SUMS` → 阶段二正式上架（`publish_release=true`，带 `candidate_run_id` 与 `expected_checksums_sha256`）。**Root 真机矩阵仍未执行**，不以自动化结果代替真机签核。
+本版 **v3.0.22 为正式版（非预览）**：正式线元数据由 `3.0.19 / 2044` 晋升为 `3.0.22 / 2055`（APK `versionCode=10275`、Root 模块码 `2055`），内容承接 `v3.0.19` 之后的全部预览（`v3.0.20-preview.1`–`.4`、`v3.0.21-preview.1`–`.9`、`v3.0.22-preview.1`–`.9`，preview.7 从未发布）与 preview.9 之后合入的复审修复 PR #235。按 `release.yml` **两阶段**流程发布：阶段一候选构建（`publish_release=false`）→ 核对 `SHA256SUMS` → 阶段二正式上架（`publish_release=true`，带 `candidate_run_id` 与 `expected_checksums_sha256`）。**Root 真机矩阵仍未执行**，不以自动化结果代替真机签核。
 
 ## 当前基线与不可变约束
 
-- Android 12+ / minSdk 31 / arm64-v8a / targetSdk 35 / JDK 17 / Build Tools 35.0.1；Gradle 8.13 / AGP 8.11.1 / Kotlin 2.2.21 / KSP 2.2.21-2.0.4 / compileSdk 36 / Room 2.7.2。
-- 内核：正式版 `v3.0.19` 为 `reF1nd/sing-box v1.15.0-alpha.13-reF1nd`；已发布预览 `v3.0.22-preview.9` 为官方 `v1.15.0-beta.6`（PR #231，commit `ad93cbc1`，补丁 `sing-box-beta6-wanbox-compat.patch`，并收录 PR #230 复审修复）；上一已发布预览 `v3.0.22-preview.8` 为官方 `v1.15.0-beta.5`（PR #223–#227 上游全量跟进，含 TUN 新 Go 栈与 schema 对齐）；`v3.0.22-preview.6`、`v3.0.22-preview.5` 与 `v3.0.22-preview.4` 为官方 `v1.15.0-beta.4`（随 PR #201 合入）；`v3.0.22-preview.3` 与 `v3.0.22-preview.2` 为官方 `v1.15.0-beta.1`（随 PR #183 合入）加仓库内可复核兼容补丁。preview.5 为前端大改、preview.6 为精简清理，preview.7 为更新与修复（未发布，沿用 `v1.15.0-beta.4`）。
-- 模块拥有代理生命周期；管理器为瘦 APK，不引入多内核、不恢复 VPN、不重做 UI。不删除或改名设置键、不改默认值；TLS 默认证书验证；日志不得含备份内容、节点凭据、订阅原文。
-- 本版元数据：正式线 `3.0.19 / 2044`（APK `10220`、模块 `2044`）；已发布预览 `3.0.22-preview.9 / 2053`（APK `10274`、模块 `2053`，源码预览线同值）；上一已发布预览 `3.0.22-preview.8 / 2052`（APK `10268`、模块 `2052`）；正式线 `SINGBOX_VERSION` 口径不变。
+- Android 12+ / minSdk 31 / arm64-v8a / targetSdk 35 / JDK 17 / Build Tools 35.0.1；Gradle 8.13 / AGP 8.11.1 / Kotlin 2.2.21 / KSP 2.2.21-2.0.4 / compileSdk 36 / Room 2.7.2；Go 1.27.5。
+- 内核：正式版 `v3.0.22` 与已发布预览 `v3.0.22-preview.9` 同为官方 sing-box `v1.15.0-beta.6`（commit `ad93cbc1c4088f025dcc57842f66e76cb8c29085`，补丁 `sing-box-beta6-wanbox-compat.patch`）；上一正式版 `v3.0.19` 为 `reF1nd/sing-box v1.15.0-alpha.13-reF1nd`。TUN 走 sing-box 1.15 新 Go 协议栈（生成配置省略 `stack`）。
+- 模块拥有代理生命周期；管理器为瘦 APK，不引入多内核、不恢复 VPN。不删除或改名设置键、不改默认值；TLS 默认证书验证；日志不得含备份内容、节点凭据、订阅原文。APK 与 Root 模块成套校验（`configProtocol=2` + 模块码），不配套即阻断。
+- 本版元数据：正式线 `3.0.22 / 2055`（APK `10275`、模块 `2055`，严格高于已发布预览 `3.0.22-preview.9 / 2053` 的 APK `10274`）；源码预览线改为未发布占位 `3.0.23-preview.1 / 2056`（APK `10281`、模块 `2056`）；已发布预览 `v3.0.22-preview.9` 保留。
 
 ## 版本规则（`nb4a.properties`）
 
 | 字段 | 本版值 | 说明 |
 |---|---|---|
-| `VERSION_NAME` | `3.0.19` | tag 必须严格等于 `v$VERSION_NAME` → `v3.0.19` |
-| `VERSION_CODE` | `2044` | APK `versionCode = 2044 × 5 = 10220`；Root 模块码 `2044` |
-| `PRE_VERSION_NAME` | `3.0.22-preview.9` | 已发布预览；派生预览 APK `versionCode=10274`（上一已发布预览 `3.0.22-preview.8` 为 `10268`） |
-| `PRE_VERSION_CODE` | `2053` | 必须 `> VERSION_CODE`（`preview.yml` 硬断言）；模块码 `2053`，且必须严格高于已发布最高模块码（`version_code.py --published-floor`） |
-| `SINGBOX_VERSION` | `v1.15.0-alpha.13-reF1nd`（正式版 `v3.0.19`） | 与 v3.0.14 一致；已发布预览 `v3.0.22-preview.9` 为 `v1.15.0-beta.6`（`PRE_VERSION` 预览线同值），`v3.0.22-preview.8` 为 `v1.15.0-beta.5`；`v3.0.22-preview.6` / `v3.0.22-preview.5` 为 `v1.15.0-beta.4`，`v3.0.22-preview.4` 同为 beta.4，`v3.0.22-preview.3` 为 `v1.15.0-beta.1` |
+| `VERSION_NAME` | `3.0.22` | tag 必须严格等于 `v$VERSION_NAME` → `v3.0.22` |
+| `VERSION_CODE` | `2055` | APK `versionCode = 2055 × 5 = 10275`；Root 模块码 `2055`（`2054 × 5 = 10270` 低于 preview.9 的 `10274`，不可用） |
+| `PRE_VERSION_NAME` | `3.0.23-preview.1` | 未发布候选占位；`3.0.22` 预览序号已用尽，下一预览走 `3.0.23` 线，派生 APK `versionCode=10281` |
+| `PRE_VERSION_CODE` | `2056` | 必须 `> VERSION_CODE`（`preview.yml` 硬断言）；模块码 `2056`，且必须严格高于已发布最高模块码（`version_code.py --published-floor`） |
+| `SINGBOX_VERSION` | `v1.15.0-beta.6` | 正式版 `v3.0.22` 与已发布预览 `v3.0.22-preview.9` 同一内核；上一正式版 `v3.0.19` 为 `v1.15.0-alpha.13-reF1nd` |
 
-`×5` 换算与渠道判定由 `tools/version_code.py` 统一实现，两条渠道不得各自用 shell 算术推断。升级方向硬门禁：APK `10220` 高于 `v3.0.17`（`10175`）、`v3.0.14`（`10130`）、`v3.0.11`（`10065`）；模块 `2044` 高于 `2035 / 2026 / 2013`。
+`×5` 换算与渠道判定由 `tools/version_code.py` 统一实现，两条渠道不得各自用 shell 算术推断。升级方向硬门禁：APK `10275` 高于 `v3.0.22-preview.9`（`10274`）、`v3.0.19`（`10220`）、`v3.0.17`（`10175`）、`v3.0.14`（`10130`）、`v3.0.11`（`10065`）；模块 `2055` 高于 `2053 / 2044 / 2035 / 2026 / 2013`。
 
 ## 发布前门禁清单（G1–G13）
 
@@ -30,9 +30,9 @@
 | G3 | `app:testOssDebugUnitTest`、`app:compileOssDebugAndroidTestKotlin`、`:core-domain:test`、Python 全量单测 | 停止 |
 | G4 | tag == `v$VERSION_NAME`；tag 不存在；dispatch 的 `approved_sha` == `github.sha` | 停止 |
 | G5 | `version_code.py --enforce`：APK `> 10065`、模块 `> 2013` | 停止 |
-| G6 | `aapt`：包名 / `versionName=3.0.19` / `versionCode=10220` / `minSdk=31` / `targetSdk=35`；`verify_apk_abi.py --thin`；`lib/` 条目为 0 | 停止 |
+| G6 | `aapt`：包名 / `versionName=3.0.22` / `versionCode=10275` / `minSdk=31` / `targetSdk=35`；`verify_apk_abi.py --thin`；`lib/` 条目为 0 | 停止 |
 | G7 | `apksigner`：v1 / v2 / v3 签名块全验（`Verified using vN scheme: true`，校验起点固定 `--min-sdk-version 23`；minSdk 31 下不带该参数会把 v1 / v2 判为不适用）+ 证书 `80ecee…21f6`；**下载 v3.0.11 实际 APK 做跨版本包名 / 签名 / 版本码比对** | 停止 |
-| G8 | 正式模块 `--channel formal`；`module.prop` 为 `3.0.19` / `2044`；ZIP 完整性 | 停止 |
+| G8 | 正式模块 `--channel formal`；`module.prop` 为 `3.0.22` / `2055`；ZIP 完整性 | 停止 |
 | G9 | 普通模块 ZIP 与带管理器 ZIP 均通过 `python3 -m zipfile -t` | 停止 |
 | G10 | 资产白名单恰为 `{APK, 普通模块 ZIP, 带管理器 ZIP, SHA256SUMS}` | 停止 |
 | G11 | 上传前 `sha256sum --check`；发布后回读资产并比对大小 / SHA256 | 停止 |
@@ -44,9 +44,9 @@ CI 层**不执行**覆盖安装；`verify_upgrade` 只保留纯静态契约硬�
 ## 流程顺序（两阶段，不可跳步）
 
 ```
-S1 从最新 main 建 chore/release-v3.0.19：升版 nb4a.properties、同步七份发布文档与检查器
+S1 从最新 main 建 chore/release-v3.0.22：升版 nb4a.properties、同步七份发布文档与检查器
 S2 Verify Android Build 全绿 → --merge 合入 main，记录合并提交 SHA（APPROVED_SHA）
-S3 阶段一（候选构建）：release.yml，tag=v3.0.19、publish_release=false、approved_sha=<合并提交 SHA>，
+S3 阶段一（候选构建）：release.yml，tag=v3.0.22、publish_release=false、approved_sha=<合并提交 SHA>，
    产出候选资产并取得 SHA256SUMS 文件自身哈希（expected_checksums_sha256）
 S4 阶段二（正式上架）：release.yml，publish_release=true，填阶段一的 candidate_run_id 与 expected_checksums_sha256
 S5 发布后回读：prerelease=false、四件套吻合、tag / targetCommitish / APPROVED_SHA / APK 内
@@ -56,7 +56,12 @@ S6 收尾 PR：把 run ID、实测字节与 SHA-256 回填到本清单与版本�
 
 > Release 正文由 CI 从 `RELEASE_NOTES.md` 复制生成；发布后若需勘误，只编辑 Release 正文（`PATCH /repos/{owner}/{repo}/releases/{id}`），不覆盖 tag、不重发同名 Release。
 
-## 本次发布（v3.0.19）证据
+## 本次发布（v3.0.22）证据
+
+- 升版 PR 合并提交（即 `APPROVED_SHA`）、阶段一候选 run 与 `SHA256SUMS` 哈希、阶段二正式 run、四件套字节与 SHA-256：发布后由收尾 PR 回填。
+- 预期回读：`prerelease=false`、Latest 指向 `v3.0.22`；`v3.0.19` / `v3.0.17` / `v3.0.14` / `v3.0.11` 与预览 `v3.0.22-preview.9` 均保留（正式版不触发 prune）。
+
+## 上一正式版（v3.0.19）发布证据
 
 - 升版 PR #122 合并提交 `40a493b0`（即 `APPROVED_SHA`），`Verify Android Build` 首跑红在已知三项模拟器 UiAutomation 抖动，重跑后 debug 与 release 两轮插桩全绿。
 - 阶段一候选 run `46145795043` 四作业全 success（`Publish Release` skipped）；候选 `SHA256SUMS` 自身 SHA-256 `0d9a403d…6fe0c0`（315 B），APK `6384919` B + 模块 `18333487` B = 23.57 MiB < 26 MiB。
