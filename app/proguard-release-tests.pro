@@ -16,6 +16,9 @@
 }
 -keep class io.nekohasekai.sagernet.bg.RootModuleClient {
     public static final io.nekohasekai.sagernet.bg.RootModuleClient INSTANCE;
+    # AGP 9 built-in Kotlin names internal accessors with the module suffix ($app).
+    public kotlin.jvm.functions.Function1 getCommandProcess$app();
+    public void setCommandProcess$app(kotlin.jvm.functions.Function1);
     public kotlin.jvm.functions.Function1 getCommandProcess$app_ossRelease();
     public void setCommandProcess$app_ossRelease(kotlin.jvm.functions.Function1);
     public void invalidateStatusCache();
@@ -27,6 +30,10 @@
 -keep class io.nekohasekai.sagernet.bg.RootModuleClient$OutboundReferenceWarningRequired {
     public io.nekohasekai.sagernet.bg.OutboundReferenceWarning getWarning();
 }
+# @author 雾晚: android.nonFinalResIds=true makes test code resolve the target APK's
+# non-final R fields at runtime; R8 removes the app R classes otherwise.
+-keep class io.nekohasekai.sagernet.R { *; }
+-keep class io.nekohasekai.sagernet.R$* { *; }
 # OutboundReferenceAlarmTest:112,566 calls the factory and reads the dialog token.
 -keep class io.nekohasekai.sagernet.ui.OutboundReferenceWarningDialog {
     public static final io.nekohasekai.sagernet.ui.OutboundReferenceWarningDialog$Companion Companion;
@@ -200,6 +207,14 @@
 }
 -keep,allowobfuscation class androidx.preference.** { public *; }
 -keep,allowobfuscation class androidx.room.** { public *; }
+# Compose 试点：release 仪器测试的测试 APK 通过父 ClassLoader 复用 target APK 中的
+# Kotlin/AndroidX/Compose 类（如 ContinuationInterceptor$DefaultImpls、InfiniteAnimationPolicy、
+# ViewTreeLifecycleOwner、IntObjectMapKt）。生产路径未引用的类和方法会被 R8 裁剪或改名，
+# 测试 APK 按未混淆签名调用时会报 NoClassDefFoundError/NoSuchMethodError。
+# 仅在 -PwanboxReleaseTests 验证构建中保留，发布产物不加载本文件。
+-keep class kotlin.** { *; }
+-keep class kotlinx.** { *; }
+-keep class androidx.** { *; }
 -keep,allowobfuscation class androidx.arch.core.** { public *; protected *; }
 -keep,allowobfuscation class androidx.sqlite.** { public *; }
 -keep,allowobfuscation class com.google.android.material.** { public *; }

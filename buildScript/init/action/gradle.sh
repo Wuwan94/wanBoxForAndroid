@@ -12,7 +12,7 @@ if [ ! -x "$SDKMANAGER" ]; then
     echo "Android sdkmanager not found; set ANDROID_HOME or add it to PATH." >&2
     exit 1
 fi
-yes | "$SDKMANAGER" "platforms;android-36" "build-tools;35.0.1"
+yes | "$SDKMANAGER" "platforms;android-37.1" "build-tools;37.0.0"
 
 #### Download assets
 bash buildScript/lib/assets.sh

@@ -1,9 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<TextView xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/help"
+<!-- Compose 试点：最小 XML 宿主，MtuHelpHost 挂载时把 MTU 帮助正文绑定到子 ComposeView。 -->
+<moe.matsuri.nb4a.ui.MtuHelpHost xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:text="@string/mtu_help"
-    android:textAlignment="center">
+    android:layout_height="wrap_content">
 
-</TextView>
+    <androidx.compose.ui.platform.ComposeView
+        android:id="@+id/mtu_help_compose"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content" />
+
+</moe.matsuri.nb4a.ui.MtuHelpHost>

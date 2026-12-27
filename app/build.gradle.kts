@@ -10,14 +10,15 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 plugins {
     id("com.android.application")
-    id("kotlin-android")
     id("com.google.devtools.ksp")
     id("kotlin-parcelize")
+    id("org.jetbrains.kotlin.plugin.compose")
 }
 
 setupApp()
 
-val generatedLicenseAssets = layout.buildDirectory.dir("generated/assets/rootLicense")
+// AGP 9 的 AndroidSourceSet 不再接受 Provider，配置期固定为构建目录下的 File。
+val generatedLicenseAssets = layout.buildDirectory.dir("generated/assets/rootLicense").get().asFile
 // @author 雾晚 (geo 代际): 配置阶段只读一次 .geo-assets/current，整次构建固定使用这一代的目录，
 // GeoIP / GeoSite / geo-provenance.json 不会跨两次指针读取而混搭。指针由
 // tools/prepare_geo_assets.py 在整代校验后用一次 os.replace 切换；上一代保留到下一次切换。
@@ -91,6 +92,7 @@ android {
         buildConfig = true
         viewBinding = true
         aidl = true
+        compose = true
     }
     namespace = "io.nekohasekai.sagernet"
     packaging {
@@ -102,6 +104,10 @@ android {
             excludes += "**/librootbox.so"
             // @author 雾晚 (B 路线): 瘦管理器剔除内嵌核心（APK 内 ~15.8MB），核心只随模块分发。
             if (wanboxThin) excludes += "**/libgojni.so"
+            // Compose 最小试点: androidx.graphics:graphics-path 是 ui-graphics 的传递依赖，
+            // 其 AAR 自带 libandroidx.graphics.path.so（仅 PathIterator 的 API<34 回退使用）。
+            // 瘦管理器 APK 不允许携带任何 native 库，且当前试点只渲染 Text，不触发 PathIterator。
+            excludes += "**/libandroidx.graphics.path.so"
         }
         // @author 雾晚 (size-budget): AGP 8.x stores classes.dex uncompressed by default;
         // forcing legacy packaging deflates it again (~4.12 MB -> ~1.92 MB in APK).
@@ -196,7 +202,15 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.6.4")
     implementation("androidx.core:core-ktx:1.9.0")
     implementation("androidx.recyclerview:recyclerview:1.3.0")
-    implementation("androidx.activity:activity-ktx:1.10.1")
+    implementation("androidx.activity:activity-ktx:1.13.0")
+    // Compose 试点：仅 layout_mtu_help 使用 ComposeView，其余页面保持 View/AppCompat。
+    implementation(platform("androidx.compose:compose-bom:2026.12.00"))
+    implementation("androidx.compose.ui:ui")
+    implementation("androidx.compose.foundation:foundation")
+    implementation("androidx.compose.material3:material3")
+    implementation("androidx.compose.ui:ui-tooling-preview")
+    implementation("androidx.activity:activity-compose:1.13.0")
+    debugImplementation("androidx.compose.ui:ui-tooling")
     implementation("androidx.fragment:fragment-ktx:1.5.6")
     implementation("androidx.browser:browser:1.5.0")
     implementation("androidx.swiperefreshlayout:swiperefreshlayout:1.1.0")
@@ -233,6 +247,8 @@ dependencies {
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.6.4")
     androidTestImplementation("androidx.test:runner:1.5.2")
     androidTestImplementation("androidx.room:room-testing:2.7.2")
+    androidTestImplementation(platform("androidx.compose:compose-bom:2026.12.00"))
+    androidTestImplementation("androidx.compose.ui:ui-test-junit4")
 
     implementation("androidx.room:room-runtime:2.7.2")
     ksp("androidx.room:room-compiler:2.7.2")

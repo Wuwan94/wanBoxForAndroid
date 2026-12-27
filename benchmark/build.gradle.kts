@@ -8,13 +8,16 @@
 //   then copy the pulled *-baseline-prof.txt to app/src/main/baseline-prof.txt
 plugins {
     id("com.android.test")
-    id("kotlin-android")
 }
 
 android {
     namespace = "com.lit008834.wanbox.benchmark"
-    compileSdk = 36
-    buildToolsVersion = "35.0.1"
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 1
+        }
+    }
+    buildToolsVersion = "37.0.0"
 
     defaultConfig {
         minSdk = 31
@@ -26,7 +29,6 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions { jvmTarget = "17" }
 
     // Mirror the app's flavour dimension; only oss is meaningful for benchmarks.
     flavorDimensions += "vendor"
