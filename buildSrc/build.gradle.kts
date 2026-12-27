@@ -7,6 +7,6 @@ apply(from = "../repositories.gradle.kts")
 
 dependencies {
     // Gradle Plugins
-    implementation("com.android.tools.build:gradle:9.4.1")
+    implementation("com.android.tools.build:gradle:9.5.3")
     implementation("org.jetbrains.kotlin:kotlin-gradle-plugin:2.5.0")
 }

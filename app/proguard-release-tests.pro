@@ -16,6 +16,9 @@
 }
 -keep class io.nekohasekai.sagernet.bg.RootModuleClient {
     public static final io.nekohasekai.sagernet.bg.RootModuleClient INSTANCE;
+    # AGP 9 built-in Kotlin names internal accessors with the module suffix ($app).
+    public kotlin.jvm.functions.Function1 getCommandProcess$app();
+    public void setCommandProcess$app(kotlin.jvm.functions.Function1);
     public kotlin.jvm.functions.Function1 getCommandProcess$app_ossRelease();
     public void setCommandProcess$app_ossRelease(kotlin.jvm.functions.Function1);
     public void invalidateStatusCache();
@@ -27,6 +30,10 @@
 -keep class io.nekohasekai.sagernet.bg.RootModuleClient$OutboundReferenceWarningRequired {
     public io.nekohasekai.sagernet.bg.OutboundReferenceWarning getWarning();
 }
+# @author 雾晚: android.nonFinalResIds=true makes test code resolve the target APK's
+# non-final R fields at runtime; R8 removes the app R classes otherwise.
+-keep class io.nekohasekai.sagernet.R { *; }
+-keep class io.nekohasekai.sagernet.R$* { *; }
 # OutboundReferenceAlarmTest:112,566 calls the factory and reads the dialog token.
 -keep class io.nekohasekai.sagernet.ui.OutboundReferenceWarningDialog {
     public static final io.nekohasekai.sagernet.ui.OutboundReferenceWarningDialog$Companion Companion;
