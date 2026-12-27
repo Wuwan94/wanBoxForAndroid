@@ -2,12 +2,12 @@ package moe.matsuri.nb4a.ui
 
 import android.view.LayoutInflater
 import android.view.View
-import androidx.activity.ComponentActivity
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import io.nekohasekai.sagernet.R
+import io.nekohasekai.sagernet.ui.MainActivity
 import org.junit.Assert.assertNotNull
 import org.junit.Rule
 import org.junit.Test
@@ -16,7 +16,7 @@ import org.junit.Test
 class MtuHelpComposeTest {
 
     @get:Rule
-    val composeRule = createAndroidComposeRule<ComponentActivity>()
+    val composeRule = createAndroidComposeRule<MainActivity>()
 
     @Test
     fun xmlHostRendersMtuHelpThroughComposeView() {

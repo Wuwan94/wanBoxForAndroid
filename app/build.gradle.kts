@@ -104,6 +104,10 @@ android {
             excludes += "**/librootbox.so"
             // @author 雾晚 (B 路线): 瘦管理器剔除内嵌核心（APK 内 ~15.8MB），核心只随模块分发。
             if (wanboxThin) excludes += "**/libgojni.so"
+            // Compose 最小试点: androidx.graphics:graphics-path 是 ui-graphics 的传递依赖，
+            // 其 AAR 自带 libandroidx.graphics.path.so（仅 PathIterator 的 API<34 回退使用）。
+            // 瘦管理器 APK 不允许携带任何 native 库，且当前试点只渲染 Text，不触发 PathIterator。
+            excludes += "**/libandroidx.graphics.path.so"
         }
         // @author 雾晚 (size-budget): AGP 8.x stores classes.dex uncompressed by default;
         // forcing legacy packaging deflates it again (~4.12 MB -> ~1.92 MB in APK).
@@ -207,7 +211,6 @@ dependencies {
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.activity:activity-compose:1.13.0")
     debugImplementation("androidx.compose.ui:ui-tooling")
-    debugImplementation("androidx.compose.ui:ui-test-manifest")
     implementation("androidx.fragment:fragment-ktx:1.5.6")
     implementation("androidx.browser:browser:1.5.0")
     implementation("androidx.swiperefreshlayout:swiperefreshlayout:1.1.0")
