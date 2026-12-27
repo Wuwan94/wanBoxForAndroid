@@ -200,18 +200,14 @@
 }
 -keep,allowobfuscation class androidx.preference.** { public *; }
 -keep,allowobfuscation class androidx.room.** { public *; }
-# Compose 试点将 savedstate 带到 1.3.2 后，kotlinx-serialization 进入 release 输入；
-# room-testing 的 SchemaBundle 在独立测试 APK 中依赖其公开 API，R8 裁剪后需保留原名。
--keep class kotlinx.serialization.** { *; }
-# Compose 试点：release 仪器测试的 ComposeTestRule 需要 target APK 中的 Compose
-# runtime/ui 类（如 InfiniteAnimationPolicy）；这些类在生产路径未被引用会被 R8 裁掉，
-# 仅在 -PwanboxReleaseTests 构建中保留。
--keep class androidx.compose.runtime.** { *; }
--keep class androidx.compose.ui.** { *; }
-# ComposeTestRule 的 TestContext 还依赖 androidx.collection.IntObjectMapKt，
-# AndroidComposeUiTestEnvironment 依赖 kotlinx.coroutines（含测试调度器）。
--keep class androidx.collection.** { *; }
--keep class kotlinx.coroutines.** { *; }
+# Compose 试点：release 仪器测试的测试 APK 通过父 ClassLoader 复用 target APK 中的
+# Kotlin/AndroidX/Compose 类（如 ContinuationInterceptor$DefaultImpls、InfiniteAnimationPolicy、
+# ViewTreeLifecycleOwner、IntObjectMapKt）。生产路径未引用的类和方法会被 R8 裁剪或改名，
+# 测试 APK 按未混淆签名调用时会报 NoClassDefFoundError/NoSuchMethodError。
+# 仅在 -PwanboxReleaseTests 验证构建中保留，发布产物不加载本文件。
+-keep class kotlin.** { *; }
+-keep class kotlinx.** { *; }
+-keep class androidx.** { *; }
 -keep,allowobfuscation class androidx.arch.core.** { public *; protected *; }
 -keep,allowobfuscation class androidx.sqlite.** { public *; }
 -keep,allowobfuscation class com.google.android.material.** { public *; }
