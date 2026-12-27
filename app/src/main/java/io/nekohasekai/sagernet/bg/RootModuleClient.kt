@@ -121,17 +121,13 @@ object RootModuleClient {
         channelGate.dropInfo()
     }
 
-    // v3.0.15 hot-update awareness: the module broadcasts
-    // "module_hot_update_committed:<versionCode>" on the status event
-    // channel after a no-reboot switch commits. Every status poll and every
+    // Module version awareness: the module's Status() re-reads module.prop on
+    // every call and reports moduleVersionCode. Every status poll and every
     // reconnect passes through parseResponse, so a foreground App learns the
-    // new module version here and republishes it — no App restart needed.
+    // new module version here (e.g. after a no-reboot hot update) and
+    // republishes it — no App restart needed.
     private val _moduleVersionFlow = MutableStateFlow(0)
     val moduleVersionFlow: StateFlow<Int> = _moduleVersionFlow.asStateFlow()
-
-    private fun hotUpdateCodes(events: List<ModuleEvent>): List<Int> = events.mapNotNull { event ->
-        event.code.takeIf { it.startsWith("module_hot_update_committed:") }?.substringAfter(':')?.toIntOrNull()
-    }
     data class InstallSelection(val id: String, val mode: Int)
     data class Status(val phase: String, val revision: String, val runningRevision: String,
         val profileId: Long, val profileName: String, val stats: RootNotificationSample?, val error: String = "",
@@ -238,7 +234,7 @@ object RootModuleClient {
             clashApiPort = verifiedClashApiPort(state),
             guardRetained = state["guardRetained"]?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isBoolean }?.asBoolean ?: false,
             moduleVersionCode = state.positiveInt("moduleVersionCode").also { code ->
-                _moduleVersionFlow.value = ModuleVersionReading.next(_moduleVersionFlow.value, code, hotUpdateCodes(events))
+                _moduleVersionFlow.value = ModuleVersionReading.next(_moduleVersionFlow.value, code)
             },
             configProtocol = state.positiveInt("configProtocol"))
     }
