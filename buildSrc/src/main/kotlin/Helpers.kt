@@ -1,17 +1,13 @@
 // @author 雾晚
 import com.android.build.api.dsl.ApplicationExtension
-import com.android.build.gradle.AbstractAppExtension
-import com.android.build.gradle.internal.api.BaseVariantOutputImpl
+import com.android.build.api.variant.ApplicationAndroidComponentsExtension
 import org.gradle.api.JavaVersion
 import org.gradle.api.GradleException
 import org.gradle.api.Project
 import org.gradle.kotlin.dsl.getByName
-import org.gradle.kotlin.dsl.withType
-import org.jetbrains.kotlin.gradle.dsl.JvmTarget
-import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
+import org.gradle.kotlin.dsl.getByType
 import java.util.Base64
 import java.util.Properties
-import kotlin.system.exitProcess
 
 private val Project.android get() = extensions.getByName<ApplicationExtension>("android")
 
@@ -88,12 +84,14 @@ fun Project.requireLocalProperties(): Properties {
 }
 
 fun Project.setupCommon() {
-    tasks.withType<KotlinCompile>().configureEach {
-        compilerOptions.jvmTarget.set(JvmTarget.JVM_1_8)
-    }
     android.apply {
-        buildToolsVersion = "35.0.1"
-        compileSdk = 36
+        buildToolsVersion = "37.0.0"
+        // Compose 1.13 requires compiling against API 37.1 (Android 17 QPR1); targetSdk stays 35.
+        compileSdk {
+            version = release(37) {
+                minorApiLevel = 1
+            }
+        }
         defaultConfig {
             // @author 雾晚: product support remains Android 12+, independently of visual effects.
             minSdk = 31
@@ -102,11 +100,22 @@ fun Project.setupCommon() {
         buildTypes {
             getByName("release") {
                 isMinifyEnabled = true
+                isShrinkResources = true
+                if (System.getenv("nkmr_minify") == "0") {
+                    isShrinkResources = false
+                    isMinifyEnabled = false
+                }
+            }
+            getByName("debug") {
+                applicationIdSuffix = "debug"
+                isDebuggable = true
+                isJniDebuggable = true
             }
         }
         compileOptions {
-            sourceCompatibility = JavaVersion.VERSION_1_8
-            targetCompatibility = JavaVersion.VERSION_1_8
+            // Compose 1.13 的字节码为 JVM 11，内联其函数时模块目标不能低于 11。
+            sourceCompatibility = JavaVersion.VERSION_11
+            targetCompatibility = JavaVersion.VERSION_11
         }
         lint {
             showAll = true
@@ -132,22 +141,6 @@ fun Project.setupCommon() {
                     "okhttp3/**"
                 )
             )
-        }
-        (this as? AbstractAppExtension)?.apply {
-            buildTypes {
-                getByName("release") {
-                    isShrinkResources = true
-                    if (System.getenv("nkmr_minify") == "0") {
-                        isShrinkResources = false
-                        isMinifyEnabled = false
-                    }
-                }
-                getByName("debug") {
-                    applicationIdSuffix = "debug"
-                    debuggable(true)
-                    jniDebuggable(true)
-                }
-            }
         }
     }
 }
@@ -214,8 +207,6 @@ fun Project.setupApp() {
     setupAppCommon()
 
     android.apply {
-        this as AbstractAppExtension
-
         buildTypes {
             getByName("release") {
                 proguardFiles(
@@ -256,23 +247,6 @@ fun Project.setupApp() {
             }
         }
 
-        applicationVariants.all {
-            outputs.all {
-                this as BaseVariantOutputImpl
-                val isPreview = outputFileName.contains("-preview")
-                outputFileName = if (isPreview) {
-                    outputFileName.replace(
-                        project.name,
-                        "wanBoxForAndroid-" + requireMetadata().getProperty("PRE_VERSION_NAME")
-                    ).replace("-preview-", "-")
-                } else {
-                    outputFileName.replace(project.name, "wanBoxForAndroid-$versionName")
-                        .replace("-release", "")
-                        .replace("-oss", "")
-                }
-            }
-        }
-
         for (abi in listOf("Arm64", "Arm", "X64", "X86")) {
             tasks.create("assemble" + abi + "FdroidRelease") {
                 dependsOn("assembleFdroidRelease")
@@ -281,6 +255,29 @@ fun Project.setupApp() {
 
         sourceSets.getByName("main").apply {
             jniLibs.srcDir("executableSo")
+        }
+    }
+
+    // @author 雾晚: AGP 9 移除旧 applicationVariants API，改用公开的 androidComponents.onVariants
+    // 与 VariantOutput.outputFileName（AGP 9.2.1 起公开），保持发布/预览 APK 文件名不变。
+    extensions.getByType<ApplicationAndroidComponentsExtension>().apply {
+        onVariants { variant ->
+            variant.outputs.forEach { output ->
+                val original = output.outputFileName.get()
+                val isPreview = original.contains("-preview")
+                output.outputFileName.set(
+                    if (isPreview) {
+                        original.replace(
+                            project.name,
+                            "wanBoxForAndroid-" + requireMetadata().getProperty("PRE_VERSION_NAME")
+                        ).replace("-preview-", "-")
+                    } else {
+                        original.replace(project.name, "wanBoxForAndroid-$verName")
+                            .replace("-release", "")
+                            .replace("-oss", "")
+                    }
+                )
+            }
         }
     }
 }
