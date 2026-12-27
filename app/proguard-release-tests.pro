@@ -200,6 +200,9 @@
 }
 -keep,allowobfuscation class androidx.preference.** { public *; }
 -keep,allowobfuscation class androidx.room.** { public *; }
+# Compose 试点将 savedstate 带到 1.3.2 后，kotlinx-serialization 进入 release 输入；
+# room-testing 的 SchemaBundle 在独立测试 APK 中依赖其公开 API，R8 裁剪后需保留原名。
+-keep class kotlinx.serialization.** { *; }
 -keep,allowobfuscation class androidx.arch.core.** { public *; protected *; }
 -keep,allowobfuscation class androidx.sqlite.** { public *; }
 -keep,allowobfuscation class com.google.android.material.** { public *; }
