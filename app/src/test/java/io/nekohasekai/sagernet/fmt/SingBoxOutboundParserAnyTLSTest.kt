@@ -250,6 +250,39 @@ class SingBoxOutboundParserAnyTLSTest {
         }
     }
 
+    @Test
+    fun importedClientMetadataSurvivesParseStoreAndBuild() {
+        val outbound = JSONObject(
+            """
+            {
+              "type": "anytls",
+              "tag": "meta",
+              "server": "anytls.example",
+              "server_port": 443,
+              "password": "pw",
+              "client_metadata": "mihomo",
+              "tls": { "enabled": true, "server_name": "anytls.example", "insecure": true }
+            }
+            """.trimIndent()
+        )
+
+        val parsed = parseSingBoxOutbound(outbound) as AnyTLSBean
+        assertEquals("mihomo", parsed.clientMetadata)
+
+        val stored = KryoConverters.anyTLSDeserialize(KryoConverters.serialize(parsed))
+        assertEquals("mihomo", buildSingBoxOutboundAnyTLSBean(stored).asMap()["client_metadata"])
+    }
+
+    @Test
+    fun importWithoutClientMetadataBuildsWithoutIt() {
+        val bean = parseSingBoxOutbound(
+            JSONObject("""{"type":"anytls","server":"anytls.example","server_port":443,"password":"pw","tls":{"enabled":true,"insecure":true}}""")
+        ) as AnyTLSBean
+
+        assertEquals("", bean.clientMetadata)
+        assertFalse(buildSingBoxOutboundAnyTLSBean(bean).asMap().containsKey("client_metadata"))
+    }
+
     private fun parseAnyTlsWithClientIdentity(certificate: Any?, key: Any?): AnyTLSBean {
         val tls = JSONObject()
             .put("enabled", true)

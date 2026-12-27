@@ -172,6 +172,7 @@ fun parseSingBoxOutbound(json: JSONObject): AbstractBean? {
 
         "anytls" -> AnyTLSBean().apply {
             password = json.getStr("password")
+            clientMetadata = json.getStr("client_metadata") ?: ""
             if (tls != null) {
                 sni = tls.sni
                 alpn = tls.alpn

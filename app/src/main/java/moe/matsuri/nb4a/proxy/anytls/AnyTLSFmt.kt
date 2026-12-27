@@ -22,6 +22,9 @@ fun buildSingBoxOutboundAnyTLSBean(
         server = bean.serverAddress
         server_port = bean.serverPort
         password = bean.password
+        bean.clientMetadata.blankAsNull()?.let {
+            client_metadata = it
+        }
 
         tls = SingBoxOptions.OutboundTLSOptions().apply {
             enabled = true
