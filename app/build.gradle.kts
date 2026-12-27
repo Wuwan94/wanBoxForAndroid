@@ -10,7 +10,6 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 plugins {
     id("com.android.application")
-    id("kotlin-android")
     id("com.google.devtools.ksp")
     id("kotlin-parcelize")
     id("org.jetbrains.kotlin.plugin.compose")
@@ -18,7 +17,8 @@ plugins {
 
 setupApp()
 
-val generatedLicenseAssets = layout.buildDirectory.dir("generated/assets/rootLicense")
+// AGP 9 的 AndroidSourceSet 不再接受 Provider，配置期固定为构建目录下的 File。
+val generatedLicenseAssets = layout.buildDirectory.dir("generated/assets/rootLicense").get().asFile
 // @author 雾晚 (geo 代际): 配置阶段只读一次 .geo-assets/current，整次构建固定使用这一代的目录，
 // GeoIP / GeoSite / geo-provenance.json 不会跨两次指针读取而混搭。指针由
 // tools/prepare_geo_assets.py 在整代校验后用一次 os.replace 切换；上一代保留到下一次切换。
@@ -202,9 +202,9 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.6.4")
     implementation("androidx.core:core-ktx:1.9.0")
     implementation("androidx.recyclerview:recyclerview:1.3.0")
-    implementation("androidx.activity:activity-ktx:1.10.1")
+    implementation("androidx.activity:activity-ktx:1.13.0")
     // Compose 试点：仅 layout_mtu_help 使用 ComposeView，其余页面保持 View/AppCompat。
-    implementation(platform("androidx.compose:compose-bom:2026.06.01"))
+    implementation(platform("androidx.compose:compose-bom:2026.12.00"))
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.material3:material3")
@@ -247,7 +247,7 @@ dependencies {
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.6.4")
     androidTestImplementation("androidx.test:runner:1.5.2")
     androidTestImplementation("androidx.room:room-testing:2.7.2")
-    androidTestImplementation(platform("androidx.compose:compose-bom:2026.06.01"))
+    androidTestImplementation(platform("androidx.compose:compose-bom:2026.12.00"))
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")
 
     implementation("androidx.room:room-runtime:2.7.2")

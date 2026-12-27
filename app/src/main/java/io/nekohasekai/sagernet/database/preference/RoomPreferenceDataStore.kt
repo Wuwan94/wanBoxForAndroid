@@ -161,7 +161,7 @@ open class RoomPreferenceDataStore(
         onPersistence { syncFromDatabase(warmUp = false, generation = gen) }
     }
 
-    private fun syncFromDatabase(warmUp: Boolean, generation: Long) = synchronized(writeLock) {
+    private fun syncFromDatabase(warmUp: Boolean, generation: Long): Unit = synchronized(writeLock) {
         val versionsAtStart = HashMap(keyVersions)
         val rows = try {
             kvPairDao.all()
