@@ -88,16 +88,22 @@ const val TAG_DNS_HOSTS = "dns-hosts"
 
 const val LOCALHOST = "127.0.0.1"
 
-/** Private/LAN ranges bypassed before clash_mode and user rules. CGNAT (100.64.0.0/10) included for carrier Wi-Fi. */
+/**
+ * Private/LAN, CGNAT (100.64.0.0/10) and link-local (169.254.0.0/16, fe80::/10) ranges bypassed
+ * before clash_mode and user rules. Loopback/multicast/unspecified are not TUN destinations and
+ * are intentionally omitted. IPv4 FakeIP (198.18.0.0/15) and IPv6 FakeIP (fc00::/18) are excluded.
+ */
 internal val LAN_DIRECT_CIDRS = listOf(
     "10.0.0.0/8",
     "100.64.0.0/10",
     "172.16.0.0/12",
     "192.168.0.0/16",
+    "169.254.0.0/16",
     // IPv6 ULA minus FakeIP inet6_range fc00::/18 (sing-box default).
     "fc00:4000::/18",
     "fc00:8000::/17",
     "fd00::/8",
+    "fe80::/10",
 )
 
 /** Config building runs on IO coroutines; Toast must be posted on the main looper. */
@@ -625,7 +631,8 @@ internal fun upgradeLegacyPlainHttpDns(raw: String): String = raw.split("\n").jo
 }
 
 /**
- * F2 LAN bypass rule generation (pure, deterministic; behavior unchanged):
+ * F2 LAN bypass rule generation (pure, deterministic). Rule shape/priority are unchanged from the
+ * former ip_is_private rule; LAN_DIRECT_CIDRS restores its link-local coverage (169.254.0.0/16, fe80::/10):
  * both flags off -> no rule; only bypassLanInCore -> TAG_BYPASS ("bypass");
  * bypassLan on -> TAG_DIRECT (when both on, only one rule is emitted and bypassLan wins).
  * Called on real configs ahead of clash_mode and user rules, so LAN rules match in both

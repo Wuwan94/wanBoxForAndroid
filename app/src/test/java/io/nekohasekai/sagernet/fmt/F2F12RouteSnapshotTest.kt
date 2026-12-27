@@ -48,8 +48,8 @@ class F2F12RouteSnapshotTest {
             Triple(true, true, "direct"),
         )
         val expectedLanCidrs = listOf(
-            "10.0.0.0/8", "100.64.0.0/10", "172.16.0.0/12", "192.168.0.0/16",
-            "fc00:4000::/18", "fc00:8000::/17", "fd00::/8",
+            "10.0.0.0/8", "100.64.0.0/10", "172.16.0.0/12", "192.168.0.0/16", "169.254.0.0/16",
+            "fc00:4000::/18", "fc00:8000::/17", "fd00::/8", "fe80::/10",
         )
         val snapshots = LinkedHashMap<String, String>()
         for ((bypassLan, inCore, expected) in cases) {
@@ -70,8 +70,8 @@ class F2F12RouteSnapshotTest {
                 val orderedRules = lanRules + modeRules // matches ConfigBuilder: LAN before clash_mode
                 val expectedLanHit = if (expected == "direct") TAG_DIRECT else TAG_BYPASS
 
-                // LAN IPv4, CGNAT, and non-FakeIP ULA are bypassed according to switches in BOTH modes.
-                for (lanIp in listOf("192.168.1.50", "100.64.1.1", "fc00:4000::10", "fd12::1")) {
+                // LAN IPv4, CGNAT, link-local and non-FakeIP ULA are bypassed according to switches in BOTH modes.
+                for (lanIp in listOf("192.168.1.50", "100.64.1.1", "169.254.1.1", "fc00:4000::10", "fd12::1", "fe80::1")) {
                     val expectedHit = if (expected == "none") modeOutbound else expectedLanHit
                     assertEquals("$bypassLan/$inCore/$mode/$lanIp", expectedHit, firstMatchOutbound(orderedRules, lanIp))
                 }
@@ -93,9 +93,9 @@ class F2F12RouteSnapshotTest {
             "true|false|rule", "true|false|global",
             "true|true|rule", "true|true|global",
         ), snapshots.keys)
-        assertEquals("lan=[direct:[10.0.0.0/8, 100.64.0.0/10, 172.16.0.0/12, 192.168.0.0/16, fc00:4000::/18, fc00:8000::/17, fd00::/8]], fakeV4=proxy, fakeV6=proxy",
+        assertEquals("lan=[direct:[10.0.0.0/8, 100.64.0.0/10, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16, fc00:4000::/18, fc00:8000::/17, fd00::/8, fe80::/10]], fakeV4=proxy, fakeV6=proxy",
             snapshots["true|true|global"])
-        assertEquals("lan=[bypass:[10.0.0.0/8, 100.64.0.0/10, 172.16.0.0/12, 192.168.0.0/16, fc00:4000::/18, fc00:8000::/17, fd00::/8]], fakeV4=direct, fakeV6=direct",
+        assertEquals("lan=[bypass:[10.0.0.0/8, 100.64.0.0/10, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16, fc00:4000::/18, fc00:8000::/17, fd00::/8, fe80::/10]], fakeV4=direct, fakeV6=direct",
             snapshots["false|true|rule"])
     }
 
