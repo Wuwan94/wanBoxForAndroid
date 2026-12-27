@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Compose 试点：debug 依赖 ui-tooling / ui-test-manifest 自带的 exported 组件会触发
+  仓库导出组件安全门禁。移除仅用于设备端部署预览的 PreviewActivity，并把 Compose
+  测试宿主 ComponentActivity 收紧为非导出（仪器测试与目标应用同 UID，仍可启动）。
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <application>
+        <activity
+            android:name="androidx.compose.ui.tooling.PreviewActivity"
+            tools:node="remove" />
+        <activity
+            android:name="androidx.activity.ComponentActivity"
+            android:exported="false"
+            tools:replace="android:exported" />
+    </application>
+
+</manifest>
