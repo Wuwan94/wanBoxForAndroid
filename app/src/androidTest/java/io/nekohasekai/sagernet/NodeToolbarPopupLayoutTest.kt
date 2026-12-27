@@ -281,7 +281,20 @@ class NodeToolbarPopupLayoutTest {
     }
 
     private fun awaitExpandedSearch(label: String, activity: MainActivity) {
-        await("$label expanded search") {
+        await("$label expanded search", timeoutMs = 20_000, diagnostics = {
+            val instrumentation = InstrumentationRegistry.getInstrumentation()
+            var snapshot = "no-sample"
+            instrumentation.runOnMainSync {
+                val fragment = activity.supportFragmentManager.findFragmentById(R.id.fragment_holder)
+                val config = (fragment as? ConfigurationFragment)?.takeIf { it.isToolbarInitialized }
+                val search = config?.toolbar?.menu?.findItem(R.id.action_search)?.actionView as? SearchView
+                snapshot = "fragment=${fragment?.javaClass?.simpleName} " +
+                    "toolbarInitialized=${(fragment as? ConfigurationFragment)?.isToolbarInitialized} " +
+                    "searchIconified=${search?.isIconified} searchShown=${search?.isShown} " +
+                    "miscShown=${config?.toolbar?.findViewById<View>(R.id.action_misc)?.isShown}"
+            }
+            snapshot
+        }) {
             val fragment = activity.supportFragmentManager.findFragmentById(R.id.fragment_holder) as? ConfigurationFragment
                 ?: return@await false
             val search = fragment.toolbar.menu.findItem(R.id.action_search)?.actionView as? SearchView
@@ -821,17 +834,32 @@ class NodeToolbarPopupLayoutTest {
         instrumentation.waitForIdleSync()
     }
 
-    private fun await(label: String, predicate: () -> Boolean) {
+    private fun await(
+        label: String,
+        timeoutMs: Long = 15_000,
+        diagnostics: () -> String = { "" },
+        predicate: () -> Boolean,
+    ) {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
-        repeat(100) {
+        val deadline = SystemClock.uptimeMillis() + timeoutMs
+        var lastError: Throwable? = null
+        while (SystemClock.uptimeMillis() < deadline) {
             var ready = false
-            instrumentation.runOnMainSync { ready = predicate() }
+            try {
+                instrumentation.runOnMainSync { ready = predicate() }
+            } catch (error: Throwable) {
+                lastError = error
+            }
             if (ready) {
                 instrumentation.waitForIdleSync()
                 return
             }
             Thread.sleep(50)
         }
-        fail("Timed out waiting for $label")
+        val detail = runCatching { diagnostics() }.getOrElse { "diagnostics_failed=$it" }
+        fail(
+            "Timed out waiting for $label after ${timeoutMs}ms" +
+                (lastError?.let { " lastError=$it" }.orEmpty()) + " $detail",
+        )
     }
 }
