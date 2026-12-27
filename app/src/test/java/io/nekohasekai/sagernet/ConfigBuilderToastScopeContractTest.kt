@@ -32,7 +32,7 @@ class ConfigBuilderToastScopeContractTest {
         // Count call sites only; the `private fun showToastOnMain(` declaration
         // line does not start with the call.
         val calls = builder.lines().count { it.trimStart().startsWith("showToastOnMain(") }
-        assertEquals(4, calls) // P2-3 新增规则集条目跳过提示一处
+        assertEquals(6, calls) // P2-3 新增规则集条目跳过提示一处；v3.0.22 复审 P2-1 新增 direct/remote 明文 HTTP DNS 回退提示两处
     }
 
     @Test
