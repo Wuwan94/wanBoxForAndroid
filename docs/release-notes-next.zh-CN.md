@@ -31,4 +31,4 @@
 
 `v3.0.22-preview.4`（2026-12-21 发布，APK `10264` / 模块 `2052`）：sing-box 内核升级到 `v1.15.0-beta.4`（PR #201）。
 
-更早版本的说明、版本状态与资产 SHA-256 快照见[版本对照](docs/current-version.zh-CN.md)与[CHANGELOG](CHANGELOG.md)。
+更早版本的说明、版本状态与资产 SHA-256 快照见[版本对照](./current-version.zh-CN.md)与[CHANGELOG](../CHANGELOG.md)。
