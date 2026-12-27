@@ -208,6 +208,10 @@
 # 仅在 -PwanboxReleaseTests 构建中保留。
 -keep class androidx.compose.runtime.** { *; }
 -keep class androidx.compose.ui.** { *; }
+# ComposeTestRule 的 TestContext 还依赖 androidx.collection.IntObjectMapKt，
+# AndroidComposeUiTestEnvironment 依赖 kotlinx.coroutines（含测试调度器）。
+-keep class androidx.collection.** { *; }
+-keep class kotlinx.coroutines.** { *; }
 -keep,allowobfuscation class androidx.arch.core.** { public *; protected *; }
 -keep,allowobfuscation class androidx.sqlite.** { public *; }
 -keep,allowobfuscation class com.google.android.material.** { public *; }
