@@ -9,4 +9,9 @@ class RootModuleErrorsTest {
     @Test fun duplicateTagIsNotReportedAsGenericFailure() {
         assertEquals(R.string.root_module_duplicate_tag, RootModuleErrors.resource("duplicate_tag"))
     }
+
+    /** Supervisor reports cleanup_unrecoverable when runtime/cleanup.json cannot be written. */
+    @Test fun cleanupUnrecoverableIsNotReportedAsGenericFailure() {
+        assertEquals(R.string.module_reason_cleanup_unrecoverable, RootModuleErrors.resource("cleanup_unrecoverable"))
+    }
 }

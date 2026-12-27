@@ -1117,6 +1117,7 @@
     <string name="module_reason_retry_limit">Core crashed repeatedly; automatic restart stopped</string>
     <string name="module_reason_startup_timeout">Core start timed out</string>
     <string name="module_reason_cleanup_required">A leftover core process was found; stop and reconnect</string>
+    <string name="module_reason_cleanup_unrecoverable">Cleanup state could not be written; restart the device and try again, or reinstall the Root module</string>
     <string name="module_reason_root_required">Root permission not granted</string>
     <string name="module_reason_protocol_mismatch">Module version does not match the app; update the module</string>
     <string name="module_reason_bundle_mismatch">The app and Root module are not from the same release. Update the app and the Root module together from the same Release.</string>

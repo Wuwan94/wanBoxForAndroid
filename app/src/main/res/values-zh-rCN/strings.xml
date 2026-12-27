@@ -1021,6 +1021,7 @@
     <string name="module_reason_retry_limit">核心多次异常退出，已停止自动重启</string>
     <string name="module_reason_startup_timeout">核心启动超时</string>
     <string name="module_reason_cleanup_required">检测到残留核心进程，需要停止后重新连接</string>
+    <string name="module_reason_cleanup_unrecoverable">清理状态无法写入，请重启设备后重试或重装 Root 模块</string>
     <string name="module_reason_root_required">未获得 Root 授权</string>
     <string name="module_reason_protocol_mismatch">模块版本与 App 不匹配，请更新模块</string>
     <string name="module_reason_bundle_mismatch">APK 与 Root 模块不配套，已阻止启动。请从同一 Release 成套更新 APK 和 Root 模块。</string>
