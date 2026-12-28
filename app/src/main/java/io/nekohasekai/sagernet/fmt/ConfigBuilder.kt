@@ -113,6 +113,11 @@ private fun showToastOnMain(message: CharSequence, duration: Int) {
     }
 }
 
+/** 复审 P3-3：明文 HTTP DNS 回退提示进程内按「槽位 + 存量地址」只弹一次（回退本身每次照做）。 */
+private val legacyDnsFallbackNotice = LegacyDnsFallbackNotice { message ->
+    showToastOnMain(message, Toast.LENGTH_LONG)
+}
+
 // Only types backed by the target sing-box endpoint registry belong here. Keeping this
 // whitelist explicit prevents a user-supplied legacy/custom outbound from being silently
 // reinterpreted as an endpoint.
@@ -598,38 +603,6 @@ internal class ReadableTags(reserved: Iterable<String>) {
     }
 }
 
-/** 单行旧式明文 HTTP DNS 且带显式端口（例如 http://127.0.0.1:8053/dns-query、http://[::1]:8053/dns-query）。 */
-internal fun isLegacyPlainHttpDnsWithExplicitPort(line: String): Boolean {
-    val rest = line.trimStart()
-    if (!rest.startsWith("http://", ignoreCase = true)) return false
-    val authority = rest.substring(7).takeWhile { it != '/' && it != '?' && it != '#' }
-    val afterBracketedHost = if (authority.startsWith("[")) {
-        val end = authority.indexOf(']')
-        if (end < 0) authority else authority.substring(end + 1)
-    } else authority
-    return afterBracketedHost.contains(':')
-}
-
-/**
- * Legacy stored `http://` DNS entries are upgraded in place when building; new input is rejected by settings.
- *
- * R3: entries with an explicit port (e.g. `http://127.0.0.1:8053/dns-query`) are NOT
- * upgraded here: they typically point to local/LAN plain-HTTP DNS resolvers that do not
- * speak TLS. They are kept only so callers can recognise them
- * ([isLegacyPlainHttpDnsWithExplicitPort]); before the config is generated,
- * normalizeDnsAddress / normalizeRemoteDnsAddress replace them with the slot's default DoH
- * and show a Toast, and buildDnsServer additionally guards the scheme, so an invalid
- * `type = "udp"` server is never produced. Port-less `http://` legacy DoH entries still
- * upgrade to `https://` unchanged.
- */
-internal fun upgradeLegacyPlainHttpDns(raw: String): String = raw.split("\n").joinToString("\n") { line ->
-    val leading = line.takeWhile { it.isWhitespace() }
-    val rest = line.substring(leading.length)
-    if (rest.startsWith("http://", ignoreCase = true) && !isLegacyPlainHttpDnsWithExplicitPort(rest)) {
-        leading + "https://" + rest.substring(7)
-    } else line
-}
-
 /**
  * F2 LAN bypass rule generation (pure, deterministic). Rule shape/priority are unchanged from the
  * former ip_is_private rule; LAN_DIRECT_CIDRS restores its link-local coverage (169.254.0.0/16, fe80::/10):
@@ -825,30 +798,18 @@ fun buildConfig(
     // 旧 fork 的 "hosts" DNS 地址 = 系统解析器；官方内核无此 scheme，对应 "local"
     // （官方 legacy 升级会把裸 "hosts" 误判为 UDP 服务器域名，静默失败）。
     // 仅用于 dns-direct / 订阅 resolver 等"本就应本机直解"的场景，远程 DNS 禁止走此函数。
-    // 旧式带端口明文 HTTP DNS（官方内核无明文 HTTP DNS 传输）：回退本槽位默认 DoH 并 Toast。
+    // 旧式带端口明文 HTTP DNS（官方内核无明文 HTTP DNS 传输）：回退本槽位默认 DoH，同地址进程内只 Toast 一次。
     fun normalizeDnsAddress(address: String): String {
-        if (isLegacyPlainHttpDnsWithExplicitPort(address)) {
-            showToastOnMain(
-                "Warning: \"$address\" is a plain-HTTP DNS address, which this core does not support; it has been replaced with https://223.5.5.5/dns-query. Please change direct DNS to an https://, tls://, quic:// or udp:// address.",
-                Toast.LENGTH_LONG
-            )
-            return "https://223.5.5.5/dns-query"
-        }
+        legacyPlainHttpDnsFallback(address, LegacyDnsSlot.DIRECT, legacyDnsFallbackNotice)?.let { return it }
         return if (address == "hosts") "local" else address
     }
 
     // 远程 DNS 必须由节点代访问（配合下方 detour=当前节点），绝不能归一化为本机直解的 local：
     // 官方内核下 local/hosts/fakeip 都是本机解析占位符（Android 上 local 走平台接口经物理网卡
     // 直连系统 DNS），用作远程即 DNS 泄露，与 fork 时代 hosts 语义不对齐。
-    // 统一回退为公共 DoH 并 Toast 提示用户修改设置。
+    // 统一回退为公共 DoH 并 Toast 提示用户修改设置（明文 HTTP 回退同地址进程内只提示一次）。
     fun normalizeRemoteDnsAddress(address: String): String {
-        if (isLegacyPlainHttpDnsWithExplicitPort(address)) {
-            showToastOnMain(
-                "Warning: \"$address\" is a plain-HTTP DNS address, which this core does not support; it has been replaced with https://8.8.8.8/dns-query. Please change remote DNS to an https://, tls://, quic:// or udp:// address.",
-                Toast.LENGTH_LONG
-            )
-            return "https://8.8.8.8/dns-query"
-        }
+        legacyPlainHttpDnsFallback(address, LegacyDnsSlot.REMOTE, legacyDnsFallbackNotice)?.let { return it }
         return when (address) {
             "hosts", "local", "localhost", "fakeip" -> {
                 showToastOnMain(
@@ -960,6 +921,12 @@ fun buildConfig(
     ): DNSServerOptions {
         val legacyUpgraded = upgradeLegacyPlainHttpDns(address.trim())
         // 防守：sing-box 1.15 没有明文 HTTP DNS 传输；遗留 http:// 只能进入 https 解析分支，绝不能落入 type = udp。
+        // 复审 P3-4 口径（静默升 https，不在此回退/提示）：生成配置的三处调用方（dns-direct、
+        // dns-remote、订阅 resolver）都先经 normalizeDnsAddress / normalizeRemoteDnsAddress，
+        // 带端口明文 HTTP 已在那里回退本槽位默认 DoH 并去重提示；upgradeLegacyPlainHttpDns 又把
+        // 无端口 http:// 升为 https://。能走到这里的 http:// 只剩绕过 normalize 的新调用方，
+        // 本函数不知道槽位默认值，故只保证 fail-closed：升 https 后 TLS 握手失败即解析失败，
+        // 绝不降级为明文、udp 或本机直解，remote 的 detour 也原样保留。
         val trimmed = if (legacyUpgraded.startsWith("http://", ignoreCase = true)) {
             "https://" + legacyUpgraded.substring(7)
         } else legacyUpgraded
