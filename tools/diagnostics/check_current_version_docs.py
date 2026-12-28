@@ -20,17 +20,17 @@ ROOT = Path(__file__).resolve().parents[2]
 STABLE_TAG = "v3.0.22"
 STABLE_CODE = "2055"
 STABLE_APK_CODE = "10275"
-# 当前已发布预览 v3.0.23-preview.1 内核为官方 v1.15.0-beta.6，沿用 v3.0.22-preview.9 的 pin ad93cbc1；
+# 当前已发布预览 v3.0.23-preview.2 内核为官方 v1.15.0-beta.6，与 v3.0.23-preview.1 / v3.0.22-preview.9 同一 pin ad93cbc1；
 # preview.9 / preview.8 分别为 beta.6 / beta.5；preview.5 沿用 preview.4 随 PR #201 升级的官方 beta.4；
 # preview.3 与 preview.2 为 beta.1；已发布正式版 v3.0.19 仍为 alpha.13-reF1nd，文档当前区需明确区分。
 PUBLISHED_SINGBOX_VERSION = "v1.15.0-beta.6"
 # wanbox:published-preview:begin — 由 tools/diagnostics/sync_published_preview_docs.py 依已验证发布证据生成，勿手改。
-# v3.0.23-preview.1 已发布：Preview Build run 52282740138 于 Mon 2026-12-28 7:11 PM CST (UTC+08:00) 上架；tag 与批准 SHA 同为
-# 640001273370770726668f300cb435eaf8996b4b，四件套经 Release 摘要、公开 SHA256SUMS 与下载回读核对一致。
-PUBLISHED_PREVIEW = "v3.0.23-preview.1"
-PUBLISHED_PREVIEW_COMMIT = "640001273370770726668f300cb435eaf8996b4b"
-# 上一已发布预览 v3.0.22-preview.9 已被取代并清理：当前区不再指向它，说明与资产快照只留在历史区。
-ARCHIVED_PREVIEW = "v3.0.22-preview.9"
+# v3.0.23-preview.2 已发布：Preview Build run 52353738260 于 Tue 2026-12-29 2:03 AM CST (UTC+08:00) 上架；tag 与批准 SHA 同为
+# 61bda66feb4a715aaea5d5e681447c0479379f4f，四件套经 Release 摘要、公开 SHA256SUMS 与下载回读核对一致。
+PUBLISHED_PREVIEW = "v3.0.23-preview.2"
+PUBLISHED_PREVIEW_COMMIT = "61bda66feb4a715aaea5d5e681447c0479379f4f"
+# 上一已发布预览 v3.0.23-preview.1 已被取代：当前区不再指向它，说明与资产快照只留在历史区。
+ARCHIVED_PREVIEW = "v3.0.23-preview.1"
 # wanbox:published-preview:end
 # 源码预览线（nb4a.properties 的 PRE_VERSION_NAME / PRE_VERSION_CODE），由升版 PR 维护：与 PUBLISHED_PREVIEW
 # 相同表示该预览已发布；不同表示未发布候选，发行说明当前区段必须明确标为「未发布候选」。
@@ -46,9 +46,9 @@ HISTORY_MARKER = "历史归档"
 # 允许链接的集合必须从本模块自身的发布常量推导，不能写死完整白名单：
 # 合成候选树（如 tools/test_preview_publication_sync.py 的 v9.9.1-preview.2）
 # 会改写 PUBLISHED_PREVIEW / ARCHIVED_PREVIEW，写死的白名单必然把它们误判为死链。
-# 2026-12-28 核对 GitHub 线上 Release：正式版 v3.0.11 / .14 / .17 / .19 / .22 保留；当前预览
-# v3.0.23-preview.1 已发布；上一预览 v3.0.22-preview.9 已由清理门控删除并移入墓碑集合；
-# v3.0.22-preview.1–8 与 v3.0.21 线旧预览此前已清理。
+# 2026-12-29 核对 GitHub 线上 Release：正式版 v3.0.11 / .14 / .17 / .19 / .22 保留；当前预览
+# v3.0.23-preview.2 已发布，上一预览 v3.0.23-preview.1 在清理门控执行前仍在线上，先列入仍存续集合，
+# 待清理门控删除后移入墓碑集合；v3.0.22-preview.9 已由清理门控删除；v3.0.22-preview.1–8 与 v3.0.21 线旧预览此前已清理。
 #
 # 这份集合显式列全「已核实存在」的 tag，不随 PUBLISHED_PREVIEW / ARCHIVED_PREVIEW
 # 被测试改写而丢失。原因：回填工具会把合成候选树的 ARCHIVED_PREVIEW 改写成
@@ -56,6 +56,8 @@ HISTORY_MARKER = "历史归档"
 # 只从被改写的常量推导会把真实存在的链接误判为死链。
 RETAINED_RELEASE_TAGS = frozenset({
     "v3.0.11", "v3.0.14", "v3.0.17", "v3.0.19",
+    # preview.1 在 v3.0.23-preview.2 回填生效前仍在线上，待清理门控删除后移入墓碑集合。
+    "v3.0.23-preview.1",
 })
 # 单预览清理门控已删除的旧版本。保留为显式墓碑，避免 ARCHIVED_PREVIEW 在发布流程
 # 尚未执行或合成测试改写时被误当作当前仍存续的 Release。

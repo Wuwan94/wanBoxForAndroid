@@ -4,9 +4,12 @@
 
 ## wanBox 3.0.x 发布记录
 
-### v3.0.23-preview.2（预览候选，未发布）
+### v3.0.23-preview.2（已发布预览）
 
-- 候选未发布：`v3.0.23-preview.2` 的 tag 与 GitHub Release 均尚未创建。`PRE_VERSION_NAME=3.0.23-preview.2` / `PRE_VERSION_CODE=2057`，派生 APK `versionCode=10287`、Root 模块码 `2057`；内核为官方 sing-box `v1.15.0-beta.6`（不变）。本候选需在合入后的精确 `main` SHA 上先运行 `Preview Build`（`publish_release=false`），核对候选资产、签名、版本码、SHA-256 与 30 MiB 门禁后再发布。
+<!-- wanbox:published-preview-changelog:v3.0.23-preview.2:begin -->
+- 发布：[GitHub Release v3.0.23-preview.2](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.23-preview.2) 由 `Preview Build` [run `52353738260`](https://github.com/Wuwan94/wanBoxForAndroid/actions/runs/52353738260) 于 Tue 2026-12-29 2:03 AM CST (UTC+08:00) 发布；tag 与 `APPROVED_SHA` 同为 `61bda66feb4a715aaea5d5e681447c0479379f4f`。四件套：APK `6846719` B / `979dc8b5…2ed97fa1`、普通 Root ZIP `20663041` B / `085f3dbd…b1f0906f`、合一 ZIP `26827500` B / `d07218d9…d7b1a2ae`、`SHA256SUMS` `412` B / `5fbe1821…741d7c2a`。APK + 普通模块合计 `27509760` B（26.24 MiB），低于 30 MiB 上限 `31457280` B。
+<!-- wanbox:published-preview-changelog:v3.0.23-preview.2:end -->
+- 内容：`v3.0.23-preview.2` 的 tag 与 GitHub Release 均尚未创建。`PRE_VERSION_NAME=3.0.23-preview.2` / `PRE_VERSION_CODE=2057`，派生 APK `versionCode=10287`、Root 模块码 `2057`；内核为官方 sing-box `v1.15.0-beta.6`（不变）。本候选需在合入后的精确 `main` SHA 上先运行 `Preview Build`（`publish_release=false`），核对候选资产、签名、版本码、SHA-256 与 30 MiB 门禁后再发布。
 - 内容：收录 [PR #247](https://github.com/Wuwan94/wanBoxForAndroid/pull/247)（ui-tooling-preview 仅 debug 依赖）、[PR #249](https://github.com/Wuwan94/wanBoxForAndroid/pull/249)（明文 DNS 回退提示去重、userinfo 端口误判、降级旧模块版本码滞留）、[PR #248](https://github.com/Wuwan94/wanBoxForAndroid/pull/248)（TUN 回退提示与不变量契约测试）、[PR #250](https://github.com/Wuwan94/wanBoxForAndroid/pull/250)（依赖声明版本对齐实际解析版本）、[PR #251](https://github.com/Wuwan94/wanBoxForAndroid/pull/251)（AndroidX fragment 1.9.2 / appcompat 1.8.0 / navigation 2.9.8 / preference 1.2.1 / work 2.12.0）；以及 preview.1 之后的文档回填 [PR #245](https://github.com/Wuwan94/wanBoxForAndroid/pull/245) 与清理墓碑 [PR #246](https://github.com/Wuwan94/wanBoxForAndroid/pull/246)。
 - 验证边界：Root 真机矩阵、AndroidX 升级后的真机表现与回退到旧版时的 WorkManager 数据库兼容均未验证；Kotlin/JVM 与插桩测试以 CI 为准。
 
