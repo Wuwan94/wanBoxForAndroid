@@ -88,16 +88,22 @@ const val TAG_DNS_HOSTS = "dns-hosts"
 
 const val LOCALHOST = "127.0.0.1"
 
-/** Private/LAN ranges bypassed before clash_mode and user rules. CGNAT (100.64.0.0/10) included for carrier Wi-Fi. */
+/**
+ * Private/LAN, CGNAT (100.64.0.0/10) and link-local (169.254.0.0/16, fe80::/10) ranges bypassed
+ * before clash_mode and user rules. Loopback/multicast/unspecified are not TUN destinations and
+ * are intentionally omitted. IPv4 FakeIP (198.18.0.0/15) and IPv6 FakeIP (fc00::/18) are excluded.
+ */
 internal val LAN_DIRECT_CIDRS = listOf(
     "10.0.0.0/8",
     "100.64.0.0/10",
     "172.16.0.0/12",
     "192.168.0.0/16",
+    "169.254.0.0/16",
     // IPv6 ULA minus FakeIP inet6_range fc00::/18 (sing-box default).
     "fc00:4000::/18",
     "fc00:8000::/17",
     "fd00::/8",
+    "fe80::/10",
 )
 
 /** Config building runs on IO coroutines; Toast must be posted on the main looper. */
@@ -592,30 +598,41 @@ internal class ReadableTags(reserved: Iterable<String>) {
     }
 }
 
+/** 单行旧式明文 HTTP DNS 且带显式端口（例如 http://127.0.0.1:8053/dns-query、http://[::1]:8053/dns-query）。 */
+internal fun isLegacyPlainHttpDnsWithExplicitPort(line: String): Boolean {
+    val rest = line.trimStart()
+    if (!rest.startsWith("http://", ignoreCase = true)) return false
+    val authority = rest.substring(7).takeWhile { it != '/' && it != '?' && it != '#' }
+    val afterBracketedHost = if (authority.startsWith("[")) {
+        val end = authority.indexOf(']')
+        if (end < 0) authority else authority.substring(end + 1)
+    } else authority
+    return afterBracketedHost.contains(':')
+}
+
 /**
  * Legacy stored `http://` DNS entries are upgraded in place when building; new input is rejected by settings.
  *
  * R3: entries with an explicit port (e.g. `http://127.0.0.1:8053/dns-query`) are NOT
- * upgraded. Explicit non-default ports typically point to local/LAN plain-HTTP DNS
- * resolvers that do not speak TLS; silently rewriting them to `https://` causes a
- * TLS handshake failure that drops DNS with no clear user-facing cause. Port-less
- * `http://` legacy DoH entries still upgrade to `https://` unchanged.
+ * upgraded here: they typically point to local/LAN plain-HTTP DNS resolvers that do not
+ * speak TLS. They are kept only so callers can recognise them
+ * ([isLegacyPlainHttpDnsWithExplicitPort]); before the config is generated,
+ * normalizeDnsAddress / normalizeRemoteDnsAddress replace them with the slot's default DoH
+ * and show a Toast, and buildDnsServer additionally guards the scheme, so an invalid
+ * `type = "udp"` server is never produced. Port-less `http://` legacy DoH entries still
+ * upgrade to `https://` unchanged.
  */
 internal fun upgradeLegacyPlainHttpDns(raw: String): String = raw.split("\n").joinToString("\n") { line ->
     val leading = line.takeWhile { it.isWhitespace() }
     val rest = line.substring(leading.length)
-    if (rest.startsWith("http://", ignoreCase = true)) {
-        val authority = rest.substring(7).takeWhile { it != '/' && it != '?' && it != '#' }
-        val afterBracketedHost = if (authority.startsWith("[")) {
-            val end = authority.indexOf(']')
-            if (end < 0) authority else authority.substring(end + 1)
-        } else authority
-        if (afterBracketedHost.contains(':')) line else leading + "https://" + rest.substring(7)
+    if (rest.startsWith("http://", ignoreCase = true) && !isLegacyPlainHttpDnsWithExplicitPort(rest)) {
+        leading + "https://" + rest.substring(7)
     } else line
 }
 
 /**
- * F2 LAN bypass rule generation (pure, deterministic; behavior unchanged):
+ * F2 LAN bypass rule generation (pure, deterministic). Rule shape/priority are unchanged from the
+ * former ip_is_private rule; LAN_DIRECT_CIDRS restores its link-local coverage (169.254.0.0/16, fe80::/10):
  * both flags off -> no rule; only bypassLanInCore -> TAG_BYPASS ("bypass");
  * bypassLan on -> TAG_DIRECT (when both on, only one rule is emitted and bypassLan wins).
  * Called on real configs ahead of clash_mode and user rules, so LAN rules match in both
@@ -808,13 +825,30 @@ fun buildConfig(
     // 旧 fork 的 "hosts" DNS 地址 = 系统解析器；官方内核无此 scheme，对应 "local"
     // （官方 legacy 升级会把裸 "hosts" 误判为 UDP 服务器域名，静默失败）。
     // 仅用于 dns-direct / 订阅 resolver 等"本就应本机直解"的场景，远程 DNS 禁止走此函数。
-    fun normalizeDnsAddress(address: String): String = if (address == "hosts") "local" else address
+    // 旧式带端口明文 HTTP DNS（官方内核无明文 HTTP DNS 传输）：回退本槽位默认 DoH 并 Toast。
+    fun normalizeDnsAddress(address: String): String {
+        if (isLegacyPlainHttpDnsWithExplicitPort(address)) {
+            showToastOnMain(
+                "Warning: \"$address\" is a plain-HTTP DNS address, which this core does not support; it has been replaced with https://223.5.5.5/dns-query. Please change direct DNS to an https://, tls://, quic:// or udp:// address.",
+                Toast.LENGTH_LONG
+            )
+            return "https://223.5.5.5/dns-query"
+        }
+        return if (address == "hosts") "local" else address
+    }
 
     // 远程 DNS 必须由节点代访问（配合下方 detour=当前节点），绝不能归一化为本机直解的 local：
     // 官方内核下 local/hosts/fakeip 都是本机解析占位符（Android 上 local 走平台接口经物理网卡
     // 直连系统 DNS），用作远程即 DNS 泄露，与 fork 时代 hosts 语义不对齐。
     // 统一回退为公共 DoH 并 Toast 提示用户修改设置。
     fun normalizeRemoteDnsAddress(address: String): String {
+        if (isLegacyPlainHttpDnsWithExplicitPort(address)) {
+            showToastOnMain(
+                "Warning: \"$address\" is a plain-HTTP DNS address, which this core does not support; it has been replaced with https://8.8.8.8/dns-query. Please change remote DNS to an https://, tls://, quic:// or udp:// address.",
+                Toast.LENGTH_LONG
+            )
+            return "https://8.8.8.8/dns-query"
+        }
         return when (address) {
             "hosts", "local", "localhost", "fakeip" -> {
                 showToastOnMain(
@@ -924,7 +958,11 @@ fun buildConfig(
         domainResolver: String? = null,
         domainStrategy: String? = null
     ): DNSServerOptions {
-        val trimmed = upgradeLegacyPlainHttpDns(address.trim())
+        val legacyUpgraded = upgradeLegacyPlainHttpDns(address.trim())
+        // 防守：sing-box 1.15 没有明文 HTTP DNS 传输；遗留 http:// 只能进入 https 解析分支，绝不能落入 type = udp。
+        val trimmed = if (legacyUpgraded.startsWith("http://", ignoreCase = true)) {
+            "https://" + legacyUpgraded.substring(7)
+        } else legacyUpgraded
         if (trimmed == "local" || trimmed == "hosts") {
             return DNSServerOptions().apply {
                 this.type = "local"
