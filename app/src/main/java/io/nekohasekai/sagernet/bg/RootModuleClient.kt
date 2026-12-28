@@ -215,6 +215,7 @@ object RootModuleClient {
             val code = obj.safeString("code").takeIf { it.isNotEmpty() } ?: return@mapNotNull null
             ModuleEvent(obj["time"]?.takeIf { it.isJsonPrimitive }?.asLong ?: 0L, code)
         }.orEmpty()
+        val configProtocol = state.positiveInt("configProtocol")
         return Status(phase, state["revision"]?.asString.orEmpty(), state["runningRevision"]?.asString.orEmpty(),
             state["profileId"]?.asLong ?: 0, state["profileName"]?.asString.orEmpty(), stats,
             state["error"]?.asString.orEmpty().takeIf { it.matches(Regex("[a-z_]{1,80}")) }.orEmpty(), selection,
@@ -234,9 +235,10 @@ object RootModuleClient {
             clashApiPort = verifiedClashApiPort(state),
             guardRetained = state["guardRetained"]?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isBoolean }?.asBoolean ?: false,
             moduleVersionCode = state.positiveInt("moduleVersionCode").also { code ->
-                _moduleVersionFlow.value = ModuleVersionReading.next(_moduleVersionFlow.value, code)
+                // 复审 P3-5：缺码时按是否报 configProtocol 区分同一代模块与降级旧模块。
+                _moduleVersionFlow.value = ModuleVersionReading.next(_moduleVersionFlow.value, code, configProtocol)
             },
-            configProtocol = state.positiveInt("configProtocol"))
+            configProtocol = configProtocol)
     }
     private fun JsonObject.positiveInt(key: String): Int {
         val raw = this[key]?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isNumber }?.asString ?: return 0
