@@ -1,6 +1,6 @@
-# v3.0.23-preview.1 发行说明（候选）
+# v3.0.23-preview.1 发行说明
 
-**状态：未发布的稳定性预览版候选。** 本说明是 `v3.0.23-preview.1` 的候选稿，发布资产、签名与校验和以精确提交上的候选构建和发布回读为准；发布前不会创建 tag 或 Release。
+**状态：已发布的稳定性预览版。** 本说明已随发布证据更新，发布资产、签名与校验和以精确提交上的候选构建和 [GitHub Release v3.0.23-preview.1](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.23-preview.1) 回读为准。
 
 - 版本：`PRE_VERSION_NAME=3.0.23-preview.1` / `PRE_VERSION_CODE=2056`，派生 APK `versionCode=10281`、Root 模块码 `2056`；严格高于正式版 `v3.0.22`（APK `10275` / 模块 `2055`）与已发布预览 `v3.0.22-preview.9`（APK `10274` / 模块 `2053`）。APK 与 Root 模块必须使用同一套本版文件。
 - 构建内核：官方 sing-box `v1.15.0-beta.6`（`nb4a.properties` 的 `SINGBOX_VERSION`，pin `ad93cbc1c4088f025dcc57842f66e76cb8c29085`），与正式版 `v3.0.22` 相同。
