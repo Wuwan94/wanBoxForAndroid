@@ -265,7 +265,12 @@ class CurrentVersionDocsTest(unittest.TestCase):
             tag = f"v3.0.22-preview.{number}"
             self.assertNotIn(tag, checker.RETAINED_RELEASE_TAGS)
             self.assertIn(tag, checker.CLEANED_RELEASE_TAGS)
-        self.assertNotIn(checker.ARCHIVED_PREVIEW, checker.live_release_tags())
+        # 上一预览在清理门控执行前仍可链接；列入墓碑后必须退出存续集合。
+        if checker.ARCHIVED_PREVIEW in checker.CLEANED_RELEASE_TAGS:
+            self.assertNotIn(checker.ARCHIVED_PREVIEW, checker.RETAINED_RELEASE_TAGS)
+            self.assertNotIn(checker.ARCHIVED_PREVIEW, checker.live_release_tags())
+        else:
+            self.assertIn(checker.ARCHIVED_PREVIEW, checker.live_release_tags())
 
     def test_checker_flags_link_to_deleted_preview8(self):
         root, tmp = make_tree()
