@@ -5057,6 +5057,8 @@ public class SingBoxOptions {
 
         public String idle_session_timeout;
 
+        public String client_metadata;
+
     }
 
     public static class Outbound_SnellOptions extends Outbound {

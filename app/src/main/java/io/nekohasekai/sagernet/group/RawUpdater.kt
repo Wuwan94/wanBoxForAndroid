@@ -947,6 +947,7 @@ object RawUpdater : GroupUpdater() {
                                         opt.value.toString()
                                     "reality-short-id", "short-id" -> bean.realityShortId =
                                         opt.value.toString()
+                                    "client-metadata" -> bean.clientMetadata = opt.value.toString()
                                 }
                             }
                             proxies.add(bean)

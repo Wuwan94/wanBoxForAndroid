@@ -39,6 +39,8 @@ public class AnyTLSBean extends AbstractBean {
     public String echConfig;
     public String realityPubKey;
     public String realityShortId;
+    // sing-box 1.14+ 出站 client_metadata；部分服务端要求 "mihomo"，空串表示不发送。
+    public String clientMetadata;
 
     @Override
     public void initializeDefaultValues() {
@@ -54,11 +56,12 @@ public class AnyTLSBean extends AbstractBean {
         if (echConfig == null) echConfig = "";
         if (realityPubKey == null) realityPubKey = "";
         if (realityShortId == null) realityShortId = "";
+        if (clientMetadata == null) clientMetadata = "";
     }
 
     @Override
     public void serialize(ByteBufferOutput output) {
-        output.writeInt(2);
+        output.writeInt(3);
         super.serialize(output);
         output.writeString(password);
         output.writeString(sni);
@@ -71,6 +74,7 @@ public class AnyTLSBean extends AbstractBean {
         output.writeString(realityShortId);
         output.writeString(clientCertificate);
         output.writeString(clientKey);
+        output.writeString(clientMetadata);
     }
 
     @Override
@@ -97,6 +101,11 @@ public class AnyTLSBean extends AbstractBean {
         } else {
             clientCertificate = "";
             clientKey = "";
+        }
+        if (version >= 3) {
+            clientMetadata = input.readString();
+        } else {
+            clientMetadata = "";
         }
     }
 

@@ -140,6 +140,78 @@ class AnyTLSFmtTest {
         assertEquals("", restored.clientKey)
     }
 
+    @Test
+    fun outboundCarriesClientMetadataOnlyWhenSet() {
+        val bean = AnyTLSBean().apply {
+            allowInsecure = true
+            clientMetadata = "mihomo"
+            initializeDefaultValues()
+        }
+
+        assertEquals("mihomo", buildSingBoxOutboundAnyTLSBean(bean).asMap()["client_metadata"])
+
+        val emptyBean = AnyTLSBean().apply {
+            allowInsecure = true
+            initializeDefaultValues()
+        }
+        assertFalse(buildSingBoxOutboundAnyTLSBean(emptyBean).asMap().containsKey("client_metadata"))
+    }
+
+    @Test
+    fun localProfilePersistsClientMetadata() {
+        val bean = AnyTLSBean().apply {
+            clientMetadata = "mihomo"
+            initializeDefaultValues()
+        }
+
+        val restored = KryoConverters.anyTLSDeserialize(KryoConverters.serialize(bean))
+
+        assertEquals("mihomo", restored.clientMetadata)
+        assertEquals("mihomo", bean.clone().clientMetadata)
+    }
+
+    @Test
+    fun versionTwoProfileDecodesWithEmptyClientMetadata() {
+        val legacy = LegacyAnyTLSBeanV2().apply {
+            serverAddress = "legacy.example"
+            serverPort = 443
+            name = "legacy-v2"
+            password = "legacy-password"
+            sni = "legacy.example"
+            clientCertificate = CLIENT_CERTIFICATE
+            clientKey = CLIENT_PRIVATE_KEY
+            initializeDefaultValues()
+        }
+
+        val restored = KryoConverters.anyTLSDeserialize(KryoConverters.serialize(legacy))
+
+        assertEquals("legacy.example", restored.serverAddress)
+        assertEquals("legacy-password", restored.password)
+        assertEquals(CLIENT_CERTIFICATE, restored.clientCertificate)
+        assertEquals(CLIENT_PRIVATE_KEY, restored.clientKey)
+        assertEquals("", restored.clientMetadata)
+    }
+
+    /** Writes the pre-client_metadata AnyTLSBean v2 profile format as a compatibility fixture. */
+    private class LegacyAnyTLSBeanV2 : AnyTLSBean() {
+        override fun serialize(output: ByteBufferOutput) {
+            output.writeInt(2)
+            output.writeString(serverAddress)
+            output.writeInt(serverPort)
+            output.writeString(password)
+            output.writeString(sni)
+            output.writeString(alpn)
+            output.writeString(certificates)
+            output.writeString(utlsFingerprint)
+            output.writeBoolean(allowInsecure == true)
+            output.writeString(echConfig)
+            output.writeString(realityPubKey)
+            output.writeString(realityShortId)
+            output.writeString(clientCertificate)
+            output.writeString(clientKey)
+        }
+    }
+
     /** Writes the pre-mTLS AnyTLSBean v1 profile format as a compatibility fixture. */
     private class LegacyAnyTLSBeanV1 : AnyTLSBean() {
         override fun serialize(output: ByteBufferOutput) {
