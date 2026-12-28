@@ -4,6 +4,12 @@
 
 ## wanBox 3.0.x 发布记录
 
+### v3.0.23-preview.1（预览候选，未发布）
+
+- 候选未发布：`v3.0.23-preview.1` 的 tag 与 GitHub Release 均尚未创建。`PRE_VERSION_NAME=3.0.23-preview.1` / `PRE_VERSION_CODE=2056`，派生 APK `versionCode=10281`、Root 模块码 `2056`；内核为官方 sing-box `v1.15.0-beta.6`。本候选需在合入后的精确 `main` SHA 上先运行 `Preview Build`（`publish_release=false`），核对候选资产、签名、版本码、SHA-256 与 30 MiB 门禁后再发布。
+- 内容：收录 [PR #238](https://github.com/Wuwan94/wanBoxForAndroid/pull/238)（libcore 初始化目录栈修复与 UI 测试稳定性）、[PR #239](https://github.com/Wuwan94/wanBoxForAndroid/pull/239)（AnyTLS `client_metadata` 导入、持久化与生成）、[PR #240](https://github.com/Wuwan94/wanBoxForAndroid/pull/240)（文档链接、资产口径、错误文案与回退提示）、[PR #241](https://github.com/Wuwan94/wanBoxForAndroid/pull/241)（旧明文 HTTP DNS 安全回退、LAN link-local 路由与 `moduleVersionFlow` 展示）；同时包含正式版 `v3.0.22` 之后已合入的 [PR #242](https://github.com/Wuwan94/wanBoxForAndroid/pull/242)（MTU ComposeView 最小试点）与 [PR #243](https://github.com/Wuwan94/wanBoxForAndroid/pull/243)（Gradle 9.6.1 / AGP 9.5.3 / Kotlin 2.5.0 / Compose BOM 2026.12.00）。`Preview Build` 不再自动清理旧预览，既有 Release 与 tag 全部保留。
+- 验证边界：Root 真机矩阵、要求 `mihomo` client metadata 的真实 AnyTLS 服务端握手、Root 模块加载含该字段的配置均未验证；Kotlin/JVM 与插桩测试以 CI 为准。
+
 ### v3.0.22（正式版）
 
 - **晋升说明**：3.0.22 由预览线晋升为正式版，把 `v3.0.19` 之后的全部预览成果（`v3.0.20-preview.1`–`.4`、`v3.0.21-preview.1`–`.9`、`v3.0.22-preview.1`–`.9`，preview.7 从未发布）与 preview.9 之后的复审修复 PR #235 收进一个版本——内核由 `reF1nd v1.15.0-alpha.13` 换为官方 sing-box `v1.15.0-beta.6`（加仓库内兼容补丁）、TUN 迁移到 sing-box 1.15 新 Go 协议栈、Go 1.27.5、OwnBox 五专题同步（AmneziaWG、路由匹配与拓扑、出口诊断、工具箱）、前端大改版与设置 IA 重组、策略组统计与防假死、订阅拉取安全加固、APK ↔ Root 模块成套校验、诊断包原子导出与构建可追溯 `build` 段，以及多轮复审修复与精简清理。详见 `RELEASE_NOTES.md`。
