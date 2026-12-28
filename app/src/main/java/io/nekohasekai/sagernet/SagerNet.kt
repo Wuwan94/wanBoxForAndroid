@@ -186,11 +186,11 @@ class SagerNet : Application(),
         }
     }
 
-    override fun getWorkManagerConfiguration(): WorkConfiguration {
-        return WorkConfiguration.Builder()
+    // WorkManager 2.9+ 的 Configuration.Provider 改为 Kotlin 属性（原 getWorkManagerConfiguration()）。
+    override val workManagerConfiguration: WorkConfiguration
+        get() = WorkConfiguration.Builder()
             .setDefaultProcessName("${BuildConfig.APPLICATION_ID}:bg")
             .build()
-    }
 
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
