@@ -29,7 +29,7 @@ PUBLISHED_SINGBOX_VERSION = "v1.15.0-beta.6"
 # 640001273370770726668f300cb435eaf8996b4b，四件套经 Release 摘要、公开 SHA256SUMS 与下载回读核对一致。
 PUBLISHED_PREVIEW = "v3.0.23-preview.1"
 PUBLISHED_PREVIEW_COMMIT = "640001273370770726668f300cb435eaf8996b4b"
-# 上一已发布预览 v3.0.22-preview.9 已被取代：当前区不再指向它，说明与资产快照只留在历史区。
+# 上一已发布预览 v3.0.22-preview.9 已被取代并清理：当前区不再指向它，说明与资产快照只留在历史区。
 ARCHIVED_PREVIEW = "v3.0.22-preview.9"
 # wanbox:published-preview:end
 # 源码预览线（nb4a.properties 的 PRE_VERSION_NAME / PRE_VERSION_CODE），由升版 PR 维护：与 PUBLISHED_PREVIEW
@@ -45,9 +45,9 @@ HISTORY_MARKER = "历史归档"
 # 允许链接的集合必须从本模块自身的发布常量推导，不能写死完整白名单：
 # 合成候选树（如 tools/test_preview_publication_sync.py 的 v9.9.1-preview.2）
 # 会改写 PUBLISHED_PREVIEW / ARCHIVED_PREVIEW，写死的白名单必然把它们误判为死链。
-# 2026-12-28 核对 GitHub 线上 Release：正式版 v3.0.11 / .14 / .17 / .19 保留；当前预览
-# v3.0.23-preview.1 已发布，上一预览 v3.0.22-preview.9 在清理门控执行前仍在线上，
-# 先列入仍存续集合，待清理门控删除后移入墓碑集合；v3.0.22-preview.1–8 与 v3.0.21 线旧预览已清理。
+# 2026-12-28 核对 GitHub 线上 Release：正式版 v3.0.11 / .14 / .17 / .19 / .22 保留；当前预览
+# v3.0.23-preview.1 已发布；上一预览 v3.0.22-preview.9 已由清理门控删除并移入墓碑集合；
+# v3.0.22-preview.1–8 与 v3.0.21 线旧预览此前已清理。
 #
 # 这份集合显式列全「已核实存在」的 tag，不随 PUBLISHED_PREVIEW / ARCHIVED_PREVIEW
 # 被测试改写而丢失。原因：回填工具会把合成候选树的 ARCHIVED_PREVIEW 改写成
@@ -55,8 +55,6 @@ HISTORY_MARKER = "历史归档"
 # 只从被改写的常量推导会把真实存在的链接误判为死链。
 RETAINED_RELEASE_TAGS = frozenset({
     "v3.0.11", "v3.0.14", "v3.0.17", "v3.0.19",
-    # preview.9 在 v3.0.23-preview.1 回填生效前仍在线上，待清理门控删除后移入墓碑集合。
-    "v3.0.22-preview.9",
 })
 # 单预览清理门控已删除的旧版本。保留为显式墓碑，避免 ARCHIVED_PREVIEW 在发布流程
 # 尚未执行或合成测试改写时被误当作当前仍存续的 Release。
@@ -67,9 +65,12 @@ CLEANED_RELEASE_TAGS = frozenset({
     # 2026-12-17：v3.0.22-preview.1 发布回填合入后，由清理门控删除 preview.9 的 Release 与 tag。
     "v3.0.21-preview.9",
     # 2026-12-26 经 GitHub API 核对：v3.0.22-preview.1–preview.8 的 Release 与 tag 均为 404
-    # （preview.7 从未发布）；线上预览只剩 v3.0.22-preview.9。
+    # （preview.7 从未发布）。
     "v3.0.22-preview.1", "v3.0.22-preview.2", "v3.0.22-preview.3", "v3.0.22-preview.4",
     "v3.0.22-preview.5", "v3.0.22-preview.6", "v3.0.22-preview.7", "v3.0.22-preview.8",
+    # 2026-12-28：v3.0.23-preview.1 发布回填（PR #245）合入后，清理门控 run 52296454866 删除
+    # preview.9 的 Release 与 tag；线上预览只剩 v3.0.23-preview.1。
+    "v3.0.22-preview.9",
 })
 RELEASE_LINK = re.compile(r"releases/(?:tag|download)/(v[0-9][0-9A-Za-z.\-]*)")
 CLEANED_NOTE = "原链接现为 404"
