@@ -199,8 +199,8 @@ dependencies {
     // 但瘦构建（-PwanboxThin=true）会在打包阶段剔除 libgojni.so，产物不含任何 native 库。
     implementation(files("libs/libcore.aar"))
 
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.6.4")
-    implementation("androidx.core:core-ktx:1.9.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+    implementation("androidx.core:core-ktx:1.19.0")
     implementation("androidx.recyclerview:recyclerview:1.3.0")
     implementation("androidx.activity:activity-ktx:1.13.0")
     // Compose 试点：仅 layout_mtu_help 使用 ComposeView，其余页面保持 View/AppCompat。
@@ -224,7 +224,7 @@ dependencies {
 
     implementation("com.google.android.material:material:1.12.0")
     // phase2: lets sideloaded APKs install the baseline profile (app/src/main/baseline-prof.txt)
-    implementation("androidx.profileinstaller:profileinstaller:1.3.1")
+    implementation("androidx.profileinstaller:profileinstaller:1.4.0")
     implementation("com.google.code.gson:gson:2.10.1")
     // @author 雾晚 (B 路线): 瘦管理器没有内嵌核心，.xz 资源解压改由纯 Java 实现（约 120KB dex）。
     implementation("org.tukaani:xz:1.10")
@@ -245,7 +245,7 @@ dependencies {
     testImplementation("org.json:json:20231013")
     // @author 雾晚: P2-17 在 JVM 上用真实 SQLite 跑 Room 迁移（无 Robolectric）。
     testImplementation("org.xerial:sqlite-jdbc:3.41.2.2")
-    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.6.4")
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.9.0")
     androidTestImplementation("androidx.test:runner:1.5.2")
     androidTestImplementation("androidx.room:room-testing:2.7.2")
     androidTestImplementation(platform("androidx.compose:compose-bom:2026.12.00"))
