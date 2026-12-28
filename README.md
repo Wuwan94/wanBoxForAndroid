@@ -103,7 +103,7 @@ flowchart LR
 
 - **管理器**：Kotlin · Material 3，只经回环读状态，所有变更走 `wanboxctl`。
 - **Root 模块**：负责启停、5 秒 Canary 看门狗、cgroup 内存限额与规则下发；退出和卸载时清净规则。
-- **内核**：已发布预览 `v3.0.22-preview.9` 为官方 sing-box `v1.15.0-beta.6`（commit `ad93cbc1`，加仓库内兼容补丁 `sing-box-beta6-wanbox-compat.patch`）；上一预览 `v3.0.22-preview.8` 为 `v1.15.0-beta.5`；正式版 `v3.0.22` 同为官方 `v1.15.0-beta.6`，上一正式版 `v3.0.19` 为 `v1.15.0-alpha.13-reF1nd`。以对应 tag 下的 `nb4a.properties` 为准。
+- **内核**：已发布预览 `v3.0.23-preview.1` 与正式版 `v3.0.22` 均为官方 sing-box `v1.15.0-beta.6`（commit `ad93cbc1`，加仓库内兼容补丁 `sing-box-beta6-wanbox-compat.patch`）；上一预览 `v3.0.22-preview.9` 同为 `v1.15.0-beta.6`（Release 与 tag 已清理）；上一正式版 `v3.0.19` 为 `v1.15.0-alpha.13-reF1nd`。以对应 tag 下的 `nb4a.properties` 为准。
 
 ## 常见问题
 

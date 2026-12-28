@@ -475,7 +475,7 @@ def render_current(text: str, ev: Evidence, archived: str, source_tag: str, sour
 def render_docs_readme(text: str, ev: Evidence, archived: str) -> str:
     """同步文档中心导航里的已发布预览标签，避免只改其他当前区后导航仍指向旧版。"""
     text = _replace_one(
-        r"已发布预览（`[^`]+`，上一预览 `[^`]+`）",
+        r"已发布预览（`[^`]+`，上一预览 `[^`]+`(?: 已清理)?）",
         text,
         f"已发布预览（`{ev.tag}`，上一预览 `{archived}`）",
         f"{DOCS_README_REL} 已发布预览导航",

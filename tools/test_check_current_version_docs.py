@@ -259,9 +259,9 @@ class CurrentVersionDocsTest(unittest.TestCase):
         finally:
             tmp.cleanup()
 
-    # 复审 #3：preview.1–preview.8 的 Release 与 tag 均已删除（API 404），不得再被当作仍存续。
+    # 复审 #3：preview.1–preview.9 的 Release 与 tag 均已删除（API 404），不得再被当作仍存续。
     def test_deleted_previews_are_tombstoned_not_retained(self):
-        for number in range(1, 9):
+        for number in range(1, 10):
             tag = f"v3.0.22-preview.{number}"
             self.assertNotIn(tag, checker.RETAINED_RELEASE_TAGS)
             self.assertIn(tag, checker.CLEANED_RELEASE_TAGS)
