@@ -487,6 +487,10 @@ func TestProberDefersInterfaceUpdatedAfterOfflineRecovery(t *testing.T) {
 	case <-time.After(2 * time.Second):
 		t.Fatalf("timed out waiting for startup probe")
 	}
+	// The probe callback fires before its batch commits; wait for the batch to
+	// finish before simulating an offline state that it might otherwise clear.
+	p.probeMu.Lock()
+	p.probeMu.Unlock()
 
 	// Simulate post-offline state inside the 15s debounce window (with 120ms remaining).
 	p.localOffline.Store(true)
