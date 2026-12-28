@@ -6,7 +6,7 @@
 - 构建内核：官方 sing-box `v1.15.0-beta.6`（`nb4a.properties` 的 `SINGBOX_VERSION`，pin `ad93cbc1c4088f025dcc57842f66e76cb8c29085`），与正式版 `v3.0.22` 相同。
 - 内容：收录 [PR #238](https://github.com/Wuwan94/wanBoxForAndroid/pull/238)（`libcore/init.sh` 补齐 `popd` 配对后再清理克隆目录，稳定模拟器动画与 UI 测试偶发超时）、[PR #239](https://github.com/Wuwan94/wanBoxForAndroid/pull/239)（AnyTLS 导入与生成支持 `client_metadata`，覆盖 Clash / sing-box JSON 导入、Kryo 持久化与 outbound 生成，兼容旧 v2 数据）、[PR #240](https://github.com/Wuwan94/wanBoxForAndroid/pull/240)（修复文档相对死链、正式版五资产口径、`cleanup_unrecoverable` 专用文案与动态版本号回退提示）、[PR #241](https://github.com/Wuwan94/wanBoxForAndroid/pull/241)（旧带端口明文 HTTP DNS 按角色回退默认 DoH，LAN 直连补回 `169.254.0.0/16` 与 `fe80::/10`，`moduleVersionFlow` 不再从历史事件回退旧码）。
 - 基线：正式版 `v3.0.22` 之后合入的 [PR #242](https://github.com/Wuwan94/wanBoxForAndroid/pull/242)（MTU 设置 ComposeView 最小试点）与 [PR #243](https://github.com/Wuwan94/wanBoxForAndroid/pull/243)（工具链升级到 Gradle 9.6.1、AGP 9.5.3、Kotlin 2.5.0 与 Compose BOM 2026.12.00）同样包含在本版中。
-- 发布流程：`Preview Build` 只创建并核对本版 Release 与 tag，不再运行旧预览清理；所有既有 Release 与 tag（包括正式版 `v3.0.22` 与 `v3.0.22-preview.9`）继续保留。
+- 发布流程：预览发布及文档回填核验完成后，按仓库门控清理旧预览 Release 与 tag；正式版 Release 与 tag 不受影响。
 - 资产：Release 提供 5 个资产：瘦身管理器 APK、普通 Root 模块 ZIP、模块 + 管理器合一 ZIP、`version.json` 与 `SHA256SUMS`；安装前请核对校验和与版本码。
 - 兼容与回退：AnyTLS 节点会以 Kryo v3 格式写入；回退到不识别 v3 的旧版可能无法正确读取这些节点，需要删除后重新导入订阅或从备份恢复。回退到正式版 `v3.0.22` 时请成套安装该版 APK 与模块。
 - 验证边界：Root 真机矩阵尚未执行；要求 `mihomo` client metadata 的真实 AnyTLS 服务端握手、Root 模块实际加载含 `client_metadata` 的配置、新工具链与 Compose 试点的真机表现，以及 WebUI / TUN 生命周期与升级数据保留均待真机验证。
