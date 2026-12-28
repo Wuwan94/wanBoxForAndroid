@@ -55,6 +55,11 @@ ci_prepare_emulator() {
   timeout 15 adb shell am force-stop com.google.android.googlesdksetup || true
   timeout 15 adb shell pm disable-user --user 0 com.google.android.googlesdksetup || true
 
+  ci_phase "disable-animations"
+  for scale in window_animation_scale transition_animation_scale animator_duration_scale; do
+    timeout 15 adb shell settings put global "$scale" 0 || true
+  done
+
   ci_phase "settle-home"
   ci_settle_home_window
 }
