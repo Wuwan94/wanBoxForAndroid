@@ -146,7 +146,7 @@ class NodeToolbarPopupLayoutTest {
                 "$themeName-more-search-collapsed",
                 preOpenWindowState = collapsedMorePreOpenState,
             )
-            assertMenuGroupSamples(host, collapsedPopup)
+            assertMenuGroupSamples(instrumentation, host, collapsedPopup)
             dismissPopup(instrumentation)
 
             tapToolbarItem(instrumentation, host, R.id.action_add)
@@ -197,7 +197,7 @@ class NodeToolbarPopupLayoutTest {
                 "$themeName-more-search-expanded-ime-visible",
                 preOpenWindowState = expandedMorePreOpenState,
             )
-            assertMenuGroupSamples(host, expandedPopup)
+            assertMenuGroupSamples(instrumentation, host, expandedPopup)
             dismissPopup(instrumentation)
             val imeHiddenState = awaitImeHiddenStable(themeName, host)
             assertTrue("Second More must be requested after the IME is hidden: $imeHiddenState", "imeVisible=false" in imeHiddenState)
@@ -213,7 +213,7 @@ class NodeToolbarPopupLayoutTest {
                 "$themeName-more-search-expanded-ime-hidden",
                 preOpenWindowState = hiddenImeMorePreOpenState,
             )
-            assertMenuGroupSamples(host, hiddenImeExpandedPopup)
+            assertMenuGroupSamples(instrumentation, host, hiddenImeExpandedPopup)
             dismissPopup(instrumentation)
 
             tapSearchCloseButton(instrumentation, host)
@@ -351,14 +351,29 @@ class NodeToolbarPopupLayoutTest {
         }
     }
 
-    private fun assertMenuGroupSamples(activity: MainActivity, popup: PopupGeometry) {
-        val visibleTexts = popup.rows.map { it.text }.toSet()
-        listOf(
+    private fun assertMenuGroupSamples(
+        instrumentation: android.app.Instrumentation,
+        activity: MainActivity,
+        popup: PopupGeometry,
+    ) {
+        val expectedGroups = listOf(
             R.string.resource_update_current_subscription to "subscriptions",
             R.string.menu_export_group to "operations",
             R.string.connection_test_url_test to "tests",
             R.string.node_display_settings to "settings",
-        ).forEach { (stringId, groupName) ->
+        )
+        val expectedTexts = expectedGroups.map { activity.getString(it.first) }.toSet()
+        var latest = popup
+        // IME resize can finish drawing before AccessibilityNodeInfo reports the last popup rows.
+        val deadline = SystemClock.uptimeMillis() + 5_000
+        while (SystemClock.uptimeMillis() < deadline) {
+            val visibleTexts = latest.rows.map { it.text }.toSet()
+            if (expectedTexts.all { it in visibleTexts }) break
+            Thread.sleep(50)
+            latest = awaitVisiblePopup(instrumentation, activity, popup.firstRow.text)
+        }
+        val visibleTexts = latest.rows.map { it.text }.toSet()
+        expectedGroups.forEach { (stringId, groupName) ->
             val expected = activity.getString(stringId)
             assertTrue(
                 "The $groupName group item '$expected' is missing from the visible node popup. " +
