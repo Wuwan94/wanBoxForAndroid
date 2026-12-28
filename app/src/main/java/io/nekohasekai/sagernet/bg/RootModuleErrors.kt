@@ -32,6 +32,7 @@ object RootModuleErrors {
         // N2 fail-closed fallback: name the fix instead of a generic failure.
         "duplicate_tag" -> R.string.root_module_duplicate_tag
         "cleanup_required" -> R.string.module_reason_cleanup_required
+        "cleanup_unrecoverable" -> R.string.module_reason_cleanup_unrecoverable
         "root_required" -> R.string.module_reason_root_required
         "module_protocol_mismatch" -> R.string.module_reason_protocol_mismatch
         // 配套校验（APK 侧启动前 / 模块侧快照与安装包 manifest）：要求成套更新。

@@ -19,13 +19,14 @@
 | 内核 | 官方 sing-box `v1.15.0-beta.6`（pin `ad93cbc1c4088f025dcc57842f66e76cb8c29085`）+ 仓库内兼容补丁 `sing-box-beta6-wanbox-compat.patch` |
 | 管理器形态 | **瘦管理器**：APK 不含任何 `lib/` 原生库，核心只随 Root 模块分发 |
 
-本发布页提供 4 个资产，必须**成套使用**：
+本发布页提供 5 个资产，必须**成套使用**：
 
 ```
 wanBoxForAndroid-3.0.22-arm64-v8a.apk                 管理器
 wanbox-root-module-arm64-v8a.zip                      Root 模块（内核 + wanboxctl）
 wanbox-root-module-with-manager-arm64-v8a.zip          模块 + 管理器合一变体
-SHA256SUMS                                            上述三项的校验和
+SHA256SUMS                                            上述四项（含 version.json）的校验和
+version.json                                          版本码元数据（App 更新检查用）
 ```
 
 **APK 与模块的对应关系**：本版起管理器在启动 / 重载前校验 Root 模块的配套协议（`configProtocol=2`）与模块码，Root 模块也校验管理器提交的快照与安装包 `package-manifest.json`；**不配套会直接阻止启动**并提示「请从同一 Release 成套更新 APK 和 Root 模块」。请从**同一个 Release 页面**安装模块码 `2055` 的 Root 模块，下载后先执行 `sha256sum --check SHA256SUMS`。

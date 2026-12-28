@@ -44,7 +44,6 @@
 
 ## 验收、体积与安全审计
 
-- [reports/v3.0.20-preview.2-candidate.zh-CN.md](./reports/v3.0.20-preview.2-candidate.zh-CN.md)：preview.2 候选变更与验收报告（发布证据回填、回填幂等与清理门控设计）。
 - [reports/v3.0.13-preview.4-evolution.zh-CN.md](./reports/v3.0.13-preview.4-evolution.zh-CN.md)：preview.4 演进与验收总报告。
 - [reports/v3.0.13-preview.3-stability.zh-CN.md](./reports/v3.0.13-preview.3-stability.zh-CN.md)：preview.3 稳定性审查报告。
 - [preview3-validation.zh-CN.md](./preview3-validation.zh-CN.md)：preview.3 自动化单测与静态分析数据。
@@ -59,7 +58,6 @@
 - [borrow-review-2026-11.zh-CN.md](./borrow-review-2026-11.zh-CN.md)：2026-11 借鉴项 F1–F5 总对照（Husi / Throne / NekoBox）。
 - [reference-stability-review.zh-CN.md](./reference-stability-review.zh-CN.md) / [alpha10-integration-audit.zh-CN.md](./alpha10-integration-audit.zh-CN.md)：第三方内核引用稳定性审查。
 - [target-sdk-36-assessment.zh-CN.md](./target-sdk-36-assessment.zh-CN.md) / [toolchain-followup.zh-CN.md](./toolchain-followup.zh-CN.md)：Target SDK 36 与构建工具链演进跟踪。
-- [ownbox-v26.12.12-pr5.zh-CN.md](./ownbox-v26.12.12-pr5.zh-CN.md)：OwnBox v26.12.12 PR-5 工具箱与关于页说明。
 
 ## 配置、重建与体积基线
 
