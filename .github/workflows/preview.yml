@@ -12,19 +12,11 @@ on:
         type: boolean
         default: false
       approved_sha:
-        description: '候选构建与发布均须填写 main 上经审查的精确 40 位提交 SHA；清理时填已发布预览的批准 SHA'
+        description: '候选构建与发布均须填写 main 上经审查的精确 40 位提交 SHA'
         type: string
         required: false
-      cleanup_preview:
-        description: '只运行旧预览清理门控（不构建、不发布）；须文档回填已合入 main'
-        type: boolean
-        default: false
-      cleanup_dry_run:
-        description: '清理门控只报告计划、不删除（默认开启）'
-        type: boolean
-        default: true
       candidate_run_id:
-        description: '发布时填已审阅成功候选 run ID；清理时填已发布预览所用 run ID'
+        description: '发布时填已审阅成功候选 run ID'
         type: string
         required: false
       expected_checksums_sha256:
@@ -45,14 +37,14 @@ jobs:
     name: Native Build (LibCore)
     env:
       WANBOX_GO_VERSION: '1.27.5'
-    # @author 雾晚: cleanup and publish-only dispatches build nothing; build/benchmark follow via needs.
-    if: github.event_name != 'workflow_dispatch' || (inputs.cleanup_preview != true && inputs.publish_release != true)
+    # @author 雾晚: publish-only dispatches build nothing; build/benchmark follow via needs.
+    if: github.event_name != 'workflow_dispatch' || inputs.publish_release != true
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
       - name: Verify approved main SHA for candidate build
-        if: github.event_name == 'workflow_dispatch' && inputs.cleanup_preview != true && inputs.publish_release != true
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_release != true
         env:
           APPROVED_SHA: ${{ inputs.approved_sha }}
         run: |
@@ -364,7 +356,7 @@ jobs:
   publish:
     name: Publish Preview Release
     # @author 雾晚: validation-only runs must never replace an existing Release.
-    if: github.event_name == 'workflow_dispatch' && inputs.publish_release == true && inputs.cleanup_preview != true
+    if: github.event_name == 'workflow_dispatch' && inputs.publish_release == true
     runs-on: ubuntu-24.04
     permissions:
       actions: read
@@ -494,7 +486,7 @@ jobs:
           draft: false
           prerelease: true
           make_latest: false
-      - name: Verify published tag and release before cleanup
+      - name: Verify published tag and release
         env:
           GH_TOKEN: ${{ github.token }}
           APPROVED_SHA: ${{ inputs.approved_sha }}
@@ -534,54 +526,4 @@ jobs:
           name: preview-docs-backfill
           path: docs-backfill/
           if-no-files-found: warn
-      # @author 雾晚: the docs at the approved SHA still record the previous preview, so this gate
-      # defers (exit 0) and keeps old previews; cleanup runs later via cleanup_preview after the backfill merges.
-      - name: Verify published preview and retain only newest prerelease
-        env:
-          GH_TOKEN: ${{ github.token }}
-          APPROVED_SHA: ${{ inputs.approved_sha }}
-        run: python3 tools/prune_prereleases.py --repo "$GITHUB_REPOSITORY" --keep-tag "$PREVIEW_TAG" --approved-sha "$APPROVED_SHA" --candidate-dir candidate --docs-root .
-
-  cleanup:
-    name: Gated cleanup of superseded previews
-    if: github.event_name == 'workflow_dispatch' && inputs.cleanup_preview == true && inputs.publish_release != true
-    runs-on: ubuntu-24.04
-    permissions:
-      actions: read
-      contents: write
-    steps:
-      - name: Checkout
-        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
-      - name: Require main with merged docs backfill
-        env:
-          APPROVED_SHA: ${{ inputs.approved_sha }}
-        run: |
-          set -euo pipefail
-          [[ "$APPROVED_SHA" =~ ^[0-9a-f]{40}$ ]]
-          test "$GITHUB_REF" = refs/heads/main
-          read -r PUBLISHED_TAG PUBLISHED_SHA < <(python3 tools/diagnostics/sync_published_preview_docs.py published)
-          test "$PUBLISHED_SHA" = "$APPROVED_SHA"
-          echo "PREVIEW_TAG=$PUBLISHED_TAG" >> "$GITHUB_ENV"
-      - name: Download the candidate the preview was published from
-        uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0
-        with:
-          name: preview-candidate
-          path: candidate
-          run-id: ${{ inputs.candidate_run_id }}
-          github-token: ${{ github.token }}
-      - name: Gated cleanup (dry-run unless explicitly disabled)
-        env:
-          GH_TOKEN: ${{ github.token }}
-          APPROVED_SHA: ${{ inputs.approved_sha }}
-          DRY_RUN: ${{ inputs.cleanup_dry_run }}
-        run: |
-          set -euo pipefail
-          args=(--repo "$GITHUB_REPOSITORY" --keep-tag "$PREVIEW_TAG" --approved-sha "$APPROVED_SHA" --candidate-dir candidate --docs-root . --report cleanup-plan.json)
-          if [ "$DRY_RUN" != false ]; then args+=(--dry-run); fi
-          python3 tools/prune_prereleases.py "${args[@]}"
-      - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4
-        if: always()
-        with:
-          name: preview-cleanup-plan
-          path: cleanup-plan.json
-          if-no-files-found: warn
+      # @author 雾晚: 发布流程只创建并核对本版 Release/tag，不删除任何既有 Release 或 tag。
