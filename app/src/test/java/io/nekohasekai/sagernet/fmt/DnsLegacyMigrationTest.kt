@@ -36,4 +36,24 @@ class DnsLegacyMigrationTest {
         assertFalse(isLegacyPlainHttpDnsWithExplicitPort("udp://1.1.1.1:53"))
         assertFalse(isLegacyPlainHttpDnsWithExplicitPort("local"))
     }
+    /** 复审 P3-4：userinfo 里的冒号不是端口；端口按 authority 剥离 userinfo 后判定。 */
+    @Test
+    fun userinfoColonIsNotAnExplicitPort() {
+        assertFalse(isLegacyPlainHttpDnsWithExplicitPort("http://user:pass@dns.example/dns-query"))
+        assertFalse(isLegacyPlainHttpDnsWithExplicitPort("http://user:pass@[::1]/dns-query"))
+        assertTrue(isLegacyPlainHttpDnsWithExplicitPort("http://user:pass@dns.example:8053/dns-query"))
+        assertTrue(isLegacyPlainHttpDnsWithExplicitPort("http://user@[::1]:8053/dns-query"))
+        assertTrue(isLegacyPlainHttpDnsWithExplicitPort("http://[fd00::53]:8053/dns-query"))
+        assertFalse(isLegacyPlainHttpDnsWithExplicitPort("http://[fd00::53]/dns-query"))
+        assertFalse(isLegacyPlainHttpDnsWithExplicitPort("http://dns.example?x=a:b"))
+        assertFalse(isLegacyPlainHttpDnsWithExplicitPort("http://dns.example/path@x:1"))
+        assertEquals(
+            "https://user:pass@dns.example/dns-query",
+            upgradeLegacyPlainHttpDns("http://user:pass@dns.example/dns-query"),
+        )
+        assertEquals(
+            "http://user:pass@dns.example:8053/dns-query",
+            upgradeLegacyPlainHttpDns("http://user:pass@dns.example:8053/dns-query"),
+        )
+    }
 }
