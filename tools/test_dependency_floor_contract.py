@@ -18,9 +18,17 @@ BUILD_FILES = (
     'core/testing/build.gradle.kts',
 )
 
-# group:artifact -> minimum declared version (release runtime resolution as of P3-6).
+# group:artifact -> minimum declared version (release runtime resolution as of P3-6,
+# plus the AndroidX upgrade aligned to activity 1.13 / lifecycle 2.10 / core 1.19).
 FLOORS = {
+    'androidx.appcompat:appcompat': '1.8.0',
     'androidx.core:core-ktx': '1.19.0',
+    'androidx.fragment:fragment-ktx': '1.9.2',
+    'androidx.navigation:navigation-fragment-ktx': '2.9.8',
+    'androidx.navigation:navigation-ui-ktx': '2.9.8',
+    'androidx.preference:preference-ktx': '1.2.1',
+    'androidx.work:work-multiprocess': '2.12.0',
+    'androidx.work:work-runtime-ktx': '2.12.0',
     'androidx.profileinstaller:profileinstaller': '1.4.0',
     'org.jetbrains.kotlinx:kotlinx-coroutines-android': '1.9.0',
     'org.jetbrains.kotlinx:kotlinx-coroutines-core': '1.9.0',
@@ -69,6 +77,14 @@ class DependencyFloorContractTest(unittest.TestCase):
         }
         self.assertGreaterEqual(len(versions), 4, versions)
         self.assertEqual(len(set(versions.values())), 1, f'coroutines versions drifted: {versions}')
+
+    def test_artifacts_released_together_share_one_version(self):
+        # navigation-* and work-* ship as one release train; mixing versions is unsupported.
+        for group in ('androidx.navigation', 'androidx.work'):
+            versions = {coord: version for _, _, coord, version in declarations() if coord.startswith(group + ':')}
+            with self.subTest(group=group):
+                self.assertGreaterEqual(len(versions), 2, versions)
+                self.assertEqual(len(set(versions.values())), 1, f'{group} versions drifted: {versions}')
 
     def test_compose_artifacts_stay_governed_by_the_bom(self):
         gradle = (ROOT / 'app/build.gradle.kts').read_text()
