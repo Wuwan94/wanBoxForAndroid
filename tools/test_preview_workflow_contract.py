@@ -44,7 +44,7 @@ class PreviewWorkflowCandidateReuseTests(unittest.TestCase):
         candidate = wc.simulate(self.workflow, wc.Scenario(
             event="workflow_dispatch",
             ref="refs/heads/main",
-            inputs={"publish_release": False, "cleanup_preview": False},
+            inputs={"publish_release": False},
         ))
         self.assertEqual("success", candidate["libcore"].result)
         self.assertEqual("success", candidate["build"].result)
@@ -54,18 +54,18 @@ class PreviewWorkflowCandidateReuseTests(unittest.TestCase):
         publication = wc.simulate(self.workflow, wc.Scenario(
             event="workflow_dispatch",
             ref="refs/heads/main",
-            inputs={"publish_release": True, "cleanup_preview": False},
+            inputs={"publish_release": True},
         ))
         for build_job in ("libcore", "build", "benchmark"):
             self.assertEqual("skipped", publication[build_job].result, build_job)
         self.assertEqual("success", publication["publish"].result)
-        self.assertEqual("skipped", publication["cleanup"].result)
+        self.assertNotIn("cleanup", publication)
 
     def test_candidate_dispatch_requires_exact_approved_sha_on_main(self):
         steps = named_steps(self.jobs["libcore"])
         step = steps["Verify approved main SHA for candidate build"]
         self.assertEqual(
-            "github.event_name == 'workflow_dispatch' && inputs.cleanup_preview != true && inputs.publish_release != true",
+            "github.event_name == 'workflow_dispatch' && inputs.publish_release != true",
             step["if"],
         )
         self.assertIn('[[ "$APPROVED_SHA" =~ ^[0-9a-f]{40}$ ]]', step["run"])
@@ -75,7 +75,7 @@ class PreviewWorkflowCandidateReuseTests(unittest.TestCase):
     def test_publish_job_is_independent_of_build_jobs_and_checks_exact_candidate_run(self):
         publish = self.jobs["publish"]
         self.assertNotIn("needs", publish, "publish-only dispatch must not depend on or rerun build jobs")
-        self.assertIn("inputs.cleanup_preview != true", publish["if"])
+        self.assertEqual("github.event_name == 'workflow_dispatch' && inputs.publish_release == true", publish["if"])
         steps = named_steps(publish)
         validation_step = steps["Validate prior candidate run provenance"]
         self.assertEqual("${{ inputs.candidate_run_id }}", validation_step["env"]["CANDIDATE_RUN_ID"])

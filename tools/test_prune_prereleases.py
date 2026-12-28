@@ -162,14 +162,11 @@ class PruneTests(unittest.TestCase):
         with self.assertRaises(ValueError): prune.validate_assets(keep, Path('/unused'))
 
 class WorkflowRetentionTests(unittest.TestCase):
-    def test_cleanup_runs_only_after_publishing_and_uses_shared_serialization(self):
+    def test_preview_publication_never_deletes_existing_releases(self):
         workflows = Path(__file__).resolve().parents[1] / '.github/workflows'
-        for name in ['preview.yml', 'release.yml']:
-            text = (workflows / name).read_text()
-            self.assertIn('group: wanbox-release-publication', text)
-            self.assertIn('cancel-in-progress: false', text)
-            self.assertLess(text.index('uses: softprops/action-gh-release@'), text.index('run: python3 tools/prune_prereleases.py'))
         preview = (workflows / 'preview.yml').read_text()
+        self.assertIn('group: wanbox-release-publication', preview)
+        self.assertIn('cancel-in-progress: false', preview)
         self.assertIn('name: wanBox ${{ env.PREVIEW_TAG }} — 稳定性预览', preview)
         self.assertIn("if: github.event_name == 'workflow_dispatch' && inputs.publish_release == true", preview)
         self.assertIn('default: false', preview)
@@ -179,8 +176,10 @@ class WorkflowRetentionTests(unittest.TestCase):
         self.assertIn('name: preview-candidate', preview)
         self.assertIn('tools/verify_preview_candidate_artifact.py', preview)
         self.assertIn('candidate/SHA256SUMS', preview)
-        self.assertIn('run: python3 tools/prune_prereleases.py --repo "$GITHUB_REPOSITORY" --keep-tag "$PREVIEW_TAG"'
-                      ' --approved-sha "$APPROVED_SHA" --candidate-dir candidate --docs-root .', preview)
+        self.assertNotIn('prune_prereleases', preview)
+        self.assertNotIn('cleanup_preview', preview)
+        self.assertNotIn('cleanup_dry_run', preview)
+        self.assertNotIn('\n  cleanup:', preview)
         self.assertNotIn('--only-tag', preview)
         self.assertNotIn('--only-tag', (workflows / 'release.yml').read_text())
         candidate_step = preview.split('name: Validate unpublished candidate assets', 1)[1].split(
@@ -190,18 +189,18 @@ class WorkflowRetentionTests(unittest.TestCase):
         self.assertNotIn('sha256sum *.apk *.zip > SHA256SUMS', preview)
         self.assertLess(preview.index('name: Validate unpublished candidate assets'), preview.index('\n  publish:'))
         formal = (workflows / 'release.yml').read_text()
+        self.assertLess(formal.index('uses: softprops/action-gh-release@'), formal.index('run: python3 tools/prune_prereleases.py'))
         after = formal.split('- name: Verify published preview and retain only newest prerelease')[1]
         self.assertIn('if: contains(', after)
 
-    def test_preview_cleanup_is_gated_after_tag_assets_and_docs_backfill(self):
+    def test_preview_publish_verifies_and_prepares_docs_without_deletion(self):
         workflows = Path(__file__).resolve().parents[1] / '.github/workflows'
         preview = (workflows / 'preview.yml').read_text()
-        publish = preview.split('\n  publish:', 1)[1].split('\n  cleanup:', 1)[0]
+        publish = preview.split('\n  publish:', 1)[1]
         order = [
             'uses: softprops/action-gh-release@',
-            'name: Verify published tag and release before cleanup',
+            'name: Verify published tag and release',
             'name: Prepare reviewable docs backfill (no push)',
-            'run: python3 tools/prune_prereleases.py',
         ]
         positions = [publish.index(step) for step in order]
         self.assertEqual(sorted(positions), positions)
@@ -210,20 +209,12 @@ class WorkflowRetentionTests(unittest.TestCase):
         self.assertIn('sync_published_preview_docs.py sync', backfill)
         self.assertNotIn('--apply', backfill)
         self.assertIn('name: preview-docs-backfill', publish)
-        for forbidden in ('git push', 'git commit', 'gh pr create', 'gh pr merge'):
+        for forbidden in ('git push', 'git commit', 'gh pr create', 'gh pr merge', 'DELETE'):
             self.assertNotIn(forbidden, preview)
-        # 独立的清理入口：只在显式勾选时运行，默认 dry-run，且仍走同一门控。
-        cleanup = preview.split('\n  cleanup:', 1)[1]
-        self.assertIn("inputs.cleanup_preview == true && inputs.publish_release != true", cleanup)
-        self.assertIn('test "$GITHUB_REF" = refs/heads/main', cleanup)
-        self.assertIn('run-id: ${{ inputs.candidate_run_id }}', cleanup)
-        self.assertIn('--docs-root .', cleanup)
-        self.assertIn('--approved-sha "$APPROVED_SHA"', cleanup)
-        self.assertIn('args+=(--dry-run)', cleanup)
+        self.assertEqual(1, preview.count('contents: write'))
         inputs = preview.split('workflow_dispatch:', 1)[1].split('concurrency:', 1)[0]
-        dry_default = inputs.split('cleanup_dry_run:', 1)[1].split('candidate_run_id:', 1)[0]
-        self.assertIn('default: true', dry_default)
-        self.assertIn("if: github.event_name != 'workflow_dispatch' || (inputs.cleanup_preview != true && inputs.publish_release != true)",
+        self.assertNotIn('cleanup', inputs)
+        self.assertIn("if: github.event_name != 'workflow_dispatch' || inputs.publish_release != true",
                       preview.split('\n  libcore:', 1)[1].split('steps:', 1)[0])
         formal = (workflows / 'release.yml').read_text()
         self.assertIn('--docs-root .', formal.split('- name: Verify published preview and retain only newest prerelease')[1])
