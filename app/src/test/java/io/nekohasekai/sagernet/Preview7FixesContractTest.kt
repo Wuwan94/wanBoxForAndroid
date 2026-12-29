@@ -1,8 +1,10 @@
 // @author 雾晚
 package io.nekohasekai.sagernet
 
+import io.nekohasekai.sagernet.ui.MoreMenuTapAction
 import io.nekohasekai.sagernet.ui.MoreMenuWaitAction
 import io.nekohasekai.sagernet.ui.moreMenuActionAfterWait
+import io.nekohasekai.sagernet.ui.moreMenuTapAction
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -151,7 +153,9 @@ class Preview7FixesContractTest {
     fun f15MoreMenuTimeoutFallsBackAndSecondClickOpensImmediately() {
         val text = source("ui/ConfigurationFragment.kt")
         assertTrue(text.contains("OPEN_WITH_TIMEOUT_FALLBACK"))
-        assertTrue(text.contains("moreMenuOpenJob?.cancel()\n            moreMenuOpenJob = null\n            dispatchMoreMenu(anchor)"))
+        // Second tap while waiting: cancel the wait and let AppCompat's synchronous submenu open run.
+        assertTrue(text.contains("MoreMenuTapAction.OPEN_NOW -> {\n                // A second tap while waiting is an explicit request, not a tap to swallow:\n                // cancel the pending settle wait; AppCompat opens the submenu right after this returns.\n                moreMenuOpenJob?.cancel()\n                moreMenuOpenJob = null"))
+        assertTrue(moreMenuTapAction(waitPending = true, windowSettled = false) == MoreMenuTapAction.OPEN_NOW)
         assertTrue(text.contains("setOnSearchClickListener {\n                moreMenuOpenJob?.cancel()"))
         assertTrue(moreMenuActionAfterWait(true, true, false) == MoreMenuWaitAction.OPEN)
         assertTrue(moreMenuActionAfterWait(false, true, false) == MoreMenuWaitAction.OPEN_WITH_TIMEOUT_FALLBACK)
