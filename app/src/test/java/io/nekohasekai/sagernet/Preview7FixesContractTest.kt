@@ -175,6 +175,7 @@ class Preview7FixesContractTest {
         assertTrue(store.contains("synchronized(writeLock)"))
         val settings = source("ui/SettingsPreferenceFragment.kt")
         assertTrue(settings.contains("remote_dns_https_required"))
-        assertTrue(source("fmt/ConfigBuilder.kt").contains("upgradeLegacyPlainHttpDns"))
+        assertTrue(source("fmt/ConfigBuilder.kt").contains("buildDnsServerOptions("))
+        assertTrue(source("fmt/DnsServerOptionsBuilder.kt").contains("upgradeLegacyPlainHttpDns"))
     }
 }

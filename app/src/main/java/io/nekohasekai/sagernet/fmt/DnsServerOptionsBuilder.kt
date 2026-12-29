@@ -1,0 +1,177 @@
+// @author 雾晚
+// SPDX-License-Identifier: GPL-3.0-or-later
+package io.nekohasekai.sagernet.fmt
+
+import io.nekohasekai.sagernet.ktx.isIpAddress
+import moe.matsuri.nb4a.SingBoxOptions.DNSServerOptions
+
+/**
+ * 一条 DNS 地址 → sing-box 1.15 新式 DNS server。从 buildConfig 的局部函数原样移出，
+ * 使 dns-direct / dns-remote / 订阅 resolver 的最终 server 选项可以在 JVM 单测中直接断言。
+ */
+/**
+ * dns-direct 与订阅 resolver 的地址归一化（原 buildConfig 局部 normalizeDnsAddress）：
+ * 旧式带端口明文 HTTP DNS（官方内核无明文 HTTP DNS 传输）回退本槽位默认 DoH 并经 [notice] 去重提示；
+ * 旧 fork 的 "hosts" = 系统解析器，官方内核对应 "local"。
+ */
+internal fun prepareDirectDnsAddress(address: String, notice: LegacyDnsFallbackNotice): String {
+    legacyPlainHttpDnsFallback(address, LegacyDnsSlot.DIRECT, notice)?.let { return it }
+    return if (address == "hosts") "local" else address
+}
+
+/**
+ * 远程 DNS 的地址归一化（原 buildConfig 局部 normalizeRemoteDnsAddress）：远程 DNS 必须由节点代访问，
+ * 绝不能归一化为本机直解的 local——官方内核下 local/hosts/fakeip 都是本机解析占位符，用作远程即 DNS 泄露。
+ * 统一回退为公共 DoH 并经 [warn] 提示用户修改设置（明文 HTTP 回退同地址经 [notice] 去重）。
+ */
+internal fun prepareRemoteDnsAddress(
+    address: String,
+    notice: LegacyDnsFallbackNotice,
+    warn: (String) -> Unit,
+): String {
+    legacyPlainHttpDnsFallback(address, LegacyDnsSlot.REMOTE, notice)?.let { return it }
+    return when (address) {
+        "hosts", "local", "localhost", "fakeip" -> {
+            warn("Warning: \"$address\" is not supported as remote DNS and has been replaced with https://8.8.8.8/dns-query. Please update your remote DNS setting.")
+            "https://8.8.8.8/dns-query"
+        }
+
+        else -> address
+    }
+}
+
+internal fun buildDnsServerOptions(
+    address: String,
+    tag: String,
+    detour: String? = null,
+    domainResolver: String? = null,
+    domainStrategy: String? = null
+): DNSServerOptions {
+    val legacyUpgraded = upgradeLegacyPlainHttpDns(address.trim())
+    // 防守：sing-box 1.15 没有明文 HTTP DNS 传输；遗留 http:// 只能进入 https 解析分支，绝不能落入 type = udp。
+    // 复审 P3-4 口径（静默升 https，不在此回退/提示）：生成配置的三处调用方（dns-direct、
+    // dns-remote、订阅 resolver）都先经 normalizeDnsAddress / normalizeRemoteDnsAddress，
+    // 带端口明文 HTTP 已在那里回退本槽位默认 DoH 并去重提示；upgradeLegacyPlainHttpDns 又把
+    // 无端口 http:// 升为 https://。能走到这里的 http:// 只剩绕过 normalize 的新调用方，
+    // 本函数不知道槽位默认值，故只保证 fail-closed：升 https 后 TLS 握手失败即解析失败，
+    // 绝不降级为明文、udp 或本机直解，remote 的 detour 也原样保留。
+    val trimmed = if (legacyUpgraded.startsWith("http://", ignoreCase = true)) {
+        "https://" + legacyUpgraded.substring(7)
+    } else legacyUpgraded
+    if (trimmed == "local" || trimmed == "hosts") {
+        return DNSServerOptions().apply {
+            this.type = "local"
+            this.tag = tag
+            this.detour = detour
+        }
+    }
+    if (trimmed.startsWith("https://", ignoreCase = true)) {
+        val uri = runCatching { java.net.URI(trimmed) }.getOrNull()
+        val host = uri?.host ?: trimmed.removePrefix("https://").substringBefore("/").substringBefore(":")
+        val port = if (uri != null && uri.port != -1) uri.port else 443
+        val path = if (uri != null && !uri.rawPath.isNullOrEmpty()) uri.rawPath else "/dns-query"
+        return DNSServerOptions().apply {
+            this.type = "https"
+            this.tag = tag
+            this.server = host
+            this.server_port = port
+            this.path = path
+            this.detour = detour
+            if (!host.isIpAddress()) {
+                this.domain_resolver = domainResolver
+                this.domain_strategy = domainStrategy
+            }
+        }
+    }
+    if (trimmed.startsWith("h3://", ignoreCase = true)) {
+        val uri = runCatching { java.net.URI(trimmed) }.getOrNull()
+        val host = uri?.host ?: trimmed.removePrefix("h3://").substringBefore("/").substringBefore(":")
+        val port = if (uri != null && uri.port != -1) uri.port else 443
+        val path = if (uri != null && !uri.rawPath.isNullOrEmpty()) uri.rawPath else "/dns-query"
+        return DNSServerOptions().apply {
+            this.type = "h3"
+            this.tag = tag
+            this.server = host
+            this.server_port = port
+            this.path = path
+            this.detour = detour
+            if (!host.isIpAddress()) {
+                this.domain_resolver = domainResolver
+                this.domain_strategy = domainStrategy
+            }
+        }
+    }
+    if (trimmed.startsWith("tls://", ignoreCase = true)) {
+        val uri = runCatching { java.net.URI(trimmed) }.getOrNull()
+        val host = uri?.host ?: trimmed.removePrefix("tls://").substringBefore("/").substringBefore(":")
+        val port = if (uri != null && uri.port != -1) uri.port else 853
+        return DNSServerOptions().apply {
+            this.type = "tls"
+            this.tag = tag
+            this.server = host
+            this.server_port = port
+            this.detour = detour
+            if (!host.isIpAddress()) {
+                this.domain_resolver = domainResolver
+                this.domain_strategy = domainStrategy
+            }
+        }
+    }
+    if (trimmed.startsWith("quic://", ignoreCase = true)) {
+        val uri = runCatching { java.net.URI(trimmed) }.getOrNull()
+        val host = uri?.host ?: trimmed.removePrefix("quic://").substringBefore("/").substringBefore(":")
+        val port = if (uri != null && uri.port != -1) uri.port else 853
+        return DNSServerOptions().apply {
+            this.type = "quic"
+            this.tag = tag
+            this.server = host
+            this.server_port = port
+            this.detour = detour
+            if (!host.isIpAddress()) {
+                this.domain_resolver = domainResolver
+                this.domain_strategy = domainStrategy
+            }
+        }
+    }
+    if (trimmed.startsWith("tcp://", ignoreCase = true)) {
+        val uri = runCatching { java.net.URI(trimmed) }.getOrNull()
+        val host = uri?.host ?: trimmed.removePrefix("tcp://").substringBefore("/").substringBefore(":")
+        val port = if (uri != null && uri.port != -1) uri.port else 53
+        return DNSServerOptions().apply {
+            this.type = "tcp"
+            this.tag = tag
+            this.server = host
+            this.server_port = port
+            this.detour = detour
+            if (!host.isIpAddress()) {
+                this.domain_resolver = domainResolver
+                this.domain_strategy = domainStrategy
+            }
+        }
+    }
+    val raw = if (trimmed.startsWith("udp://", ignoreCase = true)) trimmed.removePrefix("udp://") else trimmed
+    val host: String
+    val port: Int
+    if (raw.startsWith("[") && raw.contains("]")) {
+        host = raw.substringAfter("[").substringBefore("]")
+        val after = raw.substringAfter("]")
+        port = if (after.startsWith(":") && after.length > 1) after.substring(1).toIntOrNull() ?: 53 else 53
+    } else if (raw.contains(":") && raw.indexOf(":") == raw.lastIndexOf(":")) {
+        host = raw.substringBefore(":")
+        port = raw.substringAfter(":").toIntOrNull() ?: 53
+    } else {
+        host = raw
+        port = 53
+    }
+    return DNSServerOptions().apply {
+        this.type = "udp"
+        this.tag = tag
+        this.server = host
+        this.server_port = port
+        this.detour = detour
+        if (!host.isIpAddress()) {
+            this.domain_resolver = domainResolver
+            this.domain_strategy = domainStrategy
+        }
+    }
+}
