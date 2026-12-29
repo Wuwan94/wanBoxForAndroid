@@ -1,20 +1,23 @@
-# v3.0.23-preview.2 发行说明
+# v3.0.23-preview.3 发行说明（候选）
 
-**状态：已发布的稳定性预览版。** 本说明是 `v3.0.23-preview.2` 的候选稿，发布资产、签名与校验和以精确提交上的候选构建和发布回读为准；发布前不会创建 tag 或 Release。
+**状态：未发布的稳定性预览版候选。** 本说明是 `v3.0.23-preview.3` 的候选稿，发布资产、签名与校验和以精确提交上的候选构建和发布回读为准；发布前不会创建 tag 或 Release。
 
-- 版本：`PRE_VERSION_NAME=3.0.23-preview.2` / `PRE_VERSION_CODE=2057`，派生 APK `versionCode=10287`、Root 模块码 `2057`；严格高于已发布预览 `v3.0.23-preview.1`（APK `10281` / 模块 `2056`）与正式版 `v3.0.22`（APK `10275` / 模块 `2055`），满足 `tools/version_code.py --published-floor` 的 APK 与模块码双严格递增。APK 与 Root 模块必须使用同一套本版文件。
-- 构建内核：官方 sing-box `v1.15.0-beta.6`（`nb4a.properties` 的 `SINGBOX_VERSION`，pin `ad93cbc1c4088f025dcc57842f66e76cb8c29085`），与 `v3.0.23-preview.1` 及正式版 `v3.0.22` 相同，本版不换内核。
-- 内容：收录 preview.1 复审修复——[PR #247](https://github.com/Wuwan94/wanBoxForAndroid/pull/247)（Compose `ui-tooling-preview` 改为 `debugImplementation`，`@Preview` 移到 debug 源集，release 不再打包预览工具，新增契约测试）、[PR #249](https://github.com/Wuwan94/wanBoxForAndroid/pull/249)（旧明文 HTTP DNS 回退提示按槽位与地址去重，不再每次生成配置都弹；`http://user:pass@host/` 的 userinfo 不再被误判为显式端口；降级到不报 `moduleVersionCode` 的旧模块后不再沿用旧的高版本码）、[PR #248](https://github.com/Wuwan94/wanBoxForAndroid/pull/248)（TUN 回退提示写明 `v3.0.19` 是最后一个旧栈正式版，契约测试改为断言不变量而非写死版本号）。
-- 依赖：[PR #250](https://github.com/Wuwan94/wanBoxForAndroid/pull/250)（声明版本对齐实际解析版本：coroutines `1.9.0`、core-ktx `1.19.0`、profileinstaller `1.4.0`，运行时解析不变）与 [PR #251](https://github.com/Wuwan94/wanBoxForAndroid/pull/251)（AndroidX 升级：fragment `1.9.2`、appcompat `1.8.0`、navigation `2.9.8`、preference `1.2.1`、work `2.12.0`；navigation 2.10.x 需 lifecycle 2.11，暂不升），并以 `tools/test_dependency_floor_contract.py` 守住声明版本下限。
-- 文档：preview.1 发布后合入的 [PR #245](https://github.com/Wuwan94/wanBoxForAndroid/pull/245)（preview.1 发布证据与版本码地板回填）与 [PR #246](https://github.com/Wuwan94/wanBoxForAndroid/pull/246)（旧预览 `v3.0.22-preview.9` 清理墓碑与导航标记）同样包含在本版源码中。
+- 版本：`PRE_VERSION_NAME=3.0.23-preview.3` / `PRE_VERSION_CODE=2058`，派生 APK `versionCode=10293`、Root 模块码 `2058`；严格高于已发布预览 `v3.0.23-preview.2`（APK `10287` / 模块 `2057`）与正式版 `v3.0.22`（APK `10275` / 模块 `2055`），满足 `tools/version_code.py --published-floor` 的 APK 与模块码双严格递增。APK 与 Root 模块必须使用同一套本版文件。
+- 构建内核：官方 sing-box `v1.15.0-beta.6`（`nb4a.properties` 的 `SINGBOX_VERSION`，pin `ad93cbc1c4088f025dcc57842f66e76cb8c29085`），与 `v3.0.23-preview.2` 及正式版 `v3.0.22` 相同，本版不换内核。
+- 内容：收录 preview.2 复审修复 [PR #254](https://github.com/Wuwan94/wanBoxForAndroid/pull/254)——DNS 地址（如 `https://user:pass@host/dns-query`）带 userinfo 时失败关闭：不生成该 DNS 服务器并给出脱敏提示，凭据不会写进配置或日志；旧明文 HTTP DNS 回退提示脱敏，改为每次构建按槽位观察（设置改回正常即清除状态，再改回旧地址会重新提醒），订阅解析器按整体集合指纹只汇总一条提醒，去重状态最多保存 3 个 HMAC 指纹；DNS 地址规范化与服务器选项构建移出 `buildConfig`。
+- 界面：节点页工具栏「更多」是子菜单项，AppCompat 会在点击回调后同步打开子菜单，原输入法闸门挡不住，输入法未收起时弹窗会被压进缩小区域并盖住工具栏；现于点按时决策并在输入法收起前抑制同步打开。`NodeToolbarPopupLayoutTest` 的弹窗等待改用单一共享截止时间。
 - 发布流程：预览发布及文档回填核验完成后，旧预览 Release 与 tag 只经仓库单独的清理门控处理；正式版 Release 与 tag 不受影响。
 - 资产：Release 提供 5 个资产：瘦身管理器 APK、普通 Root 模块 ZIP、模块 + 管理器合一 ZIP、`version.json` 与 `SHA256SUMS`；安装前请核对校验和与版本码。
-- 兼容与回退：WorkManager 升到 `2.12.0` 后其内部数据库可能随之升级，回退到 preview.1 或正式版 `v3.0.22` 时如遇后台任务异常，请清除应用数据或从备份恢复；AnyTLS 节点的 Kryo v3 回退说明同 preview.1。回退时请成套安装目标版本的 APK 与模块。
-- 验证边界：Root 真机矩阵尚未执行；AndroidX 升级后的真机表现（设置页、导航、后台任务）、明文 DNS 回退提示去重与降级旧模块后的版本码显示均待真机验证；Kotlin/JVM 与插桩测试以 CI 为准。
+- 兼容与回退：本版无数据格式变化；含 userinfo 的 DNS 地址在本版会被拒绝，请改用不含凭据的地址。回退到 preview.2 或正式版 `v3.0.22` 时请成套安装目标版本的 APK 与模块；WorkManager 与 AnyTLS 的回退说明同 preview.2。
+- 验证边界：Root 真机矩阵尚未执行；DNS 提醒在真机上的出现与去重时机、输入法弹出时「更多」菜单的真机表现均待真机验证；Kotlin/JVM 与插桩测试以 CI 为准。
 
 ---
 
 ## 历史归档
+
+### v3.0.23-preview.2 已发布说明
+
+`v3.0.23-preview.2`（2026-12-29 02:03 CST 发布，tag `61bda66f`，APK `10287` / 模块 `2057`）：preview.1 复审修复 PR #247/#248/#249（ui-tooling-preview 仅 debug、明文 DNS 回退提示去重与 userinfo 端口误判、降级旧模块版本码滞留、TUN 回退提示不变量契约）与依赖对齐/升级 PR #250/#251（coroutines 1.9.0、core-ktx 1.19.0、fragment 1.9.2、appcompat 1.8.0、navigation 2.9.8、preference 1.2.1、work 2.12.0）；内核官方 `v1.15.0-beta.6`。资产 APK 6,846,719 B + 普通 Root 模块 20,663,041 B，低于 30 MiB 硬门禁。Root 真机未测。
 
 ### v3.0.23-preview.1 已发布说明
 
