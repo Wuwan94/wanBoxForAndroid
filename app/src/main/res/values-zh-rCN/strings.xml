@@ -392,6 +392,7 @@
     <string name="clear_profiles_message">您确定要清空该分组吗\?</string>
     <string name="remote_dns">远程 DNS</string>
     <string name="remote_dns_https_required">远程 DNS 不支持明文 http://，请使用 https://、h3://、tcp://、udp:// 或 tls://</string>
+    <string name="dns_credentials_unsupported">DNS 地址不能包含用户名或密码（user:password@），内核无法发送这类认证。请删去这一段，或改用无需登录的 DNS 服务器。</string>
     <string name="direct_dns">直连 DNS</string>
     <string name="server_dns_invalid">自定义服务器 DNS 无效。请使用 https://、tls://、quic:// 或 host[:port]，或留空。</string>
     <string name="enable_dns_routing">启用 DNS 路由</string>

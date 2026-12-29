@@ -176,6 +176,19 @@ internal fun moreMenuActionAfterWait(stable: Boolean, attached: Boolean, cancell
         else -> MoreMenuWaitAction.OPEN_WITH_TIMEOUT_FALLBACK
     }
 
+internal enum class MoreMenuTapAction { OPEN_NOW, DEFER_UNTIL_IME_SETTLES }
+
+/**
+ * More is a submenu item, and AppCompat's MenuBuilder.performItemAction opens a submenu's popup
+ * right after onMenuItemClick returns, whatever it returned. The IME gate therefore has to decide
+ * at tap time: let that synchronous open happen (window already settled, or a second tap that asks
+ * to stop waiting), or suppress it and open once the IME has left. Opening while the IME is still
+ * laid out lets WindowManager clamp the tall popup into the IME-reduced frame, which pushes its
+ * first row up over the Toolbar (PR #254, Verify Android run 52523324051).
+ */
+internal fun moreMenuTapAction(waitPending: Boolean, windowSettled: Boolean): MoreMenuTapAction =
+    if (waitPending || windowSettled) MoreMenuTapAction.OPEN_NOW else MoreMenuTapAction.DEFER_UNTIL_IME_SETTLES
+
 class ConfigurationFragment @JvmOverloads constructor(
     val select: Boolean = false,
     val selectedItem: ProxyEntity? = null,
@@ -770,6 +783,7 @@ class ConfigurationFragment @JvmOverloads constructor(
     private var pendingSoftKeyboardShow: Runnable? = null
     private var moreMenuOpenJob: Job? = null
     private var dispatchingStabilizedMoreMenu = false
+    private var suppressedMoreSubmenuItems: List<MenuItem> = emptyList()
 
     private fun cancelPendingSoftKeyboardShow() {
         val target = pendingSoftKeyboardView
@@ -780,6 +794,7 @@ class ConfigurationFragment @JvmOverloads constructor(
     }
 
     private fun dispatchMoreMenu(anchor: View) {
+        restoreSuppressedMoreSubmenu()
         if (!isAdded || isDetached || view == null || !anchor.isAttachedToWindow) return
         dispatchingStabilizedMoreMenu = true
         try {
@@ -789,17 +804,68 @@ class ConfigurationFragment @JvmOverloads constructor(
         }
     }
 
+    /**
+     * Called from onMenuItemClick for a user tap on More. Returns after deciding whether the
+     * synchronous submenu open that AppCompat performs next may happen (see [moreMenuTapAction]).
+     */
+    private fun onMoreMenuTapped(item: MenuItem, anchor: View) {
+        cancelPendingSoftKeyboardShow()
+        val waitPending = moreMenuOpenJob?.isActive == true
+        val decorView = activity?.window?.decorView
+        val settled = decorView != null && isMoreMenuWindowSettled(decorView, Rect().also(decorView::getWindowVisibleDisplayFrame))
+        when (moreMenuTapAction(waitPending, settled)) {
+            MoreMenuTapAction.OPEN_NOW -> {
+                // A second tap while waiting is an explicit request, not a tap to swallow:
+                // cancel the pending settle wait; AppCompat opens the submenu right after this returns.
+                moreMenuOpenJob?.cancel()
+                moreMenuOpenJob = null
+                restoreSuppressedMoreSubmenu()
+            }
+            MoreMenuTapAction.DEFER_UNTIL_IME_SETTLES -> {
+                suppressSynchronousMoreSubmenu(item)
+                openMoreMenuAfterImeSettles(anchor)
+            }
+        }
+    }
+
+    /**
+     * ActionMenuPresenter.onSubMenuSelected opens nothing for a submenu without visible items. Hide
+     * More's items for the one synchronous dispatch that follows onMenuItemClick and restore them on
+     * the next main-loop turn (or earlier, when the stabilized open dispatches first).
+     */
+    private fun suppressSynchronousMoreSubmenu(item: MenuItem) {
+        restoreSuppressedMoreSubmenu()
+        val subMenu = item.subMenu ?: return
+        val hidden = (0 until subMenu.size()).map { subMenu.getItem(it) }.filter { it.isVisible }
+        hidden.forEach { it.isVisible = false }
+        suppressedMoreSubmenuItems = hidden
+        toolbar.post { restoreSuppressedMoreSubmenu() }
+    }
+
+    private fun restoreSuppressedMoreSubmenu() {
+        val hidden = suppressedMoreSubmenuItems
+        if (hidden.isEmpty()) return
+        suppressedMoreSubmenuItems = emptyList()
+        hidden.forEach { it.isVisible = true }
+    }
+
+    private fun isMoreMenuWindowSettled(decorView: View, visibleFrame: Rect): Boolean {
+        val insets = ViewCompat.getRootWindowInsets(decorView)
+        val systemBarsBottom = insets
+            ?.getInsetsIgnoringVisibility(WindowInsetsCompat.Type.systemBars())
+            ?.bottom
+        val baselineBottom = systemBarsBottom?.let { decorView.height - it }
+        val imeHidden = insets?.let {
+            !it.isVisible(WindowInsetsCompat.Type.ime()) &&
+                it.getInsets(WindowInsetsCompat.Type.ime()).bottom == 0
+        } == true
+        val frameAtBaseline = baselineBottom != null && visibleFrame.bottom >= baselineBottom
+        return imeHidden && frameAtBaseline
+    }
+
     private fun openMoreMenuAfterImeSettles(anchor: View) {
         cancelPendingSoftKeyboardShow()
         val window = activity?.window ?: return
-        // A second tap while waiting is an explicit request, not a tap to swallow:
-        // cancel the pending settle wait and open immediately.
-        if (moreMenuOpenJob?.isActive == true) {
-            moreMenuOpenJob?.cancel()
-            moreMenuOpenJob = null
-            dispatchMoreMenu(anchor)
-            return
-        }
         val imm = anchor.context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
         imm?.hideSoftInputFromWindow(anchor.windowToken, 0)
         WindowCompat.getInsetsController(window, anchor).hide(WindowInsetsCompat.Type.ime())
@@ -824,20 +890,11 @@ class ConfigurationFragment @JvmOverloads constructor(
         var stableFrames = 0
         repeat(180) {
             if (!isAdded || isDetached || view == null || !anchor.isAttachedToWindow) return false
-            val insets = ViewCompat.getRootWindowInsets(decorView)
             val visibleFrame = Rect().also(decorView::getWindowVisibleDisplayFrame)
-            val systemBarsBottom = insets
-                ?.getInsetsIgnoringVisibility(WindowInsetsCompat.Type.systemBars())
-                ?.bottom
-            val baselineBottom = systemBarsBottom?.let { decorView.height - it }
-            val imeHidden = insets?.let {
-                !it.isVisible(WindowInsetsCompat.Type.ime()) &&
-                    it.getInsets(WindowInsetsCompat.Type.ime()).bottom == 0
-            } == true
-            val frameAtBaseline = baselineBottom != null && visibleFrame.bottom >= baselineBottom
-            stableFrames = if (imeHidden && frameAtBaseline && visibleFrame == previousFrame) {
+            val settled = isMoreMenuWindowSettled(decorView, visibleFrame)
+            stableFrames = if (settled && visibleFrame == previousFrame) {
                 stableFrames + 1
-            } else if (imeHidden && frameAtBaseline) {
+            } else if (settled) {
                 1
             } else {
                 0
@@ -1229,6 +1286,7 @@ class ConfigurationFragment @JvmOverloads constructor(
         moreMenuOpenJob?.cancel()
         moreMenuOpenJob = null
         dispatchingStabilizedMoreMenu = false
+        restoreSuppressedMoreSubmenu()
         cancelViewTests()
         searchJob?.cancel()
         searchJob = null
@@ -1442,7 +1500,7 @@ class ConfigurationFragment @JvmOverloads constructor(
 
     override fun onMenuItemClick(item: MenuItem): Boolean {
         if (!select && item.itemId == R.id.action_misc && !dispatchingStabilizedMoreMenu) {
-            openMoreMenuAfterImeSettles(toolbar.findViewById<View>(R.id.action_misc) ?: toolbar)
+            onMoreMenuTapped(item, toolbar.findViewById<View>(R.id.action_misc) ?: toolbar)
             return true
         }
         when (item.itemId) {

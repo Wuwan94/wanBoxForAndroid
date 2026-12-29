@@ -18,6 +18,10 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.core.view.ViewCompat
+import io.nekohasekai.sagernet.core.testing.PollDeadline
+import io.nekohasekai.sagernet.core.testing.PollOutcome
+import io.nekohasekai.sagernet.core.testing.Sample
+import io.nekohasekai.sagernet.core.testing.pollUntil
 import io.nekohasekai.sagernet.database.*
 import io.nekohasekai.sagernet.fmt.shadowsocks.ShadowsocksBean
 import io.nekohasekai.sagernet.ui.ConfigurationFragment
@@ -363,21 +367,41 @@ class NodeToolbarPopupLayoutTest {
             R.string.node_display_settings to "settings",
         )
         val expectedTexts = expectedGroups.map { activity.getString(it.first) }.toSet()
-        var latest = popup
+        fun missingFrom(geometry: PopupGeometry) = expectedTexts - geometry.rows.map { it.text }.toSet()
         // IME resize can finish drawing before AccessibilityNodeInfo reports the last popup rows.
-        val deadline = SystemClock.uptimeMillis() + 5_000
-        while (SystemClock.uptimeMillis() < deadline) {
-            val visibleTexts = latest.rows.map { it.text }.toSet()
-            if (expectedTexts.all { it in visibleTexts }) break
-            Thread.sleep(50)
-            latest = awaitVisiblePopup(instrumentation, activity, popup.firstRow.text)
+        // One deadline covers every re-sample: each window scan is a single non-blocking sample, so no
+        // inner wait gets a fresh budget, and a transient "first row not found" (popup being re-laid
+        // out) cannot replace the last real window in the failure report.
+        val outcome = if (missingFrom(popup).isEmpty()) {
+            PollOutcome.Satisfied(popup, samples = 1, elapsedMs = 0)
+        } else {
+            val hostWindowBounds = toolbarWindowBounds(instrumentation, activity)
+            val hostWindowId = findHostWindowId(instrumentation.uiAutomation, hostWindowBounds, activity.packageName)
+            pollUntil(
+                deadline = PollDeadline(SystemClock::uptimeMillis, MENU_GROUP_BUDGET_MS),
+                pauseMs = SAMPLE_PAUSE_MS,
+                sleep = Thread::sleep,
+                sample = { samplePopup(instrumentation, activity, popup.firstRow.text, hostWindowBounds, hostWindowId) },
+                accept = { missingFrom(it).isEmpty() },
+            )
+        }
+        val latest = when (outcome) {
+            is PollOutcome.Satisfied -> outcome.value
+            is PollOutcome.TimedOut -> outcome.lastSeen ?: popup
         }
         val visibleTexts = latest.rows.map { it.text }.toSet()
+        val report = when (outcome) {
+            is PollOutcome.Satisfied -> "satisfied after ${outcome.samples} sample(s)"
+            is PollOutcome.TimedOut -> outcome.describe()
+        }
         expectedGroups.forEach { (stringId, groupName) ->
             val expected = activity.getString(stringId)
             assertTrue(
                 "The $groupName group item '$expected' is missing from the visible node popup. " +
-                    "Visible items: ${visibleTexts.joinToString()}",
+                    "Missing: ${missingFrom(latest).joinToString()}. Last window: id=${latest.windowId} " +
+                    "layer=${latest.windowLayer} bounds=${latest.window.toShortString()} " +
+                    "rows=${latest.rows.joinToString(" | ") { "${it.text}@${it.bounds.toShortString()}" }}. " +
+                    "Visible items: ${visibleTexts.joinToString()}. Wait: $report",
                 expected in visibleTexts,
             )
         }
@@ -647,63 +671,86 @@ class NodeToolbarPopupLayoutTest {
         instrumentation: android.app.Instrumentation,
         activity: MainActivity,
         expectedText: String,
+        deadline: PollDeadline = PollDeadline(SystemClock::uptimeMillis, POPUP_BUDGET_MS),
     ): PopupGeometry {
         val automation = instrumentation.uiAutomation
         val hostWindowBounds = toolbarWindowBounds(instrumentation, activity)
         val hostWindowId = findHostWindowId(automation, hostWindowBounds, activity.packageName)
-        repeat(60) {
-            val windows = automation.windows
-            val matches = mutableListOf<PopupGeometry>()
-            try {
-                for (window in windows) {
-                    val root = window.root ?: continue
-                    try {
-                        val packageName = root.packageName?.toString().orEmpty()
-                        if (packageName != activity.packageName) continue
-                        val rows = collectVisibleTextRows(root)
-                            .distinctBy { Triple(it.text, it.bounds.toShortString(), it.containerClass) }
-                            .sortedWith(compareBy<PopupRow> { it.bounds.top }.thenBy { it.bounds.left })
-                        if (rows.firstOrNull()?.text != expectedText) continue
-                        val windowBounds = Rect()
-                        window.getBoundsInScreen(windowBounds)
-                        if (window.id == hostWindowId || windowBounds == hostWindowBounds) continue
-                        if (!windowBounds.contains(rows.first().bounds)) continue
-                        matches += PopupGeometry(
-                            window = windowBounds,
-                            firstRow = rows.first(),
-                            rows = rows,
-                            windowId = window.id,
-                            windowType = window.type,
-                            windowLayer = window.layer,
-                            windowTitle = window.title?.toString().orEmpty(),
-                            packageName = packageName,
-                            windowActive = window.isActive,
-                            windowFocused = window.isFocused,
-                            windowAccessibilityFocused = window.isAccessibilityFocused,
-                            displayId = window.displayId,
-                            capturedAtUptime = SystemClock.uptimeMillis(),
-                        )
-                    } finally {
-                        root.recycle()
-                    }
-                }
-            } finally {
-                windows.forEach { it.recycle() }
-            }
-            if (matches.size > 1) {
+        return when (val outcome = pollUntil(
+            deadline = deadline,
+            pauseMs = SAMPLE_PAUSE_MS,
+            sleep = Thread::sleep,
+            sample = { samplePopup(instrumentation, activity, expectedText, hostWindowBounds, hostWindowId) },
+            accept = { true },
+        )) {
+            is PollOutcome.Satisfied -> outcome.value
+            is PollOutcome.TimedOut -> {
                 fail(
-                    "Popup row '$expectedText' matched multiple non-host windows: " +
-                        matches.joinToString { "id=${it.windowId},layer=${it.windowLayer},bounds=${it.window}" },
+                    "Popup row '$expectedText' was not found in a non-host application window " +
+                        "(${outcome.describe()}). Host=$hostWindowBounds; ${instrumentation.interactiveUiDiagnostics()}",
                 )
+                error("unreachable")
             }
-            matches.singleOrNull()?.let { return it }
-            Thread.sleep(50)
         }
-        fail(
-            "Popup row '$expectedText' was not found in a non-host application window. " +
-                "Host=$hostWindowBounds; ${instrumentation.interactiveUiDiagnostics()}",
-        )
-        error("unreachable")
+    }
+
+    /** One non-blocking scan of the interactive windows; never waits, so it cannot extend a deadline. */
+    private fun samplePopup(
+        instrumentation: android.app.Instrumentation,
+        activity: MainActivity,
+        expectedText: String,
+        hostWindowBounds: Rect,
+        hostWindowId: Int?,
+    ): Sample<PopupGeometry> {
+        val automation = instrumentation.uiAutomation
+        val windows = automation.windows
+        val matches = mutableListOf<PopupGeometry>()
+        val firstRowsSeen = mutableListOf<String>()
+        try {
+            for (window in windows) {
+                val root = window.root ?: continue
+                try {
+                    val packageName = root.packageName?.toString().orEmpty()
+                    if (packageName != activity.packageName) continue
+                    val rows = collectVisibleTextRows(root)
+                        .distinctBy { Triple(it.text, it.bounds.toShortString(), it.containerClass) }
+                        .sortedWith(compareBy<PopupRow> { it.bounds.top }.thenBy { it.bounds.left })
+                    firstRowsSeen += "id=${window.id}:${rows.firstOrNull()?.text ?: "<none>"}"
+                    if (rows.firstOrNull()?.text != expectedText) continue
+                    val windowBounds = Rect()
+                    window.getBoundsInScreen(windowBounds)
+                    if (window.id == hostWindowId || windowBounds == hostWindowBounds) continue
+                    if (!windowBounds.contains(rows.first().bounds)) continue
+                    matches += PopupGeometry(
+                        window = windowBounds,
+                        firstRow = rows.first(),
+                        rows = rows,
+                        windowId = window.id,
+                        windowType = window.type,
+                        windowLayer = window.layer,
+                        windowTitle = window.title?.toString().orEmpty(),
+                        packageName = packageName,
+                        windowActive = window.isActive,
+                        windowFocused = window.isFocused,
+                        windowAccessibilityFocused = window.isAccessibilityFocused,
+                        displayId = window.displayId,
+                        capturedAtUptime = SystemClock.uptimeMillis(),
+                    )
+                } finally {
+                    root.recycle()
+                }
+            }
+        } finally {
+            windows.forEach { it.recycle() }
+        }
+        if (matches.size > 1) {
+            fail(
+                "Popup row '$expectedText' matched multiple non-host windows: " +
+                    matches.joinToString { "id=${it.windowId},layer=${it.windowLayer},bounds=${it.window}" },
+            )
+        }
+        return matches.singleOrNull()?.let { Sample.Seen(it) }
+            ?: Sample.Absent("first row '$expectedText' not found; app windows first rows=$firstRowsSeen")
     }
 
     private fun collectVisibleTextRows(root: AccessibilityNodeInfo): List<PopupRow> {
@@ -876,5 +923,13 @@ class NodeToolbarPopupLayoutTest {
             "Timed out waiting for $label after ${timeoutMs}ms" +
                 (lastError?.let { " lastError=$it" }.orEmpty()) + " $detail",
         )
+    }
+
+    private companion object {
+        /** Budget for one popup to appear (was 60 × 50 ms sleeps plus unbounded scan time). */
+        const val POPUP_BUDGET_MS = 3_000L
+        /** Single budget for all popup re-samples while waiting for every menu group to be reported. */
+        const val MENU_GROUP_BUDGET_MS = 5_000L
+        const val SAMPLE_PAUSE_MS = 50L
     }
 }
