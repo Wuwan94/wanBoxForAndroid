@@ -113,7 +113,7 @@ private fun showToastOnMain(message: CharSequence, duration: Int) {
     }
 }
 
-/** 复审 P3-3：明文 HTTP DNS 回退提示进程内按「槽位 + 存量地址」只弹一次（回退本身每次照做）。 */
+/** 明文 HTTP DNS 回退提示：同一槽位的当前设置只弹一次，提示与去重键均已脱敏（回退本身每次照做）。 */
 private val legacyDnsFallbackNotice = LegacyDnsFallbackNotice { message ->
     showToastOnMain(message, Toast.LENGTH_LONG)
 }
