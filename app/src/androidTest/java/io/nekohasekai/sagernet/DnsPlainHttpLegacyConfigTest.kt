@@ -5,7 +5,6 @@ import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.database.ProxyEntity
 import io.nekohasekai.sagernet.database.SagerDatabase
 import io.nekohasekai.sagernet.database.preference.PublicDatabase
-import io.nekohasekai.sagernet.fmt.UnsupportedDnsCredentialsException
 import io.nekohasekai.sagernet.fmt.buildConfig
 import io.nekohasekai.sagernet.fmt.socks.SOCKSBean
 import org.json.JSONObject
@@ -81,10 +80,13 @@ class DnsPlainHttpLegacyConfigTest {
                     val config = buildConfig(proxy, forExport = true).config
                     fail("buildConfig must refuse credentialed DNS ($label) instead of producing: $config")
                     return
-                } catch (e: UnsupportedDnsCredentialsException) {
+                } catch (e: IllegalArgumentException) {
+                    // UnsupportedDnsCredentialsException 是 internal 类；release 插桩跨 APK 运行时
+                    // 可能被 R8 改名，故按其公开父类捕获并用消息内容识别。
                     e.message.orEmpty()
                 }
                 val expectedLabel = if (direct.contains("@")) "direct DNS" else "remote DNS"
+                assertTrue(message, message.contains("username or password"))
                 assertTrue(message, message.contains(expectedLabel))
                 secrets.forEach { assertFalse("'$it' leaked: $message", message.contains(it)) }
             }

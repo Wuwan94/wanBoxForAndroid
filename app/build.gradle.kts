@@ -247,6 +247,8 @@ dependencies {
     testImplementation("org.xerial:sqlite-jdbc:3.41.2.2")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.9.0")
     androidTestImplementation("androidx.test:runner:1.5.2")
+    // v3.0.23-preview.2 复审 P3：弹窗插桩测试共用 core-testing 的单一截止时间轮询（JVM 单测见 core/testing）。
+    androidTestImplementation(project(":core-testing"))
     androidTestImplementation("androidx.room:room-testing:2.7.2")
     androidTestImplementation(platform("androidx.compose:compose-bom:2026.12.00"))
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")
