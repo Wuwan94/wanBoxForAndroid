@@ -42,12 +42,6 @@ internal fun upgradeLegacyPlainHttpDns(raw: String): String = raw.split("\n").jo
     } else line
 }
 
-/** DNS 槽位与其明文回退目标（回退必须保持 DoH；remote 的节点 detour 由调用方保证）。 */
-internal enum class LegacyDnsSlot(val fallbackDoh: String, val settingName: String) {
-    DIRECT("https://223.5.5.5/dns-query", "direct DNS"),
-    REMOTE("https://8.8.8.8/dns-query", "remote DNS"),
-}
-
 /**
  * 复审 P3-3：明文回退提示的进程内去重。同一槽位的同一存量地址只提示一次；
  * 回退本身不受影响，每次 buildConfig 都照常替换。并发 buildConfig 下用
@@ -57,7 +51,7 @@ internal enum class LegacyDnsSlot(val fallbackDoh: String, val settingName: Stri
 internal class LegacyDnsFallbackNotice(private val show: (String) -> Unit) {
     private val shown: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
-    fun once(slot: LegacyDnsSlot, address: String, message: String) {
+    fun once(slot: DnsEntryPoint, address: String, message: String) {
         if (shown.add(slot.name + "\u0000" + address)) show(message)
     }
 }
@@ -66,7 +60,7 @@ internal class LegacyDnsFallbackNotice(private val show: (String) -> Unit) {
  * 存量带端口明文 HTTP DNS（官方内核无明文 HTTP DNS 传输）：返回本槽位默认 DoH 并经 [notice]
  * 去重提示；其他地址返回 null，由调用方按原逻辑处理。
  */
-internal fun legacyPlainHttpDnsFallback(address: String, slot: LegacyDnsSlot, notice: LegacyDnsFallbackNotice): String? {
+internal fun legacyPlainHttpDnsFallback(address: String, slot: DnsEntryPoint, notice: LegacyDnsFallbackNotice): String? {
     if (!isLegacyPlainHttpDnsWithExplicitPort(address)) return null
     notice.once(
         slot, address,

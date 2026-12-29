@@ -28,6 +28,7 @@ import io.nekohasekai.sagernet.R
 import io.nekohasekai.sagernet.SagerNet
 import io.nekohasekai.sagernet.SpeedTestSettings
 import io.nekohasekai.sagernet.core.CoreRuntime
+import io.nekohasekai.sagernet.fmt.dnsAddressHasUserInfo
 import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.database.preference.EditTextPreferenceModifiers
 import io.nekohasekai.sagernet.database.preference.OnPreferenceDataStoreChangeListener
@@ -651,12 +652,21 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat(), OnPreferenceDataS
         enableFakeDns.onPreferenceChangeListener = reloadListener
         fun containsPlainHttpDns(value: Any?): Boolean = value?.toString().orEmpty().lineSequence()
             .any { it.trim().startsWith("http://", ignoreCase = true) }
+        // 复审 P2：带 user:password@ 的 DNS 地址内核无法发送认证，生成配置时会失败关闭；输入时先拦下。
+        fun containsDnsCredentials(value: Any?): Boolean = value?.toString().orEmpty().lineSequence()
+            .any { dnsAddressHasUserInfo(it) }
         if (containsPlainHttpDns(remoteDns.text) || containsPlainHttpDns(directDns.text)) {
             Toast.makeText(requireContext(), R.string.remote_dns_https_required, Toast.LENGTH_LONG).show()
+        }
+        if (containsDnsCredentials(remoteDns.text) || containsDnsCredentials(directDns.text)) {
+            Toast.makeText(requireContext(), R.string.dns_credentials_unsupported, Toast.LENGTH_LONG).show()
         }
         remoteDns.setOnPreferenceChangeListener { _, newValue ->
             if (containsPlainHttpDns(newValue)) {
                 Toast.makeText(requireContext(), R.string.remote_dns_https_required, Toast.LENGTH_LONG).show()
+                false
+            } else if (containsDnsCredentials(newValue)) {
+                Toast.makeText(requireContext(), R.string.dns_credentials_unsupported, Toast.LENGTH_LONG).show()
                 false
             } else {
                 reloadListener.onPreferenceChange(remoteDns, newValue)
@@ -665,6 +675,9 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat(), OnPreferenceDataS
         directDns.setOnPreferenceChangeListener { _, newValue ->
             if (containsPlainHttpDns(newValue)) {
                 Toast.makeText(requireContext(), R.string.remote_dns_https_required, Toast.LENGTH_LONG).show()
+                false
+            } else if (containsDnsCredentials(newValue)) {
+                Toast.makeText(requireContext(), R.string.dns_credentials_unsupported, Toast.LENGTH_LONG).show()
                 false
             } else {
                 reloadListener.onPreferenceChange(directDns, newValue)

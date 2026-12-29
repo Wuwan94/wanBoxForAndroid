@@ -44,10 +44,10 @@ class ConfigBuilderToastScopeContractTest {
         val builder = source("fmt/ConfigBuilder.kt")
         val dns = source("fmt/DnsServerOptionsBuilder.kt")
         assertTrue(builder.contains("private val legacyDnsFallbackNotice = LegacyDnsFallbackNotice"))
-        assertTrue(builder.contains("prepareDirectDnsAddress(address, legacyDnsFallbackNotice)"))
+        assertTrue(builder.contains("prepareDirectDnsAddress(address, legacyDnsFallbackNotice, entry)"))
         assertTrue(builder.contains("prepareRemoteDnsAddress(address, legacyDnsFallbackNotice)"))
-        assertTrue(dns.contains("legacyPlainHttpDnsFallback(address, LegacyDnsSlot.DIRECT, notice)"))
-        assertTrue(dns.contains("legacyPlainHttpDnsFallback(address, LegacyDnsSlot.REMOTE, notice)"))
+        assertTrue(dns.contains("legacyPlainHttpDnsFallback(address, entry, notice)"))
+        assertTrue(dns.contains("legacyPlainHttpDnsFallback(address, DnsEntryPoint.REMOTE, notice)"))
         assertFalse(builder.contains("is a plain-HTTP DNS address"))
         assertFalse(dns.contains("is a plain-HTTP DNS address"))
     }
@@ -60,6 +60,20 @@ class ConfigBuilderToastScopeContractTest {
         assertTrue(builder.contains("= buildDnsServerOptions(address, tag, detour, domainResolver, domainStrategy)"))
         assertTrue(dns.contains("val legacyUpgraded = upgradeLegacyPlainHttpDns(address.trim())"))
         assertTrue(dns.contains("\"https://\" + legacyUpgraded.substring(7)"))
+    }
+
+    @Test
+    fun allThreeDnsEntryPointsGoThroughTheCredentialCheckingPreparation() {
+        // 复审 P2：dns-direct、dns-remote、订阅 resolver 三个真实入口都必须先经 prepare*（含凭据拒绝），
+        // 再交给同样带兜底检查的 buildDnsServerOptions。
+        val builder = source("fmt/ConfigBuilder.kt")
+        assertTrue(builder.contains("val normalizedDirect = normalizeDnsAddress(directAddress)"))
+        assertTrue(builder.contains("val normalizedRemote = normalizeRemoteDnsAddress(remoteAddress)"))
+        assertTrue(builder.contains("val address = normalizeDnsAddress(resolver, DnsEntryPoint.SUBSCRIPTION_RESOLVER)"))
+        val dns = source("fmt/DnsServerOptionsBuilder.kt")
+        assertTrue(dns.contains("    requireNoDnsCredentials(address, entry)\n    legacyPlainHttpDnsFallback(address, entry, notice)"))
+        assertTrue(dns.contains("    requireNoDnsCredentials(address, DnsEntryPoint.REMOTE)\n    legacyPlainHttpDnsFallback(address, DnsEntryPoint.REMOTE, notice)"))
+        assertTrue(dns.contains("    requireNoDnsCredentials(address, tag)\n    val legacyUpgraded"))
     }
 
     @Test

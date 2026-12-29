@@ -11,16 +11,23 @@ import moe.matsuri.nb4a.SingBoxOptions.DNSServerOptions
  */
 /**
  * dns-direct 与订阅 resolver 的地址归一化（原 buildConfig 局部 normalizeDnsAddress）：
+ * 含 userinfo 的地址先被 [requireNoDnsCredentials] 拒绝（复审 P2，失败关闭）；
  * 旧式带端口明文 HTTP DNS（官方内核无明文 HTTP DNS 传输）回退本槽位默认 DoH 并经 [notice] 去重提示；
  * 旧 fork 的 "hosts" = 系统解析器，官方内核对应 "local"。
  */
-internal fun prepareDirectDnsAddress(address: String, notice: LegacyDnsFallbackNotice): String {
-    legacyPlainHttpDnsFallback(address, LegacyDnsSlot.DIRECT, notice)?.let { return it }
+internal fun prepareDirectDnsAddress(
+    address: String,
+    notice: LegacyDnsFallbackNotice,
+    entry: DnsEntryPoint = DnsEntryPoint.DIRECT,
+): String {
+    requireNoDnsCredentials(address, entry)
+    legacyPlainHttpDnsFallback(address, entry, notice)?.let { return it }
     return if (address == "hosts") "local" else address
 }
 
 /**
- * 远程 DNS 的地址归一化（原 buildConfig 局部 normalizeRemoteDnsAddress）：远程 DNS 必须由节点代访问，
+ * 远程 DNS 的地址归一化（原 buildConfig 局部 normalizeRemoteDnsAddress）：含 userinfo 先拒绝（复审 P2，
+ * 不回退 8.8.8.8 也不回退本机解析）；远程 DNS 必须由节点代访问，
  * 绝不能归一化为本机直解的 local——官方内核下 local/hosts/fakeip 都是本机解析占位符，用作远程即 DNS 泄露。
  * 统一回退为公共 DoH 并经 [warn] 提示用户修改设置（明文 HTTP 回退同地址经 [notice] 去重）。
  */
@@ -29,7 +36,8 @@ internal fun prepareRemoteDnsAddress(
     notice: LegacyDnsFallbackNotice,
     warn: (String) -> Unit,
 ): String {
-    legacyPlainHttpDnsFallback(address, LegacyDnsSlot.REMOTE, notice)?.let { return it }
+    requireNoDnsCredentials(address, DnsEntryPoint.REMOTE)
+    legacyPlainHttpDnsFallback(address, DnsEntryPoint.REMOTE, notice)?.let { return it }
     return when (address) {
         "hosts", "local", "localhost", "fakeip" -> {
             warn("Warning: \"$address\" is not supported as remote DNS and has been replaced with https://8.8.8.8/dns-query. Please update your remote DNS setting.")
@@ -47,6 +55,8 @@ internal fun buildDnsServerOptions(
     domainResolver: String? = null,
     domainStrategy: String? = null
 ): DNSServerOptions {
+    // 复审 P2 兜底：任何调用方都不得生成丢失认证信息的 server。
+    requireNoDnsCredentials(address, tag)
     val legacyUpgraded = upgradeLegacyPlainHttpDns(address.trim())
     // 防守：sing-box 1.15 没有明文 HTTP DNS 传输；遗留 http:// 只能进入 https 解析分支，绝不能落入 type = udp。
     // 复审 P3-4 口径（静默升 https，不在此回退/提示）：生成配置的三处调用方（dns-direct、

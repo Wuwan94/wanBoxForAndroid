@@ -5,11 +5,13 @@ import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.database.ProxyEntity
 import io.nekohasekai.sagernet.database.SagerDatabase
 import io.nekohasekai.sagernet.database.preference.PublicDatabase
+import io.nekohasekai.sagernet.fmt.UnsupportedDnsCredentialsException
 import io.nekohasekai.sagernet.fmt.buildConfig
 import io.nekohasekai.sagernet.fmt.socks.SOCKSBean
 import org.json.JSONObject
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Test
 
 /** 复审 P2-1：旧存量带端口明文 HTTP DNS 不得生成含 scheme 的非法 udp server，按角色回退默认 DoH。 */
@@ -45,6 +47,47 @@ class DnsPlainHttpLegacyConfigTest {
             }
             assertTrue(direct, direct.contains("\"type\":\"https\"") && direct.contains("223.5.5.5"))
             assertTrue(remote, remote.contains("\"type\":\"https\"") && remote.contains("8.8.8.8"))
+        } finally {
+            BackupRestore.apply(BackupRestore.Plan(null, null, rules, settings), false, true, true)
+        }
+    }
+
+    /**
+     * 复审 P2（端到端）：存量带凭据的 direct / remote DNS 让真实 buildConfig 失败关闭，
+     * 异常消息只含脱敏地址；不生成丢失认证的 DoH，也不回退 8.8.8.8 / 223.5.5.5 / local。凭据为合成值。
+     */
+    @Test fun credentialedLegacyDnsFailsClosedWithARedactedMessage() {
+        val settings = PublicDatabase.kvPairDao.all()
+        val rules = SagerDatabase.rulesDao.allRules()
+        val bean = SOCKSBean().apply {
+            initializeDefaultValues()
+            name = "dns-cred-fixture"
+            serverAddress = "192.0.2.9"
+            serverPort = 1080
+        }
+        val proxy = ProxyEntity(id = 98003, groupId = 98004).putBean(bean)
+        val secrets = listOf("synthUser", "synthPass7Q", "synthQueryTok")
+        try {
+            BackupRestore.apply(BackupRestore.Plan(null, null, emptyList(), emptyList()), false, true, true)
+            DataStore.serviceMode = Key.MODE_ROOT
+            listOf(
+                Triple("http://synthUser:synthPass7Q@dns.example/dns-query", "https://223.5.5.5/dns-query", "remote DNS"),
+                Triple("https://223.5.5.5/dns-query", "http://synthUser:synthPass7Q@[2001:db8::53]/dns-query?t=synthQueryTok", "remote DNS"),
+                Triple("http://synthUser:synthPass7Q@127.0.0.1:8053/dns-query", "https://dns.google/dns-query", "direct DNS"),
+            ).forEach { (direct, remote, label) ->
+                DataStore.directDns = direct
+                DataStore.remoteDns = remote
+                val message = try {
+                    val config = buildConfig(proxy, forExport = true).config
+                    fail("buildConfig must refuse credentialed DNS ($label) instead of producing: $config")
+                    return
+                } catch (e: UnsupportedDnsCredentialsException) {
+                    e.message.orEmpty()
+                }
+                val expectedLabel = if (direct.contains("@")) "direct DNS" else "remote DNS"
+                assertTrue(message, message.contains(expectedLabel))
+                secrets.forEach { assertFalse("'$it' leaked: $message", message.contains(it)) }
+            }
         } finally {
             BackupRestore.apply(BackupRestore.Plan(null, null, rules, settings), false, true, true)
         }

@@ -798,8 +798,8 @@ fun buildConfig(
     // 旧 fork 的 "hosts" DNS 地址 = 系统解析器；官方内核无此 scheme，对应 "local"。
     // 仅用于 dns-direct / 订阅 resolver 等"本就应本机直解"的场景，远程 DNS 禁止走此函数。
     // 规则见 DnsServerOptionsBuilder.kt 的 prepareDirectDnsAddress / prepareRemoteDnsAddress。
-    fun normalizeDnsAddress(address: String): String =
-        prepareDirectDnsAddress(address, legacyDnsFallbackNotice)
+    fun normalizeDnsAddress(address: String, entry: DnsEntryPoint = DnsEntryPoint.DIRECT): String =
+        prepareDirectDnsAddress(address, legacyDnsFallbackNotice, entry)
 
     // 远程 DNS 必须由节点代访问（配合下方 detour=当前节点），绝不能归一化为本机直解的 local。
     fun normalizeRemoteDnsAddress(address: String): String =
@@ -2664,7 +2664,7 @@ fun buildConfig(
                 if (hosts.isNullOrEmpty()) return@forEach
 
                 val serverTag = "dns-sub-$gid"
-                val address = normalizeDnsAddress(resolver)
+                val address = normalizeDnsAddress(resolver, DnsEntryPoint.SUBSCRIPTION_RESOLVER)
                 dns.servers.add(
                     buildDnsServer(
                         address = address,

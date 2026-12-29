@@ -27,7 +27,7 @@ class LegacyPlainHttpDnsFallbackTest {
         repeat(5) {
             assertEquals(
                 "https://223.5.5.5/dns-query",
-                legacyPlainHttpDnsFallback("http://127.0.0.1:8053/dns-query", LegacyDnsSlot.DIRECT, notice),
+                legacyPlainHttpDnsFallback("http://127.0.0.1:8053/dns-query", DnsEntryPoint.DIRECT, notice),
             )
         }
         assertEquals(1, shown.size)
@@ -41,7 +41,7 @@ class LegacyPlainHttpDnsFallbackTest {
         repeat(3) {
             assertEquals(
                 "https://8.8.8.8/dns-query",
-                legacyPlainHttpDnsFallback("http://[::1]:8053/dns-query", LegacyDnsSlot.REMOTE, notice),
+                legacyPlainHttpDnsFallback("http://[::1]:8053/dns-query", DnsEntryPoint.REMOTE, notice),
             )
         }
         assertEquals(1, shown.size)
@@ -51,10 +51,10 @@ class LegacyPlainHttpDnsFallbackTest {
     @Test
     fun aDifferentAddressOrADifferentSlotWarnsAgain() {
         val (notice, shown) = countingNotice()
-        legacyPlainHttpDnsFallback("http://127.0.0.1:8053/dns-query", LegacyDnsSlot.DIRECT, notice)
-        legacyPlainHttpDnsFallback("http://127.0.0.1:8053/dns-query", LegacyDnsSlot.REMOTE, notice)
-        legacyPlainHttpDnsFallback("http://127.0.0.1:9053/dns-query", LegacyDnsSlot.DIRECT, notice)
-        legacyPlainHttpDnsFallback("http://127.0.0.1:8053/dns-query", LegacyDnsSlot.DIRECT, notice)
+        legacyPlainHttpDnsFallback("http://127.0.0.1:8053/dns-query", DnsEntryPoint.DIRECT, notice)
+        legacyPlainHttpDnsFallback("http://127.0.0.1:8053/dns-query", DnsEntryPoint.REMOTE, notice)
+        legacyPlainHttpDnsFallback("http://127.0.0.1:9053/dns-query", DnsEntryPoint.DIRECT, notice)
+        legacyPlainHttpDnsFallback("http://127.0.0.1:8053/dns-query", DnsEntryPoint.DIRECT, notice)
         assertEquals(3, shown.size)
     }
 
@@ -68,7 +68,7 @@ class LegacyPlainHttpDnsFallbackTest {
             "tls://1.1.1.1",
             "udp://1.1.1.1:53",
             "hosts",
-        ).forEach { assertNull(it, legacyPlainHttpDnsFallback(it, LegacyDnsSlot.DIRECT, notice)) }
+        ).forEach { assertNull(it, legacyPlainHttpDnsFallback(it, DnsEntryPoint.DIRECT, notice)) }
         assertEquals(0, shown.size)
     }
 
@@ -82,7 +82,7 @@ class LegacyPlainHttpDnsFallbackTest {
             repeat(64) {
                 pool.execute {
                     start.await()
-                    legacyPlainHttpDnsFallback("http://10.0.0.1:8053/dns-query", LegacyDnsSlot.DIRECT, notice)
+                    legacyPlainHttpDnsFallback("http://10.0.0.1:8053/dns-query", DnsEntryPoint.DIRECT, notice)
                 }
             }
             start.countDown()
