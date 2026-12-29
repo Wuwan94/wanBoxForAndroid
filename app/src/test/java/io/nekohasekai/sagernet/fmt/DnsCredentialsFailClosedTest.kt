@@ -43,7 +43,7 @@ class DnsCredentialsFailClosedTest {
     )
 
     private fun subscription(address: String): DNSServerOptions = buildDnsServerOptions(
-        address = prepareDirectDnsAddress(address, notice, DnsEntryPoint.SUBSCRIPTION_RESOLVER),
+        address = prepareSubscriptionResolverAddresses(listOf(address), notice).single(),
         tag = "dns-sub-7", detour = "direct", domainResolver = "dns-direct", domainStrategy = "prefer_ipv4",
     )
 

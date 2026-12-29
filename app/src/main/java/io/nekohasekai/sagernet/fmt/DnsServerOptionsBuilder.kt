@@ -10,26 +10,44 @@ import moe.matsuri.nb4a.SingBoxOptions.DNSServerOptions
  * 使 dns-direct / dns-remote / 订阅 resolver 的最终 server 选项可以在 JVM 单测中直接断言。
  */
 /**
- * dns-direct 与订阅 resolver 的地址归一化（原 buildConfig 局部 normalizeDnsAddress）：
+ * dns-direct 的地址归一化（原 buildConfig 局部 normalizeDnsAddress）：
  * 含 userinfo 的地址先被 [requireNoDnsCredentials] 拒绝（复审 P2，失败关闭）；
- * 旧式带端口明文 HTTP DNS（官方内核无明文 HTTP DNS 传输）回退本槽位默认 DoH 并经 [notice] 去重提示；
+ * 旧式带端口明文 HTTP DNS（官方内核无明文 HTTP DNS 传输）回退本槽位默认 DoH；
+ * 每次构建都向 [notice] 报告本槽位的观察结果（不是旧地址时报告空集合，结束上一轮提醒状态）；
  * 旧 fork 的 "hosts" = 系统解析器，官方内核对应 "local"。
  */
-internal fun prepareDirectDnsAddress(
-    address: String,
-    notice: LegacyDnsFallbackNotice,
-    entry: DnsEntryPoint = DnsEntryPoint.DIRECT,
-): String {
-    requireNoDnsCredentials(address, entry)
-    legacyPlainHttpDnsFallback(address, entry, notice)?.let { return it }
+internal fun prepareDirectDnsAddress(address: String, notice: LegacyDnsFallbackNotice): String {
+    requireNoDnsCredentials(address, DnsEntryPoint.DIRECT)
+    val fallback = legacyPlainHttpDnsFallback(address, DnsEntryPoint.DIRECT)
+    notice.observe(DnsEntryPoint.DIRECT, listOfNotNull(address.takeIf { fallback != null }))
+    fallback?.let { return it }
     return if (address == "hosts") "local" else address
+}
+
+/**
+ * 一次构建中实际生效的全部订阅 resolver 地址归一化，返回值与入参一一对应（规则同 dns-direct）。
+ * 先对全部条目做凭据检查（任一带 userinfo 即失败关闭，且不留下提醒状态），
+ * 再把本次构建的旧式地址集合整体报告给 [notice]：无论多少条，最多一条汇总提醒。
+ * 只在非测试构建中调用（forTest 构建不生成订阅 resolver）；集合为空也必须调用。
+ */
+internal fun prepareSubscriptionResolverAddresses(
+    resolvers: List<String>,
+    notice: LegacyDnsFallbackNotice,
+): List<String> {
+    val entry = DnsEntryPoint.SUBSCRIPTION_RESOLVER
+    resolvers.forEach { requireNoDnsCredentials(it, entry) }
+    val fallbacks = resolvers.map { legacyPlainHttpDnsFallback(it, entry) }
+    notice.observe(entry, resolvers.filterIndexed { index, _ -> fallbacks[index] != null })
+    return resolvers.mapIndexed { index, address ->
+        fallbacks[index] ?: if (address == "hosts") "local" else address
+    }
 }
 
 /**
  * 远程 DNS 的地址归一化（原 buildConfig 局部 normalizeRemoteDnsAddress）：含 userinfo 先拒绝（复审 P2，
  * 不回退 8.8.8.8 也不回退本机解析）；远程 DNS 必须由节点代访问，
  * 绝不能归一化为本机直解的 local——官方内核下 local/hosts/fakeip 都是本机解析占位符，用作远程即 DNS 泄露。
- * 统一回退为公共 DoH 并经 [warn] 提示用户修改设置（明文 HTTP 回退同地址经 [notice] 去重）。
+ * 统一回退为公共 DoH 并经 [warn] 提示用户修改设置（明文 HTTP 回退的提醒同 dns-direct，每次构建报告给 [notice]）。
  */
 internal fun prepareRemoteDnsAddress(
     address: String,
@@ -37,7 +55,9 @@ internal fun prepareRemoteDnsAddress(
     warn: (String) -> Unit,
 ): String {
     requireNoDnsCredentials(address, DnsEntryPoint.REMOTE)
-    legacyPlainHttpDnsFallback(address, DnsEntryPoint.REMOTE, notice)?.let { return it }
+    val fallback = legacyPlainHttpDnsFallback(address, DnsEntryPoint.REMOTE)
+    notice.observe(DnsEntryPoint.REMOTE, listOfNotNull(address.takeIf { fallback != null }))
+    fallback?.let { return it }
     return when (address) {
         "hosts", "local", "localhost", "fakeip" -> {
             warn("Warning: \"$address\" is not supported as remote DNS and has been replaced with https://8.8.8.8/dns-query. Please update your remote DNS setting.")

@@ -32,7 +32,7 @@ internal fun isLegacyPlainHttpDnsWithExplicitPort(line: String): Boolean {
  * speak TLS. They are kept only so callers can recognise them
  * ([isLegacyPlainHttpDnsWithExplicitPort]); before the config is generated,
  * normalizeDnsAddress / normalizeRemoteDnsAddress replace them with the slot's default DoH
- * ([legacyPlainHttpDnsFallback], warning once per slot for the current setting, redacted), and buildDnsServer additionally
+ * ([legacyPlainHttpDnsFallback]; the redacted warning is raised per build-observed set, see [LegacyDnsFallbackNotice]), and buildDnsServer additionally
  * guards the scheme, so an invalid `type = "udp"` server is never produced. Port-less `http://`
  * legacy DoH entries (userinfo included) still upgrade to `https://` unchanged.
  */
@@ -45,69 +45,82 @@ internal fun upgradeLegacyPlainHttpDns(raw: String): String = raw.split("\n").jo
 }
 
 /**
- * 明文回退提示的去重（复审 P3-3，v3.0.23-preview.2 复审 P3 收紧）：
+ * 明文回退提醒的状态（PR #254 复审：「旧 → 正常 → 旧」漏提醒、≥9 个旧订阅 resolver 反复提醒）。
  *
- * - 去重只在「当前设置」的生命周期内有效：direct / remote 各只记住当前那一条设置，
- *   改成别的地址再改回来，属于新的设置，会再次提示；订阅 resolver 一次配置可能有多条，
- *   最多记住 [SUBSCRIPTION_CAPACITY] 条，按最近使用淘汰。总保留量上限 [MAX_RETAINED]。
- * - 去重键不保存原始地址：键 = 槽位名 + 本进程随机密钥的 HMAC-SHA256 截断值，
- *   既不含 userinfo / 路径 / 查询，也无法离线由键反推地址；进程重启后会再提示一次。
- * - 回退本身不受影响，每次 buildConfig 都照常替换。并发 buildConfig 下「判定 + 记录」
- *   在同一把锁内完成，同一设置只有一个调用方提示；提示回调在锁外执行。
+ * 语义：每个槽位（direct / remote / 订阅 resolver）只记住「上一次构建观察到的旧式地址集合」的指纹，
+ * 共 [MAX_RETAINED] = 3 条，与订阅数量无关。
+ *
+ * - 每次构建都必须对本槽位调用 [observe]，**包括集合为空的情况**：空集合清除该槽位状态，
+ *   因此无论旧地址是经设置页、配置导入、备份恢复还是订阅更新被改掉再写回，下一次构建都会重新提醒；
+ *   状态只由构建时读到的值驱动，与写入路径无关。
+ * - 集合按去重后排序的原始地址计算指纹：重复条目、重排不算变化；增删或改动任一条即为新集合，提醒一次。
+ *   订阅 resolver 不论多少条，一次构建最多一条汇总提醒（前 3 条脱敏地址 + 其余数量），不存在逐条
+ *   淘汰导致的提醒风暴，也不会因容量而漏掉某条（汇总里给出总数）。
+ * - 指纹 = 本进程随机密钥的 HMAC-SHA256 截断值，不含也无法离线反推任何地址、userinfo、路径或查询；
+ *   进程重启后会再提醒一次。提醒文本只含 [redactDnsAddress] 的脱敏地址。
+ * - buildConfig 在 IO 协程上运行，批量 URL 测试会并发构建：「比较 + 记录」在同一把锁内完成，
+ *   同一配置只有一个调用方提醒；提醒回调在锁外执行。forTest 构建不处理订阅 resolver，
+ *   也就不观察该槽位，不会把订阅状态误判为「已恢复正常」。
  */
 internal class LegacyDnsFallbackNotice(private val show: (String) -> Unit) {
     private val macKey = ByteArray(32).also { SecureRandom().nextBytes(it) }
-    private val retained = HashMap<DnsEntryPoint, LinkedHashMap<String, Unit>>()
+    private val current = java.util.EnumMap<DnsEntryPoint, String>(DnsEntryPoint::class.java)
 
-    private fun fingerprint(address: String): String {
+    private fun fingerprint(addresses: List<String>): String {
         val mac = Mac.getInstance("HmacSHA256").apply { init(SecretKeySpec(macKey, "HmacSHA256")) }
-        return mac.doFinal(address.toByteArray(Charsets.UTF_8)).take(12)
-            .joinToString("") { "%02x".format(it.toInt() and 0xff) }
-    }
-
-    fun once(slot: DnsEntryPoint, address: String, message: String) {
-        val key = fingerprint(address)
-        val first = synchronized(retained) {
-            val perSlot = retained.getOrPut(slot) { LinkedHashMap(4, 0.75f, true) }
-            if (perSlot.containsKey(key)) {
-                perSlot[key] // 刷新 LRU 次序
-                false
-            } else {
-                perSlot[key] = Unit
-                val capacity = capacityOf(slot)
-                while (perSlot.size > capacity) perSlot.remove(perSlot.keys.first())
-                true
-            }
+        addresses.forEach { address ->
+            val bytes = address.toByteArray(Charsets.UTF_8)
+            mac.update(bytes.size.toString().toByteArray(Charsets.US_ASCII))
+            mac.update(':'.code.toByte())
+            mac.update(bytes)
         }
-        if (first) show(message)
+        return mac.doFinal().take(12).joinToString("") { "%02x".format(it.toInt() and 0xff) }
     }
 
-    /** 测试与诊断用：当前保留的去重键（槽位:指纹），不含任何原始地址内容。 */
-    internal fun retainedKeysSnapshot(): List<String> = synchronized(retained) {
-        retained.flatMap { (slot, keys) -> keys.keys.map { "${slot.name}:$it" } }
+    /** 记录 [slot] 本次构建中被回退的旧式地址（可为空）；与上次观察到的集合不同且非空时提醒一次。 */
+    fun observe(slot: DnsEntryPoint, legacyAddresses: Collection<String>) {
+        val distinct = legacyAddresses.map { it.trim() }.toSortedSet().toList()
+        val key = if (distinct.isEmpty()) null else fingerprint(distinct)
+        val changed = synchronized(current) {
+            val previous = if (key == null) current.remove(slot) else current.put(slot, key)
+            key != null && key != previous
+        }
+        if (changed) show(legacyPlainHttpDnsWarning(slot, distinct))
+    }
+
+    /** 测试与诊断用：当前保留的状态（槽位:指纹），不含任何原始地址内容。 */
+    internal fun retainedKeysSnapshot(): List<String> = synchronized(current) {
+        current.map { (slot, key) -> "${slot.name}:$key" }
     }
 
     companion object {
-        const val SUBSCRIPTION_CAPACITY = 8
-        const val MAX_RETAINED = 1 + 1 + SUBSCRIPTION_CAPACITY
-
-        private fun capacityOf(slot: DnsEntryPoint): Int = when (slot) {
-            DnsEntryPoint.DIRECT, DnsEntryPoint.REMOTE -> 1
-            DnsEntryPoint.SUBSCRIPTION_RESOLVER -> SUBSCRIPTION_CAPACITY
-        }
+        /** 每个槽位一条：direct、remote、订阅 resolver（汇总）。 */
+        val MAX_RETAINED = DnsEntryPoint.entries.size
     }
 }
 
-/**
- * 存量带端口明文 HTTP DNS（官方内核无明文 HTTP DNS 传输）：返回本槽位默认 DoH 并经 [notice]
- * 去重提示；其他地址返回 null，由调用方按原逻辑处理。
- */
-internal fun legacyPlainHttpDnsFallback(address: String, slot: DnsEntryPoint, notice: LegacyDnsFallbackNotice): String? {
-    if (!isLegacyPlainHttpDnsWithExplicitPort(address)) return null
-    // 复审 P3：提示只给脱敏地址（scheme + host:port，路径/查询折叠为 /…，userinfo 换成 ***@）。
-    notice.once(
-        slot, address,
-        "Warning: ${slot.settingName} \"${redactDnsAddress(address)}\" is a plain-HTTP DNS address, which this core does not support; it has been replaced with ${slot.fallbackDoh}. Please change ${slot.settingName} to an https://, tls://, quic:// or udp:// address."
-    )
-    return slot.fallbackDoh
+private const val LEGACY_DNS_WARNING_EXAMPLES = 3
+
+/** 提醒文本：一条时给出该脱敏地址；多条时汇总为总数 + 前 [LEGACY_DNS_WARNING_EXAMPLES] 个脱敏地址 + 其余数量。 */
+internal fun legacyPlainHttpDnsWarning(slot: DnsEntryPoint, distinct: List<String>): String {
+    val fix = "to an https://, tls://, quic:// or udp:// address."
+    if (distinct.size == 1) {
+        return "Warning: ${slot.settingName} \"${redactDnsAddress(distinct.single())}\" is a plain-HTTP DNS address, " +
+            "which this core does not support; it has been replaced with ${slot.fallbackDoh}. " +
+            "Please change ${slot.settingName} $fix"
+    }
+    val groups = distinct.groupBy { redactDnsAddress(it) }.toSortedMap()
+    val examples = groups.entries.take(LEGACY_DNS_WARNING_EXAMPLES)
+    val more = distinct.size - examples.sumOf { it.value.size }
+    val listed = examples.joinToString(", ") { it.key } + if (more > 0) " and $more more" else ""
+    return "Warning: ${distinct.size} ${slot.settingName}s use plain-HTTP DNS addresses ($listed), " +
+        "which this core does not support; they have been replaced with ${slot.fallbackDoh}. " +
+        "Please change them in ${slot.fixHint} $fix"
 }
+
+/**
+ * 存量带端口明文 HTTP DNS（官方内核无明文 HTTP DNS 传输）：返回本槽位默认 DoH；其他地址返回 null，
+ * 由调用方按原逻辑处理。只做判定，提醒由入口按每次构建的集合经 [LegacyDnsFallbackNotice.observe] 发出。
+ */
+internal fun legacyPlainHttpDnsFallback(address: String, slot: DnsEntryPoint): String? =
+    if (isLegacyPlainHttpDnsWithExplicitPort(address)) slot.fallbackDoh else null

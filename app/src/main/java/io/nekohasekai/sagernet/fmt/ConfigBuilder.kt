@@ -113,7 +113,7 @@ private fun showToastOnMain(message: CharSequence, duration: Int) {
     }
 }
 
-/** 明文 HTTP DNS 回退提示：同一槽位的当前设置只弹一次，提示与去重键均已脱敏（回退本身每次照做）。 */
+/** 明文 HTTP DNS 回退提示：每个槽位按每次构建观察到的旧地址集合，集合变化时弹一次；提示与状态均已脱敏（回退本身每次照做）。 */
 private val legacyDnsFallbackNotice = LegacyDnsFallbackNotice { message ->
     showToastOnMain(message, Toast.LENGTH_LONG)
 }
@@ -798,8 +798,8 @@ fun buildConfig(
     // 旧 fork 的 "hosts" DNS 地址 = 系统解析器；官方内核无此 scheme，对应 "local"。
     // 仅用于 dns-direct / 订阅 resolver 等"本就应本机直解"的场景，远程 DNS 禁止走此函数。
     // 规则见 DnsServerOptionsBuilder.kt 的 prepareDirectDnsAddress / prepareRemoteDnsAddress。
-    fun normalizeDnsAddress(address: String, entry: DnsEntryPoint = DnsEntryPoint.DIRECT): String =
-        prepareDirectDnsAddress(address, legacyDnsFallbackNotice, entry)
+    fun normalizeDnsAddress(address: String): String =
+        prepareDirectDnsAddress(address, legacyDnsFallbackNotice)
 
     // 远程 DNS 必须由节点代访问（配合下方 detour=当前节点），绝不能归一化为本机直解的 local。
     fun normalizeRemoteDnsAddress(address: String): String =
@@ -2657,14 +2657,20 @@ fun buildConfig(
                     server = "dns-direct"
                 })
             }
-            perGroupResolver.forEach { (gid, resolver) ->
+            val activeSubscriptionResolvers = perGroupResolver.mapNotNull { (gid, resolver) ->
                 val hosts = perGroupServerHosts[gid]
                     ?.filter { it.isNotBlank() && isExclusiveCustomHost(it) }
                     ?.map { "full:$it" }
-                if (hosts.isNullOrEmpty()) return@forEach
-
+                if (hosts.isNullOrEmpty()) null else Triple(gid, resolver, hosts)
+            }
+            // 本次构建实际生效的全部订阅 resolver 一次性归一化：凭据失败关闭在前，
+            // 明文 HTTP 回退的提醒按本次构建的整体集合观察（空集合也要观察，以结束旧状态）。
+            val subscriptionAddresses = prepareSubscriptionResolverAddresses(
+                activeSubscriptionResolvers.map { it.second }, legacyDnsFallbackNotice,
+            )
+            activeSubscriptionResolvers.forEachIndexed { index, (gid, _, hosts) ->
                 val serverTag = "dns-sub-$gid"
-                val address = normalizeDnsAddress(resolver, DnsEntryPoint.SUBSCRIPTION_RESOLVER)
+                val address = subscriptionAddresses[index]
                 dns.servers.add(
                     buildDnsServer(
                         address = address,
