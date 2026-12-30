@@ -137,6 +137,7 @@ func nekoboxAndroidEndpointRegistry() *endpoint.Registry {
 	registry := endpoint.NewRegistry()
 
 	wireguard.RegisterEndpoint(registry)
+	registerNetBirdEndpoint(registry)
 
 	return registry
 }
@@ -154,6 +155,7 @@ func nekoboxAndroidDNSTransportRegistry(localTransport LocalDNSTransport) *dns.T
 
 	quic.RegisterTransport(registry)
 	quic.RegisterHTTP3Transport(registry)
+	registerNetBirdTransport(registry)
 
 	if localTransport == nil {
 		local.RegisterTransport(registry)

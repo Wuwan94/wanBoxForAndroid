@@ -354,6 +354,13 @@ public class SingBoxOptions {
 
         public String inet6_range;
 
+        // sing-box v1.15.0-beta.7 option.NetBirdDNSServerOptions (type "netbird")
+        public String endpoint;
+
+        public Boolean accept_default_resolvers;
+
+        public Boolean accept_search_domain;
+
     }
 
     public static class DNSClientOptions extends SingBoxOption {
@@ -2956,6 +2963,96 @@ public class SingBoxOptions {
         public Boolean reuse_addr;
 
         public Long connect_timeout;
+
+        public Boolean tcp_fast_open;
+
+        public Boolean tcp_multi_path;
+
+        public Boolean disable_tcp_keep_alive;
+
+        public String tcp_keep_alive;
+
+        public String tcp_keep_alive_interval;
+
+        public Boolean udp_fragment;
+
+        public DomainResolveOptions domain_resolver;
+
+        public String network_strategy;
+
+        // Generate note: Listable
+        public List<String> network_type;
+
+        // Generate note: Listable
+        public List<String> fallback_network_type;
+
+        public String fallback_delay;
+
+        // End of public DialerOptions ;
+
+    }
+
+    // sing-box v1.15.0-beta.7 option.NetBirdEndpointOptions (type "netbird").
+    // Duration fields are strings ("30s"), as badoption.Duration only accepts strings.
+    public static class Endpoint_NetBirdOptions extends Endpoint {
+
+        public Boolean system;
+
+        public String name;
+
+        public Integer mtu;
+
+        // endpoint_independent / address_dependent / address_and_port_dependent
+        public String udp_mapping;
+
+        public String udp_filtering;
+
+        public Integer udp_nat_max;
+
+        public String state_directory;
+
+        public String management_url;
+
+        public String setup_key;
+
+        public String hostname;
+
+        // Generate note: Listable
+        public List<String> extra_dns_labels;
+
+        public String pre_shared_key;
+
+        // preferred / required
+        public String post_quantum;
+
+        public Integer listen_port;
+
+        public String exit_node;
+
+        public DialerOptions relay_dialer;
+
+        public DialerOptions wireguard_dialer;
+
+        public String udp_timeout;
+
+        public Boolean on_demand;
+
+        // Generate note: nested type DialerOptions
+        public String detour;
+
+        public String bind_interface;
+
+        public String inet4_bind_address;
+
+        public String inet6_bind_address;
+
+        public String protect_path;
+
+        public Integer routing_mark;
+
+        public Boolean reuse_addr;
+
+        public String connect_timeout;
 
         public Boolean tcp_fast_open;
 
