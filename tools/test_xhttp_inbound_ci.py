@@ -1,9 +1,13 @@
+import re
 import unittest
 from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-TAGS = "-tags=with_clash_api,with_gvisor,with_quic,with_wireguard,with_utls"
+# 与发布构建同一组标签：取 libcore/build.sh 默认 CORE_TAGS。
+TAGS = "-tags=" + re.search(
+    r'CORE_TAGS="\$\{WANBOX_CORE_TAGS:-([^}]*)\}"', (ROOT / "libcore/build.sh").read_text()
+).group(1)
 
 
 class XHTTPInboundCI(unittest.TestCase):

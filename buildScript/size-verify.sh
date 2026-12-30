@@ -6,9 +6,8 @@
 #       ~/go/bin/{gomobile-matsuri,gobind-matsuri}（libcore/init.sh 已执行）。
 #       Gradle release 构建需要签名：设置 WANBOX_KEYSTORE_FILE / WANBOX_KEYSTORE_PASSWORD
 #       或在 local.properties 提供（仅供本地实测，不影响发布签名配置）。
-# 用法：./buildScript/size-verify.sh [--tags-matrix | --b-route]
-#   默认          S1 实测（双核心架构，当前默认 tags）
-#   --tags-matrix 额外做 gvisor 裁剪对照（A 路线 S2 数据）
+# 用法：./buildScript/size-verify.sh [--b-route]
+#   默认          实测 APK + 模块 zip 合计（当前默认 tags）
 #   --b-route     B 路线实测：瘦管理器 APK（-PwanboxThin=true）+ 模块 zip 及合体包
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -37,7 +36,7 @@ gzip -9 -c "$OUT/def/jni/arm64-v8a/libgojni.so" | wc -c | awk '{printf "%-46s %1
 # 2) 模块 zip（默认 tags）
 ############################################
 log "build root module zip (default tags)"
-( cd rootmodule && ./build.sh )         # 依赖 app/executableSo/arm64-v8a/librootbox.so（build.sh 第1步已产出）
+( cd rootmodule && bash build.sh )      # 依赖 app/executableSo/arm64-v8a/librootbox.so（build.sh 第1步已产出）
 sz rootmodule/build/wanbox-root-module-arm64-v8a.zip "module zip (default tags)"
 
 ############################################
@@ -59,31 +58,11 @@ a, m = (os.path.getsize(p) for p in sys.argv[1:3])
 t = a + m
 print(f"APK        {a:>12,} B  {a/1048576:8.2f} MiB")
 print(f"module zip {m:>12,} B  {m/1048576:8.2f} MiB")
-print(f"TOTAL      {t:>12,} B  {t/1048576:8.2f} MiB   (budget 26.00 MiB)")
+print(f"TOTAL      {t:>12,} B  {t/1048576:8.2f} MiB   (budget 30 MiB = 31,457,280 B)")
 PY
 
 ############################################
-# 5) 可选：gvisor 裁剪对照（S2 数据）
-############################################
-if [ "${1:-}" = "--tags-matrix" ]; then
-  log "build libcore.aar (no-gvisor tags, measurement only)"
-  ( cd libcore && WANBOX_CORE_TAGS='with_conntrack,with_quic,with_wireguard,with_utls,with_clash_api,with_ebpf' ./build.sh )
-  unzip -o -q libcore/libcore.aar jni/arm64-v8a/libgojni.so -d "$OUT/nogvisor"
-  sz "$OUT/nogvisor/jni/arm64-v8a/libgojni.so" "libgojni.so raw (no gvisor)"
-  gzip -9 -c "$OUT/nogvisor/jni/arm64-v8a/libgojni.so" | wc -c | awk '{printf "%-46s %12d B  %8.2f MiB (deflate 近似)\n", "libgojni.so ~apk-compressed", $1, $1/1048576}'
-  log "build root module zip (no-gvisor tags)"
-  ( cd rootmodule && CORE_TAGS_OVERRIDE='with_conntrack,with_quic,with_wireguard,with_utls,with_clash_api,with_ebpf' bash -c '
-      # rootbox 由 libcore/build.sh 产出；上一行已用 no-gvisor tags 重编并安装到 executableSo
-      ./build.sh' )
-  sz rootmodule/build/wanbox-root-module-arm64-v8a.zip "module zip (no gvisor)"
-  log "restore default tags build"
-  ( cd libcore && ./build.sh )
-  echo ">> 已恢复默认 tags 产物（app/libs/libcore.aar + executableSo/librootbox.so）"
-  echo ">> 注意：no-gvisor APK 需同时应用 ConfigBuilder stack=\"system\" 配套改动后才能打包实测。"
-fi
-
-############################################
-# 6) B 路线：瘦管理器（核心只随模块分发）
+# 5) B 路线：瘦管理器（核心只随模块分发）
 ############################################
 if [ "${1:-}" = "--b-route" ]; then
   log "build thin manager APK (-PwanboxThin=true, no libgojni.so)"
