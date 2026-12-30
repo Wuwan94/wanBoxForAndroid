@@ -161,7 +161,7 @@ index 000000000..9e0f0f21f
 +          if-no-files-found: warn
 +          retention-days: 14
 diff --git a/.gitignore b/.gitignore
-index d2b74d08c..ccf3310e6 100644
+index 040be97c8..b9d96bd6d 100644
 --- a/.gitignore
 +++ b/.gitignore
 @@ -1,4 +1,5 @@
@@ -747,10 +747,10 @@ index 134053fcb..e349a1db5 100644
 +	URLTest(ctx context.Context) (map[string]uint16, error)
 +}
 diff --git a/adapter/inbound.go b/adapter/inbound.go
-index 236afe0db..d49733a6d 100644
+index ce3367210..f98b00e54 100644
 --- a/adapter/inbound.go
 +++ b/adapter/inbound.go
-@@ -62,8 +62,12 @@ type InboundContext struct {
+@@ -63,8 +63,12 @@ type InboundContext struct {
  
  	// sniffer
  
@@ -890,7 +890,7 @@ index f52f14278..07cb2cace 100644
 +	Remove(tag string) error
 +}
 diff --git a/adapter/platform.go b/adapter/platform.go
-index 8dbb22fd6..661b284da 100644
+index 8b7df8e68..41fbccdee 100644
 --- a/adapter/platform.go
 +++ b/adapter/platform.go
 @@ -16,7 +16,7 @@ type PlatformInterface interface {
@@ -2135,10 +2135,10 @@ index 000000000..23c234cbc
 +	require.NoError(t, instance.Close())
 +}
 diff --git a/cmd/internal/build_boxdd/main.go b/cmd/internal/build_boxdd/main.go
-index 76ac780de..053ee9497 100644
+index ba6dd4420..f2871bb8d 100644
 --- a/cmd/internal/build_boxdd/main.go
 +++ b/cmd/internal/build_boxdd/main.go
-@@ -69,6 +69,9 @@ func build() error {
+@@ -68,6 +68,9 @@ func build() error {
  	if err != nil {
  		return err
  	}
@@ -2359,7 +2359,7 @@ index 000000000..eadef9e45
 +	return nil
 +}
 diff --git a/common/dialer/default.go b/common/dialer/default.go
-index 7fb4f6967..37b7bce08 100644
+index 23ccb9f82..d0dc48f74 100644
 --- a/common/dialer/default.go
 +++ b/common/dialer/default.go
 @@ -13,7 +13,9 @@ import (
@@ -2380,7 +2380,7 @@ index 7fb4f6967..37b7bce08 100644
  	dialer                 tfo.Dialer
  	udpListener            net.ListenConfig
  	udpBindPort            uint16
-@@ -152,6 +155,7 @@ func NewDefault(ctx context.Context, options option.DialerOptions) (*DefaultDial
+@@ -151,6 +154,7 @@ func NewDefault(ctx context.Context, options option.DialerOptions) (*DefaultDial
  		markFunc := networkManager.AutoRedirectOutputMarkFunc()
  		dialer.Control = control.Append(dialer.Control, markFunc)
  		listenConfig.Control = control.Append(listenConfig.Control, markFunc)
@@ -2388,7 +2388,7 @@ index 7fb4f6967..37b7bce08 100644
  	}
  	if options.ReuseAddr {
  		listenConfig.Control = control.Append(listenConfig.Control, control.ReuseAddr())
-@@ -193,10 +197,12 @@ func NewDefault(ctx context.Context, options option.DialerOptions) (*DefaultDial
+@@ -192,10 +196,12 @@ func NewDefault(ctx context.Context, options option.DialerOptions) (*DefaultDial
  		if keepInterval == 0 {
  			keepInterval = C.TCPKeepAliveInterval
  		}
@@ -2401,15 +2401,15 @@ index 7fb4f6967..37b7bce08 100644
  		}
  	}
  	var udpFragment bool
-@@ -231,6 +237,7 @@ func NewDefault(ctx context.Context, options option.DialerOptions) (*DefaultDial
- 	defaultDialer := &DefaultDialer{
+@@ -233,6 +239,7 @@ func NewDefault(ctx context.Context, options option.DialerOptions) (*DefaultDial
+ 		baseControl:            baseControl,
  		dialer:                 tfo.Dialer{Dialer: dialer, DisableTFO: !options.TCPFastOpen},
  		udpListener:            listenConfig,
 +		disableGSO:             udpgso.Disabled(options.UDPGSO),
  		udpBindPort:            options.UDPBindPort,
  		bind4:                  bind4,
  		bind6:                  bind6,
-@@ -552,8 +559,12 @@ func (d *DefaultDialer) trackConn(ctx context.Context, destination M.Socksaddr,
+@@ -577,8 +584,12 @@ func (d *DefaultDialer) trackConn(ctx context.Context, destination M.Socksaddr,
  			conn.Close()
  			return nil, err
  		}
@@ -2422,7 +2422,7 @@ index 7fb4f6967..37b7bce08 100644
  	if d.connectionManager != nil {
  		conn = d.connectionManager.TrackConn(conn)
  	}
-@@ -584,6 +595,12 @@ func (d *DefaultDialer) trackPacketConn(ctx context.Context, destination M.Socks
+@@ -609,6 +620,12 @@ func (d *DefaultDialer) trackPacketConn(ctx context.Context, destination M.Socks
  	if err != nil {
  		return conn, err
  	}
@@ -2435,7 +2435,7 @@ index 7fb4f6967..37b7bce08 100644
  	if d.connectionManager != nil {
  		conn = d.connectionManager.TrackPacketConn(conn)
  	}
-@@ -667,3 +684,5 @@ func (d *DefaultDialer) dialAttribution(ctx context.Context, destination M.Socks
+@@ -692,3 +709,5 @@ func (d *DefaultDialer) dialAttribution(ctx context.Context, destination M.Socks
  	}
  	return attribution
  }
@@ -5512,6 +5512,40 @@ index 000000000..b5839fce1
 +	require.LessOrEqual(t, len(c.snapshots), processPathCapacity)
 +	require.LessOrEqual(t, len(c.misses), processPathMissCapacity)
 +}
+diff --git a/common/process/running_linux_test.go b/common/process/running_linux_test.go
+new file mode 100644
+index 000000000..d131e3543
+--- /dev/null
++++ b/common/process/running_linux_test.go
+@@ -0,0 +1,28 @@
++// @author 雾晚
++// SPDX-License-Identifier: GPL-3.0-or-later
++
++package process
++
++import (
++	"os"
++	"strings"
++	"testing"
++)
++
++// FindRunning backs NetBird's process checks in v1.15.0-beta.7; the wanBox
++// searcher rewrite must keep the /proc helpers it relies on.
++func TestFindRunningReportsCurrentExecutable(t *testing.T) {
++	executable, err := os.Readlink("/proc/self/exe")
++	if err != nil {
++		t.Skipf("procfs unavailable: %v", err)
++	}
++	executable = strings.TrimSuffix(executable, " (deleted)")
++	missing := executable + ".wanbox-missing"
++	running, err := FindRunning([]string{executable, missing})
++	if err != nil {
++		t.Fatalf("FindRunning: %v", err)
++	}
++	if len(running) != 1 || running[0] != executable {
++		t.Fatalf("FindRunning = %v, want only %q", running, executable)
++	}
++}
 diff --git a/common/process/searcher.go b/common/process/searcher.go
 index 48c98cc29..3ff357fb1 100644
 --- a/common/process/searcher.go
@@ -5598,7 +5632,7 @@ index 48c98cc29..3ff357fb1 100644
 +	info.PackageNames = common.Uniq(packageNames)
  }
 diff --git a/common/process/searcher_linux.go b/common/process/searcher_linux.go
-index ccb06b596..e83ca7b74 100644
+index ccb06b596..f7f3ee61b 100644
 --- a/common/process/searcher_linux.go
 +++ b/common/process/searcher_linux.go
 @@ -11,8 +11,8 @@ import (
@@ -5782,7 +5816,7 @@ index ccb06b596..e83ca7b74 100644
  func (s *linuxSearcher) resolveSocketByNetlink(network string, source netip.AddrPort, destination netip.AddrPort) (inode, uid uint32, err error) {
  	source = netip.AddrPortFrom(source.Addr().Unmap(), source.Port())
  	destination = netip.AddrPortFrom(destination.Addr().Unmap(), destination.Port())
-@@ -159,204 +156,66 @@ func (s *linuxSearcher) resolveSocketByNetlink(network string, source netip.Addr
+@@ -159,189 +156,94 @@ func (s *linuxSearcher) resolveSocketByNetlink(network string, source netip.Addr
  	return dumpSocketDiag(family, protocol, source, destination)
  }
  
@@ -5952,39 +5986,20 @@ index ccb06b596..e83ca7b74 100644
 +		processPath := filepath.Join(pathProc, file.Name())
 +		fdPath := filepath.Join(processPath, "fd")
 +		exePath, err := os.Readlink(filepath.Join(processPath, "exe"))
- 		if err != nil {
--			continue
--		}
--		for _, inode := range inodes {
--			inodeOwners := owners[inode]
--			if len(inodeOwners) > 0 && inodeOwners[len(inodeOwners)-1] == pid {
++		if err != nil {
 +			if isIgnorableProcError(err) {
- 				continue
- 			}
--			owners[inode] = append(inodeOwners, pid)
++				continue
++			}
 +			return nil, err
- 		}
--	}
--	return owners, nil
--}
--
--func readProcessSocketInodes(pid int, buffer []byte) ([]uint32, error) {
--	fdPath := filepath.Join(pathProc, strconv.Itoa(pid), "fd")
--	fds, err := readDirNames(fdPath)
--	if err != nil {
--		return nil, err
--	}
--	var inodes []uint32
--	for _, fd := range fds {
--		n, err := syscall.Readlink(filepath.Join(fdPath, fd), buffer)
++		}
 +		exePath = strings.TrimSuffix(exePath, " (deleted)")
 +		fds, err := os.ReadDir(fdPath)
  		if err != nil {
  			continue
  		}
--		inode, ok := parseSocketInode(buffer[:n])
--		if ok {
--			inodes = append(inodes, inode)
+-		for _, inode := range inodes {
+-			inodeOwners := owners[inode]
+-			if len(inodeOwners) > 0 && inodeOwners[len(inodeOwners)-1] == pid {
 +		for _, fd := range fds {
 +			if err := ctx.Err(); err != nil {
 +				return nil, err
@@ -5995,47 +6010,87 @@ index ccb06b596..e83ca7b74 100644
 +			}
 +			inode, ok := parseSocketInode(buffer[:n])
 +			if !ok {
-+				continue
-+			}
+ 				continue
+ 			}
+-			owners[inode] = append(inodeOwners, pid)
 +			if !slices.Contains(processPaths[inode], exePath) {
 +				processPaths[inode] = append(processPaths[inode], exePath)
 +			}
  		}
  	}
--	return inodes, nil
--}
--
--func readProcessExe(pid int) (string, error) {
--	exePath, err := os.Readlink(filepath.Join(pathProc, strconv.Itoa(pid), "exe"))
--	if err != nil {
--		return "", err
--	}
--	return strings.TrimSuffix(exePath, " (deleted)"), nil
+-	return owners, nil
 +	return processPaths, nil
  }
  
--func readDirNames(path string) ([]string, error) {
--	dir, err := os.Open(path)
+-func readProcessSocketInodes(pid int, buffer []byte) ([]uint32, error) {
+-	fdPath := filepath.Join(pathProc, strconv.Itoa(pid), "fd")
+-	fds, err := readDirNames(fdPath)
 -	if err != nil {
 -		return nil, err
--	}
--	defer dir.Close()
--	return dir.Readdirnames(-1)
 +func isIgnorableProcError(err error) bool {
 +	return os.IsNotExist(err) || os.IsPermission(err)
- }
- 
- func parseSocketInode(link []byte) (uint32, bool) {
-@@ -376,3 +235,9 @@ func parseSocketInode(link []byte) (uint32, bool) {
++}
++
++func parseSocketInode(link []byte) (uint32, bool) {
++	const socketPrefix = "socket:["
++	if len(link) <= len(socketPrefix) || string(link[:len(socketPrefix)]) != socketPrefix || link[len(link)-1] != ']' {
++		return 0, false
  	}
- 	return uint32(inode), true
- }
+-	var inodes []uint32
+-	for _, fd := range fds {
+-		n, err := syscall.Readlink(filepath.Join(fdPath, fd), buffer)
+-		if err != nil {
+-			continue
++	var inode uint64
++	for _, char := range link[len(socketPrefix) : len(link)-1] {
++		if char < '0' || char > '9' {
++			return 0, false
+ 		}
+-		inode, ok := parseSocketInode(buffer[:n])
+-		if ok {
+-			inodes = append(inodes, inode)
++		inode = inode*10 + uint64(char-'0')
++		if inode > uint64(^uint32(0)) {
++			return 0, false
+ 		}
+ 	}
+-	return inodes, nil
++	return uint32(inode), true
++}
 +
 +func isPid(s string) bool {
 +	return strings.IndexFunc(s, func(r rune) bool {
 +		return !unicode.IsDigit(r)
 +	}) == -1
-+}
+ }
+ 
++// readProcessExe and readDirNames are kept for upstream FindRunning
++// (running_linux.go, used by NetBird since v1.15.0-beta.7).
+ func readProcessExe(pid int) (string, error) {
+ 	exePath, err := os.Readlink(filepath.Join(pathProc, strconv.Itoa(pid), "exe"))
+ 	if err != nil {
+@@ -358,21 +260,3 @@ func readDirNames(path string) ([]string, error) {
+ 	defer dir.Close()
+ 	return dir.Readdirnames(-1)
+ }
+-
+-func parseSocketInode(link []byte) (uint32, bool) {
+-	const socketPrefix = "socket:["
+-	if len(link) <= len(socketPrefix) || string(link[:len(socketPrefix)]) != socketPrefix || link[len(link)-1] != ']' {
+-		return 0, false
+-	}
+-	var inode uint64
+-	for _, char := range link[len(socketPrefix) : len(link)-1] {
+-		if char < '0' || char > '9' {
+-			return 0, false
+-		}
+-		inode = inode*10 + uint64(char-'0')
+-		if inode > uint64(^uint32(0)) {
+-			return 0, false
+-		}
+-	}
+-	return uint32(inode), true
+-}
 diff --git a/common/process/searcher_linux_test.go b/common/process/searcher_linux_test.go
 new file mode 100644
 index 000000000..fc26e74f0
@@ -6600,7 +6655,7 @@ index 9f64efa85..10794e8c8 100644
 +	}
  }
 diff --git a/common/sniff/quic.go b/common/sniff/quic.go
-index e3ecfcf45..d76522df1 100644
+index 3ce6a1865..0470c551f 100644
 --- a/common/sniff/quic.go
 +++ b/common/sniff/quic.go
 @@ -317,6 +317,7 @@ func QUICClientHello(ctx context.Context, metadata *adapter.InboundContext, pack
@@ -9413,10 +9468,10 @@ index 46461feab..f7b3456cc 100644
  	return
  }
 diff --git a/constant/dns.go b/constant/dns.go
-index 2fdeb94e8..25f779abe 100644
+index 9dd7fb4a5..9189b40f1 100644
 --- a/constant/dns.go
 +++ b/constant/dns.go
-@@ -32,6 +32,7 @@ const (
+@@ -33,6 +33,7 @@ const (
  	DNSTypeSSTP        = "sstp"
  	DNSTypeOpenConnect = "openconnect"
  	DNSTypeOpenVPN     = "openvpn"
@@ -9451,7 +9506,7 @@ index 000000000..252b1af5c
 +	}
 +}
 diff --git a/constant/proxy.go b/constant/proxy.go
-index 5388c175f..87edce0f1 100644
+index cc1b4006f..83d657f79 100644
 --- a/constant/proxy.go
 +++ b/constant/proxy.go
 @@ -2,11 +2,13 @@ package constant
@@ -9468,7 +9523,7 @@ index 5388c175f..87edce0f1 100644
  	TypeDNS                = "dns"
  	TypeSOCKS              = "socks"
  	TypeHTTP               = "http"
-@@ -53,14 +55,17 @@ const (
+@@ -54,14 +56,17 @@ const (
  )
  
  const (
@@ -9488,7 +9543,7 @@ index 5388c175f..87edce0f1 100644
  	case TypeRedirect:
  		return "Redirect"
  	case TypeTProxy:
-@@ -71,6 +76,8 @@ func ProxyDisplayName(proxyType string) string {
+@@ -72,6 +77,8 @@ func ProxyDisplayName(proxyType string) string {
  		return "Bridge"
  	case TypeBlock:
  		return "Block"
@@ -9497,7 +9552,7 @@ index 5388c175f..87edce0f1 100644
  	case TypeDNS:
  		return "DNS"
  	case TypeSOCKS:
-@@ -137,6 +144,8 @@ func ProxyDisplayName(proxyType string) string {
+@@ -140,6 +147,8 @@ func ProxyDisplayName(proxyType string) string {
  		return "Selector"
  	case TypeURLTest:
  		return "URLTest"
@@ -9553,19 +9608,17 @@ index f8670f7d2..3a3c77702 100644
 +	DomainMatchStrategySniffHostOnly
 +)
 diff --git a/daemon/started_service.go b/daemon/started_service.go
-index 5deb061a0..fe6625c06 100644
+index 8f1c2cae5..694cb066b 100644
 --- a/daemon/started_service.go
 +++ b/daemon/started_service.go
-@@ -35,7 +35,8 @@ import (
+@@ -35,6 +35,7 @@ import (
  	"google.golang.org/protobuf/types/known/emptypb"
  )
  
--const APIVersion = 6
-+// APIVersion distinguishes the combined alpha.17 and wanBox RPC surface.
-+const APIVersion = 7
++// APIVersion distinguishes the combined wanBox RPC surface.
+ const APIVersion = 7
  
  const (
- 	urlTestPushMinInterval = 250 * time.Millisecond
 @@ -799,9 +800,12 @@ func (s *StartedService) URLTest(ctx context.Context, request *URLTestRequest) (
  	}
  	historyStorage := boxService.urlTestHistoryStorage
@@ -9599,93 +9652,58 @@ index 5deb061a0..fe6625c06 100644
 +	return &EBPFDiagnosticsResponse{SchemaVersion: 0}, nil
 +}
 diff --git a/daemon/started_service.pb.go b/daemon/started_service.pb.go
-index e9da6a3a0..61f6fe01f 100644
+index 88c769060..95fb27d34 100644
 --- a/daemon/started_service.pb.go
 +++ b/daemon/started_service.pb.go
-@@ -1,13 +1,18 @@
-+// Code generated by protoc-gen-go. DO NOT EDIT.
-+// versions:
-+// 	protoc-gen-go v1.36.12
-+// 	protoc        v4.25.5
-+// source: daemon/started_service.proto
-+
- package daemon
- 
- import (
--	reflect "reflect"
--	sync "sync"
--	unsafe "unsafe"
--
- 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
- 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
- 	emptypb "google.golang.org/protobuf/types/known/emptypb"
-+	reflect "reflect"
-+	sync "sync"
-+	unsafe "unsafe"
- )
- 
- const (
-@@ -8112,28 +8117,28 @@ func (x *NotificationCancel) GetTypeID() int32 {
- 	return 0
+@@ -9178,6 +9178,1743 @@ func (x *NetBirdLogoutRequest) GetEndpointTag() string {
+ 	return ""
  }
  
--type Log_Message struct {
--	state         protoimpl.MessageState `protogen:"open.v1"`
--	Level         LogLevel               `protobuf:"varint,1,opt,name=level,proto3,enum=daemon.LogLevel" json:"level,omitempty"`
--	Message       string                 `protobuf:"bytes,2,opt,name=message,proto3" json:"message,omitempty"`
 +type EBPFDiagnosticsRequest struct {
 +	state protoimpl.MessageState `protogen:"open.v1"`
 +	// Explicitly enumerate owned programs/maps. Ordinary status polling stays cheap.
 +	Deep          bool `protobuf:"varint,1,opt,name=deep,proto3" json:"deep,omitempty"`
- 	unknownFields protoimpl.UnknownFields
- 	sizeCache     protoimpl.SizeCache
- }
- 
--func (x *Log_Message) Reset() {
--	*x = Log_Message{}
++	unknownFields protoimpl.UnknownFields
++	sizeCache     protoimpl.SizeCache
++}
++
 +func (x *EBPFDiagnosticsRequest) Reset() {
 +	*x = EBPFDiagnosticsRequest{}
- 	mi := &file_daemon_started_service_proto_msgTypes[110]
- 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
- 	ms.StoreMessageInfo(mi)
- }
- 
--func (x *Log_Message) String() string {
++	mi := &file_daemon_started_service_proto_msgTypes[126]
++	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
++	ms.StoreMessageInfo(mi)
++}
++
 +func (x *EBPFDiagnosticsRequest) String() string {
- 	return protoimpl.X.MessageStringOf(x)
- }
- 
--func (*Log_Message) ProtoMessage() {}
++	return protoimpl.X.MessageStringOf(x)
++}
++
 +func (*EBPFDiagnosticsRequest) ProtoMessage() {}
- 
--func (x *Log_Message) ProtoReflect() protoreflect.Message {
++
 +func (x *EBPFDiagnosticsRequest) ProtoReflect() protoreflect.Message {
- 	mi := &file_daemon_started_service_proto_msgTypes[110]
- 	if x != nil {
- 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-@@ -8145,177 +8150,1914 @@ func (x *Log_Message) ProtoReflect() protoreflect.Message {
- 	return mi.MessageOf(x)
- }
- 
--// Deprecated: Use Log_Message.ProtoReflect.Descriptor instead.
--func (*Log_Message) Descriptor() ([]byte, []int) {
--	return file_daemon_started_service_proto_rawDescGZIP(), []int{3, 0}
++	mi := &file_daemon_started_service_proto_msgTypes[126]
++	if x != nil {
++		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
++		if ms.LoadMessageInfo() == nil {
++			ms.StoreMessageInfo(mi)
++		}
++		return ms
++	}
++	return mi.MessageOf(x)
++}
++
 +// Deprecated: Use EBPFDiagnosticsRequest.ProtoReflect.Descriptor instead.
 +func (*EBPFDiagnosticsRequest) Descriptor() ([]byte, []int) {
-+	return file_daemon_started_service_proto_rawDescGZIP(), []int{110}
- }
- 
--func (x *Log_Message) GetLevel() LogLevel {
++	return file_daemon_started_service_proto_rawDescGZIP(), []int{126}
++}
++
 +func (x *EBPFDiagnosticsRequest) GetDeep() bool {
- 	if x != nil {
--		return x.Level
++	if x != nil {
 +		return x.Deep
- 	}
--	return LogLevel_PANIC
++	}
 +	return false
- }
- 
--func (x *Log_Message) GetMessage() string {
++}
++
 +type EBPFDiagnosticsResponse struct {
 +	state         protoimpl.MessageState        `protogen:"open.v1"`
 +	Inbounds      []*EBPFInboundDiagnostics     `protobuf:"bytes,1,rep,name=inbounds,proto3" json:"inbounds,omitempty"`
@@ -9697,7 +9715,7 @@ index e9da6a3a0..61f6fe01f 100644
 +
 +func (x *EBPFDiagnosticsResponse) Reset() {
 +	*x = EBPFDiagnosticsResponse{}
-+	mi := &file_daemon_started_service_proto_msgTypes[111]
++	mi := &file_daemon_started_service_proto_msgTypes[127]
 +	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 +	ms.StoreMessageInfo(mi)
 +}
@@ -9709,9 +9727,8 @@ index e9da6a3a0..61f6fe01f 100644
 +func (*EBPFDiagnosticsResponse) ProtoMessage() {}
 +
 +func (x *EBPFDiagnosticsResponse) ProtoReflect() protoreflect.Message {
-+	mi := &file_daemon_started_service_proto_msgTypes[111]
- 	if x != nil {
--		return x.Message
++	mi := &file_daemon_started_service_proto_msgTypes[127]
++	if x != nil {
 +		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 +		if ms.LoadMessageInfo() == nil {
 +			ms.StoreMessageInfo(mi)
@@ -9723,7 +9740,7 @@ index e9da6a3a0..61f6fe01f 100644
 +
 +// Deprecated: Use EBPFDiagnosticsResponse.ProtoReflect.Descriptor instead.
 +func (*EBPFDiagnosticsResponse) Descriptor() ([]byte, []int) {
-+	return file_daemon_started_service_proto_rawDescGZIP(), []int{111}
++	return file_daemon_started_service_proto_rawDescGZIP(), []int{127}
 +}
 +
 +func (x *EBPFDiagnosticsResponse) GetInbounds() []*EBPFInboundDiagnostics {
@@ -9759,7 +9776,7 @@ index e9da6a3a0..61f6fe01f 100644
 +
 +func (x *EBPFKernelRuntimeDiagnostics) Reset() {
 +	*x = EBPFKernelRuntimeDiagnostics{}
-+	mi := &file_daemon_started_service_proto_msgTypes[112]
++	mi := &file_daemon_started_service_proto_msgTypes[128]
 +	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 +	ms.StoreMessageInfo(mi)
 +}
@@ -9771,7 +9788,7 @@ index e9da6a3a0..61f6fe01f 100644
 +func (*EBPFKernelRuntimeDiagnostics) ProtoMessage() {}
 +
 +func (x *EBPFKernelRuntimeDiagnostics) ProtoReflect() protoreflect.Message {
-+	mi := &file_daemon_started_service_proto_msgTypes[112]
++	mi := &file_daemon_started_service_proto_msgTypes[128]
 +	if x != nil {
 +		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 +		if ms.LoadMessageInfo() == nil {
@@ -9784,7 +9801,7 @@ index e9da6a3a0..61f6fe01f 100644
 +
 +// Deprecated: Use EBPFKernelRuntimeDiagnostics.ProtoReflect.Descriptor instead.
 +func (*EBPFKernelRuntimeDiagnostics) Descriptor() ([]byte, []int) {
-+	return file_daemon_started_service_proto_rawDescGZIP(), []int{112}
++	return file_daemon_started_service_proto_rawDescGZIP(), []int{128}
 +}
 +
 +func (x *EBPFKernelRuntimeDiagnostics) GetObservedAt() int64 {
@@ -9804,168 +9821,17 @@ index e9da6a3a0..61f6fe01f 100644
 +func (x *EBPFKernelRuntimeDiagnostics) GetProgramsError() string {
 +	if x != nil {
 +		return x.ProgramsError
- 	}
- 	return ""
- }
- 
--var File_daemon_started_service_proto protoreflect.FileDescriptor
++	}
++	return ""
++}
++
 +func (x *EBPFKernelRuntimeDiagnostics) GetMapOccupancy() *EBPFMapOccupancyDiagnostics {
 +	if x != nil {
 +		return x.MapOccupancy
 +	}
 +	return nil
 +}
- 
--const file_daemon_started_service_proto_rawDesc = "" +
--	"\n" +
--	"\x1cdaemon/started_service.proto\x12\x06daemon\x1a\x1bgoogle/protobuf/empty.proto\"C\n" +
--	"\aVersion\x12\x18\n" +
--	"\aversion\x18\x01 \x01(\tR\aversion\x12\x1e\n" +
--	"\n" +
--	"apiVersion\x18\x02 \x01(\x05R\n" +
--	"apiVersion\"\xad\x01\n" +
--	"\rServiceStatus\x122\n" +
--	"\x06status\x18\x01 \x01(\x0e2\x1a.daemon.ServiceStatus.TypeR\x06status\x12\"\n" +
--	"\ferrorMessage\x18\x02 \x01(\tR\ferrorMessage\"D\n" +
--	"\x04Type\x12\b\n" +
--	"\x04IDLE\x10\x00\x12\f\n" +
--	"\bSTARTING\x10\x01\x12\v\n" +
--	"\aSTARTED\x10\x02\x12\f\n" +
--	"\bSTOPPING\x10\x03\x12\t\n" +
--	"\x05FATAL\x10\x04\"4\n" +
--	"\x16SubscribeStatusRequest\x12\x1a\n" +
--	"\binterval\x18\x01 \x01(\x03R\binterval\"\xe5\x01\n" +
--	"\x03Log\x12/\n" +
--	"\bmessages\x18\x01 \x03(\v2\x13.daemon.Log.MessageR\bmessages\x12\x14\n" +
--	"\x05reset\x18\x02 \x01(\bR\x05reset\x129\n" +
--	"\fdefaultLevel\x18\x03 \x01(\x0e2\x10.daemon.LogLevelH\x00R\fdefaultLevel\x88\x01\x01\x1aK\n" +
--	"\aMessage\x12&\n" +
--	"\x05level\x18\x01 \x01(\x0e2\x10.daemon.LogLevelR\x05level\x12\x18\n" +
--	"\amessage\x18\x02 \x01(\tR\amessageB\x0f\n" +
--	"\r_defaultLevel\"9\n" +
--	"\x0fDefaultLogLevel\x12&\n" +
--	"\x05level\x18\x01 \x01(\x0e2\x10.daemon.LogLevelR\x05level\"\xb6\x02\n" +
--	"\x06Status\x12\x16\n" +
--	"\x06memory\x18\x01 \x01(\x04R\x06memory\x12\x1e\n" +
--	"\n" +
--	"goroutines\x18\x02 \x01(\x05R\n" +
--	"goroutines\x12$\n" +
--	"\rconnectionsIn\x18\x03 \x01(\x05R\rconnectionsIn\x12&\n" +
--	"\x0econnectionsOut\x18\x04 \x01(\x05R\x0econnectionsOut\x12*\n" +
--	"\x10trafficAvailable\x18\x05 \x01(\bR\x10trafficAvailable\x12\x16\n" +
--	"\x06uplink\x18\x06 \x01(\x03R\x06uplink\x12\x1a\n" +
--	"\bdownlink\x18\a \x01(\x03R\bdownlink\x12 \n" +
--	"\vuplinkTotal\x18\b \x01(\x03R\vuplinkTotal\x12$\n" +
--	"\rdownlinkTotal\x18\t \x01(\x03R\rdownlinkTotal\"-\n" +
--	"\x06Groups\x12#\n" +
--	"\x05group\x18\x01 \x03(\v2\r.daemon.GroupR\x05group\"\xae\x01\n" +
--	"\x05Group\x12\x10\n" +
--	"\x03tag\x18\x01 \x01(\tR\x03tag\x12\x12\n" +
--	"\x04type\x18\x02 \x01(\tR\x04type\x12\x1e\n" +
--	"\n" +
--	"selectable\x18\x03 \x01(\bR\n" +
--	"selectable\x12\x1a\n" +
--	"\bselected\x18\x04 \x01(\tR\bselected\x12\x1a\n" +
--	"\bisExpand\x18\x05 \x01(\bR\bisExpand\x12'\n" +
--	"\x05items\x18\x06 \x03(\v2\x11.daemon.GroupItemR\x05items\"w\n" +
--	"\tGroupItem\x12\x10\n" +
--	"\x03tag\x18\x01 \x01(\tR\x03tag\x12\x12\n" +
--	"\x04type\x18\x02 \x01(\tR\x04type\x12 \n" +
--	"\vurlTestTime\x18\x03 \x01(\x03R\vurlTestTime\x12\"\n" +
--	"\furlTestDelay\x18\x04 \x01(\x05R\furlTestDelay\"2\n" +
--	"\x0eURLTestRequest\x12 \n" +
--	"\voutboundTag\x18\x01 \x01(\tR\voutboundTag\"U\n" +
--	"\x15SelectOutboundRequest\x12\x1a\n" +
--	"\bgroupTag\x18\x01 \x01(\tR\bgroupTag\x12 \n" +
--	"\voutboundTag\x18\x02 \x01(\tR\voutboundTag\"O\n" +
--	"\x15SetGroupExpandRequest\x12\x1a\n" +
--	"\bgroupTag\x18\x01 \x01(\tR\bgroupTag\x12\x1a\n" +
--	"\bisExpand\x18\x02 \x01(\bR\bisExpand\"\x1f\n" +
--	"\tClashMode\x12\x12\n" +
--	"\x04mode\x18\x03 \x01(\tR\x04mode\"O\n" +
--	"\x0fClashModeStatus\x12\x1a\n" +
--	"\bmodeList\x18\x01 \x03(\tR\bmodeList\x12 \n" +
--	"\vcurrentMode\x18\x02 \x01(\tR\vcurrentMode\"9\n" +
--	"\x1bSubscribeConnectionsRequest\x12\x1a\n" +
--	"\binterval\x18\x01 \x01(\x03R\binterval\"\xea\x01\n" +
--	"\x0fConnectionEvent\x12/\n" +
--	"\x04type\x18\x01 \x01(\x0e2\x1b.daemon.ConnectionEventTypeR\x04type\x12\x0e\n" +
--	"\x02id\x18\x02 \x01(\tR\x02id\x122\n" +
--	"\n" +
--	"connection\x18\x03 \x01(\v2\x12.daemon.ConnectionR\n" +
--	"connection\x12 \n" +
--	"\vuplinkDelta\x18\x04 \x01(\x03R\vuplinkDelta\x12$\n" +
--	"\rdownlinkDelta\x18\x05 \x01(\x03R\rdownlinkDelta\x12\x1a\n" +
--	"\bclosedAt\x18\x06 \x01(\x03R\bclosedAt\"Y\n" +
--	"\x10ConnectionEvents\x12/\n" +
--	"\x06events\x18\x01 \x03(\v2\x17.daemon.ConnectionEventR\x06events\x12\x14\n" +
--	"\x05reset\x18\x02 \x01(\bR\x05reset\"\x95\x05\n" +
--	"\n" +
--	"Connection\x12\x0e\n" +
--	"\x02id\x18\x01 \x01(\tR\x02id\x12\x18\n" +
--	"\ainbound\x18\x02 \x01(\tR\ainbound\x12 \n" +
--	"\vinboundType\x18\x03 \x01(\tR\vinboundType\x12\x1c\n" +
--	"\tipVersion\x18\x04 \x01(\x05R\tipVersion\x12\x18\n" +
--	"\anetwork\x18\x05 \x01(\tR\anetwork\x12\x16\n" +
--	"\x06source\x18\x06 \x01(\tR\x06source\x12 \n" +
--	"\vdestination\x18\a \x01(\tR\vdestination\x12\x16\n" +
--	"\x06domain\x18\b \x01(\tR\x06domain\x12\x1a\n" +
--	"\bprotocol\x18\t \x01(\tR\bprotocol\x12\x12\n" +
--	"\x04user\x18\n" +
--	" \x01(\tR\x04user\x12\"\n" +
--	"\ffromOutbound\x18\v \x01(\tR\ffromOutbound\x12\x1c\n" +
--	"\tcreatedAt\x18\f \x01(\x03R\tcreatedAt\x12\x1a\n" +
--	"\bclosedAt\x18\r \x01(\x03R\bclosedAt\x12\x16\n" +
--	"\x06uplink\x18\x0e \x01(\x03R\x06uplink\x12\x1a\n" +
--	"\bdownlink\x18\x0f \x01(\x03R\bdownlink\x12 \n" +
--	"\vuplinkTotal\x18\x10 \x01(\x03R\vuplinkTotal\x12$\n" +
--	"\rdownlinkTotal\x18\x11 \x01(\x03R\rdownlinkTotal\x12\x12\n" +
--	"\x04rule\x18\x12 \x01(\tR\x04rule\x12\x1a\n" +
--	"\boutbound\x18\x13 \x01(\tR\boutbound\x12\"\n" +
--	"\foutboundType\x18\x14 \x01(\tR\foutboundType\x12\x1c\n" +
--	"\tchainList\x18\x15 \x03(\tR\tchainList\x125\n" +
--	"\vprocessInfo\x18\x16 \x01(\v2\x13.daemon.ProcessInfoR\vprocessInfo\"\xa5\x01\n" +
--	"\vProcessInfo\x12\x1c\n" +
--	"\tprocessId\x18\x01 \x01(\rR\tprocessId\x12\x16\n" +
--	"\x06userId\x18\x02 \x01(\x05R\x06userId\x12\x1a\n" +
--	"\buserName\x18\x03 \x01(\tR\buserName\x12 \n" +
--	"\vprocessPath\x18\x04 \x01(\tR\vprocessPath\x12\"\n" +
--	"\fpackageNames\x18\x05 \x03(\tR\fpackageNames\"(\n" +
--	"\x16CloseConnectionRequest\x12\x0e\n" +
--	"\x02id\x18\x01 \x01(\tR\x02id\"K\n" +
--	"\x12DeprecatedWarnings\x125\n" +
--	"\bwarnings\x18\x01 \x03(\v2\x19.daemon.DeprecatedWarningR\bwarnings\"\xed\x01\n" +
--	"\x11DeprecatedWarning\x12\x18\n" +
--	"\amessage\x18\x01 \x01(\tR\amessage\x12\x1c\n" +
--	"\timpending\x18\x02 \x01(\bR\timpending\x12$\n" +
--	"\rmigrationLink\x18\x03 \x01(\tR\rmigrationLink\x12 \n" +
--	"\vdescription\x18\x04 \x01(\tR\vdescription\x12,\n" +
--	"\x11deprecatedVersion\x18\x05 \x01(\tR\x11deprecatedVersion\x12*\n" +
--	"\x10scheduledVersion\x18\x06 \x01(\tR\x10scheduledVersion\")\n" +
--	"\tStartedAt\x12\x1c\n" +
--	"\tstartedAt\x18\x01 \x01(\x03R\tstartedAt\"?\n" +
--	"\fOutboundList\x12/\n" +
--	"\toutbounds\x18\x01 \x03(\v2\x11.daemon.GroupItemR\toutbounds\"\xb7\x01\n" +
--	"\x19NetworkQualityTestRequest\x12\x1c\n" +
--	"\tconfigURL\x18\x01 \x01(\tR\tconfigURL\x12 \n" +
--	"\voutboundTag\x18\x02 \x01(\tR\voutboundTag\x12\x16\n" +
--	"\x06serial\x18\x03 \x01(\bR\x06serial\x12,\n" +
--	"\x11maxRuntimeSeconds\x18\x04 \x01(\x05R\x11maxRuntimeSeconds\x12\x14\n" +
--	"\x05http3\x18\x05 \x01(\bR\x05http3\"\x8e\x04\n" +
--	"\x1aNetworkQualityTestProgress\x12\x14\n" +
--	"\x05phase\x18\x01 \x01(\x05R\x05phase\x12*\n" +
--	"\x10downloadCapacity\x18\x02 \x01(\x03R\x10downloadCapacity\x12&\n" +
--	"\x0euploadCapacity\x18\x03 \x01(\x03R\x0euploadCapacity\x12 \n" +
--	"\vdownloadRPM\x18\x04 \x01(\x05R\vdownloadRPM\x12\x1c\n" +
--	"\tuploadRPM\x18\x05 \x01(\x05R\tuploadRPM\x12$\n" +
--	"\ridleLatencyMs\x18\x06 \x01(\x05R\ridleLatencyMs\x12\x1c\n" +
--	"\telapsedMs\x18\a \x01(\x03R\telapsedMs\x12\x18\n" +
--	"\aisFinal\x18\b \x01(\bR\aisFinal\x12\x14\n" +
--	"\x05error\x18\t \x01(\tR\x05error\x12:\n" +
--	"\x18downloadCapacityAccuracy\x18\n" +
--	" \x01(\x05R\x18downloadCapacityAccuracy\x126\n" +
--	"\x16uploadCapacityAccuracy\x18\v \x01(\x05R\x16uploadCapacityAccuracy\x120\n" +
--	"\x13downloadRPMAccuracy\x18\f \x01(\x05R\x13downloadRPMAccuracy\x12,\n" +
++
 +type EBPFProgramDiagnostics struct {
 +	state         protoimpl.MessageState `protogen:"open.v1"`
 +	Id            uint32                 `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -9979,7 +9845,7 @@ index e9da6a3a0..61f6fe01f 100644
 +
 +func (x *EBPFProgramDiagnostics) Reset() {
 +	*x = EBPFProgramDiagnostics{}
-+	mi := &file_daemon_started_service_proto_msgTypes[113]
++	mi := &file_daemon_started_service_proto_msgTypes[129]
 +	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 +	ms.StoreMessageInfo(mi)
 +}
@@ -9991,7 +9857,7 @@ index e9da6a3a0..61f6fe01f 100644
 +func (*EBPFProgramDiagnostics) ProtoMessage() {}
 +
 +func (x *EBPFProgramDiagnostics) ProtoReflect() protoreflect.Message {
-+	mi := &file_daemon_started_service_proto_msgTypes[113]
++	mi := &file_daemon_started_service_proto_msgTypes[129]
 +	if x != nil {
 +		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 +		if ms.LoadMessageInfo() == nil {
@@ -10004,7 +9870,7 @@ index e9da6a3a0..61f6fe01f 100644
 +
 +// Deprecated: Use EBPFProgramDiagnostics.ProtoReflect.Descriptor instead.
 +func (*EBPFProgramDiagnostics) Descriptor() ([]byte, []int) {
-+	return file_daemon_started_service_proto_rawDescGZIP(), []int{113}
++	return file_daemon_started_service_proto_rawDescGZIP(), []int{129}
 +}
 +
 +func (x *EBPFProgramDiagnostics) GetId() uint32 {
@@ -10053,7 +9919,7 @@ index e9da6a3a0..61f6fe01f 100644
 +
 +func (x *EBPFMapOccupancyDiagnostics) Reset() {
 +	*x = EBPFMapOccupancyDiagnostics{}
-+	mi := &file_daemon_started_service_proto_msgTypes[114]
++	mi := &file_daemon_started_service_proto_msgTypes[130]
 +	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 +	ms.StoreMessageInfo(mi)
 +}
@@ -10065,7 +9931,7 @@ index e9da6a3a0..61f6fe01f 100644
 +func (*EBPFMapOccupancyDiagnostics) ProtoMessage() {}
 +
 +func (x *EBPFMapOccupancyDiagnostics) ProtoReflect() protoreflect.Message {
-+	mi := &file_daemon_started_service_proto_msgTypes[114]
++	mi := &file_daemon_started_service_proto_msgTypes[130]
 +	if x != nil {
 +		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 +		if ms.LoadMessageInfo() == nil {
@@ -10078,7 +9944,7 @@ index e9da6a3a0..61f6fe01f 100644
 +
 +// Deprecated: Use EBPFMapOccupancyDiagnostics.ProtoReflect.Descriptor instead.
 +func (*EBPFMapOccupancyDiagnostics) Descriptor() ([]byte, []int) {
-+	return file_daemon_started_service_proto_rawDescGZIP(), []int{114}
++	return file_daemon_started_service_proto_rawDescGZIP(), []int{130}
 +}
 +
 +func (x *EBPFMapOccupancyDiagnostics) GetStatus() string {
@@ -10122,7 +9988,7 @@ index e9da6a3a0..61f6fe01f 100644
 +
 +func (x *EBPFMapDiagnostics) Reset() {
 +	*x = EBPFMapDiagnostics{}
-+	mi := &file_daemon_started_service_proto_msgTypes[115]
++	mi := &file_daemon_started_service_proto_msgTypes[131]
 +	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 +	ms.StoreMessageInfo(mi)
 +}
@@ -10134,7 +10000,7 @@ index e9da6a3a0..61f6fe01f 100644
 +func (*EBPFMapDiagnostics) ProtoMessage() {}
 +
 +func (x *EBPFMapDiagnostics) ProtoReflect() protoreflect.Message {
-+	mi := &file_daemon_started_service_proto_msgTypes[115]
++	mi := &file_daemon_started_service_proto_msgTypes[131]
 +	if x != nil {
 +		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 +		if ms.LoadMessageInfo() == nil {
@@ -10147,7 +10013,7 @@ index e9da6a3a0..61f6fe01f 100644
 +
 +// Deprecated: Use EBPFMapDiagnostics.ProtoReflect.Descriptor instead.
 +func (*EBPFMapDiagnostics) Descriptor() ([]byte, []int) {
-+	return file_daemon_started_service_proto_rawDescGZIP(), []int{115}
++	return file_daemon_started_service_proto_rawDescGZIP(), []int{131}
 +}
 +
 +func (x *EBPFMapDiagnostics) GetId() uint32 {
@@ -10316,7 +10182,7 @@ index e9da6a3a0..61f6fe01f 100644
 +
 +func (x *EBPFInboundDiagnostics) Reset() {
 +	*x = EBPFInboundDiagnostics{}
-+	mi := &file_daemon_started_service_proto_msgTypes[116]
++	mi := &file_daemon_started_service_proto_msgTypes[132]
 +	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 +	ms.StoreMessageInfo(mi)
 +}
@@ -10328,7 +10194,7 @@ index e9da6a3a0..61f6fe01f 100644
 +func (*EBPFInboundDiagnostics) ProtoMessage() {}
 +
 +func (x *EBPFInboundDiagnostics) ProtoReflect() protoreflect.Message {
-+	mi := &file_daemon_started_service_proto_msgTypes[116]
++	mi := &file_daemon_started_service_proto_msgTypes[132]
 +	if x != nil {
 +		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 +		if ms.LoadMessageInfo() == nil {
@@ -10341,7 +10207,7 @@ index e9da6a3a0..61f6fe01f 100644
 +
 +// Deprecated: Use EBPFInboundDiagnostics.ProtoReflect.Descriptor instead.
 +func (*EBPFInboundDiagnostics) Descriptor() ([]byte, []int) {
-+	return file_daemon_started_service_proto_rawDescGZIP(), []int{116}
++	return file_daemon_started_service_proto_rawDescGZIP(), []int{132}
 +}
 +
 +func (x *EBPFInboundDiagnostics) GetObservedAt() int64 {
@@ -10877,7 +10743,7 @@ index e9da6a3a0..61f6fe01f 100644
 +
 +func (x *EBPFAttachmentDiagnostics) Reset() {
 +	*x = EBPFAttachmentDiagnostics{}
-+	mi := &file_daemon_started_service_proto_msgTypes[117]
++	mi := &file_daemon_started_service_proto_msgTypes[133]
 +	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 +	ms.StoreMessageInfo(mi)
 +}
@@ -10889,7 +10755,7 @@ index e9da6a3a0..61f6fe01f 100644
 +func (*EBPFAttachmentDiagnostics) ProtoMessage() {}
 +
 +func (x *EBPFAttachmentDiagnostics) ProtoReflect() protoreflect.Message {
-+	mi := &file_daemon_started_service_proto_msgTypes[117]
++	mi := &file_daemon_started_service_proto_msgTypes[133]
 +	if x != nil {
 +		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 +		if ms.LoadMessageInfo() == nil {
@@ -10902,7 +10768,7 @@ index e9da6a3a0..61f6fe01f 100644
 +
 +// Deprecated: Use EBPFAttachmentDiagnostics.ProtoReflect.Descriptor instead.
 +func (*EBPFAttachmentDiagnostics) Descriptor() ([]byte, []int) {
-+	return file_daemon_started_service_proto_rawDescGZIP(), []int{117}
++	return file_daemon_started_service_proto_rawDescGZIP(), []int{133}
 +}
 +
 +func (x *EBPFAttachmentDiagnostics) GetInterfaceName() string {
@@ -10964,7 +10830,7 @@ index e9da6a3a0..61f6fe01f 100644
 +
 +func (x *EBPFBypassRuleSetBackendState) Reset() {
 +	*x = EBPFBypassRuleSetBackendState{}
-+	mi := &file_daemon_started_service_proto_msgTypes[118]
++	mi := &file_daemon_started_service_proto_msgTypes[134]
 +	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 +	ms.StoreMessageInfo(mi)
 +}
@@ -10976,7 +10842,7 @@ index e9da6a3a0..61f6fe01f 100644
 +func (*EBPFBypassRuleSetBackendState) ProtoMessage() {}
 +
 +func (x *EBPFBypassRuleSetBackendState) ProtoReflect() protoreflect.Message {
-+	mi := &file_daemon_started_service_proto_msgTypes[118]
++	mi := &file_daemon_started_service_proto_msgTypes[134]
 +	if x != nil {
 +		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 +		if ms.LoadMessageInfo() == nil {
@@ -10989,7 +10855,7 @@ index e9da6a3a0..61f6fe01f 100644
 +
 +// Deprecated: Use EBPFBypassRuleSetBackendState.ProtoReflect.Descriptor instead.
 +func (*EBPFBypassRuleSetBackendState) Descriptor() ([]byte, []int) {
-+	return file_daemon_started_service_proto_rawDescGZIP(), []int{118}
++	return file_daemon_started_service_proto_rawDescGZIP(), []int{134}
 +}
 +
 +func (x *EBPFBypassRuleSetBackendState) GetVersion() uint64 {
@@ -11020,7 +10886,7 @@ index e9da6a3a0..61f6fe01f 100644
 +
 +func (x *EBPFBypassRuleSetDiagnostics) Reset() {
 +	*x = EBPFBypassRuleSetDiagnostics{}
-+	mi := &file_daemon_started_service_proto_msgTypes[119]
++	mi := &file_daemon_started_service_proto_msgTypes[135]
 +	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 +	ms.StoreMessageInfo(mi)
 +}
@@ -11032,7 +10898,7 @@ index e9da6a3a0..61f6fe01f 100644
 +func (*EBPFBypassRuleSetDiagnostics) ProtoMessage() {}
 +
 +func (x *EBPFBypassRuleSetDiagnostics) ProtoReflect() protoreflect.Message {
-+	mi := &file_daemon_started_service_proto_msgTypes[119]
++	mi := &file_daemon_started_service_proto_msgTypes[135]
 +	if x != nil {
 +		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 +		if ms.LoadMessageInfo() == nil {
@@ -11045,7 +10911,7 @@ index e9da6a3a0..61f6fe01f 100644
 +
 +// Deprecated: Use EBPFBypassRuleSetDiagnostics.ProtoReflect.Descriptor instead.
 +func (*EBPFBypassRuleSetDiagnostics) Descriptor() ([]byte, []int) {
-+	return file_daemon_started_service_proto_rawDescGZIP(), []int{119}
++	return file_daemon_started_service_proto_rawDescGZIP(), []int{135}
 +}
 +
 +func (x *EBPFBypassRuleSetDiagnostics) GetConsistent() bool {
@@ -11102,7 +10968,7 @@ index e9da6a3a0..61f6fe01f 100644
 +
 +func (x *EBPFUDPReplySocketDiagnostics) Reset() {
 +	*x = EBPFUDPReplySocketDiagnostics{}
-+	mi := &file_daemon_started_service_proto_msgTypes[120]
++	mi := &file_daemon_started_service_proto_msgTypes[136]
 +	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 +	ms.StoreMessageInfo(mi)
 +}
@@ -11114,7 +10980,7 @@ index e9da6a3a0..61f6fe01f 100644
 +func (*EBPFUDPReplySocketDiagnostics) ProtoMessage() {}
 +
 +func (x *EBPFUDPReplySocketDiagnostics) ProtoReflect() protoreflect.Message {
-+	mi := &file_daemon_started_service_proto_msgTypes[120]
++	mi := &file_daemon_started_service_proto_msgTypes[136]
 +	if x != nil {
 +		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 +		if ms.LoadMessageInfo() == nil {
@@ -11127,7 +10993,7 @@ index e9da6a3a0..61f6fe01f 100644
 +
 +// Deprecated: Use EBPFUDPReplySocketDiagnostics.ProtoReflect.Descriptor instead.
 +func (*EBPFUDPReplySocketDiagnostics) Descriptor() ([]byte, []int) {
-+	return file_daemon_started_service_proto_rawDescGZIP(), []int{120}
++	return file_daemon_started_service_proto_rawDescGZIP(), []int{136}
 +}
 +
 +func (x *EBPFUDPReplySocketDiagnostics) GetCount() int64 {
@@ -11186,7 +11052,7 @@ index e9da6a3a0..61f6fe01f 100644
 +
 +func (x *EBPFCounters) Reset() {
 +	*x = EBPFCounters{}
-+	mi := &file_daemon_started_service_proto_msgTypes[121]
++	mi := &file_daemon_started_service_proto_msgTypes[137]
 +	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 +	ms.StoreMessageInfo(mi)
 +}
@@ -11198,7 +11064,7 @@ index e9da6a3a0..61f6fe01f 100644
 +func (*EBPFCounters) ProtoMessage() {}
 +
 +func (x *EBPFCounters) ProtoReflect() protoreflect.Message {
-+	mi := &file_daemon_started_service_proto_msgTypes[121]
++	mi := &file_daemon_started_service_proto_msgTypes[137]
 +	if x != nil {
 +		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 +		if ms.LoadMessageInfo() == nil {
@@ -11211,7 +11077,7 @@ index e9da6a3a0..61f6fe01f 100644
 +
 +// Deprecated: Use EBPFCounters.ProtoReflect.Descriptor instead.
 +func (*EBPFCounters) Descriptor() ([]byte, []int) {
-+	return file_daemon_started_service_proto_rawDescGZIP(), []int{121}
++	return file_daemon_started_service_proto_rawDescGZIP(), []int{137}
 +}
 +
 +func (x *EBPFCounters) GetAssignmentLookupFailures() uint64 {
@@ -11370,7 +11236,7 @@ index e9da6a3a0..61f6fe01f 100644
 +
 +func (x *EBPFUDPNATDiagnostics) Reset() {
 +	*x = EBPFUDPNATDiagnostics{}
-+	mi := &file_daemon_started_service_proto_msgTypes[122]
++	mi := &file_daemon_started_service_proto_msgTypes[138]
 +	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 +	ms.StoreMessageInfo(mi)
 +}
@@ -11382,7 +11248,7 @@ index e9da6a3a0..61f6fe01f 100644
 +func (*EBPFUDPNATDiagnostics) ProtoMessage() {}
 +
 +func (x *EBPFUDPNATDiagnostics) ProtoReflect() protoreflect.Message {
-+	mi := &file_daemon_started_service_proto_msgTypes[122]
++	mi := &file_daemon_started_service_proto_msgTypes[138]
 +	if x != nil {
 +		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 +		if ms.LoadMessageInfo() == nil {
@@ -11395,7 +11261,7 @@ index e9da6a3a0..61f6fe01f 100644
 +
 +// Deprecated: Use EBPFUDPNATDiagnostics.ProtoReflect.Descriptor instead.
 +func (*EBPFUDPNATDiagnostics) Descriptor() ([]byte, []int) {
-+	return file_daemon_started_service_proto_rawDescGZIP(), []int{122}
++	return file_daemon_started_service_proto_rawDescGZIP(), []int{138}
 +}
 +
 +func (x *EBPFUDPNATDiagnostics) GetActiveSessions() int64 {
@@ -11467,7 +11333,7 @@ index e9da6a3a0..61f6fe01f 100644
 +
 +func (x *EBPFPolicyEpochDiagnostics) Reset() {
 +	*x = EBPFPolicyEpochDiagnostics{}
-+	mi := &file_daemon_started_service_proto_msgTypes[123]
++	mi := &file_daemon_started_service_proto_msgTypes[139]
 +	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 +	ms.StoreMessageInfo(mi)
 +}
@@ -11479,7 +11345,7 @@ index e9da6a3a0..61f6fe01f 100644
 +func (*EBPFPolicyEpochDiagnostics) ProtoMessage() {}
 +
 +func (x *EBPFPolicyEpochDiagnostics) ProtoReflect() protoreflect.Message {
-+	mi := &file_daemon_started_service_proto_msgTypes[123]
++	mi := &file_daemon_started_service_proto_msgTypes[139]
 +	if x != nil {
 +		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 +		if ms.LoadMessageInfo() == nil {
@@ -11492,7 +11358,7 @@ index e9da6a3a0..61f6fe01f 100644
 +
 +// Deprecated: Use EBPFPolicyEpochDiagnostics.ProtoReflect.Descriptor instead.
 +func (*EBPFPolicyEpochDiagnostics) Descriptor() ([]byte, []int) {
-+	return file_daemon_started_service_proto_rawDescGZIP(), []int{123}
++	return file_daemon_started_service_proto_rawDescGZIP(), []int{139}
 +}
 +
 +func (x *EBPFPolicyEpochDiagnostics) GetLocalConfirmed() uint64 {
@@ -11530,219 +11396,33 @@ index e9da6a3a0..61f6fe01f 100644
 +	return false
 +}
 +
-+type Log_Message struct {
-+	state         protoimpl.MessageState `protogen:"open.v1"`
-+	Level         LogLevel               `protobuf:"varint,1,opt,name=level,proto3,enum=daemon.LogLevel" json:"level,omitempty"`
-+	Message       string                 `protobuf:"bytes,2,opt,name=message,proto3" json:"message,omitempty"`
-+	unknownFields protoimpl.UnknownFields
-+	sizeCache     protoimpl.SizeCache
-+}
-+
-+func (x *Log_Message) Reset() {
-+	*x = Log_Message{}
-+	mi := &file_daemon_started_service_proto_msgTypes[124]
-+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-+	ms.StoreMessageInfo(mi)
-+}
-+
-+func (x *Log_Message) String() string {
-+	return protoimpl.X.MessageStringOf(x)
-+}
-+
-+func (*Log_Message) ProtoMessage() {}
-+
-+func (x *Log_Message) ProtoReflect() protoreflect.Message {
-+	mi := &file_daemon_started_service_proto_msgTypes[124]
-+	if x != nil {
-+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-+		if ms.LoadMessageInfo() == nil {
-+			ms.StoreMessageInfo(mi)
-+		}
-+		return ms
-+	}
-+	return mi.MessageOf(x)
-+}
-+
-+// Deprecated: Use Log_Message.ProtoReflect.Descriptor instead.
-+func (*Log_Message) Descriptor() ([]byte, []int) {
-+	return file_daemon_started_service_proto_rawDescGZIP(), []int{3, 0}
-+}
-+
-+func (x *Log_Message) GetLevel() LogLevel {
-+	if x != nil {
-+		return x.Level
-+	}
-+	return LogLevel_PANIC
-+}
-+
-+func (x *Log_Message) GetMessage() string {
-+	if x != nil {
-+		return x.Message
-+	}
-+	return ""
-+}
-+
-+var File_daemon_started_service_proto protoreflect.FileDescriptor
-+
-+const file_daemon_started_service_proto_rawDesc = "" +
-+	"\n" +
-+	"\x1cdaemon/started_service.proto\x12\x06daemon\x1a\x1bgoogle/protobuf/empty.proto\"C\n" +
-+	"\aVersion\x12\x18\n" +
-+	"\aversion\x18\x01 \x01(\tR\aversion\x12\x1e\n" +
-+	"\n" +
-+	"apiVersion\x18\x02 \x01(\x05R\n" +
-+	"apiVersion\"\xad\x01\n" +
-+	"\rServiceStatus\x122\n" +
-+	"\x06status\x18\x01 \x01(\x0e2\x1a.daemon.ServiceStatus.TypeR\x06status\x12\"\n" +
-+	"\ferrorMessage\x18\x02 \x01(\tR\ferrorMessage\"D\n" +
-+	"\x04Type\x12\b\n" +
-+	"\x04IDLE\x10\x00\x12\f\n" +
-+	"\bSTARTING\x10\x01\x12\v\n" +
-+	"\aSTARTED\x10\x02\x12\f\n" +
-+	"\bSTOPPING\x10\x03\x12\t\n" +
-+	"\x05FATAL\x10\x04\"4\n" +
-+	"\x16SubscribeStatusRequest\x12\x1a\n" +
-+	"\binterval\x18\x01 \x01(\x03R\binterval\"\xe5\x01\n" +
-+	"\x03Log\x12/\n" +
-+	"\bmessages\x18\x01 \x03(\v2\x13.daemon.Log.MessageR\bmessages\x12\x14\n" +
-+	"\x05reset\x18\x02 \x01(\bR\x05reset\x129\n" +
-+	"\fdefaultLevel\x18\x03 \x01(\x0e2\x10.daemon.LogLevelH\x00R\fdefaultLevel\x88\x01\x01\x1aK\n" +
-+	"\aMessage\x12&\n" +
-+	"\x05level\x18\x01 \x01(\x0e2\x10.daemon.LogLevelR\x05level\x12\x18\n" +
-+	"\amessage\x18\x02 \x01(\tR\amessageB\x0f\n" +
-+	"\r_defaultLevel\"9\n" +
-+	"\x0fDefaultLogLevel\x12&\n" +
-+	"\x05level\x18\x01 \x01(\x0e2\x10.daemon.LogLevelR\x05level\"\xb6\x02\n" +
-+	"\x06Status\x12\x16\n" +
-+	"\x06memory\x18\x01 \x01(\x04R\x06memory\x12\x1e\n" +
-+	"\n" +
-+	"goroutines\x18\x02 \x01(\x05R\n" +
-+	"goroutines\x12$\n" +
-+	"\rconnectionsIn\x18\x03 \x01(\x05R\rconnectionsIn\x12&\n" +
-+	"\x0econnectionsOut\x18\x04 \x01(\x05R\x0econnectionsOut\x12*\n" +
-+	"\x10trafficAvailable\x18\x05 \x01(\bR\x10trafficAvailable\x12\x16\n" +
-+	"\x06uplink\x18\x06 \x01(\x03R\x06uplink\x12\x1a\n" +
-+	"\bdownlink\x18\a \x01(\x03R\bdownlink\x12 \n" +
-+	"\vuplinkTotal\x18\b \x01(\x03R\vuplinkTotal\x12$\n" +
-+	"\rdownlinkTotal\x18\t \x01(\x03R\rdownlinkTotal\"-\n" +
-+	"\x06Groups\x12#\n" +
-+	"\x05group\x18\x01 \x03(\v2\r.daemon.GroupR\x05group\"\xae\x01\n" +
-+	"\x05Group\x12\x10\n" +
-+	"\x03tag\x18\x01 \x01(\tR\x03tag\x12\x12\n" +
-+	"\x04type\x18\x02 \x01(\tR\x04type\x12\x1e\n" +
-+	"\n" +
-+	"selectable\x18\x03 \x01(\bR\n" +
-+	"selectable\x12\x1a\n" +
-+	"\bselected\x18\x04 \x01(\tR\bselected\x12\x1a\n" +
-+	"\bisExpand\x18\x05 \x01(\bR\bisExpand\x12'\n" +
-+	"\x05items\x18\x06 \x03(\v2\x11.daemon.GroupItemR\x05items\"w\n" +
-+	"\tGroupItem\x12\x10\n" +
-+	"\x03tag\x18\x01 \x01(\tR\x03tag\x12\x12\n" +
-+	"\x04type\x18\x02 \x01(\tR\x04type\x12 \n" +
-+	"\vurlTestTime\x18\x03 \x01(\x03R\vurlTestTime\x12\"\n" +
-+	"\furlTestDelay\x18\x04 \x01(\x05R\furlTestDelay\"2\n" +
-+	"\x0eURLTestRequest\x12 \n" +
-+	"\voutboundTag\x18\x01 \x01(\tR\voutboundTag\"U\n" +
-+	"\x15SelectOutboundRequest\x12\x1a\n" +
-+	"\bgroupTag\x18\x01 \x01(\tR\bgroupTag\x12 \n" +
-+	"\voutboundTag\x18\x02 \x01(\tR\voutboundTag\"O\n" +
-+	"\x15SetGroupExpandRequest\x12\x1a\n" +
-+	"\bgroupTag\x18\x01 \x01(\tR\bgroupTag\x12\x1a\n" +
-+	"\bisExpand\x18\x02 \x01(\bR\bisExpand\"\x1f\n" +
-+	"\tClashMode\x12\x12\n" +
-+	"\x04mode\x18\x03 \x01(\tR\x04mode\"O\n" +
-+	"\x0fClashModeStatus\x12\x1a\n" +
-+	"\bmodeList\x18\x01 \x03(\tR\bmodeList\x12 \n" +
-+	"\vcurrentMode\x18\x02 \x01(\tR\vcurrentMode\"9\n" +
-+	"\x1bSubscribeConnectionsRequest\x12\x1a\n" +
-+	"\binterval\x18\x01 \x01(\x03R\binterval\"\xea\x01\n" +
-+	"\x0fConnectionEvent\x12/\n" +
-+	"\x04type\x18\x01 \x01(\x0e2\x1b.daemon.ConnectionEventTypeR\x04type\x12\x0e\n" +
-+	"\x02id\x18\x02 \x01(\tR\x02id\x122\n" +
-+	"\n" +
-+	"connection\x18\x03 \x01(\v2\x12.daemon.ConnectionR\n" +
-+	"connection\x12 \n" +
-+	"\vuplinkDelta\x18\x04 \x01(\x03R\vuplinkDelta\x12$\n" +
-+	"\rdownlinkDelta\x18\x05 \x01(\x03R\rdownlinkDelta\x12\x1a\n" +
-+	"\bclosedAt\x18\x06 \x01(\x03R\bclosedAt\"Y\n" +
-+	"\x10ConnectionEvents\x12/\n" +
-+	"\x06events\x18\x01 \x03(\v2\x17.daemon.ConnectionEventR\x06events\x12\x14\n" +
-+	"\x05reset\x18\x02 \x01(\bR\x05reset\"\x95\x05\n" +
-+	"\n" +
-+	"Connection\x12\x0e\n" +
-+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x18\n" +
-+	"\ainbound\x18\x02 \x01(\tR\ainbound\x12 \n" +
-+	"\vinboundType\x18\x03 \x01(\tR\vinboundType\x12\x1c\n" +
-+	"\tipVersion\x18\x04 \x01(\x05R\tipVersion\x12\x18\n" +
-+	"\anetwork\x18\x05 \x01(\tR\anetwork\x12\x16\n" +
-+	"\x06source\x18\x06 \x01(\tR\x06source\x12 \n" +
-+	"\vdestination\x18\a \x01(\tR\vdestination\x12\x16\n" +
-+	"\x06domain\x18\b \x01(\tR\x06domain\x12\x1a\n" +
-+	"\bprotocol\x18\t \x01(\tR\bprotocol\x12\x12\n" +
-+	"\x04user\x18\n" +
-+	" \x01(\tR\x04user\x12\"\n" +
-+	"\ffromOutbound\x18\v \x01(\tR\ffromOutbound\x12\x1c\n" +
-+	"\tcreatedAt\x18\f \x01(\x03R\tcreatedAt\x12\x1a\n" +
-+	"\bclosedAt\x18\r \x01(\x03R\bclosedAt\x12\x16\n" +
-+	"\x06uplink\x18\x0e \x01(\x03R\x06uplink\x12\x1a\n" +
-+	"\bdownlink\x18\x0f \x01(\x03R\bdownlink\x12 \n" +
-+	"\vuplinkTotal\x18\x10 \x01(\x03R\vuplinkTotal\x12$\n" +
-+	"\rdownlinkTotal\x18\x11 \x01(\x03R\rdownlinkTotal\x12\x12\n" +
-+	"\x04rule\x18\x12 \x01(\tR\x04rule\x12\x1a\n" +
-+	"\boutbound\x18\x13 \x01(\tR\boutbound\x12\"\n" +
-+	"\foutboundType\x18\x14 \x01(\tR\foutboundType\x12\x1c\n" +
-+	"\tchainList\x18\x15 \x03(\tR\tchainList\x125\n" +
-+	"\vprocessInfo\x18\x16 \x01(\v2\x13.daemon.ProcessInfoR\vprocessInfo\"\xa5\x01\n" +
-+	"\vProcessInfo\x12\x1c\n" +
-+	"\tprocessId\x18\x01 \x01(\rR\tprocessId\x12\x16\n" +
-+	"\x06userId\x18\x02 \x01(\x05R\x06userId\x12\x1a\n" +
-+	"\buserName\x18\x03 \x01(\tR\buserName\x12 \n" +
-+	"\vprocessPath\x18\x04 \x01(\tR\vprocessPath\x12\"\n" +
-+	"\fpackageNames\x18\x05 \x03(\tR\fpackageNames\"(\n" +
-+	"\x16CloseConnectionRequest\x12\x0e\n" +
-+	"\x02id\x18\x01 \x01(\tR\x02id\"K\n" +
-+	"\x12DeprecatedWarnings\x125\n" +
-+	"\bwarnings\x18\x01 \x03(\v2\x19.daemon.DeprecatedWarningR\bwarnings\"\xed\x01\n" +
-+	"\x11DeprecatedWarning\x12\x18\n" +
-+	"\amessage\x18\x01 \x01(\tR\amessage\x12\x1c\n" +
-+	"\timpending\x18\x02 \x01(\bR\timpending\x12$\n" +
-+	"\rmigrationLink\x18\x03 \x01(\tR\rmigrationLink\x12 \n" +
-+	"\vdescription\x18\x04 \x01(\tR\vdescription\x12,\n" +
-+	"\x11deprecatedVersion\x18\x05 \x01(\tR\x11deprecatedVersion\x12*\n" +
-+	"\x10scheduledVersion\x18\x06 \x01(\tR\x10scheduledVersion\")\n" +
-+	"\tStartedAt\x12\x1c\n" +
-+	"\tstartedAt\x18\x01 \x01(\x03R\tstartedAt\"?\n" +
-+	"\fOutboundList\x12/\n" +
-+	"\toutbounds\x18\x01 \x03(\v2\x11.daemon.GroupItemR\toutbounds\"\xb7\x01\n" +
-+	"\x19NetworkQualityTestRequest\x12\x1c\n" +
-+	"\tconfigURL\x18\x01 \x01(\tR\tconfigURL\x12 \n" +
-+	"\voutboundTag\x18\x02 \x01(\tR\voutboundTag\x12\x16\n" +
-+	"\x06serial\x18\x03 \x01(\bR\x06serial\x12,\n" +
-+	"\x11maxRuntimeSeconds\x18\x04 \x01(\x05R\x11maxRuntimeSeconds\x12\x14\n" +
-+	"\x05http3\x18\x05 \x01(\bR\x05http3\"\x8e\x04\n" +
-+	"\x1aNetworkQualityTestProgress\x12\x14\n" +
-+	"\x05phase\x18\x01 \x01(\x05R\x05phase\x12*\n" +
-+	"\x10downloadCapacity\x18\x02 \x01(\x03R\x10downloadCapacity\x12&\n" +
-+	"\x0euploadCapacity\x18\x03 \x01(\x03R\x0euploadCapacity\x12 \n" +
-+	"\vdownloadRPM\x18\x04 \x01(\x05R\vdownloadRPM\x12\x1c\n" +
-+	"\tuploadRPM\x18\x05 \x01(\x05R\tuploadRPM\x12$\n" +
-+	"\ridleLatencyMs\x18\x06 \x01(\x05R\ridleLatencyMs\x12\x1c\n" +
-+	"\telapsedMs\x18\a \x01(\x03R\telapsedMs\x12\x18\n" +
-+	"\aisFinal\x18\b \x01(\bR\aisFinal\x12\x14\n" +
-+	"\x05error\x18\t \x01(\tR\x05error\x12:\n" +
-+	"\x18downloadCapacityAccuracy\x18\n" +
-+	" \x01(\x05R\x18downloadCapacityAccuracy\x126\n" +
-+	"\x16uploadCapacityAccuracy\x18\v \x01(\x05R\x16uploadCapacityAccuracy\x120\n" +
-+	"\x13downloadRPMAccuracy\x18\f \x01(\x05R\x13downloadRPMAccuracy\x12,\n" +
- 	"\x11uploadRPMAccuracy\x18\r \x01(\x05R\x11uploadRPMAccuracy\"K\n" +
- 	"\x0fSTUNTestRequest\x12\x16\n" +
- 	"\x06server\x18\x01 \x01(\tR\x06server\x12 \n" +
-@@ -8794,7 +10536,202 @@ const file_daemon_started_service_proto_rawDesc = "" +
- 	"\n" +
- 	"identifier\x18\x01 \x01(\tR\n" +
- 	"identifier\x12\x16\n" +
--	"\x06typeID\x18\x02 \x01(\x05R\x06typeID*U\n" +
-+	"\x06typeID\x18\x02 \x01(\x05R\x06typeID\",\n" +
+ type Log_Message struct {
+ 	state         protoimpl.MessageState `protogen:"open.v1"`
+ 	Level         LogLevel               `protobuf:"varint,1,opt,name=level,proto3,enum=daemon.LogLevel" json:"level,omitempty"`
+@@ -9188,7 +10925,7 @@ type Log_Message struct {
+ 
+ func (x *Log_Message) Reset() {
+ 	*x = Log_Message{}
+-	mi := &file_daemon_started_service_proto_msgTypes[126]
++	mi := &file_daemon_started_service_proto_msgTypes[140]
+ 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+ 	ms.StoreMessageInfo(mi)
+ }
+@@ -9200,7 +10937,7 @@ func (x *Log_Message) String() string {
+ func (*Log_Message) ProtoMessage() {}
+ 
+ func (x *Log_Message) ProtoReflect() protoreflect.Message {
+-	mi := &file_daemon_started_service_proto_msgTypes[126]
++	mi := &file_daemon_started_service_proto_msgTypes[140]
+ 	if x != nil {
+ 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+ 		if ms.LoadMessageInfo() == nil {
+@@ -9950,7 +11687,202 @@ const file_daemon_started_service_proto_rawDesc = "" +
+ 	"\x13NetBirdLoginRequest\x12 \n" +
+ 	"\vendpointTag\x18\x01 \x01(\tR\vendpointTag\"8\n" +
+ 	"\x14NetBirdLogoutRequest\x12 \n" +
+-	"\vendpointTag\x18\x01 \x01(\tR\vendpointTag*U\n" +
++	"\vendpointTag\x18\x01 \x01(\tR\vendpointTag\",\n" +
 +	"\x16EBPFDiagnosticsRequest\x12\x12\n" +
 +	"\x04deep\x18\x01 \x01(\bR\x04deep\"\xc7\x01\n" +
 +	"\x17EBPFDiagnosticsResponse\x12:\n" +
@@ -11941,16 +11621,16 @@ index e9da6a3a0..61f6fe01f 100644
  	"\bLogLevel\x12\t\n" +
  	"\x05PANIC\x10\x00\x12\t\n" +
  	"\x05FATAL\x10\x01\x12\t\n" +
-@@ -8817,7 +10754,7 @@ const file_daemon_started_service_proto_rawDesc = "" +
+@@ -9973,7 +11905,7 @@ const file_daemon_started_service_proto_rawDesc = "" +
  	"\x17USB_BACKEND_LINUX_SYSFS\x10\x01\x12\x17\n" +
  	"\x13USB_BACKEND_DYNAMIC\x10\x02\x12\x1c\n" +
  	"\x18USB_BACKEND_DARWIN_IOKIT\x10\x03\x12\x1f\n" +
--	"\x1bUSB_BACKEND_WINDOWS_VBOXUSB\x10\x042\x9d\x1d\n" +
-+	"\x1bUSB_BACKEND_WINDOWS_VBOXUSB\x10\x042\xf6\x1d\n" +
+-	"\x1bUSB_BACKEND_WINDOWS_VBOXUSB\x10\x042\xad!\n" +
++	"\x1bUSB_BACKEND_WINDOWS_VBOXUSB\x10\x042\x86\"\n" +
  	"\x0eStartedService\x127\n" +
  	"\n" +
  	"GetVersion\x12\x16.google.protobuf.Empty\x1a\x0f.daemon.Version\"\x00\x12K\n" +
-@@ -8837,7 +10774,8 @@ const file_daemon_started_service_proto_rawDesc = "" +
+@@ -9993,7 +11925,8 @@ const file_daemon_started_service_proto_rawDesc = "" +
  	"\x0fCloseConnection\x12\x1e.daemon.CloseConnectionRequest\x1a\x16.google.protobuf.Empty\"\x00\x12G\n" +
  	"\x13CloseAllConnections\x12\x16.google.protobuf.Empty\x1a\x16.google.protobuf.Empty\"\x00\x12M\n" +
  	"\x15GetDeprecatedWarnings\x12\x16.google.protobuf.Empty\x1a\x1a.daemon.DeprecatedWarnings\"\x00\x12;\n" +
@@ -11960,525 +11640,325 @@ index e9da6a3a0..61f6fe01f 100644
  	"\x12SubscribeOutbounds\x12\x16.google.protobuf.Empty\x1a\x14.daemon.OutboundList\"\x000\x01\x12d\n" +
  	"\x17StartNetworkQualityTest\x12!.daemon.NetworkQualityTestRequest\x1a\".daemon.NetworkQualityTestProgress\"\x000\x01\x12F\n" +
  	"\rStartSTUNTest\x12\x17.daemon.STUNTestRequest\x1a\x18.daemon.STUNTestProgress\"\x000\x01\x12U\n" +
-@@ -8879,134 +10817,146 @@ func file_daemon_started_service_proto_rawDescGZIP() []byte {
- 	return file_daemon_started_service_proto_rawDescData
- }
+@@ -10044,7 +11977,7 @@ func file_daemon_started_service_proto_rawDescGZIP() []byte {
  
--var (
--	file_daemon_started_service_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
--	file_daemon_started_service_proto_msgTypes  = make([]protoimpl.MessageInfo, 112)
--	file_daemon_started_service_proto_goTypes   = []any{
--		LogLevel(0),                            // 0: daemon.LogLevel
--		ConnectionEventType(0),                 // 1: daemon.ConnectionEventType
--		USBDeviceState(0),                      // 2: daemon.USBDeviceState
--		USBBackend(0),                          // 3: daemon.USBBackend
--		ServiceStatus_Type(0),                  // 4: daemon.ServiceStatus.Type
--		(*Version)(nil),                        // 5: daemon.Version
--		(*ServiceStatus)(nil),                  // 6: daemon.ServiceStatus
--		(*SubscribeStatusRequest)(nil),         // 7: daemon.SubscribeStatusRequest
--		(*Log)(nil),                            // 8: daemon.Log
--		(*DefaultLogLevel)(nil),                // 9: daemon.DefaultLogLevel
--		(*Status)(nil),                         // 10: daemon.Status
--		(*Groups)(nil),                         // 11: daemon.Groups
--		(*Group)(nil),                          // 12: daemon.Group
--		(*GroupItem)(nil),                      // 13: daemon.GroupItem
--		(*URLTestRequest)(nil),                 // 14: daemon.URLTestRequest
--		(*SelectOutboundRequest)(nil),          // 15: daemon.SelectOutboundRequest
--		(*SetGroupExpandRequest)(nil),          // 16: daemon.SetGroupExpandRequest
--		(*ClashMode)(nil),                      // 17: daemon.ClashMode
--		(*ClashModeStatus)(nil),                // 18: daemon.ClashModeStatus
--		(*SubscribeConnectionsRequest)(nil),    // 19: daemon.SubscribeConnectionsRequest
--		(*ConnectionEvent)(nil),                // 20: daemon.ConnectionEvent
--		(*ConnectionEvents)(nil),               // 21: daemon.ConnectionEvents
--		(*Connection)(nil),                     // 22: daemon.Connection
--		(*ProcessInfo)(nil),                    // 23: daemon.ProcessInfo
--		(*CloseConnectionRequest)(nil),         // 24: daemon.CloseConnectionRequest
--		(*DeprecatedWarnings)(nil),             // 25: daemon.DeprecatedWarnings
--		(*DeprecatedWarning)(nil),              // 26: daemon.DeprecatedWarning
--		(*StartedAt)(nil),                      // 27: daemon.StartedAt
--		(*OutboundList)(nil),                   // 28: daemon.OutboundList
--		(*NetworkQualityTestRequest)(nil),      // 29: daemon.NetworkQualityTestRequest
--		(*NetworkQualityTestProgress)(nil),     // 30: daemon.NetworkQualityTestProgress
--		(*STUNTestRequest)(nil),                // 31: daemon.STUNTestRequest
--		(*STUNTestProgress)(nil),               // 32: daemon.STUNTestProgress
--		(*TailscaleStatusUpdate)(nil),          // 33: daemon.TailscaleStatusUpdate
--		(*TailscaleEndpointStatus)(nil),        // 34: daemon.TailscaleEndpointStatus
--		(*TailscaleUserGroup)(nil),             // 35: daemon.TailscaleUserGroup
--		(*TailscalePeer)(nil),                  // 36: daemon.TailscalePeer
--		(*TailscalePingRequest)(nil),           // 37: daemon.TailscalePingRequest
--		(*TailscalePingResponse)(nil),          // 38: daemon.TailscalePingResponse
--		(*SetTailscaleExitNodeRequest)(nil),    // 39: daemon.SetTailscaleExitNodeRequest
--		(*TailscaleLogoutRequest)(nil),         // 40: daemon.TailscaleLogoutRequest
--		(*TailscaleReauthenticateRequest)(nil), // 41: daemon.TailscaleReauthenticateRequest
--		(*TailscaleCertificateRequest)(nil),    // 42: daemon.TailscaleCertificateRequest
--		(*TailscaleCertificate)(nil),           // 43: daemon.TailscaleCertificate
--		(*TailscaleSSHClientMessage)(nil),      // 44: daemon.TailscaleSSHClientMessage
--		(*TailscaleSSHStart)(nil),              // 45: daemon.TailscaleSSHStart
--		(*TailscaleSSHInput)(nil),              // 46: daemon.TailscaleSSHInput
--		(*TailscaleSSHResize)(nil),             // 47: daemon.TailscaleSSHResize
--		(*TailscaleSSHServerMessage)(nil),      // 48: daemon.TailscaleSSHServerMessage
--		(*TailscaleSSHAuthBanner)(nil),         // 49: daemon.TailscaleSSHAuthBanner
--		(*TailscaleSSHReady)(nil),              // 50: daemon.TailscaleSSHReady
--		(*TailscaleSSHOutput)(nil),             // 51: daemon.TailscaleSSHOutput
--		(*TailscaleSSHExit)(nil),               // 52: daemon.TailscaleSSHExit
--		(*TailscaleSSHError)(nil),              // 53: daemon.TailscaleSSHError
--		(*SubscribeTaildropInboxRequest)(nil),  // 54: daemon.SubscribeTaildropInboxRequest
--		(*MarkTaildropInboxReadRequest)(nil),   // 55: daemon.MarkTaildropInboxReadRequest
--		(*TaildropInbox)(nil),                  // 56: daemon.TaildropInbox
--		(*TaildropFile)(nil),                   // 57: daemon.TaildropFile
--		(*TaildropReceivingFile)(nil),          // 58: daemon.TaildropReceivingFile
--		(*TaildropSendClientMessage)(nil),      // 59: daemon.TaildropSendClientMessage
--		(*TaildropSendStart)(nil),              // 60: daemon.TaildropSendStart
--		(*TaildropOutgoingFile)(nil),           // 61: daemon.TaildropOutgoingFile
--		(*TaildropFileChunk)(nil),              // 62: daemon.TaildropFileChunk
--		(*TaildropFileDone)(nil),               // 63: daemon.TaildropFileDone
--		(*TaildropSendServerMessage)(nil),      // 64: daemon.TaildropSendServerMessage
--		(*TaildropSendProgress)(nil),           // 65: daemon.TaildropSendProgress
--		(*DownloadTaildropFileRequest)(nil),    // 66: daemon.DownloadTaildropFileRequest
--		(*DownloadTaildropFileChunk)(nil),      // 67: daemon.DownloadTaildropFileChunk
--		(*DeleteTaildropFileRequest)(nil),      // 68: daemon.DeleteTaildropFileRequest
--		(*CancelTaildropReceivingRequest)(nil), // 69: daemon.CancelTaildropReceivingRequest
--		(*USBProviderMessage)(nil),             // 70: daemon.USBProviderMessage
--		(*USBServerMessage)(nil),               // 71: daemon.USBServerMessage
--		(*USBDeviceDescriptor)(nil),            // 72: daemon.USBDeviceDescriptor
--		(*USBDeviceAttach)(nil),                // 73: daemon.USBDeviceAttach
--		(*USBInterface)(nil),                   // 74: daemon.USBInterface
--		(*USBDeviceDetach)(nil),                // 75: daemon.USBDeviceDetach
--		(*USBDeviceReady)(nil),                 // 76: daemon.USBDeviceReady
--		(*USBURBRequest)(nil),                  // 77: daemon.USBURBRequest
--		(*USBURBResponse)(nil),                 // 78: daemon.USBURBResponse
--		(*USBIsoPacket)(nil),                   // 79: daemon.USBIsoPacket
--		(*USBEndpointAbort)(nil),               // 80: daemon.USBEndpointAbort
--		(*USBError)(nil),                       // 81: daemon.USBError
--		(*USBIPServerStatusUpdate)(nil),        // 82: daemon.USBIPServerStatusUpdate
--		(*USBIPServerStatus)(nil),              // 83: daemon.USBIPServerStatus
--		(*USBSharedDevice)(nil),                // 84: daemon.USBSharedDevice
--		(*OpenConnectStatusUpdate)(nil),        // 85: daemon.OpenConnectStatusUpdate
--		(*OpenConnectEndpointStatus)(nil),      // 86: daemon.OpenConnectEndpointStatus
--		(*OpenConnectTunnelInfo)(nil),          // 87: daemon.OpenConnectTunnelInfo
--		(*OpenConnectAuthChallenge)(nil),       // 88: daemon.OpenConnectAuthChallenge
--		(*OpenConnectBrowserRequest)(nil),      // 89: daemon.OpenConnectBrowserRequest
--		(*OpenVPNStatusUpdate)(nil),            // 90: daemon.OpenVPNStatusUpdate
--		(*OpenVPNEndpointStatus)(nil),          // 91: daemon.OpenVPNEndpointStatus
--		(*OpenVPNTunnelInfo)(nil),              // 92: daemon.OpenVPNTunnelInfo
--		(*OpenVPNChallenge)(nil),               // 93: daemon.OpenVPNChallenge
--		(*OpenVPNChallengeSubmission)(nil),     // 94: daemon.OpenVPNChallengeSubmission
--		(*VPNStatusUpdate)(nil),                // 95: daemon.VPNStatusUpdate
--		(*VPNEndpointStatus)(nil),              // 96: daemon.VPNEndpointStatus
--		(*VPNTunnelInfo)(nil),                  // 97: daemon.VPNTunnelInfo
--		(*VPNAuthChallenge)(nil),               // 98: daemon.VPNAuthChallenge
--		(*VPNAuthForm)(nil),                    // 99: daemon.VPNAuthForm
--		(*VPNAuthFormField)(nil),               // 100: daemon.VPNAuthFormField
--		(*VPNAuthFormChoice)(nil),              // 101: daemon.VPNAuthFormChoice
--		(*VPNBrowserRequest)(nil),              // 102: daemon.VPNBrowserRequest
--		(*VPNBrowserCallback)(nil),             // 103: daemon.VPNBrowserCallback
--		(*VPNBrowserCookies)(nil),              // 104: daemon.VPNBrowserCookies
--		(*VPNBrowserHeaders)(nil),              // 105: daemon.VPNBrowserHeaders
--		(*VPNBrowserCookie)(nil),               // 106: daemon.VPNBrowserCookie
--		(*VPNBrowserHeader)(nil),               // 107: daemon.VPNBrowserHeader
--		(*VPNAuthFormResponse)(nil),            // 108: daemon.VPNAuthFormResponse
--		(*VPNBrowserResult)(nil),               // 109: daemon.VPNBrowserResult
--		(*VPNAuthResponseSubmission)(nil),      // 110: daemon.VPNAuthResponseSubmission
--		(*VPNAuthChallengeCancel)(nil),         // 111: daemon.VPNAuthChallengeCancel
--		(*NotificationEvent)(nil),              // 112: daemon.NotificationEvent
--		(*Notification)(nil),                   // 113: daemon.Notification
--		(*NotificationCancel)(nil),             // 114: daemon.NotificationCancel
--		(*Log_Message)(nil),                    // 115: daemon.Log.Message
--		nil,                                    // 116: daemon.VPNAuthFormResponse.ValuesEntry
--		(*emptypb.Empty)(nil),                  // 117: google.protobuf.Empty
--	}
--)
--
-+var file_daemon_started_service_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
-+var file_daemon_started_service_proto_msgTypes = make([]protoimpl.MessageInfo, 127)
-+var file_daemon_started_service_proto_goTypes = []any{
-+	(LogLevel)(0),                          // 0: daemon.LogLevel
-+	(ConnectionEventType)(0),               // 1: daemon.ConnectionEventType
-+	(USBDeviceState)(0),                    // 2: daemon.USBDeviceState
-+	(USBBackend)(0),                        // 3: daemon.USBBackend
-+	(ServiceStatus_Type)(0),                // 4: daemon.ServiceStatus.Type
-+	(*Version)(nil),                        // 5: daemon.Version
-+	(*ServiceStatus)(nil),                  // 6: daemon.ServiceStatus
-+	(*SubscribeStatusRequest)(nil),         // 7: daemon.SubscribeStatusRequest
-+	(*Log)(nil),                            // 8: daemon.Log
-+	(*DefaultLogLevel)(nil),                // 9: daemon.DefaultLogLevel
-+	(*Status)(nil),                         // 10: daemon.Status
-+	(*Groups)(nil),                         // 11: daemon.Groups
-+	(*Group)(nil),                          // 12: daemon.Group
-+	(*GroupItem)(nil),                      // 13: daemon.GroupItem
-+	(*URLTestRequest)(nil),                 // 14: daemon.URLTestRequest
-+	(*SelectOutboundRequest)(nil),          // 15: daemon.SelectOutboundRequest
-+	(*SetGroupExpandRequest)(nil),          // 16: daemon.SetGroupExpandRequest
-+	(*ClashMode)(nil),                      // 17: daemon.ClashMode
-+	(*ClashModeStatus)(nil),                // 18: daemon.ClashModeStatus
-+	(*SubscribeConnectionsRequest)(nil),    // 19: daemon.SubscribeConnectionsRequest
-+	(*ConnectionEvent)(nil),                // 20: daemon.ConnectionEvent
-+	(*ConnectionEvents)(nil),               // 21: daemon.ConnectionEvents
-+	(*Connection)(nil),                     // 22: daemon.Connection
-+	(*ProcessInfo)(nil),                    // 23: daemon.ProcessInfo
-+	(*CloseConnectionRequest)(nil),         // 24: daemon.CloseConnectionRequest
-+	(*DeprecatedWarnings)(nil),             // 25: daemon.DeprecatedWarnings
-+	(*DeprecatedWarning)(nil),              // 26: daemon.DeprecatedWarning
-+	(*StartedAt)(nil),                      // 27: daemon.StartedAt
-+	(*OutboundList)(nil),                   // 28: daemon.OutboundList
-+	(*NetworkQualityTestRequest)(nil),      // 29: daemon.NetworkQualityTestRequest
-+	(*NetworkQualityTestProgress)(nil),     // 30: daemon.NetworkQualityTestProgress
-+	(*STUNTestRequest)(nil),                // 31: daemon.STUNTestRequest
-+	(*STUNTestProgress)(nil),               // 32: daemon.STUNTestProgress
-+	(*TailscaleStatusUpdate)(nil),          // 33: daemon.TailscaleStatusUpdate
-+	(*TailscaleEndpointStatus)(nil),        // 34: daemon.TailscaleEndpointStatus
-+	(*TailscaleUserGroup)(nil),             // 35: daemon.TailscaleUserGroup
-+	(*TailscalePeer)(nil),                  // 36: daemon.TailscalePeer
-+	(*TailscalePingRequest)(nil),           // 37: daemon.TailscalePingRequest
-+	(*TailscalePingResponse)(nil),          // 38: daemon.TailscalePingResponse
-+	(*SetTailscaleExitNodeRequest)(nil),    // 39: daemon.SetTailscaleExitNodeRequest
-+	(*TailscaleLogoutRequest)(nil),         // 40: daemon.TailscaleLogoutRequest
-+	(*TailscaleReauthenticateRequest)(nil), // 41: daemon.TailscaleReauthenticateRequest
-+	(*TailscaleCertificateRequest)(nil),    // 42: daemon.TailscaleCertificateRequest
-+	(*TailscaleCertificate)(nil),           // 43: daemon.TailscaleCertificate
-+	(*TailscaleSSHClientMessage)(nil),      // 44: daemon.TailscaleSSHClientMessage
-+	(*TailscaleSSHStart)(nil),              // 45: daemon.TailscaleSSHStart
-+	(*TailscaleSSHInput)(nil),              // 46: daemon.TailscaleSSHInput
-+	(*TailscaleSSHResize)(nil),             // 47: daemon.TailscaleSSHResize
-+	(*TailscaleSSHServerMessage)(nil),      // 48: daemon.TailscaleSSHServerMessage
-+	(*TailscaleSSHAuthBanner)(nil),         // 49: daemon.TailscaleSSHAuthBanner
-+	(*TailscaleSSHReady)(nil),              // 50: daemon.TailscaleSSHReady
-+	(*TailscaleSSHOutput)(nil),             // 51: daemon.TailscaleSSHOutput
-+	(*TailscaleSSHExit)(nil),               // 52: daemon.TailscaleSSHExit
-+	(*TailscaleSSHError)(nil),              // 53: daemon.TailscaleSSHError
-+	(*SubscribeTaildropInboxRequest)(nil),  // 54: daemon.SubscribeTaildropInboxRequest
-+	(*MarkTaildropInboxReadRequest)(nil),   // 55: daemon.MarkTaildropInboxReadRequest
-+	(*TaildropInbox)(nil),                  // 56: daemon.TaildropInbox
-+	(*TaildropFile)(nil),                   // 57: daemon.TaildropFile
-+	(*TaildropReceivingFile)(nil),          // 58: daemon.TaildropReceivingFile
-+	(*TaildropSendClientMessage)(nil),      // 59: daemon.TaildropSendClientMessage
-+	(*TaildropSendStart)(nil),              // 60: daemon.TaildropSendStart
-+	(*TaildropOutgoingFile)(nil),           // 61: daemon.TaildropOutgoingFile
-+	(*TaildropFileChunk)(nil),              // 62: daemon.TaildropFileChunk
-+	(*TaildropFileDone)(nil),               // 63: daemon.TaildropFileDone
-+	(*TaildropSendServerMessage)(nil),      // 64: daemon.TaildropSendServerMessage
-+	(*TaildropSendProgress)(nil),           // 65: daemon.TaildropSendProgress
-+	(*DownloadTaildropFileRequest)(nil),    // 66: daemon.DownloadTaildropFileRequest
-+	(*DownloadTaildropFileChunk)(nil),      // 67: daemon.DownloadTaildropFileChunk
-+	(*DeleteTaildropFileRequest)(nil),      // 68: daemon.DeleteTaildropFileRequest
-+	(*CancelTaildropReceivingRequest)(nil), // 69: daemon.CancelTaildropReceivingRequest
-+	(*USBProviderMessage)(nil),             // 70: daemon.USBProviderMessage
-+	(*USBServerMessage)(nil),               // 71: daemon.USBServerMessage
-+	(*USBDeviceDescriptor)(nil),            // 72: daemon.USBDeviceDescriptor
-+	(*USBDeviceAttach)(nil),                // 73: daemon.USBDeviceAttach
-+	(*USBInterface)(nil),                   // 74: daemon.USBInterface
-+	(*USBDeviceDetach)(nil),                // 75: daemon.USBDeviceDetach
-+	(*USBDeviceReady)(nil),                 // 76: daemon.USBDeviceReady
-+	(*USBURBRequest)(nil),                  // 77: daemon.USBURBRequest
-+	(*USBURBResponse)(nil),                 // 78: daemon.USBURBResponse
-+	(*USBIsoPacket)(nil),                   // 79: daemon.USBIsoPacket
-+	(*USBEndpointAbort)(nil),               // 80: daemon.USBEndpointAbort
-+	(*USBError)(nil),                       // 81: daemon.USBError
-+	(*USBIPServerStatusUpdate)(nil),        // 82: daemon.USBIPServerStatusUpdate
-+	(*USBIPServerStatus)(nil),              // 83: daemon.USBIPServerStatus
-+	(*USBSharedDevice)(nil),                // 84: daemon.USBSharedDevice
-+	(*OpenConnectStatusUpdate)(nil),        // 85: daemon.OpenConnectStatusUpdate
-+	(*OpenConnectEndpointStatus)(nil),      // 86: daemon.OpenConnectEndpointStatus
-+	(*OpenConnectTunnelInfo)(nil),          // 87: daemon.OpenConnectTunnelInfo
-+	(*OpenConnectAuthChallenge)(nil),       // 88: daemon.OpenConnectAuthChallenge
-+	(*OpenConnectBrowserRequest)(nil),      // 89: daemon.OpenConnectBrowserRequest
-+	(*OpenVPNStatusUpdate)(nil),            // 90: daemon.OpenVPNStatusUpdate
-+	(*OpenVPNEndpointStatus)(nil),          // 91: daemon.OpenVPNEndpointStatus
-+	(*OpenVPNTunnelInfo)(nil),              // 92: daemon.OpenVPNTunnelInfo
-+	(*OpenVPNChallenge)(nil),               // 93: daemon.OpenVPNChallenge
-+	(*OpenVPNChallengeSubmission)(nil),     // 94: daemon.OpenVPNChallengeSubmission
-+	(*VPNStatusUpdate)(nil),                // 95: daemon.VPNStatusUpdate
-+	(*VPNEndpointStatus)(nil),              // 96: daemon.VPNEndpointStatus
-+	(*VPNTunnelInfo)(nil),                  // 97: daemon.VPNTunnelInfo
-+	(*VPNAuthChallenge)(nil),               // 98: daemon.VPNAuthChallenge
-+	(*VPNAuthForm)(nil),                    // 99: daemon.VPNAuthForm
-+	(*VPNAuthFormField)(nil),               // 100: daemon.VPNAuthFormField
-+	(*VPNAuthFormChoice)(nil),              // 101: daemon.VPNAuthFormChoice
-+	(*VPNBrowserRequest)(nil),              // 102: daemon.VPNBrowserRequest
-+	(*VPNBrowserCallback)(nil),             // 103: daemon.VPNBrowserCallback
-+	(*VPNBrowserCookies)(nil),              // 104: daemon.VPNBrowserCookies
-+	(*VPNBrowserHeaders)(nil),              // 105: daemon.VPNBrowserHeaders
-+	(*VPNBrowserCookie)(nil),               // 106: daemon.VPNBrowserCookie
-+	(*VPNBrowserHeader)(nil),               // 107: daemon.VPNBrowserHeader
-+	(*VPNAuthFormResponse)(nil),            // 108: daemon.VPNAuthFormResponse
-+	(*VPNBrowserResult)(nil),               // 109: daemon.VPNBrowserResult
-+	(*VPNAuthResponseSubmission)(nil),      // 110: daemon.VPNAuthResponseSubmission
-+	(*VPNAuthChallengeCancel)(nil),         // 111: daemon.VPNAuthChallengeCancel
-+	(*NotificationEvent)(nil),              // 112: daemon.NotificationEvent
-+	(*Notification)(nil),                   // 113: daemon.Notification
-+	(*NotificationCancel)(nil),             // 114: daemon.NotificationCancel
-+	(*EBPFDiagnosticsRequest)(nil),         // 115: daemon.EBPFDiagnosticsRequest
-+	(*EBPFDiagnosticsResponse)(nil),        // 116: daemon.EBPFDiagnosticsResponse
-+	(*EBPFKernelRuntimeDiagnostics)(nil),   // 117: daemon.EBPFKernelRuntimeDiagnostics
-+	(*EBPFProgramDiagnostics)(nil),         // 118: daemon.EBPFProgramDiagnostics
-+	(*EBPFMapOccupancyDiagnostics)(nil),    // 119: daemon.EBPFMapOccupancyDiagnostics
-+	(*EBPFMapDiagnostics)(nil),             // 120: daemon.EBPFMapDiagnostics
-+	(*EBPFInboundDiagnostics)(nil),         // 121: daemon.EBPFInboundDiagnostics
-+	(*EBPFAttachmentDiagnostics)(nil),      // 122: daemon.EBPFAttachmentDiagnostics
-+	(*EBPFBypassRuleSetBackendState)(nil),  // 123: daemon.EBPFBypassRuleSetBackendState
-+	(*EBPFBypassRuleSetDiagnostics)(nil),   // 124: daemon.EBPFBypassRuleSetDiagnostics
-+	(*EBPFUDPReplySocketDiagnostics)(nil),  // 125: daemon.EBPFUDPReplySocketDiagnostics
-+	(*EBPFCounters)(nil),                   // 126: daemon.EBPFCounters
-+	(*EBPFUDPNATDiagnostics)(nil),          // 127: daemon.EBPFUDPNATDiagnostics
-+	(*EBPFPolicyEpochDiagnostics)(nil),     // 128: daemon.EBPFPolicyEpochDiagnostics
-+	(*Log_Message)(nil),                    // 129: daemon.Log.Message
-+	nil,                                    // 130: daemon.VPNAuthFormResponse.ValuesEntry
-+	nil,                                    // 131: daemon.EBPFBypassRuleSetDiagnostics.BackendStateEntry
-+	(*emptypb.Empty)(nil),                  // 132: google.protobuf.Empty
-+}
+ var (
+ 	file_daemon_started_service_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
+-	file_daemon_started_service_proto_msgTypes  = make([]protoimpl.MessageInfo, 128)
++	file_daemon_started_service_proto_msgTypes  = make([]protoimpl.MessageInfo, 143)
+ 	file_daemon_started_service_proto_goTypes   = []any{
+ 		LogLevel(0),                            // 0: daemon.LogLevel
+ 		ConnectionEventType(0),                 // 1: daemon.ConnectionEventType
+@@ -10177,15 +12110,30 @@ var (
+ 		(*SetNetBirdNetworksRequest)(nil),      // 128: daemon.SetNetBirdNetworksRequest
+ 		(*NetBirdLoginRequest)(nil),            // 129: daemon.NetBirdLoginRequest
+ 		(*NetBirdLogoutRequest)(nil),           // 130: daemon.NetBirdLogoutRequest
+-		(*Log_Message)(nil),                    // 131: daemon.Log.Message
+-		nil,                                    // 132: daemon.VPNAuthFormResponse.ValuesEntry
+-		(*emptypb.Empty)(nil),                  // 133: google.protobuf.Empty
++		(*EBPFDiagnosticsRequest)(nil),         // 131: daemon.EBPFDiagnosticsRequest
++		(*EBPFDiagnosticsResponse)(nil),        // 132: daemon.EBPFDiagnosticsResponse
++		(*EBPFKernelRuntimeDiagnostics)(nil),   // 133: daemon.EBPFKernelRuntimeDiagnostics
++		(*EBPFProgramDiagnostics)(nil),         // 134: daemon.EBPFProgramDiagnostics
++		(*EBPFMapOccupancyDiagnostics)(nil),    // 135: daemon.EBPFMapOccupancyDiagnostics
++		(*EBPFMapDiagnostics)(nil),             // 136: daemon.EBPFMapDiagnostics
++		(*EBPFInboundDiagnostics)(nil),         // 137: daemon.EBPFInboundDiagnostics
++		(*EBPFAttachmentDiagnostics)(nil),      // 138: daemon.EBPFAttachmentDiagnostics
++		(*EBPFBypassRuleSetBackendState)(nil),  // 139: daemon.EBPFBypassRuleSetBackendState
++		(*EBPFBypassRuleSetDiagnostics)(nil),   // 140: daemon.EBPFBypassRuleSetDiagnostics
++		(*EBPFUDPReplySocketDiagnostics)(nil),  // 141: daemon.EBPFUDPReplySocketDiagnostics
++		(*EBPFCounters)(nil),                   // 142: daemon.EBPFCounters
++		(*EBPFUDPNATDiagnostics)(nil),          // 143: daemon.EBPFUDPNATDiagnostics
++		(*EBPFPolicyEpochDiagnostics)(nil),     // 144: daemon.EBPFPolicyEpochDiagnostics
++		(*Log_Message)(nil),                    // 145: daemon.Log.Message
++		nil,                                    // 146: daemon.VPNAuthFormResponse.ValuesEntry
++		nil,                                    // 147: daemon.EBPFBypassRuleSetDiagnostics.BackendStateEntry
++		(*emptypb.Empty)(nil),                  // 148: google.protobuf.Empty
+ 	}
+ )
+ 
  var file_daemon_started_service_proto_depIdxs = []int32{
  	4,   // 0: daemon.ServiceStatus.status:type_name -> daemon.ServiceStatus.Type
--	115, // 1: daemon.Log.messages:type_name -> daemon.Log.Message
-+	129, // 1: daemon.Log.messages:type_name -> daemon.Log.Message
+-	131, // 1: daemon.Log.messages:type_name -> daemon.Log.Message
++	145, // 1: daemon.Log.messages:type_name -> daemon.Log.Message
  	0,   // 2: daemon.Log.defaultLevel:type_name -> daemon.LogLevel
  	0,   // 3: daemon.DefaultLogLevel.level:type_name -> daemon.LogLevel
  	12,  // 4: daemon.Groups.group:type_name -> daemon.Group
-@@ -9071,111 +11021,128 @@ var file_daemon_started_service_proto_depIdxs = []int32{
- 	103, // 63: daemon.VPNBrowserRequest.callback:type_name -> daemon.VPNBrowserCallback
- 	104, // 64: daemon.VPNBrowserRequest.cookies:type_name -> daemon.VPNBrowserCookies
- 	105, // 65: daemon.VPNBrowserRequest.headers:type_name -> daemon.VPNBrowserHeaders
--	116, // 66: daemon.VPNAuthFormResponse.values:type_name -> daemon.VPNAuthFormResponse.ValuesEntry
-+	130, // 66: daemon.VPNAuthFormResponse.values:type_name -> daemon.VPNAuthFormResponse.ValuesEntry
- 	106, // 67: daemon.VPNBrowserResult.cookies:type_name -> daemon.VPNBrowserCookie
- 	107, // 68: daemon.VPNBrowserResult.headers:type_name -> daemon.VPNBrowserHeader
- 	108, // 69: daemon.VPNAuthResponseSubmission.form:type_name -> daemon.VPNAuthFormResponse
- 	109, // 70: daemon.VPNAuthResponseSubmission.browser:type_name -> daemon.VPNBrowserResult
- 	113, // 71: daemon.NotificationEvent.send:type_name -> daemon.Notification
- 	114, // 72: daemon.NotificationEvent.cancel:type_name -> daemon.NotificationCancel
--	0,   // 73: daemon.Log.Message.level:type_name -> daemon.LogLevel
--	117, // 74: daemon.StartedService.GetVersion:input_type -> google.protobuf.Empty
--	117, // 75: daemon.StartedService.SubscribeServiceStatus:input_type -> google.protobuf.Empty
--	117, // 76: daemon.StartedService.SubscribeLog:input_type -> google.protobuf.Empty
--	117, // 77: daemon.StartedService.GetDefaultLogLevel:input_type -> google.protobuf.Empty
--	117, // 78: daemon.StartedService.ClearLogs:input_type -> google.protobuf.Empty
--	7,   // 79: daemon.StartedService.SubscribeStatus:input_type -> daemon.SubscribeStatusRequest
--	117, // 80: daemon.StartedService.SubscribeGroups:input_type -> google.protobuf.Empty
--	117, // 81: daemon.StartedService.GetClashModeStatus:input_type -> google.protobuf.Empty
--	117, // 82: daemon.StartedService.SubscribeClashMode:input_type -> google.protobuf.Empty
--	17,  // 83: daemon.StartedService.SetClashMode:input_type -> daemon.ClashMode
--	14,  // 84: daemon.StartedService.URLTest:input_type -> daemon.URLTestRequest
--	15,  // 85: daemon.StartedService.SelectOutbound:input_type -> daemon.SelectOutboundRequest
--	16,  // 86: daemon.StartedService.SetGroupExpand:input_type -> daemon.SetGroupExpandRequest
--	19,  // 87: daemon.StartedService.SubscribeConnections:input_type -> daemon.SubscribeConnectionsRequest
--	24,  // 88: daemon.StartedService.CloseConnection:input_type -> daemon.CloseConnectionRequest
--	117, // 89: daemon.StartedService.CloseAllConnections:input_type -> google.protobuf.Empty
--	117, // 90: daemon.StartedService.GetDeprecatedWarnings:input_type -> google.protobuf.Empty
--	117, // 91: daemon.StartedService.GetStartedAt:input_type -> google.protobuf.Empty
--	117, // 92: daemon.StartedService.SubscribeOutbounds:input_type -> google.protobuf.Empty
--	29,  // 93: daemon.StartedService.StartNetworkQualityTest:input_type -> daemon.NetworkQualityTestRequest
--	31,  // 94: daemon.StartedService.StartSTUNTest:input_type -> daemon.STUNTestRequest
--	117, // 95: daemon.StartedService.SubscribeTailscaleStatus:input_type -> google.protobuf.Empty
--	37,  // 96: daemon.StartedService.StartTailscalePing:input_type -> daemon.TailscalePingRequest
--	39,  // 97: daemon.StartedService.SetTailscaleExitNode:input_type -> daemon.SetTailscaleExitNodeRequest
--	40,  // 98: daemon.StartedService.TailscaleLogout:input_type -> daemon.TailscaleLogoutRequest
--	41,  // 99: daemon.StartedService.TailscaleReauthenticate:input_type -> daemon.TailscaleReauthenticateRequest
--	42,  // 100: daemon.StartedService.GetTailscaleCertificate:input_type -> daemon.TailscaleCertificateRequest
--	44,  // 101: daemon.StartedService.StartTailscaleSSHSession:input_type -> daemon.TailscaleSSHClientMessage
--	54,  // 102: daemon.StartedService.SubscribeTaildropInbox:input_type -> daemon.SubscribeTaildropInboxRequest
--	55,  // 103: daemon.StartedService.MarkTaildropInboxRead:input_type -> daemon.MarkTaildropInboxReadRequest
--	59,  // 104: daemon.StartedService.SendTaildropFiles:input_type -> daemon.TaildropSendClientMessage
--	66,  // 105: daemon.StartedService.DownloadTaildropFile:input_type -> daemon.DownloadTaildropFileRequest
--	68,  // 106: daemon.StartedService.DeleteTaildropFile:input_type -> daemon.DeleteTaildropFileRequest
--	69,  // 107: daemon.StartedService.CancelTaildropReceiving:input_type -> daemon.CancelTaildropReceivingRequest
--	70,  // 108: daemon.StartedService.ProvideUSBDevices:input_type -> daemon.USBProviderMessage
--	117, // 109: daemon.StartedService.SubscribeUSBIPServerStatus:input_type -> google.protobuf.Empty
--	117, // 110: daemon.StartedService.SubscribeOpenConnectStatus:input_type -> google.protobuf.Empty
--	110, // 111: daemon.StartedService.SubmitOpenConnectAuthResponse:input_type -> daemon.VPNAuthResponseSubmission
--	111, // 112: daemon.StartedService.CancelOpenConnectAuthChallenge:input_type -> daemon.VPNAuthChallengeCancel
--	117, // 113: daemon.StartedService.SubscribeOpenVPNStatus:input_type -> google.protobuf.Empty
--	94,  // 114: daemon.StartedService.SubmitOpenVPNChallengeResponse:input_type -> daemon.OpenVPNChallengeSubmission
--	111, // 115: daemon.StartedService.CancelOpenVPNChallenge:input_type -> daemon.VPNAuthChallengeCancel
--	117, // 116: daemon.StartedService.SubscribeVPNStatus:input_type -> google.protobuf.Empty
--	110, // 117: daemon.StartedService.SubmitVPNAuthResponse:input_type -> daemon.VPNAuthResponseSubmission
--	111, // 118: daemon.StartedService.CancelVPNAuthChallenge:input_type -> daemon.VPNAuthChallengeCancel
--	117, // 119: daemon.StartedService.SubscribeNotifications:input_type -> google.protobuf.Empty
--	5,   // 120: daemon.StartedService.GetVersion:output_type -> daemon.Version
--	6,   // 121: daemon.StartedService.SubscribeServiceStatus:output_type -> daemon.ServiceStatus
--	8,   // 122: daemon.StartedService.SubscribeLog:output_type -> daemon.Log
--	9,   // 123: daemon.StartedService.GetDefaultLogLevel:output_type -> daemon.DefaultLogLevel
--	117, // 124: daemon.StartedService.ClearLogs:output_type -> google.protobuf.Empty
--	10,  // 125: daemon.StartedService.SubscribeStatus:output_type -> daemon.Status
--	11,  // 126: daemon.StartedService.SubscribeGroups:output_type -> daemon.Groups
--	18,  // 127: daemon.StartedService.GetClashModeStatus:output_type -> daemon.ClashModeStatus
--	17,  // 128: daemon.StartedService.SubscribeClashMode:output_type -> daemon.ClashMode
--	117, // 129: daemon.StartedService.SetClashMode:output_type -> google.protobuf.Empty
--	117, // 130: daemon.StartedService.URLTest:output_type -> google.protobuf.Empty
--	117, // 131: daemon.StartedService.SelectOutbound:output_type -> google.protobuf.Empty
--	117, // 132: daemon.StartedService.SetGroupExpand:output_type -> google.protobuf.Empty
--	21,  // 133: daemon.StartedService.SubscribeConnections:output_type -> daemon.ConnectionEvents
--	117, // 134: daemon.StartedService.CloseConnection:output_type -> google.protobuf.Empty
--	117, // 135: daemon.StartedService.CloseAllConnections:output_type -> google.protobuf.Empty
--	25,  // 136: daemon.StartedService.GetDeprecatedWarnings:output_type -> daemon.DeprecatedWarnings
--	27,  // 137: daemon.StartedService.GetStartedAt:output_type -> daemon.StartedAt
--	28,  // 138: daemon.StartedService.SubscribeOutbounds:output_type -> daemon.OutboundList
--	30,  // 139: daemon.StartedService.StartNetworkQualityTest:output_type -> daemon.NetworkQualityTestProgress
--	32,  // 140: daemon.StartedService.StartSTUNTest:output_type -> daemon.STUNTestProgress
--	33,  // 141: daemon.StartedService.SubscribeTailscaleStatus:output_type -> daemon.TailscaleStatusUpdate
--	38,  // 142: daemon.StartedService.StartTailscalePing:output_type -> daemon.TailscalePingResponse
--	117, // 143: daemon.StartedService.SetTailscaleExitNode:output_type -> google.protobuf.Empty
--	117, // 144: daemon.StartedService.TailscaleLogout:output_type -> google.protobuf.Empty
--	117, // 145: daemon.StartedService.TailscaleReauthenticate:output_type -> google.protobuf.Empty
--	43,  // 146: daemon.StartedService.GetTailscaleCertificate:output_type -> daemon.TailscaleCertificate
--	48,  // 147: daemon.StartedService.StartTailscaleSSHSession:output_type -> daemon.TailscaleSSHServerMessage
--	56,  // 148: daemon.StartedService.SubscribeTaildropInbox:output_type -> daemon.TaildropInbox
--	117, // 149: daemon.StartedService.MarkTaildropInboxRead:output_type -> google.protobuf.Empty
--	64,  // 150: daemon.StartedService.SendTaildropFiles:output_type -> daemon.TaildropSendServerMessage
--	67,  // 151: daemon.StartedService.DownloadTaildropFile:output_type -> daemon.DownloadTaildropFileChunk
--	117, // 152: daemon.StartedService.DeleteTaildropFile:output_type -> google.protobuf.Empty
--	117, // 153: daemon.StartedService.CancelTaildropReceiving:output_type -> google.protobuf.Empty
--	71,  // 154: daemon.StartedService.ProvideUSBDevices:output_type -> daemon.USBServerMessage
--	82,  // 155: daemon.StartedService.SubscribeUSBIPServerStatus:output_type -> daemon.USBIPServerStatusUpdate
--	85,  // 156: daemon.StartedService.SubscribeOpenConnectStatus:output_type -> daemon.OpenConnectStatusUpdate
--	117, // 157: daemon.StartedService.SubmitOpenConnectAuthResponse:output_type -> google.protobuf.Empty
--	117, // 158: daemon.StartedService.CancelOpenConnectAuthChallenge:output_type -> google.protobuf.Empty
--	90,  // 159: daemon.StartedService.SubscribeOpenVPNStatus:output_type -> daemon.OpenVPNStatusUpdate
--	117, // 160: daemon.StartedService.SubmitOpenVPNChallengeResponse:output_type -> google.protobuf.Empty
--	117, // 161: daemon.StartedService.CancelOpenVPNChallenge:output_type -> google.protobuf.Empty
--	95,  // 162: daemon.StartedService.SubscribeVPNStatus:output_type -> daemon.VPNStatusUpdate
--	117, // 163: daemon.StartedService.SubmitVPNAuthResponse:output_type -> google.protobuf.Empty
--	117, // 164: daemon.StartedService.CancelVPNAuthChallenge:output_type -> google.protobuf.Empty
--	112, // 165: daemon.StartedService.SubscribeNotifications:output_type -> daemon.NotificationEvent
--	120, // [120:166] is the sub-list for method output_type
--	74,  // [74:120] is the sub-list for method input_type
--	74,  // [74:74] is the sub-list for extension type_name
--	74,  // [74:74] is the sub-list for extension extendee
--	0,   // [0:74] is the sub-list for field type_name
-+	121, // 73: daemon.EBPFDiagnosticsResponse.inbounds:type_name -> daemon.EBPFInboundDiagnostics
-+	117, // 74: daemon.EBPFDiagnosticsResponse.kernelRuntime:type_name -> daemon.EBPFKernelRuntimeDiagnostics
-+	118, // 75: daemon.EBPFKernelRuntimeDiagnostics.programs:type_name -> daemon.EBPFProgramDiagnostics
-+	119, // 76: daemon.EBPFKernelRuntimeDiagnostics.mapOccupancy:type_name -> daemon.EBPFMapOccupancyDiagnostics
-+	120, // 77: daemon.EBPFMapOccupancyDiagnostics.maps:type_name -> daemon.EBPFMapDiagnostics
-+	122, // 78: daemon.EBPFInboundDiagnostics.attachments:type_name -> daemon.EBPFAttachmentDiagnostics
-+	125, // 79: daemon.EBPFInboundDiagnostics.udpReplySockets:type_name -> daemon.EBPFUDPReplySocketDiagnostics
-+	126, // 80: daemon.EBPFInboundDiagnostics.counters:type_name -> daemon.EBPFCounters
-+	127, // 81: daemon.EBPFInboundDiagnostics.udpNAT:type_name -> daemon.EBPFUDPNATDiagnostics
-+	124, // 82: daemon.EBPFInboundDiagnostics.localBypassRuleSet:type_name -> daemon.EBPFBypassRuleSetDiagnostics
-+	124, // 83: daemon.EBPFInboundDiagnostics.sharedBypassRuleSet:type_name -> daemon.EBPFBypassRuleSetDiagnostics
-+	128, // 84: daemon.EBPFInboundDiagnostics.policyEpoch:type_name -> daemon.EBPFPolicyEpochDiagnostics
-+	117, // 85: daemon.EBPFInboundDiagnostics.kernelRuntime:type_name -> daemon.EBPFKernelRuntimeDiagnostics
-+	131, // 86: daemon.EBPFBypassRuleSetDiagnostics.backendState:type_name -> daemon.EBPFBypassRuleSetDiagnostics.BackendStateEntry
-+	0,   // 87: daemon.Log.Message.level:type_name -> daemon.LogLevel
-+	123, // 88: daemon.EBPFBypassRuleSetDiagnostics.BackendStateEntry.value:type_name -> daemon.EBPFBypassRuleSetBackendState
-+	132, // 89: daemon.StartedService.GetVersion:input_type -> google.protobuf.Empty
-+	132, // 90: daemon.StartedService.SubscribeServiceStatus:input_type -> google.protobuf.Empty
-+	132, // 91: daemon.StartedService.SubscribeLog:input_type -> google.protobuf.Empty
-+	132, // 92: daemon.StartedService.GetDefaultLogLevel:input_type -> google.protobuf.Empty
-+	132, // 93: daemon.StartedService.ClearLogs:input_type -> google.protobuf.Empty
-+	7,   // 94: daemon.StartedService.SubscribeStatus:input_type -> daemon.SubscribeStatusRequest
-+	132, // 95: daemon.StartedService.SubscribeGroups:input_type -> google.protobuf.Empty
-+	132, // 96: daemon.StartedService.GetClashModeStatus:input_type -> google.protobuf.Empty
-+	132, // 97: daemon.StartedService.SubscribeClashMode:input_type -> google.protobuf.Empty
-+	17,  // 98: daemon.StartedService.SetClashMode:input_type -> daemon.ClashMode
-+	14,  // 99: daemon.StartedService.URLTest:input_type -> daemon.URLTestRequest
-+	15,  // 100: daemon.StartedService.SelectOutbound:input_type -> daemon.SelectOutboundRequest
-+	16,  // 101: daemon.StartedService.SetGroupExpand:input_type -> daemon.SetGroupExpandRequest
-+	19,  // 102: daemon.StartedService.SubscribeConnections:input_type -> daemon.SubscribeConnectionsRequest
-+	24,  // 103: daemon.StartedService.CloseConnection:input_type -> daemon.CloseConnectionRequest
-+	132, // 104: daemon.StartedService.CloseAllConnections:input_type -> google.protobuf.Empty
-+	132, // 105: daemon.StartedService.GetDeprecatedWarnings:input_type -> google.protobuf.Empty
-+	132, // 106: daemon.StartedService.GetStartedAt:input_type -> google.protobuf.Empty
-+	115, // 107: daemon.StartedService.GetEBPFDiagnostics:input_type -> daemon.EBPFDiagnosticsRequest
-+	132, // 108: daemon.StartedService.SubscribeOutbounds:input_type -> google.protobuf.Empty
-+	29,  // 109: daemon.StartedService.StartNetworkQualityTest:input_type -> daemon.NetworkQualityTestRequest
-+	31,  // 110: daemon.StartedService.StartSTUNTest:input_type -> daemon.STUNTestRequest
-+	132, // 111: daemon.StartedService.SubscribeTailscaleStatus:input_type -> google.protobuf.Empty
-+	37,  // 112: daemon.StartedService.StartTailscalePing:input_type -> daemon.TailscalePingRequest
-+	39,  // 113: daemon.StartedService.SetTailscaleExitNode:input_type -> daemon.SetTailscaleExitNodeRequest
-+	40,  // 114: daemon.StartedService.TailscaleLogout:input_type -> daemon.TailscaleLogoutRequest
-+	41,  // 115: daemon.StartedService.TailscaleReauthenticate:input_type -> daemon.TailscaleReauthenticateRequest
-+	42,  // 116: daemon.StartedService.GetTailscaleCertificate:input_type -> daemon.TailscaleCertificateRequest
-+	44,  // 117: daemon.StartedService.StartTailscaleSSHSession:input_type -> daemon.TailscaleSSHClientMessage
-+	54,  // 118: daemon.StartedService.SubscribeTaildropInbox:input_type -> daemon.SubscribeTaildropInboxRequest
-+	55,  // 119: daemon.StartedService.MarkTaildropInboxRead:input_type -> daemon.MarkTaildropInboxReadRequest
-+	59,  // 120: daemon.StartedService.SendTaildropFiles:input_type -> daemon.TaildropSendClientMessage
-+	66,  // 121: daemon.StartedService.DownloadTaildropFile:input_type -> daemon.DownloadTaildropFileRequest
-+	68,  // 122: daemon.StartedService.DeleteTaildropFile:input_type -> daemon.DeleteTaildropFileRequest
-+	69,  // 123: daemon.StartedService.CancelTaildropReceiving:input_type -> daemon.CancelTaildropReceivingRequest
-+	70,  // 124: daemon.StartedService.ProvideUSBDevices:input_type -> daemon.USBProviderMessage
-+	132, // 125: daemon.StartedService.SubscribeUSBIPServerStatus:input_type -> google.protobuf.Empty
-+	132, // 126: daemon.StartedService.SubscribeOpenConnectStatus:input_type -> google.protobuf.Empty
-+	110, // 127: daemon.StartedService.SubmitOpenConnectAuthResponse:input_type -> daemon.VPNAuthResponseSubmission
-+	111, // 128: daemon.StartedService.CancelOpenConnectAuthChallenge:input_type -> daemon.VPNAuthChallengeCancel
-+	132, // 129: daemon.StartedService.SubscribeOpenVPNStatus:input_type -> google.protobuf.Empty
-+	94,  // 130: daemon.StartedService.SubmitOpenVPNChallengeResponse:input_type -> daemon.OpenVPNChallengeSubmission
-+	111, // 131: daemon.StartedService.CancelOpenVPNChallenge:input_type -> daemon.VPNAuthChallengeCancel
-+	132, // 132: daemon.StartedService.SubscribeVPNStatus:input_type -> google.protobuf.Empty
-+	110, // 133: daemon.StartedService.SubmitVPNAuthResponse:input_type -> daemon.VPNAuthResponseSubmission
-+	111, // 134: daemon.StartedService.CancelVPNAuthChallenge:input_type -> daemon.VPNAuthChallengeCancel
-+	132, // 135: daemon.StartedService.SubscribeNotifications:input_type -> google.protobuf.Empty
-+	5,   // 136: daemon.StartedService.GetVersion:output_type -> daemon.Version
-+	6,   // 137: daemon.StartedService.SubscribeServiceStatus:output_type -> daemon.ServiceStatus
-+	8,   // 138: daemon.StartedService.SubscribeLog:output_type -> daemon.Log
-+	9,   // 139: daemon.StartedService.GetDefaultLogLevel:output_type -> daemon.DefaultLogLevel
-+	132, // 140: daemon.StartedService.ClearLogs:output_type -> google.protobuf.Empty
-+	10,  // 141: daemon.StartedService.SubscribeStatus:output_type -> daemon.Status
-+	11,  // 142: daemon.StartedService.SubscribeGroups:output_type -> daemon.Groups
-+	18,  // 143: daemon.StartedService.GetClashModeStatus:output_type -> daemon.ClashModeStatus
-+	17,  // 144: daemon.StartedService.SubscribeClashMode:output_type -> daemon.ClashMode
-+	132, // 145: daemon.StartedService.SetClashMode:output_type -> google.protobuf.Empty
-+	132, // 146: daemon.StartedService.URLTest:output_type -> google.protobuf.Empty
-+	132, // 147: daemon.StartedService.SelectOutbound:output_type -> google.protobuf.Empty
-+	132, // 148: daemon.StartedService.SetGroupExpand:output_type -> google.protobuf.Empty
-+	21,  // 149: daemon.StartedService.SubscribeConnections:output_type -> daemon.ConnectionEvents
-+	132, // 150: daemon.StartedService.CloseConnection:output_type -> google.protobuf.Empty
-+	132, // 151: daemon.StartedService.CloseAllConnections:output_type -> google.protobuf.Empty
-+	25,  // 152: daemon.StartedService.GetDeprecatedWarnings:output_type -> daemon.DeprecatedWarnings
-+	27,  // 153: daemon.StartedService.GetStartedAt:output_type -> daemon.StartedAt
-+	116, // 154: daemon.StartedService.GetEBPFDiagnostics:output_type -> daemon.EBPFDiagnosticsResponse
-+	28,  // 155: daemon.StartedService.SubscribeOutbounds:output_type -> daemon.OutboundList
-+	30,  // 156: daemon.StartedService.StartNetworkQualityTest:output_type -> daemon.NetworkQualityTestProgress
-+	32,  // 157: daemon.StartedService.StartSTUNTest:output_type -> daemon.STUNTestProgress
-+	33,  // 158: daemon.StartedService.SubscribeTailscaleStatus:output_type -> daemon.TailscaleStatusUpdate
-+	38,  // 159: daemon.StartedService.StartTailscalePing:output_type -> daemon.TailscalePingResponse
-+	132, // 160: daemon.StartedService.SetTailscaleExitNode:output_type -> google.protobuf.Empty
-+	132, // 161: daemon.StartedService.TailscaleLogout:output_type -> google.protobuf.Empty
-+	132, // 162: daemon.StartedService.TailscaleReauthenticate:output_type -> google.protobuf.Empty
-+	43,  // 163: daemon.StartedService.GetTailscaleCertificate:output_type -> daemon.TailscaleCertificate
-+	48,  // 164: daemon.StartedService.StartTailscaleSSHSession:output_type -> daemon.TailscaleSSHServerMessage
-+	56,  // 165: daemon.StartedService.SubscribeTaildropInbox:output_type -> daemon.TaildropInbox
-+	132, // 166: daemon.StartedService.MarkTaildropInboxRead:output_type -> google.protobuf.Empty
-+	64,  // 167: daemon.StartedService.SendTaildropFiles:output_type -> daemon.TaildropSendServerMessage
-+	67,  // 168: daemon.StartedService.DownloadTaildropFile:output_type -> daemon.DownloadTaildropFileChunk
-+	132, // 169: daemon.StartedService.DeleteTaildropFile:output_type -> google.protobuf.Empty
-+	132, // 170: daemon.StartedService.CancelTaildropReceiving:output_type -> google.protobuf.Empty
-+	71,  // 171: daemon.StartedService.ProvideUSBDevices:output_type -> daemon.USBServerMessage
-+	82,  // 172: daemon.StartedService.SubscribeUSBIPServerStatus:output_type -> daemon.USBIPServerStatusUpdate
-+	85,  // 173: daemon.StartedService.SubscribeOpenConnectStatus:output_type -> daemon.OpenConnectStatusUpdate
-+	132, // 174: daemon.StartedService.SubmitOpenConnectAuthResponse:output_type -> google.protobuf.Empty
-+	132, // 175: daemon.StartedService.CancelOpenConnectAuthChallenge:output_type -> google.protobuf.Empty
-+	90,  // 176: daemon.StartedService.SubscribeOpenVPNStatus:output_type -> daemon.OpenVPNStatusUpdate
-+	132, // 177: daemon.StartedService.SubmitOpenVPNChallengeResponse:output_type -> google.protobuf.Empty
-+	132, // 178: daemon.StartedService.CancelOpenVPNChallenge:output_type -> google.protobuf.Empty
-+	95,  // 179: daemon.StartedService.SubscribeVPNStatus:output_type -> daemon.VPNStatusUpdate
-+	132, // 180: daemon.StartedService.SubmitVPNAuthResponse:output_type -> google.protobuf.Empty
-+	132, // 181: daemon.StartedService.CancelVPNAuthChallenge:output_type -> google.protobuf.Empty
-+	112, // 182: daemon.StartedService.SubscribeNotifications:output_type -> daemon.NotificationEvent
-+	136, // [136:183] is the sub-list for method output_type
-+	89,  // [89:136] is the sub-list for method input_type
-+	89,  // [89:89] is the sub-list for extension type_name
-+	89,  // [89:89] is the sub-list for extension extendee
-+	0,   // [0:89] is the sub-list for field type_name
+@@ -10252,7 +12200,7 @@ var file_daemon_started_service_proto_depIdxs = []int32{
+ 	105, // 65: daemon.VPNBrowserRequest.callback:type_name -> daemon.VPNBrowserCallback
+ 	106, // 66: daemon.VPNBrowserRequest.cookies:type_name -> daemon.VPNBrowserCookies
+ 	107, // 67: daemon.VPNBrowserRequest.headers:type_name -> daemon.VPNBrowserHeaders
+-	132, // 68: daemon.VPNAuthFormResponse.values:type_name -> daemon.VPNAuthFormResponse.ValuesEntry
++	146, // 68: daemon.VPNAuthFormResponse.values:type_name -> daemon.VPNAuthFormResponse.ValuesEntry
+ 	108, // 69: daemon.VPNBrowserResult.cookies:type_name -> daemon.VPNBrowserCookie
+ 	109, // 70: daemon.VPNBrowserResult.headers:type_name -> daemon.VPNBrowserHeader
+ 	110, // 71: daemon.VPNAuthResponseSubmission.form:type_name -> daemon.VPNAuthFormResponse
+@@ -10270,118 +12218,135 @@ var file_daemon_started_service_proto_depIdxs = []int32{
+ 	122, // 83: daemon.NetBirdExitNodeStatus.ipv6:type_name -> daemon.NetBirdActiveExitNode
+ 	124, // 84: daemon.NetBirdNetwork.routes:type_name -> daemon.NetBirdNetworkRoute
+ 	120, // 85: daemon.SetNetBirdExitNodeRequest.selection:type_name -> daemon.NetBirdExitNodeSelection
+-	0,   // 86: daemon.Log.Message.level:type_name -> daemon.LogLevel
+-	133, // 87: daemon.StartedService.GetVersion:input_type -> google.protobuf.Empty
+-	133, // 88: daemon.StartedService.SubscribeServiceStatus:input_type -> google.protobuf.Empty
+-	133, // 89: daemon.StartedService.SubscribeLog:input_type -> google.protobuf.Empty
+-	133, // 90: daemon.StartedService.GetDefaultLogLevel:input_type -> google.protobuf.Empty
+-	133, // 91: daemon.StartedService.ClearLogs:input_type -> google.protobuf.Empty
+-	7,   // 92: daemon.StartedService.SubscribeStatus:input_type -> daemon.SubscribeStatusRequest
+-	133, // 93: daemon.StartedService.SubscribeGroups:input_type -> google.protobuf.Empty
+-	133, // 94: daemon.StartedService.GetClashModeStatus:input_type -> google.protobuf.Empty
+-	133, // 95: daemon.StartedService.SubscribeClashMode:input_type -> google.protobuf.Empty
+-	17,  // 96: daemon.StartedService.SetClashMode:input_type -> daemon.ClashMode
+-	14,  // 97: daemon.StartedService.URLTest:input_type -> daemon.URLTestRequest
+-	15,  // 98: daemon.StartedService.SelectOutbound:input_type -> daemon.SelectOutboundRequest
+-	16,  // 99: daemon.StartedService.SetGroupExpand:input_type -> daemon.SetGroupExpandRequest
+-	19,  // 100: daemon.StartedService.SubscribeConnections:input_type -> daemon.SubscribeConnectionsRequest
+-	24,  // 101: daemon.StartedService.CloseConnection:input_type -> daemon.CloseConnectionRequest
+-	133, // 102: daemon.StartedService.CloseAllConnections:input_type -> google.protobuf.Empty
+-	133, // 103: daemon.StartedService.GetDeprecatedWarnings:input_type -> google.protobuf.Empty
+-	133, // 104: daemon.StartedService.GetStartedAt:input_type -> google.protobuf.Empty
+-	133, // 105: daemon.StartedService.SubscribeOutbounds:input_type -> google.protobuf.Empty
+-	29,  // 106: daemon.StartedService.StartNetworkQualityTest:input_type -> daemon.NetworkQualityTestRequest
+-	31,  // 107: daemon.StartedService.StartSTUNTest:input_type -> daemon.STUNTestRequest
+-	133, // 108: daemon.StartedService.SubscribeTailscaleStatus:input_type -> google.protobuf.Empty
+-	37,  // 109: daemon.StartedService.StartTailscalePing:input_type -> daemon.TailscalePingRequest
+-	39,  // 110: daemon.StartedService.SetTailscaleExitNode:input_type -> daemon.SetTailscaleExitNodeRequest
+-	40,  // 111: daemon.StartedService.TailscaleLogout:input_type -> daemon.TailscaleLogoutRequest
+-	41,  // 112: daemon.StartedService.TailscaleReauthenticate:input_type -> daemon.TailscaleReauthenticateRequest
+-	42,  // 113: daemon.StartedService.GetTailscaleCertificate:input_type -> daemon.TailscaleCertificateRequest
+-	44,  // 114: daemon.StartedService.StartTailscaleSSHSession:input_type -> daemon.TailscaleSSHClientMessage
+-	117, // 115: daemon.StartedService.SubscribeNetBirdStatus:input_type -> daemon.NetBirdStatusRequest
+-	125, // 116: daemon.StartedService.StartNetBirdPing:input_type -> daemon.NetBirdPingRequest
+-	127, // 117: daemon.StartedService.SetNetBirdExitNode:input_type -> daemon.SetNetBirdExitNodeRequest
+-	128, // 118: daemon.StartedService.SetNetBirdNetworks:input_type -> daemon.SetNetBirdNetworksRequest
+-	129, // 119: daemon.StartedService.NetBirdLogin:input_type -> daemon.NetBirdLoginRequest
+-	130, // 120: daemon.StartedService.NetBirdLogout:input_type -> daemon.NetBirdLogoutRequest
+-	54,  // 121: daemon.StartedService.SubscribeTaildropInbox:input_type -> daemon.SubscribeTaildropInboxRequest
+-	55,  // 122: daemon.StartedService.MarkTaildropInboxRead:input_type -> daemon.MarkTaildropInboxReadRequest
+-	59,  // 123: daemon.StartedService.SendTaildropFiles:input_type -> daemon.TaildropSendClientMessage
+-	66,  // 124: daemon.StartedService.DownloadTaildropFile:input_type -> daemon.DownloadTaildropFileRequest
+-	68,  // 125: daemon.StartedService.DeleteTaildropFile:input_type -> daemon.DeleteTaildropFileRequest
+-	69,  // 126: daemon.StartedService.CancelTaildropReceiving:input_type -> daemon.CancelTaildropReceivingRequest
+-	70,  // 127: daemon.StartedService.ProvideUSBDevices:input_type -> daemon.USBProviderMessage
+-	133, // 128: daemon.StartedService.SubscribeUSBIPServerStatus:input_type -> google.protobuf.Empty
+-	133, // 129: daemon.StartedService.SubscribeOpenConnectStatus:input_type -> google.protobuf.Empty
+-	112, // 130: daemon.StartedService.SubmitOpenConnectAuthResponse:input_type -> daemon.VPNAuthResponseSubmission
+-	113, // 131: daemon.StartedService.CancelOpenConnectAuthChallenge:input_type -> daemon.VPNAuthTarget
+-	133, // 132: daemon.StartedService.SubscribeOpenVPNStatus:input_type -> google.protobuf.Empty
+-	94,  // 133: daemon.StartedService.SubmitOpenVPNChallengeResponse:input_type -> daemon.OpenVPNChallengeSubmission
+-	113, // 134: daemon.StartedService.CancelOpenVPNChallenge:input_type -> daemon.VPNAuthTarget
+-	133, // 135: daemon.StartedService.SubscribeVPNStatus:input_type -> google.protobuf.Empty
+-	112, // 136: daemon.StartedService.SubmitVPNAuthResponse:input_type -> daemon.VPNAuthResponseSubmission
+-	113, // 137: daemon.StartedService.RequestVPNDeviceCode:input_type -> daemon.VPNAuthTarget
+-	113, // 138: daemon.StartedService.CancelVPNAuthChallenge:input_type -> daemon.VPNAuthTarget
+-	133, // 139: daemon.StartedService.SubscribeNotifications:input_type -> google.protobuf.Empty
+-	5,   // 140: daemon.StartedService.GetVersion:output_type -> daemon.Version
+-	6,   // 141: daemon.StartedService.SubscribeServiceStatus:output_type -> daemon.ServiceStatus
+-	8,   // 142: daemon.StartedService.SubscribeLog:output_type -> daemon.Log
+-	9,   // 143: daemon.StartedService.GetDefaultLogLevel:output_type -> daemon.DefaultLogLevel
+-	133, // 144: daemon.StartedService.ClearLogs:output_type -> google.protobuf.Empty
+-	10,  // 145: daemon.StartedService.SubscribeStatus:output_type -> daemon.Status
+-	11,  // 146: daemon.StartedService.SubscribeGroups:output_type -> daemon.Groups
+-	18,  // 147: daemon.StartedService.GetClashModeStatus:output_type -> daemon.ClashModeStatus
+-	17,  // 148: daemon.StartedService.SubscribeClashMode:output_type -> daemon.ClashMode
+-	133, // 149: daemon.StartedService.SetClashMode:output_type -> google.protobuf.Empty
+-	133, // 150: daemon.StartedService.URLTest:output_type -> google.protobuf.Empty
+-	133, // 151: daemon.StartedService.SelectOutbound:output_type -> google.protobuf.Empty
+-	133, // 152: daemon.StartedService.SetGroupExpand:output_type -> google.protobuf.Empty
+-	21,  // 153: daemon.StartedService.SubscribeConnections:output_type -> daemon.ConnectionEvents
+-	133, // 154: daemon.StartedService.CloseConnection:output_type -> google.protobuf.Empty
+-	133, // 155: daemon.StartedService.CloseAllConnections:output_type -> google.protobuf.Empty
+-	25,  // 156: daemon.StartedService.GetDeprecatedWarnings:output_type -> daemon.DeprecatedWarnings
+-	27,  // 157: daemon.StartedService.GetStartedAt:output_type -> daemon.StartedAt
+-	28,  // 158: daemon.StartedService.SubscribeOutbounds:output_type -> daemon.OutboundList
+-	30,  // 159: daemon.StartedService.StartNetworkQualityTest:output_type -> daemon.NetworkQualityTestProgress
+-	32,  // 160: daemon.StartedService.StartSTUNTest:output_type -> daemon.STUNTestProgress
+-	33,  // 161: daemon.StartedService.SubscribeTailscaleStatus:output_type -> daemon.TailscaleStatusUpdate
+-	38,  // 162: daemon.StartedService.StartTailscalePing:output_type -> daemon.TailscalePingResponse
+-	133, // 163: daemon.StartedService.SetTailscaleExitNode:output_type -> google.protobuf.Empty
+-	133, // 164: daemon.StartedService.TailscaleLogout:output_type -> google.protobuf.Empty
+-	133, // 165: daemon.StartedService.TailscaleReauthenticate:output_type -> google.protobuf.Empty
+-	43,  // 166: daemon.StartedService.GetTailscaleCertificate:output_type -> daemon.TailscaleCertificate
+-	48,  // 167: daemon.StartedService.StartTailscaleSSHSession:output_type -> daemon.TailscaleSSHServerMessage
+-	118, // 168: daemon.StartedService.SubscribeNetBirdStatus:output_type -> daemon.NetBirdEndpointStatus
+-	126, // 169: daemon.StartedService.StartNetBirdPing:output_type -> daemon.NetBirdPingResponse
+-	133, // 170: daemon.StartedService.SetNetBirdExitNode:output_type -> google.protobuf.Empty
+-	133, // 171: daemon.StartedService.SetNetBirdNetworks:output_type -> google.protobuf.Empty
+-	133, // 172: daemon.StartedService.NetBirdLogin:output_type -> google.protobuf.Empty
+-	133, // 173: daemon.StartedService.NetBirdLogout:output_type -> google.protobuf.Empty
+-	56,  // 174: daemon.StartedService.SubscribeTaildropInbox:output_type -> daemon.TaildropInbox
+-	133, // 175: daemon.StartedService.MarkTaildropInboxRead:output_type -> google.protobuf.Empty
+-	64,  // 176: daemon.StartedService.SendTaildropFiles:output_type -> daemon.TaildropSendServerMessage
+-	67,  // 177: daemon.StartedService.DownloadTaildropFile:output_type -> daemon.DownloadTaildropFileChunk
+-	133, // 178: daemon.StartedService.DeleteTaildropFile:output_type -> google.protobuf.Empty
+-	133, // 179: daemon.StartedService.CancelTaildropReceiving:output_type -> google.protobuf.Empty
+-	71,  // 180: daemon.StartedService.ProvideUSBDevices:output_type -> daemon.USBServerMessage
+-	82,  // 181: daemon.StartedService.SubscribeUSBIPServerStatus:output_type -> daemon.USBIPServerStatusUpdate
+-	85,  // 182: daemon.StartedService.SubscribeOpenConnectStatus:output_type -> daemon.OpenConnectStatusUpdate
+-	133, // 183: daemon.StartedService.SubmitOpenConnectAuthResponse:output_type -> google.protobuf.Empty
+-	133, // 184: daemon.StartedService.CancelOpenConnectAuthChallenge:output_type -> google.protobuf.Empty
+-	90,  // 185: daemon.StartedService.SubscribeOpenVPNStatus:output_type -> daemon.OpenVPNStatusUpdate
+-	133, // 186: daemon.StartedService.SubmitOpenVPNChallengeResponse:output_type -> google.protobuf.Empty
+-	133, // 187: daemon.StartedService.CancelOpenVPNChallenge:output_type -> google.protobuf.Empty
+-	95,  // 188: daemon.StartedService.SubscribeVPNStatus:output_type -> daemon.VPNStatusUpdate
+-	133, // 189: daemon.StartedService.SubmitVPNAuthResponse:output_type -> google.protobuf.Empty
+-	133, // 190: daemon.StartedService.RequestVPNDeviceCode:output_type -> google.protobuf.Empty
+-	133, // 191: daemon.StartedService.CancelVPNAuthChallenge:output_type -> google.protobuf.Empty
+-	114, // 192: daemon.StartedService.SubscribeNotifications:output_type -> daemon.NotificationEvent
+-	140, // [140:193] is the sub-list for method output_type
+-	87,  // [87:140] is the sub-list for method input_type
+-	87,  // [87:87] is the sub-list for extension type_name
+-	87,  // [87:87] is the sub-list for extension extendee
+-	0,   // [0:87] is the sub-list for field type_name
++	137, // 86: daemon.EBPFDiagnosticsResponse.inbounds:type_name -> daemon.EBPFInboundDiagnostics
++	133, // 87: daemon.EBPFDiagnosticsResponse.kernelRuntime:type_name -> daemon.EBPFKernelRuntimeDiagnostics
++	134, // 88: daemon.EBPFKernelRuntimeDiagnostics.programs:type_name -> daemon.EBPFProgramDiagnostics
++	135, // 89: daemon.EBPFKernelRuntimeDiagnostics.mapOccupancy:type_name -> daemon.EBPFMapOccupancyDiagnostics
++	136, // 90: daemon.EBPFMapOccupancyDiagnostics.maps:type_name -> daemon.EBPFMapDiagnostics
++	138, // 91: daemon.EBPFInboundDiagnostics.attachments:type_name -> daemon.EBPFAttachmentDiagnostics
++	141, // 92: daemon.EBPFInboundDiagnostics.udpReplySockets:type_name -> daemon.EBPFUDPReplySocketDiagnostics
++	142, // 93: daemon.EBPFInboundDiagnostics.counters:type_name -> daemon.EBPFCounters
++	143, // 94: daemon.EBPFInboundDiagnostics.udpNAT:type_name -> daemon.EBPFUDPNATDiagnostics
++	140, // 95: daemon.EBPFInboundDiagnostics.localBypassRuleSet:type_name -> daemon.EBPFBypassRuleSetDiagnostics
++	140, // 96: daemon.EBPFInboundDiagnostics.sharedBypassRuleSet:type_name -> daemon.EBPFBypassRuleSetDiagnostics
++	144, // 97: daemon.EBPFInboundDiagnostics.policyEpoch:type_name -> daemon.EBPFPolicyEpochDiagnostics
++	133, // 98: daemon.EBPFInboundDiagnostics.kernelRuntime:type_name -> daemon.EBPFKernelRuntimeDiagnostics
++	147, // 99: daemon.EBPFBypassRuleSetDiagnostics.backendState:type_name -> daemon.EBPFBypassRuleSetDiagnostics.BackendStateEntry
++	0,   // 100: daemon.Log.Message.level:type_name -> daemon.LogLevel
++	139, // 101: daemon.EBPFBypassRuleSetDiagnostics.BackendStateEntry.value:type_name -> daemon.EBPFBypassRuleSetBackendState
++	148, // 102: daemon.StartedService.GetVersion:input_type -> google.protobuf.Empty
++	148, // 103: daemon.StartedService.SubscribeServiceStatus:input_type -> google.protobuf.Empty
++	148, // 104: daemon.StartedService.SubscribeLog:input_type -> google.protobuf.Empty
++	148, // 105: daemon.StartedService.GetDefaultLogLevel:input_type -> google.protobuf.Empty
++	148, // 106: daemon.StartedService.ClearLogs:input_type -> google.protobuf.Empty
++	7,   // 107: daemon.StartedService.SubscribeStatus:input_type -> daemon.SubscribeStatusRequest
++	148, // 108: daemon.StartedService.SubscribeGroups:input_type -> google.protobuf.Empty
++	148, // 109: daemon.StartedService.GetClashModeStatus:input_type -> google.protobuf.Empty
++	148, // 110: daemon.StartedService.SubscribeClashMode:input_type -> google.protobuf.Empty
++	17,  // 111: daemon.StartedService.SetClashMode:input_type -> daemon.ClashMode
++	14,  // 112: daemon.StartedService.URLTest:input_type -> daemon.URLTestRequest
++	15,  // 113: daemon.StartedService.SelectOutbound:input_type -> daemon.SelectOutboundRequest
++	16,  // 114: daemon.StartedService.SetGroupExpand:input_type -> daemon.SetGroupExpandRequest
++	19,  // 115: daemon.StartedService.SubscribeConnections:input_type -> daemon.SubscribeConnectionsRequest
++	24,  // 116: daemon.StartedService.CloseConnection:input_type -> daemon.CloseConnectionRequest
++	148, // 117: daemon.StartedService.CloseAllConnections:input_type -> google.protobuf.Empty
++	148, // 118: daemon.StartedService.GetDeprecatedWarnings:input_type -> google.protobuf.Empty
++	148, // 119: daemon.StartedService.GetStartedAt:input_type -> google.protobuf.Empty
++	131, // 120: daemon.StartedService.GetEBPFDiagnostics:input_type -> daemon.EBPFDiagnosticsRequest
++	148, // 121: daemon.StartedService.SubscribeOutbounds:input_type -> google.protobuf.Empty
++	29,  // 122: daemon.StartedService.StartNetworkQualityTest:input_type -> daemon.NetworkQualityTestRequest
++	31,  // 123: daemon.StartedService.StartSTUNTest:input_type -> daemon.STUNTestRequest
++	148, // 124: daemon.StartedService.SubscribeTailscaleStatus:input_type -> google.protobuf.Empty
++	37,  // 125: daemon.StartedService.StartTailscalePing:input_type -> daemon.TailscalePingRequest
++	39,  // 126: daemon.StartedService.SetTailscaleExitNode:input_type -> daemon.SetTailscaleExitNodeRequest
++	40,  // 127: daemon.StartedService.TailscaleLogout:input_type -> daemon.TailscaleLogoutRequest
++	41,  // 128: daemon.StartedService.TailscaleReauthenticate:input_type -> daemon.TailscaleReauthenticateRequest
++	42,  // 129: daemon.StartedService.GetTailscaleCertificate:input_type -> daemon.TailscaleCertificateRequest
++	44,  // 130: daemon.StartedService.StartTailscaleSSHSession:input_type -> daemon.TailscaleSSHClientMessage
++	117, // 131: daemon.StartedService.SubscribeNetBirdStatus:input_type -> daemon.NetBirdStatusRequest
++	125, // 132: daemon.StartedService.StartNetBirdPing:input_type -> daemon.NetBirdPingRequest
++	127, // 133: daemon.StartedService.SetNetBirdExitNode:input_type -> daemon.SetNetBirdExitNodeRequest
++	128, // 134: daemon.StartedService.SetNetBirdNetworks:input_type -> daemon.SetNetBirdNetworksRequest
++	129, // 135: daemon.StartedService.NetBirdLogin:input_type -> daemon.NetBirdLoginRequest
++	130, // 136: daemon.StartedService.NetBirdLogout:input_type -> daemon.NetBirdLogoutRequest
++	54,  // 137: daemon.StartedService.SubscribeTaildropInbox:input_type -> daemon.SubscribeTaildropInboxRequest
++	55,  // 138: daemon.StartedService.MarkTaildropInboxRead:input_type -> daemon.MarkTaildropInboxReadRequest
++	59,  // 139: daemon.StartedService.SendTaildropFiles:input_type -> daemon.TaildropSendClientMessage
++	66,  // 140: daemon.StartedService.DownloadTaildropFile:input_type -> daemon.DownloadTaildropFileRequest
++	68,  // 141: daemon.StartedService.DeleteTaildropFile:input_type -> daemon.DeleteTaildropFileRequest
++	69,  // 142: daemon.StartedService.CancelTaildropReceiving:input_type -> daemon.CancelTaildropReceivingRequest
++	70,  // 143: daemon.StartedService.ProvideUSBDevices:input_type -> daemon.USBProviderMessage
++	148, // 144: daemon.StartedService.SubscribeUSBIPServerStatus:input_type -> google.protobuf.Empty
++	148, // 145: daemon.StartedService.SubscribeOpenConnectStatus:input_type -> google.protobuf.Empty
++	112, // 146: daemon.StartedService.SubmitOpenConnectAuthResponse:input_type -> daemon.VPNAuthResponseSubmission
++	113, // 147: daemon.StartedService.CancelOpenConnectAuthChallenge:input_type -> daemon.VPNAuthTarget
++	148, // 148: daemon.StartedService.SubscribeOpenVPNStatus:input_type -> google.protobuf.Empty
++	94,  // 149: daemon.StartedService.SubmitOpenVPNChallengeResponse:input_type -> daemon.OpenVPNChallengeSubmission
++	113, // 150: daemon.StartedService.CancelOpenVPNChallenge:input_type -> daemon.VPNAuthTarget
++	148, // 151: daemon.StartedService.SubscribeVPNStatus:input_type -> google.protobuf.Empty
++	112, // 152: daemon.StartedService.SubmitVPNAuthResponse:input_type -> daemon.VPNAuthResponseSubmission
++	113, // 153: daemon.StartedService.RequestVPNDeviceCode:input_type -> daemon.VPNAuthTarget
++	113, // 154: daemon.StartedService.CancelVPNAuthChallenge:input_type -> daemon.VPNAuthTarget
++	148, // 155: daemon.StartedService.SubscribeNotifications:input_type -> google.protobuf.Empty
++	5,   // 156: daemon.StartedService.GetVersion:output_type -> daemon.Version
++	6,   // 157: daemon.StartedService.SubscribeServiceStatus:output_type -> daemon.ServiceStatus
++	8,   // 158: daemon.StartedService.SubscribeLog:output_type -> daemon.Log
++	9,   // 159: daemon.StartedService.GetDefaultLogLevel:output_type -> daemon.DefaultLogLevel
++	148, // 160: daemon.StartedService.ClearLogs:output_type -> google.protobuf.Empty
++	10,  // 161: daemon.StartedService.SubscribeStatus:output_type -> daemon.Status
++	11,  // 162: daemon.StartedService.SubscribeGroups:output_type -> daemon.Groups
++	18,  // 163: daemon.StartedService.GetClashModeStatus:output_type -> daemon.ClashModeStatus
++	17,  // 164: daemon.StartedService.SubscribeClashMode:output_type -> daemon.ClashMode
++	148, // 165: daemon.StartedService.SetClashMode:output_type -> google.protobuf.Empty
++	148, // 166: daemon.StartedService.URLTest:output_type -> google.protobuf.Empty
++	148, // 167: daemon.StartedService.SelectOutbound:output_type -> google.protobuf.Empty
++	148, // 168: daemon.StartedService.SetGroupExpand:output_type -> google.protobuf.Empty
++	21,  // 169: daemon.StartedService.SubscribeConnections:output_type -> daemon.ConnectionEvents
++	148, // 170: daemon.StartedService.CloseConnection:output_type -> google.protobuf.Empty
++	148, // 171: daemon.StartedService.CloseAllConnections:output_type -> google.protobuf.Empty
++	25,  // 172: daemon.StartedService.GetDeprecatedWarnings:output_type -> daemon.DeprecatedWarnings
++	27,  // 173: daemon.StartedService.GetStartedAt:output_type -> daemon.StartedAt
++	132, // 174: daemon.StartedService.GetEBPFDiagnostics:output_type -> daemon.EBPFDiagnosticsResponse
++	28,  // 175: daemon.StartedService.SubscribeOutbounds:output_type -> daemon.OutboundList
++	30,  // 176: daemon.StartedService.StartNetworkQualityTest:output_type -> daemon.NetworkQualityTestProgress
++	32,  // 177: daemon.StartedService.StartSTUNTest:output_type -> daemon.STUNTestProgress
++	33,  // 178: daemon.StartedService.SubscribeTailscaleStatus:output_type -> daemon.TailscaleStatusUpdate
++	38,  // 179: daemon.StartedService.StartTailscalePing:output_type -> daemon.TailscalePingResponse
++	148, // 180: daemon.StartedService.SetTailscaleExitNode:output_type -> google.protobuf.Empty
++	148, // 181: daemon.StartedService.TailscaleLogout:output_type -> google.protobuf.Empty
++	148, // 182: daemon.StartedService.TailscaleReauthenticate:output_type -> google.protobuf.Empty
++	43,  // 183: daemon.StartedService.GetTailscaleCertificate:output_type -> daemon.TailscaleCertificate
++	48,  // 184: daemon.StartedService.StartTailscaleSSHSession:output_type -> daemon.TailscaleSSHServerMessage
++	118, // 185: daemon.StartedService.SubscribeNetBirdStatus:output_type -> daemon.NetBirdEndpointStatus
++	126, // 186: daemon.StartedService.StartNetBirdPing:output_type -> daemon.NetBirdPingResponse
++	148, // 187: daemon.StartedService.SetNetBirdExitNode:output_type -> google.protobuf.Empty
++	148, // 188: daemon.StartedService.SetNetBirdNetworks:output_type -> google.protobuf.Empty
++	148, // 189: daemon.StartedService.NetBirdLogin:output_type -> google.protobuf.Empty
++	148, // 190: daemon.StartedService.NetBirdLogout:output_type -> google.protobuf.Empty
++	56,  // 191: daemon.StartedService.SubscribeTaildropInbox:output_type -> daemon.TaildropInbox
++	148, // 192: daemon.StartedService.MarkTaildropInboxRead:output_type -> google.protobuf.Empty
++	64,  // 193: daemon.StartedService.SendTaildropFiles:output_type -> daemon.TaildropSendServerMessage
++	67,  // 194: daemon.StartedService.DownloadTaildropFile:output_type -> daemon.DownloadTaildropFileChunk
++	148, // 195: daemon.StartedService.DeleteTaildropFile:output_type -> google.protobuf.Empty
++	148, // 196: daemon.StartedService.CancelTaildropReceiving:output_type -> google.protobuf.Empty
++	71,  // 197: daemon.StartedService.ProvideUSBDevices:output_type -> daemon.USBServerMessage
++	82,  // 198: daemon.StartedService.SubscribeUSBIPServerStatus:output_type -> daemon.USBIPServerStatusUpdate
++	85,  // 199: daemon.StartedService.SubscribeOpenConnectStatus:output_type -> daemon.OpenConnectStatusUpdate
++	148, // 200: daemon.StartedService.SubmitOpenConnectAuthResponse:output_type -> google.protobuf.Empty
++	148, // 201: daemon.StartedService.CancelOpenConnectAuthChallenge:output_type -> google.protobuf.Empty
++	90,  // 202: daemon.StartedService.SubscribeOpenVPNStatus:output_type -> daemon.OpenVPNStatusUpdate
++	148, // 203: daemon.StartedService.SubmitOpenVPNChallengeResponse:output_type -> google.protobuf.Empty
++	148, // 204: daemon.StartedService.CancelOpenVPNChallenge:output_type -> google.protobuf.Empty
++	95,  // 205: daemon.StartedService.SubscribeVPNStatus:output_type -> daemon.VPNStatusUpdate
++	148, // 206: daemon.StartedService.SubmitVPNAuthResponse:output_type -> google.protobuf.Empty
++	148, // 207: daemon.StartedService.RequestVPNDeviceCode:output_type -> google.protobuf.Empty
++	148, // 208: daemon.StartedService.CancelVPNAuthChallenge:output_type -> google.protobuf.Empty
++	114, // 209: daemon.StartedService.SubscribeNotifications:output_type -> daemon.NotificationEvent
++	156, // [156:210] is the sub-list for method output_type
++	102, // [102:156] is the sub-list for method input_type
++	102, // [102:102] is the sub-list for extension type_name
++	102, // [102:102] is the sub-list for extension extendee
++	0,   // [0:102] is the sub-list for field type_name
  }
  
  func init() { file_daemon_started_service_proto_init() }
-@@ -9238,13 +11205,14 @@ func file_daemon_started_service_proto_init() {
+@@ -10444,13 +12409,14 @@ func file_daemon_started_service_proto_init() {
  		(*NotificationEvent_Send)(nil),
  		(*NotificationEvent_Cancel)(nil),
  	}
-+	file_daemon_started_service_proto_msgTypes[116].OneofWrappers = []any{}
++	file_daemon_started_service_proto_msgTypes[132].OneofWrappers = []any{}
  	type x struct{}
  	out := protoimpl.TypeBuilder{
  		File: protoimpl.DescBuilder{
  			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
  			RawDescriptor: unsafe.Slice(unsafe.StringData(file_daemon_started_service_proto_rawDesc), len(file_daemon_started_service_proto_rawDesc)),
  			NumEnums:      5,
--			NumMessages:   112,
-+			NumMessages:   127,
+-			NumMessages:   128,
++			NumMessages:   143,
  			NumExtensions: 0,
  			NumServices:   1,
  		},
 diff --git a/daemon/started_service.proto b/daemon/started_service.proto
-index 9f7761861..ae326098f 100644
+index c2e117ca5..5645263f2 100644
 --- a/daemon/started_service.proto
 +++ b/daemon/started_service.proto
 @@ -27,6 +27,7 @@ service StartedService {
@@ -12489,9 +11969,9 @@ index 9f7761861..ae326098f 100644
  
    rpc SubscribeOutbounds(google.protobuf.Empty) returns (stream OutboundList) {}
    rpc StartNetworkQualityTest(NetworkQualityTestRequest) returns (stream NetworkQualityTestProgress) {}
-@@ -882,3 +883,202 @@ message NotificationCancel {
-   string identifier = 1;
-   int32 typeID = 2;
+@@ -1000,3 +1001,202 @@ message NetBirdLoginRequest {
+ message NetBirdLogoutRequest {
+   string endpointTag = 1;
  }
 +
 +message EBPFDiagnosticsRequest {
@@ -12693,25 +12173,10 @@ index 9f7761861..ae326098f 100644
 +  bool converged = 5;
 +}
 diff --git a/daemon/started_service_grpc.pb.go b/daemon/started_service_grpc.pb.go
-index 510f3866c..62fd4662b 100644
+index e66edcbd2..89d5bf541 100644
 --- a/daemon/started_service_grpc.pb.go
 +++ b/daemon/started_service_grpc.pb.go
-@@ -1,8 +1,13 @@
-+// Code generated by protoc-gen-go-grpc. DO NOT EDIT.
-+// versions:
-+// - protoc-gen-go-grpc v1.6.2
-+// - protoc             v4.25.5
-+// source: daemon/started_service.proto
-+
- package daemon
- 
- import (
- 	context "context"
--
- 	grpc "google.golang.org/grpc"
- 	codes "google.golang.org/grpc/codes"
- 	status "google.golang.org/grpc/status"
-@@ -33,6 +38,7 @@ const (
+@@ -33,6 +33,7 @@ const (
  	StartedService_CloseAllConnections_FullMethodName            = "/daemon.StartedService/CloseAllConnections"
  	StartedService_GetDeprecatedWarnings_FullMethodName          = "/daemon.StartedService/GetDeprecatedWarnings"
  	StartedService_GetStartedAt_FullMethodName                   = "/daemon.StartedService/GetStartedAt"
@@ -12719,7 +12184,7 @@ index 510f3866c..62fd4662b 100644
  	StartedService_SubscribeOutbounds_FullMethodName             = "/daemon.StartedService/SubscribeOutbounds"
  	StartedService_StartNetworkQualityTest_FullMethodName        = "/daemon.StartedService/StartNetworkQualityTest"
  	StartedService_StartSTUNTest_FullMethodName                  = "/daemon.StartedService/StartSTUNTest"
-@@ -85,6 +91,7 @@ type StartedServiceClient interface {
+@@ -92,6 +93,7 @@ type StartedServiceClient interface {
  	CloseAllConnections(ctx context.Context, in *emptypb.Empty, opts ...grpc.CallOption) (*emptypb.Empty, error)
  	GetDeprecatedWarnings(ctx context.Context, in *emptypb.Empty, opts ...grpc.CallOption) (*DeprecatedWarnings, error)
  	GetStartedAt(ctx context.Context, in *emptypb.Empty, opts ...grpc.CallOption) (*StartedAt, error)
@@ -12727,7 +12192,7 @@ index 510f3866c..62fd4662b 100644
  	SubscribeOutbounds(ctx context.Context, in *emptypb.Empty, opts ...grpc.CallOption) (grpc.ServerStreamingClient[OutboundList], error)
  	StartNetworkQualityTest(ctx context.Context, in *NetworkQualityTestRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[NetworkQualityTestProgress], error)
  	StartSTUNTest(ctx context.Context, in *STUNTestRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[STUNTestProgress], error)
-@@ -357,6 +364,16 @@ func (c *startedServiceClient) GetStartedAt(ctx context.Context, in *emptypb.Emp
+@@ -371,6 +373,16 @@ func (c *startedServiceClient) GetStartedAt(ctx context.Context, in *emptypb.Emp
  	return out, nil
  }
  
@@ -12744,7 +12209,7 @@ index 510f3866c..62fd4662b 100644
  func (c *startedServiceClient) SubscribeOutbounds(ctx context.Context, in *emptypb.Empty, opts ...grpc.CallOption) (grpc.ServerStreamingClient[OutboundList], error) {
  	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
  	stream, err := c.cc.NewStream(ctx, &StartedService_ServiceDesc.Streams[6], StartedService_SubscribeOutbounds_FullMethodName, cOpts...)
-@@ -776,6 +793,7 @@ type StartedServiceServer interface {
+@@ -878,6 +890,7 @@ type StartedServiceServer interface {
  	CloseAllConnections(context.Context, *emptypb.Empty) (*emptypb.Empty, error)
  	GetDeprecatedWarnings(context.Context, *emptypb.Empty) (*DeprecatedWarnings, error)
  	GetStartedAt(context.Context, *emptypb.Empty) (*StartedAt, error)
@@ -12752,194 +12217,18 @@ index 510f3866c..62fd4662b 100644
  	SubscribeOutbounds(*emptypb.Empty, grpc.ServerStreamingServer[OutboundList]) error
  	StartNetworkQualityTest(*NetworkQualityTestRequest, grpc.ServerStreamingServer[NetworkQualityTestProgress]) error
  	StartSTUNTest(*STUNTestRequest, grpc.ServerStreamingServer[STUNTestProgress]) error
-@@ -817,183 +835,141 @@ type UnimplementedStartedServiceServer struct{}
- func (UnimplementedStartedServiceServer) GetVersion(context.Context, *emptypb.Empty) (*Version, error) {
- 	return nil, status.Error(codes.Unimplemented, "method GetVersion not implemented")
- }
--
- func (UnimplementedStartedServiceServer) SubscribeServiceStatus(*emptypb.Empty, grpc.ServerStreamingServer[ServiceStatus]) error {
- 	return status.Error(codes.Unimplemented, "method SubscribeServiceStatus not implemented")
- }
--
- func (UnimplementedStartedServiceServer) SubscribeLog(*emptypb.Empty, grpc.ServerStreamingServer[Log]) error {
- 	return status.Error(codes.Unimplemented, "method SubscribeLog not implemented")
- }
--
- func (UnimplementedStartedServiceServer) GetDefaultLogLevel(context.Context, *emptypb.Empty) (*DefaultLogLevel, error) {
- 	return nil, status.Error(codes.Unimplemented, "method GetDefaultLogLevel not implemented")
- }
--
- func (UnimplementedStartedServiceServer) ClearLogs(context.Context, *emptypb.Empty) (*emptypb.Empty, error) {
- 	return nil, status.Error(codes.Unimplemented, "method ClearLogs not implemented")
- }
--
- func (UnimplementedStartedServiceServer) SubscribeStatus(*SubscribeStatusRequest, grpc.ServerStreamingServer[Status]) error {
- 	return status.Error(codes.Unimplemented, "method SubscribeStatus not implemented")
- }
--
- func (UnimplementedStartedServiceServer) SubscribeGroups(*emptypb.Empty, grpc.ServerStreamingServer[Groups]) error {
- 	return status.Error(codes.Unimplemented, "method SubscribeGroups not implemented")
- }
--
- func (UnimplementedStartedServiceServer) GetClashModeStatus(context.Context, *emptypb.Empty) (*ClashModeStatus, error) {
- 	return nil, status.Error(codes.Unimplemented, "method GetClashModeStatus not implemented")
- }
--
- func (UnimplementedStartedServiceServer) SubscribeClashMode(*emptypb.Empty, grpc.ServerStreamingServer[ClashMode]) error {
- 	return status.Error(codes.Unimplemented, "method SubscribeClashMode not implemented")
- }
--
- func (UnimplementedStartedServiceServer) SetClashMode(context.Context, *ClashMode) (*emptypb.Empty, error) {
- 	return nil, status.Error(codes.Unimplemented, "method SetClashMode not implemented")
- }
--
- func (UnimplementedStartedServiceServer) URLTest(context.Context, *URLTestRequest) (*emptypb.Empty, error) {
- 	return nil, status.Error(codes.Unimplemented, "method URLTest not implemented")
- }
--
- func (UnimplementedStartedServiceServer) SelectOutbound(context.Context, *SelectOutboundRequest) (*emptypb.Empty, error) {
- 	return nil, status.Error(codes.Unimplemented, "method SelectOutbound not implemented")
- }
--
- func (UnimplementedStartedServiceServer) SetGroupExpand(context.Context, *SetGroupExpandRequest) (*emptypb.Empty, error) {
- 	return nil, status.Error(codes.Unimplemented, "method SetGroupExpand not implemented")
- }
--
- func (UnimplementedStartedServiceServer) SubscribeConnections(*SubscribeConnectionsRequest, grpc.ServerStreamingServer[ConnectionEvents]) error {
- 	return status.Error(codes.Unimplemented, "method SubscribeConnections not implemented")
- }
--
- func (UnimplementedStartedServiceServer) CloseConnection(context.Context, *CloseConnectionRequest) (*emptypb.Empty, error) {
- 	return nil, status.Error(codes.Unimplemented, "method CloseConnection not implemented")
- }
--
- func (UnimplementedStartedServiceServer) CloseAllConnections(context.Context, *emptypb.Empty) (*emptypb.Empty, error) {
- 	return nil, status.Error(codes.Unimplemented, "method CloseAllConnections not implemented")
- }
--
- func (UnimplementedStartedServiceServer) GetDeprecatedWarnings(context.Context, *emptypb.Empty) (*DeprecatedWarnings, error) {
- 	return nil, status.Error(codes.Unimplemented, "method GetDeprecatedWarnings not implemented")
- }
--
- func (UnimplementedStartedServiceServer) GetStartedAt(context.Context, *emptypb.Empty) (*StartedAt, error) {
+@@ -995,6 +1008,10 @@ func (UnimplementedStartedServiceServer) GetStartedAt(context.Context, *emptypb.
  	return nil, status.Error(codes.Unimplemented, "method GetStartedAt not implemented")
  }
--
+ 
 +func (UnimplementedStartedServiceServer) GetEBPFDiagnostics(context.Context, *EBPFDiagnosticsRequest) (*EBPFDiagnosticsResponse, error) {
 +	return nil, status.Error(codes.Unimplemented, "method GetEBPFDiagnostics not implemented")
 +}
++
  func (UnimplementedStartedServiceServer) SubscribeOutbounds(*emptypb.Empty, grpc.ServerStreamingServer[OutboundList]) error {
  	return status.Error(codes.Unimplemented, "method SubscribeOutbounds not implemented")
  }
--
- func (UnimplementedStartedServiceServer) StartNetworkQualityTest(*NetworkQualityTestRequest, grpc.ServerStreamingServer[NetworkQualityTestProgress]) error {
- 	return status.Error(codes.Unimplemented, "method StartNetworkQualityTest not implemented")
- }
--
- func (UnimplementedStartedServiceServer) StartSTUNTest(*STUNTestRequest, grpc.ServerStreamingServer[STUNTestProgress]) error {
- 	return status.Error(codes.Unimplemented, "method StartSTUNTest not implemented")
- }
--
- func (UnimplementedStartedServiceServer) SubscribeTailscaleStatus(*emptypb.Empty, grpc.ServerStreamingServer[TailscaleStatusUpdate]) error {
- 	return status.Error(codes.Unimplemented, "method SubscribeTailscaleStatus not implemented")
- }
--
- func (UnimplementedStartedServiceServer) StartTailscalePing(*TailscalePingRequest, grpc.ServerStreamingServer[TailscalePingResponse]) error {
- 	return status.Error(codes.Unimplemented, "method StartTailscalePing not implemented")
- }
--
- func (UnimplementedStartedServiceServer) SetTailscaleExitNode(context.Context, *SetTailscaleExitNodeRequest) (*emptypb.Empty, error) {
- 	return nil, status.Error(codes.Unimplemented, "method SetTailscaleExitNode not implemented")
- }
--
- func (UnimplementedStartedServiceServer) TailscaleLogout(context.Context, *TailscaleLogoutRequest) (*emptypb.Empty, error) {
- 	return nil, status.Error(codes.Unimplemented, "method TailscaleLogout not implemented")
- }
--
- func (UnimplementedStartedServiceServer) TailscaleReauthenticate(context.Context, *TailscaleReauthenticateRequest) (*emptypb.Empty, error) {
- 	return nil, status.Error(codes.Unimplemented, "method TailscaleReauthenticate not implemented")
- }
--
- func (UnimplementedStartedServiceServer) GetTailscaleCertificate(context.Context, *TailscaleCertificateRequest) (*TailscaleCertificate, error) {
- 	return nil, status.Error(codes.Unimplemented, "method GetTailscaleCertificate not implemented")
- }
--
- func (UnimplementedStartedServiceServer) StartTailscaleSSHSession(grpc.BidiStreamingServer[TailscaleSSHClientMessage, TailscaleSSHServerMessage]) error {
- 	return status.Error(codes.Unimplemented, "method StartTailscaleSSHSession not implemented")
- }
--
- func (UnimplementedStartedServiceServer) SubscribeTaildropInbox(*SubscribeTaildropInboxRequest, grpc.ServerStreamingServer[TaildropInbox]) error {
- 	return status.Error(codes.Unimplemented, "method SubscribeTaildropInbox not implemented")
- }
--
- func (UnimplementedStartedServiceServer) MarkTaildropInboxRead(context.Context, *MarkTaildropInboxReadRequest) (*emptypb.Empty, error) {
- 	return nil, status.Error(codes.Unimplemented, "method MarkTaildropInboxRead not implemented")
- }
--
- func (UnimplementedStartedServiceServer) SendTaildropFiles(grpc.BidiStreamingServer[TaildropSendClientMessage, TaildropSendServerMessage]) error {
- 	return status.Error(codes.Unimplemented, "method SendTaildropFiles not implemented")
- }
--
- func (UnimplementedStartedServiceServer) DownloadTaildropFile(*DownloadTaildropFileRequest, grpc.ServerStreamingServer[DownloadTaildropFileChunk]) error {
- 	return status.Error(codes.Unimplemented, "method DownloadTaildropFile not implemented")
- }
--
- func (UnimplementedStartedServiceServer) DeleteTaildropFile(context.Context, *DeleteTaildropFileRequest) (*emptypb.Empty, error) {
- 	return nil, status.Error(codes.Unimplemented, "method DeleteTaildropFile not implemented")
- }
--
- func (UnimplementedStartedServiceServer) CancelTaildropReceiving(context.Context, *CancelTaildropReceivingRequest) (*emptypb.Empty, error) {
- 	return nil, status.Error(codes.Unimplemented, "method CancelTaildropReceiving not implemented")
- }
--
- func (UnimplementedStartedServiceServer) ProvideUSBDevices(grpc.BidiStreamingServer[USBProviderMessage, USBServerMessage]) error {
- 	return status.Error(codes.Unimplemented, "method ProvideUSBDevices not implemented")
- }
--
- func (UnimplementedStartedServiceServer) SubscribeUSBIPServerStatus(*emptypb.Empty, grpc.ServerStreamingServer[USBIPServerStatusUpdate]) error {
- 	return status.Error(codes.Unimplemented, "method SubscribeUSBIPServerStatus not implemented")
- }
--
- func (UnimplementedStartedServiceServer) SubscribeOpenConnectStatus(*emptypb.Empty, grpc.ServerStreamingServer[OpenConnectStatusUpdate]) error {
- 	return status.Error(codes.Unimplemented, "method SubscribeOpenConnectStatus not implemented")
- }
--
- func (UnimplementedStartedServiceServer) SubmitOpenConnectAuthResponse(context.Context, *VPNAuthResponseSubmission) (*emptypb.Empty, error) {
- 	return nil, status.Error(codes.Unimplemented, "method SubmitOpenConnectAuthResponse not implemented")
- }
--
- func (UnimplementedStartedServiceServer) CancelOpenConnectAuthChallenge(context.Context, *VPNAuthChallengeCancel) (*emptypb.Empty, error) {
- 	return nil, status.Error(codes.Unimplemented, "method CancelOpenConnectAuthChallenge not implemented")
- }
--
- func (UnimplementedStartedServiceServer) SubscribeOpenVPNStatus(*emptypb.Empty, grpc.ServerStreamingServer[OpenVPNStatusUpdate]) error {
- 	return status.Error(codes.Unimplemented, "method SubscribeOpenVPNStatus not implemented")
- }
--
- func (UnimplementedStartedServiceServer) SubmitOpenVPNChallengeResponse(context.Context, *OpenVPNChallengeSubmission) (*emptypb.Empty, error) {
- 	return nil, status.Error(codes.Unimplemented, "method SubmitOpenVPNChallengeResponse not implemented")
- }
--
- func (UnimplementedStartedServiceServer) CancelOpenVPNChallenge(context.Context, *VPNAuthChallengeCancel) (*emptypb.Empty, error) {
- 	return nil, status.Error(codes.Unimplemented, "method CancelOpenVPNChallenge not implemented")
- }
--
- func (UnimplementedStartedServiceServer) SubscribeVPNStatus(*emptypb.Empty, grpc.ServerStreamingServer[VPNStatusUpdate]) error {
- 	return status.Error(codes.Unimplemented, "method SubscribeVPNStatus not implemented")
- }
--
- func (UnimplementedStartedServiceServer) SubmitVPNAuthResponse(context.Context, *VPNAuthResponseSubmission) (*emptypb.Empty, error) {
- 	return nil, status.Error(codes.Unimplemented, "method SubmitVPNAuthResponse not implemented")
- }
--
- func (UnimplementedStartedServiceServer) CancelVPNAuthChallenge(context.Context, *VPNAuthChallengeCancel) (*emptypb.Empty, error) {
- 	return nil, status.Error(codes.Unimplemented, "method CancelVPNAuthChallenge not implemented")
- }
--
- func (UnimplementedStartedServiceServer) SubscribeNotifications(*emptypb.Empty, grpc.ServerStreamingServer[NotificationEvent]) error {
- 	return status.Error(codes.Unimplemented, "method SubscribeNotifications not implemented")
- }
-@@ -1300,6 +1276,24 @@ func _StartedService_GetStartedAt_Handler(srv interface{}, ctx context.Context,
+@@ -1437,6 +1454,24 @@ func _StartedService_GetStartedAt_Handler(srv interface{}, ctx context.Context,
  	return interceptor(ctx, in, info, handler)
  }
  
@@ -12964,7 +12253,7 @@ index 510f3866c..62fd4662b 100644
  func _StartedService_SubscribeOutbounds_Handler(srv interface{}, stream grpc.ServerStream) error {
  	m := new(emptypb.Empty)
  	if err := stream.RecvMsg(m); err != nil {
-@@ -1742,6 +1736,10 @@ var StartedService_ServiceDesc = grpc.ServiceDesc{
+@@ -1991,6 +2026,10 @@ var StartedService_ServiceDesc = grpc.ServiceDesc{
  			MethodName: "GetStartedAt",
  			Handler:    _StartedService_GetStartedAt_Handler,
  		},
@@ -13187,7 +12476,7 @@ index 000000000..0f5e7f9e0
 +	}
 +}
 diff --git a/dns/router.go b/dns/router.go
-index 94855fd56..670556014 100644
+index 3b9f38c88..65a1d7c9f 100644
 --- a/dns/router.go
 +++ b/dns/router.go
 @@ -1096,6 +1096,8 @@ func (r *Router) prepareExchange(ctx context.Context, message *mDNS.Msg) (*dnsEx
@@ -13935,7 +13224,7 @@ index 13e7ffff3..e6bf0c9c3 100644
  )
  
 diff --git a/experimental/boxdd/platform_linux.go b/experimental/boxdd/platform_linux.go
-index 551b2b46d..4ee8a544c 100644
+index 33369d361..5acd9c15a 100644
 --- a/experimental/boxdd/platform_linux.go
 +++ b/experimental/boxdd/platform_linux.go
 @@ -55,7 +55,7 @@ func (p *linuxPlatformInterface) UsePlatformInterface() bool {
@@ -14656,7 +13945,7 @@ index 000000000..7704f393c
 +	return -1, errors.New("auto redirect listener unsupported in libbox")
 +}
 diff --git a/experimental/libbox/config.go b/experimental/libbox/config.go
-index ad987f40f..cce7403ec 100644
+index a9cb33000..c48b4637c 100644
 --- a/experimental/libbox/config.go
 +++ b/experimental/libbox/config.go
 @@ -37,7 +37,7 @@ func baseContext(platformInterface PlatformInterface) context.Context {
@@ -14885,7 +14174,7 @@ index 000000000..e524b0efe
 +	return resultValue.listener, resultValue.err
 +}
 diff --git a/experimental/libbox/service.go b/experimental/libbox/service.go
-index 8259dbb20..41d9b5bff 100644
+index d1ecc1234..ff7bcf15c 100644
 --- a/experimental/libbox/service.go
 +++ b/experimental/libbox/service.go
 @@ -54,7 +54,7 @@ func (w *platformInterfaceWrapper) UsePlatformInterface() bool {
@@ -16570,7 +15859,7 @@ index 000000000..772fd0210
 +	Maximum   string `json:"maximum,omitempty"`
 +}
 diff --git a/go.mod b/go.mod
-index aeace8436..1418cddb9 100644
+index a2023da8a..572e01e01 100644
 --- a/go.mod
 +++ b/go.mod
 @@ -4,6 +4,7 @@ go 1.26.11
@@ -16596,16 +15885,16 @@ index aeace8436..1418cddb9 100644
  	github.com/pkg/sftp v1.13.10
  	github.com/sagernet/asc-go v0.0.0-20260914163356-9e3d45a797c1
  	github.com/sagernet/bbolt v0.0.0-20261124060517-2ab7bd6d2bff
-@@ -58,6 +62,8 @@ require (
+@@ -59,6 +63,8 @@ require (
  	github.com/sagernet/sing-vmess v0.2.9-0.20261223024356-cfd88b812f47
- 	github.com/sagernet/sing-wireguard v0.0.0-20261222081551-31c33b456d95
+ 	github.com/sagernet/sing-wireguard v0.0.0-20261228091408-f65efc98dbd8
  	github.com/sagernet/smux v1.5.50-sing-box-mod.1
 +	github.com/sagernet/tailscale v0.0.0-00010101000000-000000000000
 +	github.com/sagernet/wireguard-go v0.0.8-0.20261126003404-5825d8004736
  	github.com/sagernet/ws v0.0.0-20231204124109-acfe8907c854
  	github.com/spf13/cobra v1.10.2
  	github.com/stretchr/testify v1.12.1
-@@ -77,6 +83,7 @@ require (
+@@ -78,6 +84,7 @@ require (
  	golang.zx2c4.com/wireguard/windows v1.0.1
  	google.golang.org/grpc v1.85.0
  	google.golang.org/protobuf v1.36.12
@@ -16613,7 +15902,7 @@ index aeace8436..1418cddb9 100644
  	howett.net/plist v1.0.1
  )
  
-@@ -86,11 +93,15 @@ require (
+@@ -87,11 +94,15 @@ require (
  	filippo.io/hpke v0.4.0 // indirect
  	github.com/RyuaNerin/go-krypto v1.3.0 // indirect
  	github.com/ajg/form v1.5.1 // indirect
@@ -16629,7 +15918,7 @@ index aeace8436..1418cddb9 100644
  	github.com/coreos/go-oidc/v3 v3.17.0 // indirect
  	github.com/database64128/netx-go v0.1.1 // indirect
  	github.com/dgrijalva/jwt-go/v4 v4.0.0-preview1 // indirect
-@@ -102,14 +113,17 @@ require (
+@@ -103,28 +114,33 @@ require (
  	github.com/fxamacker/cbor/v2 v2.9.3 // indirect
  	github.com/gaissmai/bart v0.29.0 // indirect
  	github.com/go-jose/go-jose/v4 v4.1.4 // indirect
@@ -16642,18 +15931,16 @@ index aeace8436..1418cddb9 100644
  	github.com/google/certificate-transparency-go v1.3.2 // indirect
  	github.com/google/go-cmp v0.7.0 // indirect
  	github.com/google/go-querystring v1.1.0 // indirect
- 	github.com/google/gopacket v1.1.19 // indirect
 +	github.com/google/nftables v0.3.0 // indirect
  	github.com/google/uuid v1.6.0 // indirect
  	github.com/hashicorp/yamux v0.1.2 // indirect
  	github.com/hdevalence/ed25519consensus v0.2.0 // indirect
-@@ -120,16 +134,17 @@ require (
++	github.com/huin/goupnp v1.3.0 // indirect
+ 	github.com/inconshreveable/mousetrap v1.1.0 // indirect
+ 	github.com/klauspost/compress v1.20.2 // indirect
  	github.com/klauspost/cpuid/v2 v2.3.0 // indirect
- 	github.com/koron/go-ssdp v0.0.4 // indirect
  	github.com/kr/fs v0.1.0 // indirect
 -	github.com/kr/pretty v0.3.0 // indirect
- 	github.com/libp2p/go-nat v1.0.1-0.20250821073202-01afc089f138 // indirect
- 	github.com/libp2p/go-netroute v0.2.1 // indirect
  	github.com/mdlayher/socket v0.7.0 // indirect
 +	github.com/mitchellh/go-ps v1.0.0 // indirect
  	github.com/philhofer/fwd v1.2.0 // indirect
@@ -16666,8 +15953,8 @@ index aeace8436..1418cddb9 100644
  	github.com/sagernet/cronet-go/lib/android_386 v0.0.0-20261219120536-6931229edef8 // indirect
  	github.com/sagernet/cronet-go/lib/android_amd64 v0.0.0-20261219120536-6931229edef8 // indirect
  	github.com/sagernet/cronet-go/lib/android_arm v0.0.0-20261219120536-6931229edef8 // indirect
-@@ -163,6 +178,11 @@ require (
- 	github.com/sagernet/sing-ffi v0.1.0-beta.6 // indirect
+@@ -158,6 +174,11 @@ require (
+ 	github.com/sagernet/sing-ffi v0.1.0-beta.9 // indirect
  	github.com/smallstep/pkcs7 v0.1.1 // indirect
  	github.com/spf13/pflag v1.0.10 // indirect
 +	github.com/tailscale/certstore v0.1.1-0.20260409135935-3638fb84b77d // indirect
@@ -16678,7 +15965,7 @@ index aeace8436..1418cddb9 100644
  	github.com/tjfoc/gmsm v1.4.1 // indirect
  	github.com/u-root/uio v0.0.0-20240224005618-d2acac8f3701 // indirect
  	github.com/x448/float16 v0.8.4 // indirect
-@@ -171,12 +191,20 @@ require (
+@@ -166,12 +187,20 @@ require (
  	go.uber.org/multierr v1.11.0 // indirect
  	go.uber.org/zap/exp v0.3.0 // indirect
  	go.yaml.in/yaml/v3 v3.0.6 // indirect
@@ -16700,7 +15987,7 @@ index aeace8436..1418cddb9 100644
 +
 +replace github.com/sagernet/tailscale => github.com/reF1nd/tailscale v1.106.3-sing-box-1.15-mod.1.0.20261204143253-d8e0fd9281c1
 diff --git a/go.sum b/go.sum
-index 232aedb5d..78efd149f 100644
+index f6f031394..b10b7f50c 100644
 --- a/go.sum
 +++ b/go.sum
 @@ -12,12 +12,18 @@ filippo.io/edwards25519 v1.2.0/go.mod h1:xzAOLCNug/yB62zG1bQ8uziwrIqIuxhctzJT18Q
@@ -16775,17 +16062,25 @@ index 232aedb5d..78efd149f 100644
  github.com/golang/mock v1.1.1/go.mod h1:oTYuIxOrZwtPieC+H1uAHpcLFnEyAGVDL/k47Jfbm0A=
  github.com/golang/protobuf v1.2.0/go.mod h1:6lQm79b+lXiMfvg/cZm0SGofjICqVBUtrP5yJMmIC1U=
  github.com/golang/protobuf v1.3.2/go.mod h1:6lQm79b+lXiMfvg/cZm0SGofjICqVBUtrP5yJMmIC1U=
-@@ -118,6 +133,8 @@ github.com/google/go-querystring v1.1.0 h1:AnCroh3fv4ZBgVIf1Iwtovgjaw/GiKJo8M8yD
+@@ -116,12 +131,16 @@ github.com/google/go-cmp v0.7.0 h1:wk8382ETsv4JYUZwIsn6YpYiWiBsYLSJiTsyBybVuN8=
+ github.com/google/go-cmp v0.7.0/go.mod h1:pXiqmnSA92OHEEa9HXL2W4E7lf9JzCmGVUdgjX3N/iU=
+ github.com/google/go-querystring v1.1.0 h1:AnCroh3fv4ZBgVIf1Iwtovgjaw/GiKJo8M8yD/fhyJ8=
  github.com/google/go-querystring v1.1.0/go.mod h1:Kcdr2DB4koayq7X8pmAG4sNG59So17icRSOU623lUBU=
- github.com/google/gopacket v1.1.19 h1:ves8RnFZPGiFnTS0uPQStjwru6uO6h+nlr9j6fL7kF8=
- github.com/google/gopacket v1.1.19/go.mod h1:iJ8V8n6KS+z2U1A8pUwu8bW5SyEMkXJB8Yo/Vo+TKTo=
 +github.com/google/nftables v0.3.0 h1:bkyZ0cbpVeMHXOrtlFc8ISmfVqq5gPJukoYieyVmITg=
 +github.com/google/nftables v0.3.0/go.mod h1:BCp9FsrbF1Fn/Yu6CLUc9GGZFw/+hsxfluNXXmxBfRM=
  github.com/google/uuid v1.6.0 h1:NIvaJDMOsjHA8n1jAhLSgzrAzy1Hgr+hNrb57e+94F0=
  github.com/google/uuid v1.6.0/go.mod h1:TIyPZe4MgqvfeYDBFedMoGGpEw/LqOeaOT+nhxU+yHo=
  github.com/hashicorp/yamux v0.1.2 h1:XtB8kyFOyHXYVFnwT5C3+Bdo8gArse7j2AQ0DA0Uey8=
-@@ -145,10 +162,9 @@ github.com/koron/go-ssdp v0.0.4 h1:1IDwrghSKYM7yLf7XCzbByg2sJ/JcNOZRXS2jczTwz0=
- github.com/koron/go-ssdp v0.0.4/go.mod h1:oDXq+E5IL5q0U8uSBcoAXzTzInwy5lEgC91HoKtbmZk=
+ github.com/hashicorp/yamux v0.1.2/go.mod h1:C+zze2n6e/7wshOZep2A70/aQU6QBRWJO/G6FT1wIns=
+ github.com/hdevalence/ed25519consensus v0.2.0 h1:37ICyZqdyj0lAZ8P4D1d1id3HqbbG1N3iBb1Tb4rdcU=
+ github.com/hdevalence/ed25519consensus v0.2.0/go.mod h1:w3BHWjwJbFU29IRHL1Iqkw3sus+7FctEyM4RqDxYNzo=
++github.com/huin/goupnp v1.3.0 h1:UvLUlWDNpoUdYzb2TCn+MuTWtcjXKSza2n6CBdQ0xXc=
++github.com/huin/goupnp v1.3.0/go.mod h1:gnGPsThkYa7bFi/KWmEysQRf48l2dvR5bxr2OFckNX8=
+ github.com/inconshreveable/mousetrap v1.1.0 h1:wN+x4NVGpMsO7ErUn/mUI3vEoE6Jt13X2s0bqwp9tc8=
+ github.com/inconshreveable/mousetrap v1.1.0/go.mod h1:vpF70FUmC8bwa3OWnCshd2FqLfsEA9PFc4w1p2J65bw=
+ github.com/insomniacslk/dhcp v0.0.0-20260901064844-234b97448fae h1:nXGg65fXsylSUTNNWwvHuQsXev7mhIzQTnZREPTbWzs=
+@@ -137,10 +156,9 @@ github.com/klauspost/cpuid/v2 v2.3.0 h1:S4CRMLnYUhGeDFDqkGriYKdfoFlDnMtqTiI/sFzh
+ github.com/klauspost/cpuid/v2 v2.3.0/go.mod h1:hqwkgyIinND0mEev00jJYCxPNVRVXFQeu1XKlok6oO0=
  github.com/kr/fs v0.1.0 h1:Jskdu9ieNAYnjxsi0LbQp1ulIKZV1LAFgK1tWhpZgl8=
  github.com/kr/fs v0.1.0/go.mod h1:FFnZGqtBN9Gxj7eW1uZ42v5BccTP0vu6NEaFoC2HwRg=
 -github.com/kr/pretty v0.1.0/go.mod h1:dAy3ld7l9f0ibDNOQOHHMYYIIbhfbHSm3C4ZsoJORNo=
@@ -16797,7 +16092,7 @@ index 232aedb5d..78efd149f 100644
  github.com/kr/pty v1.1.1/go.mod h1:pFQYn66WHrOpPYNljwOMqo10TkYh1fy3cYio2l3bCsQ=
  github.com/kr/text v0.1.0/go.mod h1:4Jbv+DJW3UT/LiOwJeYQe1efqtUx/iVham/4vfdArNI=
  github.com/kr/text v0.2.0 h1:5Nx0Ya0ZqY2ygV366QzturHI13Jq95ApcVaJBhpS+AY=
-@@ -175,16 +191,24 @@ github.com/logrusorgru/aurora v2.0.3+incompatible h1:tOpm7WcpBTn4fjmVfgpQq0EfczG
+@@ -163,16 +181,24 @@ github.com/logrusorgru/aurora v2.0.3+incompatible h1:tOpm7WcpBTn4fjmVfgpQq0EfczG
  github.com/logrusorgru/aurora v2.0.3+incompatible/go.mod h1:7rIyQOR62GCctdiQpZ/zOJlFyk6y+94wXzv6RNZgaR4=
  github.com/mattn/go-runewidth v0.0.27 h1:Feg/Oou5zI/wnpgDF6omIU0OokC9GxLC/WRknhVlIR0=
  github.com/mattn/go-runewidth v0.0.27/go.mod h1:3qAiGCV4Koz/yuveO58qUefmUTRm8r0IGEXZ9jeHp/8=
@@ -16822,7 +16117,7 @@ index 232aedb5d..78efd149f 100644
  github.com/oschwald/maxminddb-golang v1.13.1 h1:G3wwjdN9JmIK2o/ermkHM+98oX5fS+k5MbwsmL4MRQE=
  github.com/oschwald/maxminddb-golang v1.13.1/go.mod h1:K4pgV9N/GcK694KSTmVSDTODk4IsCNThNdTmnaBZ/F8=
  github.com/philhofer/fwd v1.2.0 h1:e6DnBTl7vGY+Gz322/ASL4Gyp1FspeMvx1RNDoToZuM=
-@@ -197,16 +221,23 @@ github.com/pion/logging v0.2.4 h1:tTew+7cmQ+Mc1pTBLKH2puKsOvhm32dROumOZ655zB8=
+@@ -185,16 +211,23 @@ github.com/pion/logging v0.2.4 h1:tTew+7cmQ+Mc1pTBLKH2puKsOvhm32dROumOZ655zB8=
  github.com/pion/logging v0.2.4/go.mod h1:DffhXTKYdNZU+KtJ5pyQDjvOAh/GsNSyv1lbkFbe3so=
  github.com/pion/transport/v4 v4.0.2 h1:ifYlPqNwsy6aKQ9y8yzxXlHae5431ZrH2avkD/Rn6Tk=
  github.com/pion/transport/v4 v4.0.2/go.mod h1:06hFI+jCFcok2X2MekVufNZ/uzNZXivGBPfviSVcjgM=
@@ -16849,17 +16144,17 @@ index 232aedb5d..78efd149f 100644
  github.com/sagernet/asc-go v0.0.0-20260914163356-9e3d45a797c1 h1:fOZrud4hyHSHPpgTV0qicYziKru209IApFWamdRab50=
  github.com/sagernet/asc-go v0.0.0-20260914163356-9e3d45a797c1/go.mod h1:JULDuzTMn2gyZFcjpTVZP4/UuwAdbHJ0bum2RdjXojU=
  github.com/sagernet/bbolt v0.0.0-20261124060517-2ab7bd6d2bff h1:A3yzdwayzHZ9VW0HxDGar0T0XRzNZT6GZFxVFmcOXPs=
-@@ -311,8 +342,6 @@ github.com/sagernet/sing-shadowsocks2 v0.2.2-0.20261222105445-5a07ac6276e6 h1:W6
+@@ -301,8 +334,6 @@ github.com/sagernet/sing-shadowsocks2 v0.2.2-0.20261222105445-5a07ac6276e6 h1:W6
  github.com/sagernet/sing-shadowsocks2 v0.2.2-0.20261222105445-5a07ac6276e6/go.mod h1:RnXS0lExcDAovvDeniJ4IKa2IuChrdipolPYWBv9hWQ=
  github.com/sagernet/sing-shadowtls v0.2.2-0.20261130041900-48a23e99c5db h1:dnRMVU7O6mcCe+NG7mQ2qefFfGrJ6XPkALBgKZpGcKg=
  github.com/sagernet/sing-shadowtls v0.2.2-0.20261130041900-48a23e99c5db/go.mod h1:WyztWlXzZUKSu8uXVRfXTo4vgK2Jvpe5X6+sWRmUZrI=
 -github.com/sagernet/sing-snell v0.0.0-20261222102955-6be4ed9421fb h1:lMb1SqVnBD4DDy0xOomJ6/e77HGjRwePp1eMZpYdKRM=
 -github.com/sagernet/sing-snell v0.0.0-20261222102955-6be4ed9421fb/go.mod h1:SF2JfXMK6npXwF9pFLdszBd5aqMJG0FfS4/kJs11kFY=
- github.com/sagernet/sing-sstp v0.0.0-20261222094048-e0309992b8c5 h1:+MAGPJECSy9dDqNJaLkwpQMz5j8o9tkbEtUsXc58QPs=
- github.com/sagernet/sing-sstp v0.0.0-20261222094048-e0309992b8c5/go.mod h1:4rgJPFwkVkDeYCgKYW1vrxE7x2+Nk6XOQMlcsdQsLHA=
- github.com/sagernet/sing-tailscale v0.0.0-20261224083223-aa4777dd2074 h1:BjZmU0a7SJWzAOf1y1kZ9omltNZwaQ/jF1kmukIFnEY=
-@@ -327,6 +356,8 @@ github.com/sagernet/sing-wireguard v0.0.0-20261222081551-31c33b456d95 h1:DqsU6W+
- github.com/sagernet/sing-wireguard v0.0.0-20261222081551-31c33b456d95/go.mod h1:g/z+MvPyBRuM0mWYz5groVg/Ppup9RKtqVQel3eeDwE=
+ github.com/sagernet/sing-sstp v0.0.0-20261228091910-f006d98ef71e h1:/9PuE0jtNRg13D5uTtOCfB/dVp8HYoZEsGa3TNzecw4=
+ github.com/sagernet/sing-sstp v0.0.0-20261228091910-f006d98ef71e/go.mod h1:4rgJPFwkVkDeYCgKYW1vrxE7x2+Nk6XOQMlcsdQsLHA=
+ github.com/sagernet/sing-tailscale v0.0.0-20261228112447-612e413d9fa9 h1:pMuceZ8NT+u03v3wcglBv0ad/FkVSvAcTvCBS1dKWF8=
+@@ -317,6 +348,8 @@ github.com/sagernet/sing-wireguard v0.0.0-20261228091408-f65efc98dbd8 h1:Svw4gcr
+ github.com/sagernet/sing-wireguard v0.0.0-20261228091408-f65efc98dbd8/go.mod h1:g/z+MvPyBRuM0mWYz5groVg/Ppup9RKtqVQel3eeDwE=
  github.com/sagernet/smux v1.5.50-sing-box-mod.1 h1:XkJcivBC9V4wBjiGXIXZ229aZCU1hzcbp6kSkkyQ478=
  github.com/sagernet/smux v1.5.50-sing-box-mod.1/go.mod h1:NjhsCEWedJm7eFLyhuBgIEzwfhRmytrUoiLluxs5Sk8=
 +github.com/sagernet/wireguard-go v0.0.8-0.20261126003404-5825d8004736 h1:bP68vtdOj/5AEk9+ZmebAXjUQDk4I/DDvq5PHD3P8z8=
@@ -16867,7 +16162,7 @@ index 232aedb5d..78efd149f 100644
  github.com/sagernet/ws v0.0.0-20231204124109-acfe8907c854 h1:6uUiZcDRnZSAegryaUGwPC/Fj13JSHwiTftrXhMmYOc=
  github.com/sagernet/ws v0.0.0-20231204124109-acfe8907c854/go.mod h1:LtfoSK3+NG57tvnVEHgcuBW9ujgE8enPSgzgwStwCAA=
  github.com/smallstep/pkcs7 v0.1.1 h1:x+rPdt2W088V9Vkjho4KtoggyktZJlMduZAtRHm68LU=
-@@ -342,14 +373,27 @@ github.com/stretchr/objx v0.5.3/go.mod h1:rDQraq+vQZU7Fde9LOZLr8Tax6zZvy4kuNKF+Q
+@@ -332,14 +365,27 @@ github.com/stretchr/objx v0.5.3/go.mod h1:rDQraq+vQZU7Fde9LOZLr8Tax6zZvy4kuNKF+Q
  github.com/stretchr/testify v1.7.0/go.mod h1:6Fq8oRcR53rry900zMqJjRRixrwX3KX962/h/Wwjteg=
  github.com/stretchr/testify v1.12.1 h1:EuwCh5fleGS7H32xRwO3wRGT7DxrDhLAT6FF8MpWDWE=
  github.com/stretchr/testify v1.12.1/go.mod h1:MDEgiDPPsNp5cuIrHPPCyornHKgEVbtFUmoNlxoYthg=
@@ -16895,7 +16190,7 @@ index 232aedb5d..78efd149f 100644
  github.com/vishvananda/netns v0.0.5 h1:DfiHV+j8bA32MFM7bfEunvT8IAqQ/NzSJHtcmW5zdEY=
  github.com/vishvananda/netns v0.0.5/go.mod h1:SpkAiCQRtJ6TvvxPnOSyH3BMl6unz3xZlaprSwhNNJM=
  github.com/x448/float16 v0.8.4 h1:qLwI1I70+NjRFUR3zs1JPUCgaCXSh3SW62uAKT1mSBM=
-@@ -374,6 +418,8 @@ go.uber.org/zap/exp v0.3.0/go.mod h1:5I384qq7XGxYyByIhHm6jg5CHkGY0nsTfbDLgDDlgJQ
+@@ -364,6 +410,8 @@ go.uber.org/zap/exp v0.3.0/go.mod h1:5I384qq7XGxYyByIhHm6jg5CHkGY0nsTfbDLgDDlgJQ
  go.yaml.in/yaml/v3 v3.0.4/go.mod h1:DhzuOOF2ATzADvBadXxruRBLzYTpT36CKvDb3+aBEFg=
  go.yaml.in/yaml/v3 v3.0.6 h1:zcDfvjXEqTQmpjniUBLc91xYJMB2c4QOFxEF/LCEckM=
  go.yaml.in/yaml/v3 v3.0.6/go.mod h1:HVTZu1O7/Vkt2N+BFy8Zza+lnLsABggaTM2ZpNIGuKg=
@@ -16904,7 +16199,7 @@ index 232aedb5d..78efd149f 100644
  go4.org/netipx v0.0.0-20260823151212-3075585bcbeb h1:XBM4hvfwGAttkkiTIFfeigdfcL1xIfdKXqFdgiHGtDs=
  go4.org/netipx v0.0.0-20260823151212-3075585bcbeb/go.mod h1:PLyyIXexvUFg3Owu6p/WfdlivPbZJsZdgWZlrGope/Y=
  golang.org/x/crypto v0.0.0-20190308221718-c2843e01d9a2/go.mod h1:djNgcEr1/C05ACkg1iLfiJU5Ep61QUkGW8qpdssI0+w=
-@@ -392,6 +438,8 @@ golang.org/x/crypto v0.59.0/go.mod h1:veDyUwATGs3c+vN3VfTbzViMGXeTBk3WyhBOkn+F/4
+@@ -381,6 +429,8 @@ golang.org/x/crypto v0.59.0/go.mod h1:veDyUwATGs3c+vN3VfTbzViMGXeTBk3WyhBOkn+F/4
  golang.org/x/exp v0.0.0-20190121172915-509febef88a4/go.mod h1:CJ0aWSM057203Lf6IL+f9T1iT9GByDxfZKAQTCR3kQA=
  golang.org/x/exp v0.0.0-20261124000051-d6646c509b6d h1:GxW3ezPxBJFxB7GVPlqeQ6mi67zWQC5dFSzidYXJrV8=
  golang.org/x/exp v0.0.0-20261124000051-d6646c509b6d/go.mod h1:xeYMf2GfgE/gQmBtvdPsBN608YETsXuvoiEhaOxGg/w=
@@ -16913,7 +16208,15 @@ index 232aedb5d..78efd149f 100644
  golang.org/x/lint v0.0.0-20181026193005-c67002cb31c3/go.mod h1:UVdnD1Gm6xHRNCYTkRU2/jEulfH38KcIWyp/GAMgvoE=
  golang.org/x/lint v0.0.0-20190227174305-5b3e6a55c961/go.mod h1:wehouNa3lNwaWXcvxsM5YxQ5yQlVC4a0KAMCusXpPoU=
  golang.org/x/lint v0.0.0-20190313153728-d0100b6bd8b3/go.mod h1:6SW0HCj/g11FgYtHlgUYUwCkIfeOF89ocIRzGO/8vkc=
-@@ -439,6 +487,8 @@ golang.org/x/sync v0.25.0/go.mod h1:sUUOizhqBxiL6pEWpqNLUiaJn1ShEbZ6BBqskPbjZm0=
+@@ -414,6 +464,7 @@ golang.org/x/oauth2 v0.38.0/go.mod h1:IxwZNxUULJmpBFf9K/9NTMSIfZZuvuTy1gGxhigP/5
+ golang.org/x/sync v0.0.0-20180314180146-1d60e4601c6f/go.mod h1:RxMgew5VJxzue5/jJTE5uejpjVlOe/izrB70Jof72aM=
+ golang.org/x/sync v0.0.0-20181108010431-42b317875d0f/go.mod h1:RxMgew5VJxzue5/jJTE5uejpjVlOe/izrB70Jof72aM=
+ golang.org/x/sync v0.0.0-20190423024810-112230192c58/go.mod h1:RxMgew5VJxzue5/jJTE5uejpjVlOe/izrB70Jof72aM=
++golang.org/x/sync v0.0.0-20210220032951-036812b2e83c/go.mod h1:RxMgew5VJxzue5/jJTE5uejpjVlOe/izrB70Jof72aM=
+ golang.org/x/sync v0.0.0-20220722155255-886fb9371eb4/go.mod h1:RxMgew5VJxzue5/jJTE5uejpjVlOe/izrB70Jof72aM=
+ golang.org/x/sync v0.1.0/go.mod h1:RxMgew5VJxzue5/jJTE5uejpjVlOe/izrB70Jof72aM=
+ golang.org/x/sync v0.3.0/go.mod h1:FU7BRWz2tNW+3quACPkgCx/L+uEAv1htQ0V83Z9Rj+Y=
+@@ -425,6 +476,8 @@ golang.org/x/sync v0.25.0/go.mod h1:sUUOizhqBxiL6pEWpqNLUiaJn1ShEbZ6BBqskPbjZm0=
  golang.org/x/sys v0.0.0-20180830151530-49385e6e1522/go.mod h1:STP8DvDyc/dI5b8T5hshtkjS+E42TnysNCUPdjciGhY=
  golang.org/x/sys v0.0.0-20190215142949-d0b11bdaac8a/go.mod h1:STP8DvDyc/dI5b8T5hshtkjS+E42TnysNCUPdjciGhY=
  golang.org/x/sys v0.0.0-20190412213103-97732733099d/go.mod h1:h1NjWce9XRLGQEsW7wpKNCjG9DtNlClVuFLEZdDNbEs=
@@ -16922,8 +16225,8 @@ index 232aedb5d..78efd149f 100644
  golang.org/x/sys v0.0.0-20200930185726-fdedc70b468f/go.mod h1:h1NjWce9XRLGQEsW7wpKNCjG9DtNlClVuFLEZdDNbEs=
  golang.org/x/sys v0.0.0-20201119102817-f84b799fce68/go.mod h1:h1NjWce9XRLGQEsW7wpKNCjG9DtNlClVuFLEZdDNbEs=
  golang.org/x/sys v0.0.0-20210423082822-04245dca01da/go.mod h1:h1NjWce9XRLGQEsW7wpKNCjG9DtNlClVuFLEZdDNbEs=
-@@ -497,6 +547,8 @@ golang.org/x/xerrors v0.0.0-20190717185122-a985d3407aa7/go.mod h1:I/5z698sn9Ka8T
- golang.org/x/xerrors v0.0.0-20191011141410-1b5146add898/go.mod h1:I/5z698sn9Ka8TeJc9MKroUUfqBBauWjQqLJ2OPfmY0=
+@@ -481,6 +534,8 @@ golang.org/x/tools v0.53.0/go.mod h1:vg+Vrb7y5mTTtxZLTdbTK8G745wcaLcsCtgCWgQONCI
+ golang.org/x/xerrors v0.0.0-20190717185122-a985d3407aa7/go.mod h1:I/5z698sn9Ka8TeJc9MKroUUfqBBauWjQqLJ2OPfmY0=
  golang.org/x/xerrors v0.0.0-20191204190536-9bdfabe68543 h1:E7g+9GITq07hpfrRu66IVDexMakfv52eLZ2CXBWiKr4=
  golang.org/x/xerrors v0.0.0-20191204190536-9bdfabe68543/go.mod h1:I/5z698sn9Ka8TeJc9MKroUUfqBBauWjQqLJ2OPfmY0=
 +golang.zx2c4.com/wintun v0.0.0-20230126152724-0fa3db229ce2 h1:B82qJJgjvYKsXS9jeunTOisW56dUokqW/FOteYJJ/yg=
@@ -16931,7 +16234,7 @@ index 232aedb5d..78efd149f 100644
  golang.zx2c4.com/wireguard/wgctrl v0.0.0-20241231184526-a9ab2273dd10 h1:3GDAcqdIg1ozBNLgPy4SLT84nfcBjr6rhGtXYtrkWLU=
  golang.zx2c4.com/wireguard/wgctrl v0.0.0-20241231184526-a9ab2273dd10/go.mod h1:T97yPqesLiNrOYxkwmhMI0ZIlJDm+p0PMR8eRVeR5tQ=
  golang.zx2c4.com/wireguard/windows v1.0.1 h1:eOxiDVbywPC+ZQqvdCK7x+ZwWXKbYv50TtH8ysFIbw8=
-@@ -524,10 +576,8 @@ google.golang.org/protobuf v1.23.0/go.mod h1:EGpADcykh3NcUnDUJcl1+ZksZNG86OlYog2
+@@ -508,10 +563,8 @@ google.golang.org/protobuf v1.23.0/go.mod h1:EGpADcykh3NcUnDUJcl1+ZksZNG86OlYog2
  google.golang.org/protobuf v1.36.12 h1:pJOKDDOyeXErUroCihFAd5LQuwXBSpVnKGrj5o/fwxc=
  google.golang.org/protobuf v1.36.12/go.mod h1:HTf+CrKn2C3g5S8VImy6tdcUvCska2kB7j23XfzDpco=
  gopkg.in/check.v1 v0.0.0-20161208181325-20d25e280405/go.mod h1:Co6ibVJAznAaIkqp8huTwlJQCZ016jof/cbN4VW5Yz0=
@@ -16942,7 +16245,7 @@ index 232aedb5d..78efd149f 100644
  gopkg.in/yaml.v1 v1.0.0-20140924161607-9f9df34309c0/go.mod h1:WDnlLJ4WF5VGsH/HVa3CI79GS0ol3YnhVnKP89i0kNg=
  gopkg.in/yaml.v3 v3.0.0-20200313102051-9f266ea9e77c/go.mod h1:K4uyk7z7BCEPqu6E+C64Yfv1cQ7kz7rIZviUmN+EgEM=
  gopkg.in/yaml.v3 v3.0.1 h1:fxVm/GzAzEWqLHuvctI91KS9hhNmmWOoWu0XTYJS7CA=
-@@ -538,5 +588,7 @@ howett.net/plist v1.0.1 h1:37GdZ8tP09Q35o9ych3ehygcsL+HqKSwzctveSlarvM=
+@@ -522,5 +575,7 @@ howett.net/plist v1.0.1 h1:37GdZ8tP09Q35o9ych3ehygcsL+HqKSwzctveSlarvM=
  howett.net/plist v1.0.1/go.mod h1:lqaXoTrLY4hg8tnEzNru53gicrbv7rrk+2xJA/7hw9g=
  lukechampine.com/blake3 v1.3.0 h1:sJ3XhFINmHSrYCgl958hscfIa3bw8x4DqMP3u1YvoYE=
  lukechampine.com/blake3 v1.3.0/go.mod h1:0OFRp7fBtAylGVCO40o87sbupkyIGgbpv1+M1k1LM6k=
@@ -17470,7 +16773,7 @@ index 000000000..9dfb42f66
 +	}
 +}
 diff --git a/include/registry.go b/include/registry.go
-index 6738e411d..20b640c48 100644
+index 28130a5db..484e82213 100644
 --- a/include/registry.go
 +++ b/include/registry.go
 @@ -3,12 +3,13 @@ package include
@@ -17550,7 +16853,7 @@ index 6738e411d..20b640c48 100644
  
  	socks.RegisterOutbound(registry)
  	http.RegisterOutbound(registry)
-@@ -131,6 +148,7 @@ func DNSTransportRegistry() *dns.TransportRegistry {
+@@ -132,6 +149,7 @@ func DNSTransportRegistry() *dns.TransportRegistry {
  	transport.RegisterUDP(registry)
  	transport.RegisterTLS(registry)
  	transport.RegisterHTTPS(registry)
@@ -18295,7 +17598,7 @@ index 9184fa8cf..d027d1c94 100644
  
  type LogicalRule struct {
 diff --git a/option/rule_dns.go b/option/rule_dns.go
-index 702c262d1..0f146a2fc 100644
+index 2fb7f404f..3098b8830 100644
 --- a/option/rule_dns.go
 +++ b/option/rule_dns.go
 @@ -77,12 +77,12 @@ func (r DNSRule) DescribeSchema(builder schema.Builder) (*schema.Node, error) {
@@ -36463,7 +35766,7 @@ index 169a8cff9..4844548e8 100644
  
  func RealTag(detour adapter.Outbound, network string) string {
 diff --git a/protocol/group/urltest.go b/protocol/group/urltest.go
-index 976680362..5cea41a15 100644
+index 2bd55738b..8a70cda30 100644
 --- a/protocol/group/urltest.go
 +++ b/protocol/group/urltest.go
 @@ -184,7 +184,7 @@ func (s *URLTest) DialContext(ctx context.Context, network string, destination M
@@ -36787,10 +36090,10 @@ index 000000000..c910b0a1d
 +	require.ErrorContains(t, err, "certificate_server_name is not supported on naive outbound")
 +}
 diff --git a/protocol/openvpn/dns_transport.go b/protocol/openvpn/dns_transport.go
-index b5913179c..3e4adcf33 100644
+index dc93af7fe..247998e86 100644
 --- a/protocol/openvpn/dns_transport.go
 +++ b/protocol/openvpn/dns_transport.go
-@@ -273,7 +273,7 @@ func (t *DNSTransport) createResolver(server ovpntransport.DNSServer, address ne
+@@ -285,7 +285,7 @@ func (t *DNSTransport) createResolver(server ovpntransport.DNSServer, address ne
  		return nil, err
  	}
  	destination := &url.URL{Scheme: "https", Host: badhttp.FormatHostPort(serverName, port, 443), Path: "/dns-query"}
@@ -40691,10 +39994,10 @@ index b2bd78e2c..df0c1845f 100644
  			return nil, err
  		}
 diff --git a/protocol/tailscale/dns_transport.go b/protocol/tailscale/dns_transport.go
-index 742676ef9..4c4f853df 100644
+index 044d30155..f3ae23302 100644
 --- a/protocol/tailscale/dns_transport.go
 +++ b/protocol/tailscale/dns_transport.go
-@@ -235,7 +235,7 @@ func (t *Endpoint) newResolverTransport(resolver *tailscale.Resolver) (*resolver
+@@ -229,7 +229,7 @@ func (t *Endpoint) newResolverTransport(resolver *tailscale.Resolver) (*resolver
  				return nil, err
  			}
  		}
@@ -40704,18 +40007,10 @@ index 742676ef9..4c4f853df 100644
  		dnsTransport = transport.NewUDPRaw(t.logger, transportAdapter, resolver, resolver.Server)
  	}
 diff --git a/protocol/tailscale/endpoint.go b/protocol/tailscale/endpoint.go
-index 1850f43dd..c9f14d700 100644
+index 76a7cb9cc..0e23f520f 100644
 --- a/protocol/tailscale/endpoint.go
 +++ b/protocol/tailscale/endpoint.go
-@@ -19,6 +19,7 @@ import (
- 	"github.com/sagernet/sing-box/adapter/endpoint"
- 	"github.com/sagernet/sing-box/common/dialer"
- 	"github.com/sagernet/sing-box/common/iponly"
-+	"github.com/sagernet/sing-box/common/udpgso"
- 	C "github.com/sagernet/sing-box/constant"
- 	"github.com/sagernet/sing-box/dns"
- 	"github.com/sagernet/sing-box/log"
-@@ -46,6 +47,7 @@ import (
+@@ -47,6 +47,7 @@ import (
  
  var (
  	_ adapter.OutboundWithPreferredRoutes = (*Endpoint)(nil)
@@ -40723,7 +40018,7 @@ index 1850f43dd..c9f14d700 100644
  	_ adapter.InterfaceUpdateListener     = (*Endpoint)(nil)
  	_ adapter.Referrer                    = (*Endpoint)(nil)
  	_ adapter.OutboundWithMultiplex       = (*Endpoint)(nil)
-@@ -60,38 +62,43 @@ func RegisterEndpoint(registry *endpoint.Registry) {
+@@ -61,39 +62,44 @@ func RegisterEndpoint(registry *endpoint.Registry) {
  
  type Endpoint struct {
  	endpoint.Adapter
@@ -40734,13 +40029,15 @@ index 1850f43dd..c9f14d700 100644
 -	network           adapter.NetworkManager
 -	platformInterface adapter.PlatformInterface
 -	controlDetour     string
+-	domainResolver    *option.DomainResolveOptions
 -	controlDialer     N.Dialer
 -	derpDialer        *option.DialerOptions
 -	wireGuardDialer   *option.DialerOptions
 -	stateDirectory    string
 -	systemInterface   bool
--	keyAuth           bool
 -	onDemand          bool
+-	suspended         atomic.Bool
+-	keyAuth           bool
 -	sshOptions        *option.TailscaleSSHServerOptions
 -	client            *tailscale.Client
 -	deviceOptions     device.Options
@@ -40754,7 +40051,6 @@ index 1850f43dd..c9f14d700 100644
 -	resolvers         map[*tailscale.Resolver]*resolverTransport
 -	viaPingAccess     sync.Mutex
 -	viaPingPorts      map[tun.Port]*tailscale.ViaPingPort
--	suspended         atomic.Bool
 -	started           atomic.Bool
 +	ctx                  context.Context
 +	router               adapter.Router
@@ -40763,6 +40059,7 @@ index 1850f43dd..c9f14d700 100644
 +	network              adapter.NetworkManager
 +	platformInterface    adapter.PlatformInterface
 +	controlDetour        string
++	domainResolver       *option.DomainResolveOptions
 +	controlDialer        N.Dialer
 +	derpDialer           *option.DialerOptions
 +	wireGuardDialer      *option.DialerOptions
@@ -40770,8 +40067,9 @@ index 1850f43dd..c9f14d700 100644
 +	systemInterface      bool
 +	systemInterfaceGSO   bool
 +	innerDNSQueryOptions adapter.DNSQueryOptions
-+	keyAuth              bool
 +	onDemand             bool
++	suspended            atomic.Bool
++	keyAuth              bool
 +	sshOptions           *option.TailscaleSSHServerOptions
 +	client               *tailscale.Client
 +	deviceOptions        device.Options
@@ -40785,7 +40083,6 @@ index 1850f43dd..c9f14d700 100644
 +	resolvers            map[*tailscale.Resolver]*resolverTransport
 +	viaPingAccess        sync.Mutex
 +	viaPingPorts         map[tun.Port]*tailscale.ViaPingPort
-+	suspended            atomic.Bool
 +	started              atomic.Bool
  }
  
@@ -40795,8 +40092,8 @@ index 1850f43dd..c9f14d700 100644
 +	}
  	stateDirectory := filemanager.BasePath(ctx, os.ExpandEnv(cmp.Or(options.StateDirectory, "tailscale")))
  	stateDirectory, _ = filepath.Abs(stateDirectory)
- 	platformInterface := service.FromContext[adapter.PlatformInterface](ctx)
-@@ -174,6 +181,10 @@ func NewEndpoint(ctx context.Context, router adapter.Router, logger log.ContextL
+ 	for _, it := range service.FromContext[adapter.EndpointManager](ctx).Endpoints() {
+@@ -184,6 +190,10 @@ func NewEndpoint(ctx context.Context, router adapter.Router, logger log.ContextL
  	if options.SystemInterface && options.SystemInterfaceMTU != 0 {
  		mtu = options.SystemInterfaceMTU
  	}
@@ -40807,7 +40104,7 @@ index 1850f43dd..c9f14d700 100644
  	client := tailscale.NewClient(tailscale.Options{
  		Hostname:                   hostname,
  		AppName:                    "sing-box",
-@@ -199,26 +210,34 @@ func NewEndpoint(ctx context.Context, router adapter.Router, logger log.ContextL
+@@ -209,27 +219,35 @@ func NewEndpoint(ctx context.Context, router adapter.Router, logger log.ContextL
  	})
  	networkManager := service.FromContext[adapter.NetworkManager](ctx)
  	tailscaleEndpoint := &Endpoint{
@@ -40819,13 +40116,14 @@ index 1850f43dd..c9f14d700 100644
 -		network:           networkManager,
 -		platformInterface: platformInterface,
 -		controlDetour:     options.Detour.Tag,
+-		domainResolver:    options.DomainResolver,
 -		controlDialer:     controlDialer,
 -		derpDialer:        options.DERPDialer,
 -		wireGuardDialer:   options.WireGuardDialer,
 -		stateDirectory:    stateDirectory,
 -		systemInterface:   options.SystemInterface,
--		keyAuth:           options.AuthKey != "",
 -		onDemand:          options.OnDemand,
+-		keyAuth:           options.AuthKey != "",
 -		sshOptions:        options.SSHServer,
 -		client:            client,
 -		taildrop:          newTaildropManager(ctx, logger, tag, taildropDirectory, platformInterface),
@@ -40839,14 +40137,15 @@ index 1850f43dd..c9f14d700 100644
 +		network:            networkManager,
 +		platformInterface:  platformInterface,
 +		controlDetour:      options.Detour.Tag,
++		domainResolver:     options.DomainResolver,
 +		controlDialer:      controlDialer,
 +		derpDialer:         options.DERPDialer,
 +		wireGuardDialer:    options.WireGuardDialer,
 +		stateDirectory:     stateDirectory,
 +		systemInterface:    options.SystemInterface,
 +		systemInterfaceGSO: gso,
-+		keyAuth:            options.AuthKey != "",
 +		onDemand:           options.OnDemand,
++		keyAuth:            options.AuthKey != "",
 +		sshOptions:         options.SSHServer,
 +		client:             client,
 +		taildrop:           newTaildropManager(ctx, logger, tag, taildropDirectory, platformInterface),
@@ -40862,7 +40161,7 @@ index 1850f43dd..c9f14d700 100644
  	}
  	tailscaleEndpoint.magicDNS = &DNSTransport{
  		TransportAdapter:       dns.NewTransportAdapter(C.DNSTypeTailscale, tag, nil),
-@@ -227,22 +246,24 @@ func NewEndpoint(ctx context.Context, router adapter.Router, logger log.ContextL
+@@ -238,22 +256,24 @@ func NewEndpoint(ctx context.Context, router adapter.Router, logger log.ContextL
  		endpoint:               tailscaleEndpoint,
  	}
  	tailscaleEndpoint.deviceOptions = device.Options{
@@ -40934,7 +40233,7 @@ index 000000000..4c8e63bfc
 +	}
 +}
 diff --git a/protocol/tailscale/port.go b/protocol/tailscale/port.go
-index 1990260ee..cdc584b5f 100644
+index c709e765c..7003fa4db 100644
 --- a/protocol/tailscale/port.go
 +++ b/protocol/tailscale/port.go
 @@ -40,6 +40,10 @@ func (t *Endpoint) PreMatchFlow(network string, destination netip.Addr) adapter.
@@ -41210,10 +40509,10 @@ index 000000000..b638b1db4
 +	}
 +}
 diff --git a/protocol/tun/inbound.go b/protocol/tun/inbound.go
-index a7e4da476..c7d2d9029 100644
+index dd7b66943..32e55d424 100644
 --- a/protocol/tun/inbound.go
 +++ b/protocol/tun/inbound.go
-@@ -479,7 +479,7 @@ func (t *Inbound) Start(stage adapter.StartStage, scope *adapter.Scope) error {
+@@ -484,7 +484,7 @@ func (t *Inbound) Start(stage adapter.StartStage, scope *adapter.Scope) error {
  		}
  		monitor.Start("open interface")
  		if t.usePlatformInterface {
@@ -45488,7 +44787,7 @@ index a5356f400..b7bee1264 100644
  	tracked := &trackedConn{
  		Conn:        conn,
 diff --git a/route/network.go b/route/network.go
-index 0b02ac14d..92028dd6e 100644
+index e4d4a9f1c..a30d7a353 100644
 --- a/route/network.go
 +++ b/route/network.go
 @@ -47,6 +47,7 @@ type NetworkManager struct {
@@ -45499,7 +44798,7 @@ index 0b02ac14d..92028dd6e 100644
  	networkMonitor          tun.NetworkUpdateMonitor
  	interfaceMonitor        tun.DefaultInterfaceMonitor
  	packageManager          tun.PackageManager
-@@ -226,7 +227,7 @@ func (r *NetworkManager) Start(stage adapter.StartStage, scope *adapter.Scope) e
+@@ -229,7 +230,7 @@ func (r *NetworkManager) Start(stage adapter.StartStage, scope *adapter.Scope) e
  		}
  	case adapter.StartStatePostStart:
  		if r.needWIFIState && !(r.platformInterface != nil && r.platformInterface.UsePlatformWIFIMonitor()) {
@@ -45508,7 +44807,7 @@ index 0b02ac14d..92028dd6e 100644
  			if err != nil {
  				if err != os.ErrInvalid {
  					r.logger.Warn(E.Cause(err, "create WIFI monitor"))
-@@ -510,9 +511,48 @@ func (r *NetworkManager) UpdateWIFIState(ctx context.Context) {
+@@ -531,9 +532,48 @@ func (r *NetworkManager) UpdateWIFIState(ctx context.Context) {
  	r.onWIFIStateChanged(state)
  }
  
@@ -45840,14 +45139,15 @@ index 000000000..f49acfb1b
 +}
 diff --git a/route/rule/domain_match_strategy.go b/route/rule/domain_match_strategy.go
 new file mode 100644
-index 000000000..0af74e742
+index 000000000..b6bd964fa
 --- /dev/null
 +++ b/route/rule/domain_match_strategy.go
-@@ -0,0 +1,93 @@
+@@ -0,0 +1,105 @@
 +package rule
 +
 +import (
 +	"context"
++	"strings"
 +
 +	"github.com/sagernet/sing-box/adapter"
 +	C "github.com/sagernet/sing-box/constant"
@@ -45858,9 +45158,20 @@ index 000000000..0af74e742
 +
 +// domainMatchHost returns the host a domain item matches under the legacy
 +// reF1nd domain_match_strategy option. The as_is strategy keeps the upstream
-+// alpha.16 order (Domain, then the destination FQDN), so rules without the
-+// option behave exactly as upstream.
++// order (Domain, then the destination FQDN) and normalization, so rules
++// without the option behave exactly like upstream DomainForMatch.
 +func domainMatchHost(metadata *adapter.InboundContext, strategy C.DomainMatchStrategy) string {
++	return normalizeDomainMatchHost(rawDomainMatchHost(metadata, strategy))
++}
++
++// normalizeDomainMatchHost applies the same normalization as upstream
++// InboundContext.DomainForMatch (v1.15.0-beta.7): lower case, no trailing
++// root dot. Every strategy goes through it, including sniffed hosts.
++func normalizeDomainMatchHost(host string) string {
++	return strings.ToLower(strings.TrimSuffix(host, "."))
++}
++
++func rawDomainMatchHost(metadata *adapter.InboundContext, strategy C.DomainMatchStrategy) string {
 +	switch strategy {
 +	case C.DomainMatchStrategyPreferFQDN:
 +		if metadata.Destination.IsDomain() {
@@ -45935,6 +45246,80 @@ index 000000000..0af74e742
 +		}
 +	} else if subRule.DefaultOptions.DomainMatchStrategy == option.DomainMatchStrategy(C.DomainMatchStrategyAsIS) {
 +		subRule.DefaultOptions.DomainMatchStrategy = option.DomainMatchStrategy(strategy)
++	}
++}
+diff --git a/route/rule/domain_match_strategy_normalization_test.go b/route/rule/domain_match_strategy_normalization_test.go
+new file mode 100644
+index 000000000..fcbe6941b
+--- /dev/null
++++ b/route/rule/domain_match_strategy_normalization_test.go
+@@ -0,0 +1,68 @@
++// @author 雾晚
++// SPDX-License-Identifier: GPL-3.0-or-later
++
++package rule
++
++import (
++	"context"
++	"testing"
++
++	"github.com/sagernet/sing-box/adapter"
++	C "github.com/sagernet/sing-box/constant"
++	"github.com/sagernet/sing-box/option"
++	"github.com/sagernet/sing/common/logger"
++	M "github.com/sagernet/sing/common/metadata"
++
++	"github.com/stretchr/testify/require"
++)
++
++// v1.15.0-beta.7 matches domain items against InboundContext.DomainForMatch(),
++// which lowercases the host and strips the trailing root dot. The legacy
++// domain_match_strategy option must keep that normalization for every
++// strategy, otherwise "Example.COM." stops matching "example.com".
++func TestDomainMatchStrategyNormalizesLikeDomainForMatch(t *testing.T) {
++	const host = "WWW.Example.COM."
++	withDomain := adapter.InboundContext{Destination: M.ParseSocksaddr("192.0.2.1:443"), Domain: host}
++	withFQDN := adapter.InboundContext{Destination: M.ParseSocksaddrHostPort(host, 443)}
++	withSniffHost := adapter.InboundContext{Destination: M.ParseSocksaddr("192.0.2.1:443"), SniffHost: host}
++	for _, testCase := range []struct {
++		name     string
++		strategy C.DomainMatchStrategy
++		metadata adapter.InboundContext
++	}{
++		{"as_is domain", C.DomainMatchStrategyAsIS, withDomain},
++		{"as_is destination fqdn", C.DomainMatchStrategyAsIS, withFQDN},
++		{"prefer_fqdn", C.DomainMatchStrategyPreferFQDN, withFQDN},
++		{"prefer_fqdn falls back to sniff host", C.DomainMatchStrategyPreferFQDN, withSniffHost},
++		{"prefer_sniff_host", C.DomainMatchStrategyPreferSniffHost, withSniffHost},
++		{"prefer_sniff_host falls back to fqdn", C.DomainMatchStrategyPreferSniffHost, withFQDN},
++		{"fqdn_only", C.DomainMatchStrategyFQDNOnly, withFQDN},
++		{"sniffhost_only", C.DomainMatchStrategySniffHostOnly, withSniffHost},
++	} {
++		t.Run(testCase.name, func(t *testing.T) {
++			for _, rawRule := range []option.RawDefaultRule{
++				{Domain: []string{"www.example.com"}},
++				{DomainSuffix: []string{"example.com"}},
++				{DomainKeyword: []string{"example"}},
++				{DomainRegex: []string{`^www\.example\.com$`}},
++			} {
++				rawRule.DomainMatchStrategy = option.DomainMatchStrategy(testCase.strategy)
++				rule, err := NewDefaultRule(context.Background(), logger.NOP(), option.DefaultRule{RawDefaultRule: rawRule})
++				require.NoError(t, err)
++				metadata := testCase.metadata
++				require.True(t, rule.Match(&metadata), "%+v should match %q", rawRule, host)
++			}
++		})
++	}
++}
++
++func TestAsIsDomainMatchHostEqualsUpstreamDomainForMatch(t *testing.T) {
++	for _, metadata := range []adapter.InboundContext{
++		{Destination: M.ParseSocksaddr("192.0.2.1:443"), Domain: "Mixed.Example.ORG."},
++		{Destination: M.ParseSocksaddrHostPort("Only.FQDN.example.", 443)},
++		{Destination: M.ParseSocksaddrHostPort("fqdn.example", 443), Domain: "Domain.Wins.example"},
++		{Destination: M.ParseSocksaddr("192.0.2.1:443")},
++	} {
++		require.Equal(t, metadata.DomainForMatch(), domainMatchHost(&metadata, C.DomainMatchStrategyAsIS))
 +	}
 +}
 diff --git a/route/rule/domain_strategy_test.go b/route/rule/domain_strategy_test.go
@@ -46168,12 +45553,12 @@ index b131a5ea6..cf7dfd637 100644
  		if err != nil {
  			return nil, E.Cause(err, "sub rule[", i, "]")
 diff --git a/route/rule/rule_item_adguard.go b/route/rule/rule_item_adguard.go
-index 84252e606..403200807 100644
+index 8753fd63d..0e26150d5 100644
 --- a/route/rule/rule_item_adguard.go
 +++ b/route/rule/rule_item_adguard.go
-@@ -4,34 +4,31 @@ import (
- 	"strings"
+@@ -2,29 +2,31 @@ package rule
  
+ import (
  	"github.com/sagernet/sing-box/adapter"
 +	C "github.com/sagernet/sing-box/constant"
  	"github.com/sagernet/sing/common/domain"
@@ -46202,18 +45587,13 @@ index 84252e606..403200807 100644
  }
  
  func (r *AdGuardDomainItem) Match(metadata *adapter.InboundContext) bool {
--	var domainHost string
--	if metadata.Domain != "" {
--		domainHost = metadata.Domain
--	} else {
--		domainHost = metadata.Destination.Fqdn
--	}
+-	domainHost := metadata.DomainForMatch()
 +	domainHost := domainMatchHost(metadata, r.domainMatchStrategy)
  	if domainHost == "" {
  		return false
  	}
 diff --git a/route/rule/rule_item_domain.go b/route/rule/rule_item_domain.go
-index 7e6484ea8..52c36cb3b 100644
+index db3885e40..06e41d2e8 100644
 --- a/route/rule/rule_item_domain.go
 +++ b/route/rule/rule_item_domain.go
 @@ -5,6 +5,7 @@ import (
@@ -46236,7 +45616,7 @@ index 7e6484ea8..52c36cb3b 100644
  }
  
  func NewDomainItem(domains []string, domainSuffixes []string) (*DomainItem, error) {
-@@ -46,25 +48,20 @@ func NewDomainItem(domains []string, domainSuffixes []string) (*DomainItem, erro
+@@ -46,20 +48,20 @@ func NewDomainItem(domains []string, domainSuffixes []string) (*DomainItem, erro
  		}
  	}
  	return &DomainItem{
@@ -46257,21 +45637,16 @@ index 7e6484ea8..52c36cb3b 100644
  }
  
  func (r *DomainItem) Match(metadata *adapter.InboundContext) bool {
--	var domainHost string
--	if metadata.Domain != "" {
--		domainHost = metadata.Domain
--	} else {
--		domainHost = metadata.Destination.Fqdn
--	}
+-	domainHost := metadata.DomainForMatch()
 +	domainHost := domainMatchHost(metadata, r.domainMatchStrategy)
  	if domainHost == "" {
  		return false
  	}
 diff --git a/route/rule/rule_item_domain_keyword.go b/route/rule/rule_item_domain_keyword.go
-index 6e19a10cc..efde86943 100644
+index b7835aaf7..394b917b9 100644
 --- a/route/rule/rule_item_domain_keyword.go
 +++ b/route/rule/rule_item_domain_keyword.go
-@@ -4,25 +4,22 @@ import (
+@@ -4,20 +4,22 @@ import (
  	"strings"
  
  	"github.com/sagernet/sing-box/adapter"
@@ -46292,18 +45667,13 @@ index 6e19a10cc..efde86943 100644
  }
  
  func (r *DomainKeywordItem) Match(metadata *adapter.InboundContext) bool {
--	var domainHost string
--	if metadata.Domain != "" {
--		domainHost = metadata.Domain
--	} else {
--		domainHost = metadata.Destination.Fqdn
--	}
+-	domainHost := metadata.DomainForMatch()
 +	domainHost := domainMatchHost(metadata, r.domainMatchStrategy)
  	if domainHost == "" {
  		return false
  	}
 diff --git a/route/rule/rule_item_domain_regex.go b/route/rule/rule_item_domain_regex.go
-index b9752a45a..0a02c84b9 100644
+index 2e84db489..f92db53c5 100644
 --- a/route/rule/rule_item_domain_regex.go
 +++ b/route/rule/rule_item_domain_regex.go
 @@ -5,6 +5,7 @@ import (
@@ -46326,7 +45696,7 @@ index b9752a45a..0a02c84b9 100644
  }
  
  func NewDomainRegexItem(expressions []string) (*DomainRegexItem, error) {
-@@ -34,16 +36,11 @@ func NewDomainRegexItem(expressions []string) (*DomainRegexItem, error) {
+@@ -34,11 +36,11 @@ func NewDomainRegexItem(expressions []string) (*DomainRegexItem, error) {
  	} else {
  		description += F.ToString("[", strings.Join(expressions, " "), "]")
  	}
@@ -46335,18 +45705,13 @@ index b9752a45a..0a02c84b9 100644
  }
  
  func (r *DomainRegexItem) Match(metadata *adapter.InboundContext) bool {
--	var domainHost string
--	if metadata.Domain != "" {
--		domainHost = metadata.Domain
--	} else {
--		domainHost = metadata.Destination.Fqdn
--	}
+-	domainHost := metadata.DomainForMatch()
 +	domainHost := domainMatchHost(metadata, r.domainMatchStrategy)
  	if domainHost == "" {
  		return false
  	}
 diff --git a/route/rule/rule_item_preferred_by.go b/route/rule/rule_item_preferred_by.go
-index 3d0c19c03..70ac6c191 100644
+index 41d0a0eb7..70ac6c191 100644
 --- a/route/rule/rule_item_preferred_by.go
 +++ b/route/rule/rule_item_preferred_by.go
 @@ -5,6 +5,7 @@ import (
@@ -46366,16 +45731,11 @@ index 3d0c19c03..70ac6c191 100644
  }
  
  func NewPreferredByItem(ctx context.Context, outboundTags []string) *PreferredByItem {
-@@ -42,12 +45,7 @@ func (r *PreferredByItem) Start() error {
+@@ -42,7 +45,7 @@ func (r *PreferredByItem) Start() error {
  }
  
  func (r *PreferredByItem) Match(metadata *adapter.InboundContext) bool {
--	var domainHost string
--	if metadata.Domain != "" {
--		domainHost = metadata.Domain
--	} else {
--		domainHost = metadata.Destination.Fqdn
--	}
+-	domainHost := metadata.DomainForMatch()
 +	domainHost := domainMatchHost(metadata, r.domainMatchStrategy)
  	if domainHost != "" {
  		for _, outbound := range r.outbounds {
@@ -47287,7 +46647,7 @@ index 000000000..7832009fd
 +	require.Equal(t, int32(1), http2Connections.Load())
 +}
 diff --git a/test/openconnect_test.go b/test/openconnect_test.go
-index 2ae43bd7f..911138e11 100644
+index e496b5be5..852c6196d 100644
 --- a/test/openconnect_test.go
 +++ b/test/openconnect_test.go
 @@ -131,6 +131,27 @@ func TestOpenConnectDockerInterop(t *testing.T) {
@@ -47330,7 +46690,7 @@ index 2ae43bd7f..911138e11 100644
  		Server:       server,
  		Flavor:       "anyconnect",
 diff --git a/test/openvpn_test.go b/test/openvpn_test.go
-index bd2330b48..acee1bad0 100644
+index e8ea4863d..859bd946f 100644
 --- a/test/openvpn_test.go
 +++ b/test/openvpn_test.go
 @@ -70,6 +70,8 @@ type openVPNSelfCase struct {
@@ -47889,10 +47249,18 @@ index d25c3b6f0..433b92799 100644
  								Address: "127.0.0.1", Port: serverPort,
  								PublicKey:  base64.StdEncoding.EncodeToString(serverKey.PublicKey().Bytes()),
 diff --git a/transport/device/device.go b/transport/device/device.go
-index 15a0711b8..c41f45e62 100644
+index 3fbf7a202..625fe8f57 100644
 --- a/transport/device/device.go
 +++ b/transport/device/device.go
-@@ -37,27 +37,29 @@ type Device interface {
+@@ -1,6 +1,7 @@
+ package device
+ 
+ import (
++	"cmp"
+ 	"context"
+ 	"net/netip"
+ 	"slices"
+@@ -37,28 +38,30 @@ type Device interface {
  }
  
  type Options struct {
@@ -47917,6 +47285,7 @@ index 15a0711b8..c41f45e62 100644
 -	StackFlow           func(network uint8, source netip.AddrPort, destination netip.AddrPort) bool
 -	InterfaceRoute      bool
 -	Configuration       Configuration
+-	portReservation     tun.PortWithSelectorReservation
 +	TCPCongestionControl string
 +	Context              context.Context
 +	Logger               logger.ContextLogger
@@ -47940,41 +47309,22 @@ index 15a0711b8..c41f45e62 100644
 +	StackFlow            func(network uint8, source netip.AddrPort, destination netip.AddrPort) bool
 +	InterfaceRoute       bool
 +	Configuration        Configuration
++	portReservation      tun.PortWithSelectorReservation
  }
  
  type Configuration struct {
-@@ -76,18 +78,19 @@ func New(options Options) (Device, error) {
+@@ -77,10 +80,10 @@ func New(options Options) (Device, error) {
  
  func newStack(options Options, memoryTun *tun.MemoryTun) (*tun.Go, error) {
  	return tun.NewGo(tun.StackOptions{
--		Context:         options.Context,
--		Tun:             memoryTun,
--		TunOptions:      tun.Options{MTU: options.MTU},
--		UDPTimeout:      options.UDPTimeout,
--		ICMPTimeout:     options.ICMPTimeout,
--		UDPMapping:      options.UDPMapping,
--		UDPFiltering:    options.UDPFiltering,
--		UDPNATMax:       options.UDPNATMax,
--		Handler:         options.Handler,
--		Logger:          options.Logger,
--		InterfaceFinder: options.InterfaceFinder,
--		MemoryPressure:  options.MemoryPressure,
-+		TCPCongestionControl: options.TCPCongestionControl,
-+		Context:              options.Context,
-+		Tun:                  memoryTun,
-+		TunOptions:           tun.Options{MTU: options.MTU},
-+		UDPTimeout:           options.UDPTimeout,
-+		ICMPTimeout:          options.ICMPTimeout,
-+		UDPMapping:           options.UDPMapping,
-+		UDPFiltering:         options.UDPFiltering,
-+		UDPNATMax:            options.UDPNATMax,
-+		Handler:              options.Handler,
-+		Logger:               options.Logger,
-+		InterfaceFinder:      options.InterfaceFinder,
-+		MemoryPressure:       options.MemoryPressure,
- 	})
- }
- 
++		TCPCongestionControl: cmp.Or(options.TCPCongestionControl, "bbr"),
+ 		Context:              options.Context,
+ 		Tun:                  memoryTun,
+ 		TunOptions:           tun.Options{MTU: options.MTU},
+-		TCPCongestionControl: "bbr",
+ 		UDPTimeout:           options.UDPTimeout,
+ 		ICMPTimeout:          options.ICMPTimeout,
+ 		UDPMapping:           options.UDPMapping,
 diff --git a/transport/device/stack.go b/transport/device/stack.go
 index f6e15d2a8..c34a887e4 100644
 --- a/transport/device/stack.go
@@ -48312,18 +47662,20 @@ index 000000000..9123e332c
 +	require.True(t, client.http3Available())
 +}
 diff --git a/transport/http/client_h3.go b/transport/http/client_h3.go
-index c2cc73ea8..29b52422d 100644
+index 94b625315..29b52422d 100644
 --- a/transport/http/client_h3.go
 +++ b/transport/http/client_h3.go
-@@ -17,6 +17,7 @@ import (
+@@ -17,8 +17,8 @@ import (
  	"github.com/sagernet/sing-box/adapter"
  	"github.com/sagernet/sing-box/common/httpclient"
  	C "github.com/sagernet/sing-box/constant"
 +	"github.com/sagernet/sing-box/option"
  	"github.com/sagernet/sing-quic"
+-	congestion_meta2 "github.com/sagernet/sing-quic/congestion_meta2"
  	E "github.com/sagernet/sing/common/exceptions"
  	M "github.com/sagernet/sing/common/metadata"
-@@ -37,6 +38,7 @@ type http3ClientImpl struct {
+ 	N "github.com/sagernet/sing/common/network"
+@@ -38,6 +38,7 @@ type http3ClientImpl struct {
  	authorization    string
  	quicConfig       *quic.Config
  	allowFallback    bool
@@ -48331,7 +47683,7 @@ index c2cc73ea8..29b52422d 100644
  	rotationInterval time.Duration
  	transport        *http3.Transport
  	closeIdle        *atomic.Bool
-@@ -82,6 +84,7 @@ func newHTTP3Client(options ClientOptions, authorization string, closeIdle *atom
+@@ -83,6 +84,7 @@ func newHTTP3Client(options ClientOptions, authorization string, closeIdle *atom
  		authorization:    authorization,
  		quicConfig:       quicConfig,
  		allowFallback:    !options.DisableVersionFallback,
@@ -48339,20 +47691,21 @@ index c2cc73ea8..29b52422d 100644
  		rotationInterval: options.ConnectionRotationInterval,
  		transport:        &http3.Transport{EnableDatagrams: true, DisableCompression: true},
  		closeIdle:        closeIdle,
-@@ -126,6 +129,7 @@ func (c *http3ClientImpl) dialConn(ctx context.Context, offer *dialOffer) (*http
+@@ -127,7 +129,7 @@ func (c *http3ClientImpl) dialConn(ctx context.Context, offer *dialOffer) (*http
  		if err != nil {
  			rawConn.Close()
  		} else {
+-			quicConn.SetCongestionControl(congestion_meta2.NewBbrSenderWithProfile(quicConn.InitialPacketSize(), congestion_meta2.ProfileStandard))
 +			applyH3Congestion(quicConn, c.h3Congestion, false)
  			context.AfterFunc(quicConn.Context(), func() {
  				rawConn.Close()
  			})
 diff --git a/transport/http/congestion_h3.go b/transport/http/congestion_h3.go
 new file mode 100644
-index 000000000..e0df2612f
+index 000000000..710742c82
 --- /dev/null
 +++ b/transport/http/congestion_h3.go
-@@ -0,0 +1,22 @@
+@@ -0,0 +1,23 @@
 +//go:build with_quic
 +
 +package http
@@ -48364,10 +47717,11 @@ index 000000000..e0df2612f
 +)
 +
 +// applyH3Congestion keeps the fork's h3_congestion_control behavior on the
-+// alpha.16 connection-level congestion API.
++// connection-level congestion API. An unset value follows the upstream
++// v1.15.0-beta.7 client default (BBR, standard profile).
 +func applyH3Congestion(conn *quic.Conn, algorithm option.H3CongestionControl, server bool) {
 +	switch algorithm {
-+	case option.H3CongestionBBR:
++	case "", option.H3CongestionBBR:
 +		conn.SetCongestionControl(congestion_meta2.NewBbrSenderWithProfile(conn.InitialPacketSize(), congestion_meta2.ProfileStandard))
 +	case option.H3CongestionNewReno, option.H3CongestionCubic:
 +		// alpha.16 quic.Config no longer exposes CongestionControl; the default
@@ -48394,14 +47748,16 @@ index b71e0b540..346d8813b 100644
  			c.clearHTTP3Broken()
  			return nil, stream, nil
 diff --git a/transport/masque/client.go b/transport/masque/client.go
-index e884e4cf4..ccd005d11 100644
+index e68d8d144..fc8d89c24 100644
 --- a/transport/masque/client.go
 +++ b/transport/masque/client.go
-@@ -213,6 +213,9 @@ func (c *Client) connect() (bool, error) {
+@@ -215,6 +215,11 @@ func (c *Client) connect(ctx context.Context) (bool, error) {
  	err = current.run()
  	c.access.Lock()
  	c.current = nil
-+	if !c.suspended && !c.restarting && c.ctx.Err() == nil {
++	// Suspend, RestartSession and Close cancel the attempt context (beta.7);
++	// only an uninterrupted tunnel failure may trigger HTTP version fallback.
++	if ctx.Err() == nil {
 +		c.httpClient.ReportTunnelError(err)
 +	}
  	c.access.Unlock()

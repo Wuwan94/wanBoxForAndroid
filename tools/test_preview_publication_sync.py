@@ -210,11 +210,14 @@ def make_candidate_tree(tag: str = "v9.9.1-preview.2", code: int = 9902) -> tupl
     text = re.sub(r'^SOURCE_PREVIEW_CODE = "[^"]+"$', f'SOURCE_PREVIEW_CODE = "{code}"', text, flags=re.M)
     checker_path.write_text(text, encoding="utf-8")
     props = root / "nb4a.properties"
-    props.write_text(
-        re.sub(r"(?m)^PRE_VERSION_CODE=.*$", f"PRE_VERSION_CODE={code}",
-               re.sub(r"(?m)^PRE_VERSION_NAME=.*$", f"PRE_VERSION_NAME={tag[1:]}", props.read_text(encoding="utf-8"))),
-        encoding="utf-8",
-    )
+    # 合成候选沿用已发布内核：基础 fixture 证据不带构建内核（module_build），回填保持
+    # PUBLISHED_SINGBOX_VERSION 不变；主线内核领先已发布内核时（如主线 beta.7、已发布 beta.6），
+    # 候选换内核后发布的回填由 PublishedKernelBackfillTest 覆盖（证据带内核，常量随之前移）。
+    published_kernel = re.search(r'^PUBLISHED_SINGBOX_VERSION = "([^"]+)"$', text, re.M)[1]
+    props_text = re.sub(r"(?m)^PRE_VERSION_NAME=.*$", f"PRE_VERSION_NAME={tag[1:]}", props.read_text(encoding="utf-8"))
+    props_text = re.sub(r"(?m)^PRE_VERSION_CODE=.*$", f"PRE_VERSION_CODE={code}", props_text)
+    props_text = re.sub(r"(?m)^SINGBOX_VERSION=.*$", f"SINGBOX_VERSION={published_kernel}", props_text)
+    props.write_text(props_text, encoding="utf-8")
     # 发行说明当前区段必须写明构建内核（check_current_version_docs 7b）。
     kernel = re.search(r"(?m)^SINGBOX_VERSION=(.*)$", props.read_text(encoding="utf-8"))[1].strip()
     for rel in ("PREVIEW_NOTES.md", "docs/release-notes-next.zh-CN.md"):
