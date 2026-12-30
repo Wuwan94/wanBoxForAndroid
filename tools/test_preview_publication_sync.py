@@ -183,6 +183,19 @@ def load_checker(root: Path):
     return module
 
 
+# PR #255 升版 PR 的真实候选写法（preview.3 回填时工具在这两处留下了矛盾句）。
+CANDIDATE_STATUS_LINE = (
+    "**状态：未发布的稳定性预览版候选。** 本说明是 `{tag}` 的候选稿，发布资产、签名与校验和以精确提交上的"
+    "候选构建和发布回读为准；发布前不会创建 tag 或 Release。"
+)
+CANDIDATE_CHANGELOG_LINE = (
+    "- 候选未发布：`{tag}` 的 tag 与 GitHub Release 均尚未创建。`PRE_VERSION_NAME={tag}` / "
+    "`PRE_VERSION_CODE={code}`，内核不变。本候选需在合入后的精确 `main` SHA 上先运行 `Preview Build`"
+    "（`publish_release=false`），核对候选资产后再发布。"
+)
+CANDIDATE_WORDS = ("候选稿", "发布前不会创建", "尚未创建", "本候选", "候选未发布")
+
+
 def make_candidate_tree(tag: str = "v9.9.1-preview.2", code: int = 9902) -> tuple[Path, tempfile.TemporaryDirectory]:
     """复制真实文档，再模拟一次「升版 PR」：源码预览线前移到未发布候选 tag。"""
     tmp = tempfile.TemporaryDirectory(prefix="wanbox-sync-")
@@ -207,9 +220,13 @@ def make_candidate_tree(tag: str = "v9.9.1-preview.2", code: int = 9902) -> tupl
     for rel in ("PREVIEW_NOTES.md", "docs/release-notes-next.zh-CN.md"):
         path = root / rel
         old = path.read_text(encoding="utf-8")
+        # 与真实升版 PR 的候选模板同形：状态段一整句（含「候选稿」「发布前不会创建 tag 或 Release」），
+        # 内核写在独立 bullet 里。
         path.write_text(
-            f"# {tag} 发行说明（候选）\n\n**状态：未发布的稳定性预览版候选。** 合成候选，仅供测试。"
-            f"内核 `{kernel}`。\n\n"
+            f"# {tag} 发行说明（候选）\n\n"
+            f"{CANDIDATE_STATUS_LINE.format(tag=tag)}\n\n"
+            f"- 构建内核：官方 sing-box `{kernel}`（合成候选，仅供测试）。\n"
+            f"- 内容：合成候选内容条目。\n\n"
             f"---\n\n## 历史归档\n\n### {published} 已发布说明\n\n" + old,
             encoding="utf-8",
         )
@@ -217,7 +234,8 @@ def make_candidate_tree(tag: str = "v9.9.1-preview.2", code: int = 9902) -> tupl
     text = changelog.read_text(encoding="utf-8")
     anchor = "## wanBox 3.0.x 发布记录\n\n"
     changelog.write_text(text.replace(
-        anchor, anchor + f"### {tag}（预览候选，未发布）\n\n- 候选未发布：合成候选条目。\n\n", 1), encoding="utf-8")
+        anchor, anchor + f"### {tag}（预览候选，未发布）\n\n{CANDIDATE_CHANGELOG_LINE.format(tag=tag, code=code)}\n"
+        f"- 内容：合成候选内容条目。\n- 验证边界：合成边界条目。\n\n", 1), encoding="utf-8")
     current = root / "docs/current-version.zh-CN.md"
     current.write_text(re.sub(
         r"(?m)^\| 源码预览线 \|.*$",
@@ -261,7 +279,7 @@ class PlanSyncTest(unittest.TestCase):
         self.assertIn("img.shields.io/badge/Preview-v9.9.1--preview.2-", readme)
         self.assertIn(f"已发布预览版为 [{tag}](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/{tag})", readme)
         self.assertIn(f"preview {tag}.", readme)
-        self.assertIn(f"<summary><strong>尝鲜预览 · {tag}</strong>", readme)
+        self.assertIn(f"<summary><strong>展开查看 · {tag} 下载直链与校验</strong></summary>", readme)
         self.assertNotIn(f"releases/tag/{self.old}", readme)
         self.assertNotIn(f"releases/download/{self.old}/", readme)
         checker = load_checker(self.root)
@@ -297,13 +315,69 @@ class PlanSyncTest(unittest.TestCase):
     def test_notes_and_changelog_drop_only_the_candidate_marks(self):
         apply(self.root, self.record)
         tag = self.record["tag"]
+        url = f"https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/{tag}"
         for rel in ("PREVIEW_NOTES.md", "docs/release-notes-next.zh-CN.md"):
             text = (self.root / rel).read_text(encoding="utf-8")
-            self.assertTrue(text.startswith(f"# {tag} 发行说明\n\n**状态：已发布的稳定性预览版。** 合成候选，仅供测试。"), text[:120])
+            expected = (
+                f"# {tag} 发行说明\n\n**状态：已发布的稳定性预览版。** 本说明已随发布证据更新，发布资产、签名与校验和以"
+                f"精确提交上的候选构建和 [GitHub Release {tag}]({url}) 回读为准。\n\n- 构建内核："
+            )
+            self.assertTrue(text.startswith(expected), text[:300])
+            self.assertIn("- 内容：合成候选内容条目。", text)
         changelog = (self.root / "CHANGELOG.md").read_text(encoding="utf-8")
         self.assertIn(f"### {tag}（已发布预览）", changelog)
         self.assertNotIn(f"### {tag}（预览候选，未发布）", changelog)
         self.assertIn(f"run `{self.record['run_id']}`", changelog)
+        entry = changelog.split(f"### {tag}（已发布预览）", 1)[1].split("\n### ", 1)[0]
+        # 候选句里的事实（版本名/码、内核）留下，未发布语义的句子删掉；后续真实条目原样保留。
+        self.assertIn(f"- 内容：`PRE_VERSION_NAME={tag}` / `PRE_VERSION_CODE=9902`，内核不变。", entry)
+        self.assertIn("- 内容：合成候选内容条目。\n- 验证边界：合成边界条目。", entry)
+        for word in CANDIDATE_WORDS:
+            self.assertNotIn(word, entry)
+
+    def test_published_patch_has_no_candidate_wording_in_added_lines(self):
+        result = sync.plan_sync(self.root, self.record)
+        added = [line for line in sync.unified_patch(result.changes).splitlines()
+                 if line.startswith("+") and not line.startswith("+++")]
+        for word in CANDIDATE_WORDS:
+            with self.subTest(word=word):
+                self.assertEqual([], [line for line in added if word in line])
+
+    def test_changelog_candidate_line_without_facts_is_removed(self):
+        text = ("## wanBox 3.0.x 发布记录\n\n### v9.9.1-preview.2（预览候选，未发布）\n\n"
+                "- 候选未发布：`v9.9.1-preview.2` 的 tag 与 GitHub Release 均尚未创建。本候选需先跑候选构建。\n"
+                "- 内容：收录合成 PR。\n\n### v9.9.1-preview.1（已发布预览）\n\n- 候选未发布：历史条目不动。\n")
+        out = sync.render_changelog(text, sync.evidence_from(self.record))
+        entry = out.split("### v9.9.1-preview.2（已发布预览）", 1)[1].split("\n### ", 1)[0]
+        self.assertNotIn("候选未发布", entry)
+        self.assertNotIn("尚未创建", entry)
+        self.assertNotIn("- 内容：\n", entry)
+        self.assertIn("- 内容：收录合成 PR。", entry)
+        self.assertIn("### v9.9.1-preview.1（已发布预览）\n\n- 候选未发布：历史条目不动。", out)
+
+    def test_old_short_candidate_line_keeps_its_content(self):
+        text = ("## wanBox 3.0.x 发布记录\n\n### v9.9.1-preview.2（预览候选，未发布）\n\n"
+                "- 候选未发布：合成预览线第二版，收录 PR #1。\n")
+        out = sync.render_changelog(text, sync.evidence_from(self.record))
+        self.assertIn("- 内容：合成预览线第二版，收录 PR #1。", out)
+
+    def test_readme_matches_compact_template_and_drops_old_tag(self):
+        apply(self.root, self.record)
+        tag, url = self.record["tag"], f"https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/{self.record['tag']}"
+        readme = (self.root / "README.md").read_text(encoding="utf-8")
+        # 旧预览 tag 不得残留在 README 任何位置（独立单包说明、内核行等手写处也算）。
+        self.assertNotIn(self.old, readme)
+        rows = {line.split("|")[1].strip(): line.split("|")[3].strip()
+                for line in readme.splitlines() if line.startswith("| ") and line.count("|") == 4}
+        self.assertEqual(f"[{tag}]({url})", rows["版本"])
+        self.assertRegex(rows["版本码"], r"^APK `\d+` · 模块 `\d+`$")
+        self.assertRegex(rows["体积"], r"^合一包 \d+\.\d\d MiB（APK \d+\.\d\d / 模块 \d+\.\d\d）$")
+        details = readme.split("<!-- wanbox:published-preview-details:begin -->", 1)[1].split(
+            "<!-- wanbox:published-preview-details:end -->", 1)[0]
+        self.assertIn(f"<summary><strong>展开查看 · {tag} 下载直链与校验</strong></summary>", details)
+        self.assertIn("| 合一包（推荐） | `wanbox-root-module-with-manager-arm64-v8a.zip` |", details)
+        self.assertIn(f"- Release 页：[{tag}]({url})", details)
+        self.assertIn("- 直链（校验清单）：[SHA256SUMS](", details)
 
     def test_second_run_with_same_record_has_no_diff(self):
         apply(self.root, self.record)
