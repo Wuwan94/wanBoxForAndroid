@@ -4846,6 +4846,21 @@ public class SingBoxOptions {
 
         public List<String> rule_set;
 
+        // sing-box v1.15.0-beta.7 DNS rule items
+        public Boolean ip_match_ptr;
+
+        // Generate note: Listable
+        public List<String> ip_cidr;
+
+        public Boolean ip_is_private;
+
+        public Boolean ip_accept_any;
+
+        public Boolean rule_set_ip_cidr_match_source;
+
+        // bool or a non-empty evaluate tag (option.DNSRuleMatchResponse)
+        public JsonElement match_response;
+
         // Generate note: Listable
         public List<String> source_ip_cidr;
 

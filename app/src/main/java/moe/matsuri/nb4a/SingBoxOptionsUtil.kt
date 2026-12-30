@@ -77,6 +77,10 @@ fun SingBoxOptions.DNSRule_DefaultOptions.checkEmpty(): Boolean {
     if (domain_keyword?.isNotEmpty() == true) return false
     if (user_id?.isNotEmpty() == true) return false
     if (package_name?.isNotEmpty() == true) return false
+    if (ip_cidr?.isNotEmpty() == true) return false
+    if (ip_is_private == true) return false
+    if (ip_accept_any == true) return false
+    if (ip_match_ptr == true) return false
     return true
 }
 
