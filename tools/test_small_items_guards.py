@@ -70,6 +70,17 @@ class R2OverwriteTest(unittest.TestCase):
         snippet = text[idx:idx + 300]
         self.assertIn('--overwrite', snippet, 'size-verify.sh bundle_manager call missing --overwrite')
 
+    def test_size_verify_matches_current_b_route_ledger(self):
+        text = (ROOT / 'buildScript/size-verify.sh').read_text()
+        self.assertNotIn('--tags-matrix', text, 'gVisor 已移除，过期的 tags 对照分支不应保留')
+        self.assertNotIn('CORE_TAGS_OVERRIDE', text, 'rootmodule/build.sh 不读取该变量')
+        self.assertNotIn('26.00 MiB', text)
+        self.assertIn('budget 30 MiB = 31,457,280 B', text)
+        # rootmodule/build.sh 在仓库里是 100644，./build.sh 必然 Permission denied。
+        self.assertIn('( cd rootmodule && bash build.sh )', text)
+        self.assertNotIn('cd rootmodule && ./build.sh', text)
+        self.assertIn('--b-route', text)
+
     def test_bundle_manager_overwrite_succeeds_on_second_run_and_updates_apk(self):
         with tempfile.TemporaryDirectory() as tmp:
             tmp = Path(tmp)

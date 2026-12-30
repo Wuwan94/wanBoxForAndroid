@@ -95,9 +95,9 @@ jobs:
           test -f "$CLANG"
       - name: Test bounded URL probes and configuration templates
         run: |
-          (cd libcore && go test -tags=with_clash_api,with_gvisor,with_quic,with_wireguard,with_utls .)
-          (cd libcore && go test -race -tags=with_clash_api,with_gvisor,with_quic,with_wireguard,with_utls .)
-          (cd libcore && go test -tags=with_clash_api,with_gvisor,with_quic,with_wireguard,with_utls ./internal/... ./protocol/...)
+          (cd libcore && go test -tags=with_conntrack,with_quic,with_wireguard,with_utls,with_clash_api,with_ebpf,with_netbird .)
+          (cd libcore && go test -race -tags=with_conntrack,with_quic,with_wireguard,with_utls,with_clash_api,with_ebpf,with_netbird .)
+          (cd libcore && go test -tags=with_conntrack,with_quic,with_wireguard,with_utls,with_clash_api,with_ebpf,with_netbird ./internal/... ./protocol/...)
           (cd libcore && go test -race ./protocol/autoselect ./protocol/urltest ./protocol/loadbalance ./protocol/vless/xhttp)
           # @author 雾晚: real SCM_RIGHTS ownership, panic, truncation and repeated requests.
           (cd libcore && go test -race protect.go protect_test.go)
