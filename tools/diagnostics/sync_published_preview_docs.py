@@ -192,6 +192,13 @@ MANAGED_RELS = (README_REL, DOCS_README_REL, CURRENT_REL, CHANGELOG_REL, *NOTES_
 CHECKER_BLOCK = re.compile(r"(?ms)^# wanbox:published-preview:begin[^\n]*\n.*?^# wanbox:published-preview:end\n")
 CANDIDATE_STATUS = "**状态：未发布的稳定性预览版候选。**"
 PUBLISHED_STATUS = "**状态：已发布的稳定性预览版。**"
+# 已发布后的整段状态（PR #246 / preview.3 回填口径）：不再保留候选段里的「候选稿 / 发布前不会创建」。
+PUBLISHED_STATUS_PARAGRAPH = (
+    PUBLISHED_STATUS + " 本说明已随发布证据更新，发布资产、签名与校验和以精确提交上的候选构建和 "
+    "[GitHub Release {tag}]({url}) 回读为准。"
+)
+# CHANGELOG 候选句里表示「尚未发布」的句子；整句删除，其余事实句（版本名/码、内核）留作「内容」。
+CANDIDATE_SENTENCE_MARKERS = ("尚未创建", "本候选", "未发布", "发布前", "候选稿")
 
 
 class AnchorError(ValueError):
@@ -355,34 +362,30 @@ def render_readme(text: str, ev: Evidence, stable_tag: str, stable_code: str) ->
                         f"{README_REL} 中文快照")
     match = _one(r"(?m)^(Published releases: stable \S+ and preview )v\S+?(\.)$", text, f"{README_REL} 英文快照")
     text = text[: match.start()] + f"{match.group(1)}{tag}{match.group(2)}" + text[match.end():]
+    # PR #256 紧凑模板：版本列只放链接，版本码与正式版列同式，体积以合一包为主。
     for row, value in (
-        ("版本", f"[{tag}]({url})（prerelease）"),
-        ("版本码", f"APK `{ev.apk_code}` · 模块码 `{ev.module_code}`"),
-        ("体积", f"APK {mib(ev.sizes[apk])} MiB · 模块 {mib(ev.sizes[MODULE])} MiB · 合一包 {mib(ev.sizes[BUNDLE])} MiB"),
+        ("版本", f"[{tag}]({url})"),
+        ("版本码", f"APK `{ev.apk_code}` · 模块 `{ev.module_code}`"),
+        ("体积", f"合一包 {mib(ev.sizes[BUNDLE])} MiB（APK {mib(ev.sizes[apk])} / 模块 {mib(ev.sizes[MODULE])}）"),
     ):
         text = _set_table_cell(text, "尝鲜预览", row, value, README_REL)
     download = f"{REPO_URL}/releases/download/{tag}"
     details = f"""<details>
-<summary><strong>尝鲜预览 · {tag}</strong>（与正式版并行发布，各自成套使用）</summary>
+<summary><strong>展开查看 · {tag} 下载直链与校验</strong></summary>
 <br />
-
-`Preview Build` [run `{ev.run_id}`]({ev.run_url}) 于 {ev.published_local} 发布本版；tag 与发布 job 的 `APPROVED_SHA` 同为 `{ev.sha}`。本段由已验证的发布证据生成，逐项改动、边界与真机验证状态见 [PREVIEW_NOTES.md](PREVIEW_NOTES.md)。
 
 | 资产 | 文件名 | 体积 |
 |:--|:--|--:|
-| 瘦身管理器 APK（`versionCode={ev.apk_code}`） | `{apk}` | {mib(ev.sizes[apk])} MiB |
-| Root 模块 ZIP（模块码 `{ev.module_code}`） | `{MODULE}` | {mib(ev.sizes[MODULE])} MiB |
-| 模块 + 管理器合一 ZIP | `{BUNDLE}` | {mib(ev.sizes[BUNDLE])} MiB |
+| 合一包（推荐） | `{BUNDLE}` | {mib(ev.sizes[BUNDLE])} MiB |
+| 管理器 APK（`{ev.apk_code}`） | `{apk}` | {mib(ev.sizes[apk])} MiB |
+| Root 模块 ZIP（`{ev.module_code}`） | `{MODULE}` | {mib(ev.sizes[MODULE])} MiB |
 
-- 下载：[{tag} Release]({url})
+- Release 页：[{tag}]({url})
 - 直链（合一包）：[{BUNDLE}]({download}/{BUNDLE})
 - 直链（管理器 APK）：[{apk}]({download}/{apk})
 - 直链（Root 模块）：[{MODULE}]({download}/{MODULE})
-- 直链（SHA-256 清单）：[SHA256SUMS]({download}/SHA256SUMS)
-- 校验：同一 Release 页的 `SHA256SUMS`（APK 与两个模块包逐行对得上，安装前先 `sha256sum --check`）。
-- 回退：换回正式版 [{stable_tag}]({REPO_URL}/releases/tag/{stable_tag}) 的 APK 与配套模块（模块码 `{stable_code}`）成套重装，不要跨 Release 混用。
-
-四件套经发布证据核对（Release asset digest、公开 `SHA256SUMS` 与下载回读一致）：{_payload_line(ev)}。
+- 直链（校验清单）：[SHA256SUMS]({download}/SHA256SUMS)
+- 回退：成套换回正式版 [{stable_tag}]({REPO_URL}/releases/tag/{stable_tag})（模块码 `{stable_code}`）；如遇后台任务异常，清除应用数据或从备份恢复。
 
 </details>
 """
@@ -499,7 +502,7 @@ def render_changelog(text: str, ev: Evidence) -> str:
     begin, end = f"<!-- wanbox:{name}:begin -->\n", f"<!-- wanbox:{name}:end -->\n"
     if begin in entry:
         entry = entry[: entry.index(begin)] + entry[entry.index(end) + len(end):]
-    entry = entry.replace("\n- 候选未发布：", "\n- 内容：", 1)
+    entry = _published_candidate_line(entry)
     bullet = (
         f"- 发布：[GitHub Release {ev.tag}]({ev.release_url}) 由 `Preview Build` [run `{ev.run_id}`]({ev.run_url}) 于 "
         f"{ev.published_local} 发布；tag 与 `APPROVED_SHA` 同为 `{ev.sha}`。四件套：{_payload_line(ev)}。\n"
@@ -508,10 +511,26 @@ def render_changelog(text: str, ev: Evidence) -> str:
     return text[: heading.start()] + new_heading + entry + text[entry_end:]
 
 
+def _published_candidate_line(entry: str) -> str:
+    """条目里第一行 `- 候选未发布：…`：删掉表示未发布的句子；剩下事实句时改写为 `- 内容：`，否则整行删除。"""
+    match = re.search(r"(?m)^- 候选未发布：([^\n]*)\n?", entry)
+    if not match:
+        return entry
+    sentences = re.findall(r"[^。]+。?", match.group(1))
+    kept = "".join(x for x in sentences if x.strip() and not any(m in x for m in CANDIDATE_SENTENCE_MARKERS)).strip()
+    line = f"- 内容：{kept}\n" if kept else ""
+    return entry[: match.start()] + line + entry[match.end():]
+
+
 def render_notes(text: str, tag: str) -> tuple[str, str | None]:
-    candidate = f"# {tag} 发行说明（候选）\n\n{CANDIDATE_STATUS}"
-    if text.startswith(candidate):
-        return f"# {tag} 发行说明\n\n{PUBLISHED_STATUS}" + text[len(candidate):], None
+    head = f"# {tag} 发行说明（候选）\n\n"
+    if text.startswith(head + CANDIDATE_STATUS):
+        # 整个状态段（到下一个空行）换成已发布模板，避免留下「候选稿 / 发布前不会创建 tag 或 Release」。
+        body = text[len(head):]
+        end = body.find("\n\n")
+        rest = body[end:] if end >= 0 else "\n"
+        status = PUBLISHED_STATUS_PARAGRAPH.format(tag=tag, url=f"{REPO_URL}/releases/tag/{tag}")
+        return f"# {tag} 发行说明\n\n{status}" + rest, None
     if text.startswith(f"# {tag} 发行说明\n"):
         return text, None
     return text, "当前区段不是该版本的候选说明，未改"
