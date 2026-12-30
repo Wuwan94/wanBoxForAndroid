@@ -27,6 +27,15 @@ internal enum class DnsEntryPoint(val settingName: String, val fallbackDoh: Stri
  */
 internal class UnsupportedDnsCredentialsException(message: String) : IllegalArgumentException(message)
 
+/**
+ * UI 展示用（preview.3 复审 PR-2）：错误链上若有 DNS 凭据失败关闭，返回它自带的脱敏原因（含槽位名与
+ * `***@host`，不含 userinfo/路径/查询）；否则 null，交回稳定错误码路径。Root 主路径的
+ * RootModuleErrors.message 以此识别，不靠消息前缀猜。
+ */
+internal fun dnsCredentialsFailureDetail(error: Throwable): String? =
+    generateSequence(error) { it.cause }.filterIsInstance<UnsupportedDnsCredentialsException>().firstOrNull()
+        ?.message?.takeIf { it.isNotBlank() }
+
 /** `scheme://authority...` 的 scheme 与 authority（到第一个 / ? # 为止）；非 URL 形式返回 null。 */
 private fun dnsUrlParts(address: String): Pair<String, String>? {
     val trimmed = address.trim()

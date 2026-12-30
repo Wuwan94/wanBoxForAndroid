@@ -95,6 +95,12 @@ object RootModuleErrors {
             ?.detail?.takeIf { it.isNotEmpty() }
 
     fun message(context: Context, error: Exception): String {
+        // preview.3 复审 PR-2：DNS 地址带 user:password@ 时 buildConfig 失败关闭；它的消息已脱敏，
+        // 但不是 `[a-z_]+:` 稳定码，safeError 会把它吞成 module_operation_failed。先识别，给出
+        // 固定文案 + 槽位与脱敏地址，让用户知道去哪里改。不写 Logcat。
+        io.nekohasekai.sagernet.fmt.dnsCredentialsFailureDetail(error)?.let { detail ->
+            return context.getString(R.string.dns_credentials_unsupported) + "\n" + detail
+        }
         val code = RootModuleClient.safeError(error)
         if (error !is InstallerDataCommit.Failure || resource(code) != R.string.root_module_action_failed)
             return message(context, code) + (detail(error)?.let { "\n$it" } ?: "")
