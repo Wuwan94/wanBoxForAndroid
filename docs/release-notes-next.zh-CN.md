@@ -1,19 +1,24 @@
-# v3.0.23-preview.3 发行说明
+# v3.0.23-preview.4 发行说明（候选）
 
-**状态：已发布的稳定性预览版。** 本说明已随发布证据更新，发布资产、签名与校验和以精确提交上的候选构建和 [GitHub Release v3.0.23-preview.3](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.23-preview.3) 回读为准。
+**状态：未发布的稳定性预览版候选。** 本说明是 `v3.0.23-preview.4` 的候选稿，发布资产、签名与校验和以精确提交上的候选构建和发布回读为准；发布前不会创建 tag 或 Release。
 
-- 版本：`PRE_VERSION_NAME=3.0.23-preview.3` / `PRE_VERSION_CODE=2058`，派生 APK `versionCode=10293`、Root 模块码 `2058`；严格高于已发布预览 `v3.0.23-preview.2`（APK `10287` / 模块 `2057`）与正式版 `v3.0.22`（APK `10275` / 模块 `2055`），满足 `tools/version_code.py --published-floor` 的 APK 与模块码双严格递增。APK 与 Root 模块必须使用同一套本版文件。
-- 构建内核：官方 sing-box `v1.15.0-beta.6`（`nb4a.properties` 的 `SINGBOX_VERSION`，pin `ad93cbc1c4088f025dcc57842f66e76cb8c29085`），与 `v3.0.23-preview.2` 及正式版 `v3.0.22` 相同，本版不换内核。
-- 内容：收录 preview.2 复审修复 [PR #254](https://github.com/Wuwan94/wanBoxForAndroid/pull/254)——DNS 地址（如 `https://user:pass@host/dns-query`）带 userinfo 时失败关闭：不生成该 DNS 服务器并给出脱敏提示，凭据不会写进配置或日志；旧明文 HTTP DNS 回退提示脱敏，改为每次构建按槽位观察（设置改回正常即清除状态，再改回旧地址会重新提醒），订阅解析器按整体集合指纹只汇总一条提醒，去重状态最多保存 3 个 HMAC 指纹；DNS 地址规范化与服务器选项构建移出 `buildConfig`。
-- 界面：节点页工具栏「更多」是子菜单项，AppCompat 会在点击回调后同步打开子菜单，原输入法闸门挡不住，输入法未收起时弹窗会被压进缩小区域并盖住工具栏；现于点按时决策并在输入法收起前抑制同步打开。`NodeToolbarPopupLayoutTest` 的弹窗等待改用单一共享截止时间。
+- 版本：`PRE_VERSION_NAME=3.0.23-preview.4` / `PRE_VERSION_CODE=2059`，派生 APK `versionCode=10299`、Root 模块码 `2059`；严格高于已发布预览 `v3.0.23-preview.3`（APK `10293` / 模块 `2058`）与正式版 `v3.0.22`（APK `10275` / 模块 `2055`），满足 `tools/version_code.py --published-floor` 的 APK 与模块码双严格递增。APK 与 Root 模块必须使用同一套本版文件。
+- 构建内核：官方 sing-box `v1.15.0-beta.6`（`nb4a.properties` 的 `SINGBOX_VERSION`，pin `ad93cbc1c4088f025dcc57842f66e76cb8c29085`），与 `v3.0.23-preview.3` 及正式版 `v3.0.22` 相同。
+- Root 错误提示：[PR #258](https://github.com/Wuwan94/wanBoxForAndroid/pull/258)——Root 主路径（模块启动/重载）遇到 DNS 地址带 `user:pass@` 而失败关闭时，错误信息先识别 `UnsupportedDnsCredentialsException`，显示「DNS 地址含凭据，不受支持」及脱敏后的原因（凭据以 `***` 代替），不再只显示笼统的模块错误。
+- 规则资源：[PR #263](https://github.com/Wuwan94/wanBoxForAndroid/pull/263)——上游 `SagerNet/sing-geosite` 删除了原钉定的 `20261216034132` release，geo 资产钉版升到 `20261230035147`（`geo-assets.lock.json` 同步 SHA-256），构建不再因 404 失败。
+- 回填与工具：preview.3 发布证据与版本码地板回填 [PR #257](https://github.com/Wuwan94/wanBoxForAndroid/pull/257)（地板 → APK `10293` / 模块 `2058`）；回填工具与 README / 发行说明模板对齐 [PR #259](https://github.com/Wuwan94/wanBoxForAndroid/pull/259)；回填工具按发布证据中模块 `package-manifest.json` 的 `build.singBoxVersion` 改写检查器的已发布内核常量 [PR #264](https://github.com/Wuwan94/wanBoxForAndroid/pull/264)，换内核的预览发布后回填不再被检查器 7b 拦下。
 - 发布流程：预览发布及文档回填核验完成后，旧预览 Release 与 tag 只经仓库单独的清理门控处理；正式版 Release 与 tag 不受影响。
 - 资产：Release 提供 5 个资产：瘦身管理器 APK、普通 Root 模块 ZIP、模块 + 管理器合一 ZIP、`version.json` 与 `SHA256SUMS`；安装前请核对校验和与版本码。
-- 兼容与回退：本版无数据格式变化；含 userinfo 的 DNS 地址在本版会被拒绝，请改用不含凭据的地址。回退到 preview.2 或正式版 `v3.0.22` 时请成套安装目标版本的 APK 与模块；WorkManager 与 AnyTLS 的回退说明同 preview.2。
-- 验证边界：Root 真机矩阵尚未执行；DNS 提醒在真机上的出现与去重时机、输入法弹出时「更多」菜单的真机表现均待真机验证；Kotlin/JVM 与插桩测试以 CI 为准。
+- 兼容与回退：回退到 preview.3 或正式版 `v3.0.22` 时请成套安装目标版本的 APK 与模块；含 userinfo 的 DNS 地址仍被拒绝，请改用不含凭据的地址。
+- 验证边界：Root 真机矩阵尚未执行；Root 主路径 DNS 凭据提示的真机表现待验证；Kotlin/JVM 与插桩测试以 CI 为准。
 
 ---
 
 ## 历史归档
+
+### v3.0.23-preview.3 已发布说明
+
+`v3.0.23-preview.3`（2026-12-30 03:09 CST 发布，tag `1aee11c2`，APK `10293` / 模块 `2058`）：preview.2 复审修复 PR #254（DNS 地址含 userinfo 时失败关闭并脱敏提示、旧明文 HTTP DNS 回退提示按槽位观察与 HMAC 指纹去重、「更多」子菜单在输入法收起前不再同步打开、弹窗测试共享截止时间）；内核官方 `v1.15.0-beta.6`。资产 APK 6,850,463 B + 普通 Root 模块 20,663,044 B，低于 30 MiB 硬门禁。Root 真机未测。
 
 ### v3.0.23-preview.2 已发布说明
 
