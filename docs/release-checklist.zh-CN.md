@@ -5,7 +5,7 @@
 ## 当前基线与不可变约束
 
 - Android 12+ / minSdk 31 / arm64-v8a / targetSdk 35 / JDK 17 / Build Tools 37.0.0；Gradle 9.6.1 / AGP 9.5.3 / Kotlin 2.5.0 / KSP 2.3.16 / compileSdk 37.1（API 37 QPR1）/ Compose BOM 2026.12.00 / Room 2.7.2；Go 1.27.5。
-- 内核：正式版 `v3.0.22` 与已发布预览 `v3.0.23-preview.3`（及已被取代的 `v3.0.23-preview.2` / `v3.0.23-preview.1`）同为官方 sing-box `v1.15.0-beta.6`（commit `ad93cbc1c4088f025dcc57842f66e76cb8c29085`，补丁 `sing-box-beta6-wanbox-compat.patch`）；上一正式版 `v3.0.19` 为 `reF1nd/sing-box v1.15.0-alpha.13-reF1nd`。主线 `main` / 下一预览候选 `v3.0.23-preview.4` 内核已升级为官方 `v1.15.0-beta.7`（commit `1914b7044e237153661c19205a4f9f9fc525354d`，补丁 `sing-box-beta7-wanbox-compat.patch`），尚未发布。TUN 走 sing-box 1.15 新 Go 协议栈（生成配置省略 `stack`）。
+- 内核：已发布预览 `v3.0.23-preview.4` 与主线 `main` 为官方 sing-box `v1.15.0-beta.7`（commit `1914b7044e237153661c19205a4f9f9fc525354d`，补丁 `sing-box-beta7-wanbox-compat.patch`）；正式版 `v3.0.22` 与上一预览 `v3.0.23-preview.3` 为官方 `v1.15.0-beta.6`（commit `ad93cbc1c4088f025dcc57842f66e76cb8c29085`，补丁 `sing-box-beta6-wanbox-compat.patch`）；上一正式版 `v3.0.19` 为 `reF1nd/sing-box v1.15.0-alpha.13-reF1nd`。TUN 走 sing-box 1.15 新 Go 协议栈（生成配置省略 `stack`）。
 - 模块拥有代理生命周期；管理器为瘦 APK，不引入多内核、不恢复 VPN。不删除或改名设置键、不改默认值；TLS 默认证书验证；日志不得含备份内容、节点凭据、订阅原文。APK 与 Root 模块成套校验（`configProtocol=2` + 模块码），不配套即阻断。
 - 本版元数据：正式线 `3.0.22 / 2055`（APK `10275`、模块 `2055`，严格高于已发布预览 `3.0.22-preview.9 / 2053` 的 APK `10274`）；源码预览线改为未发布占位 `3.0.23-preview.1 / 2056`（APK `10281`、模块 `2056`）；已发布预览 `v3.0.22-preview.9` 保留。
 
@@ -15,9 +15,9 @@
 |---|---|---|
 | `VERSION_NAME` | `3.0.22` | tag 必须严格等于 `v$VERSION_NAME` → `v3.0.22` |
 | `VERSION_CODE` | `2055` | APK `versionCode = 2055 × 5 = 10275`；Root 模块码 `2055`（`2054 × 5 = 10270` 低于 preview.9 的 `10274`，不可用） |
-| `PRE_VERSION_NAME` | `3.0.23-preview.4` | 未发布预览候选（preview.3 已发布）；派生 APK `versionCode=2059 × 5 + 4 = 10299` |
+| `PRE_VERSION_NAME` | `3.0.23-preview.4` | 已发布预览（2026-12-30 发布，tag `e6b23f21`）；派生 APK `versionCode=2059 × 5 + 4 = 10299` |
 | `PRE_VERSION_CODE` | `2059` | 必须 `> VERSION_CODE`（`preview.yml` 硬断言）；模块码 `2059`，且必须严格高于已发布最高模块码 `2058`（`version_code.py --published-floor`） |
-| `SINGBOX_VERSION` | `v1.15.0-beta.7` | 主线 / 下一预览候选 `v3.0.23-preview.4` 内核（未发布）；正式版 `v3.0.22` 与已发布预览 `v3.0.23-preview.3`（及 preview.2 / preview.1）为 `v1.15.0-beta.6`；上一正式版 `v3.0.19` 为 `v1.15.0-alpha.13-reF1nd` |
+| `SINGBOX_VERSION` | `v1.15.0-beta.7` | 已发布预览 `v3.0.23-preview.4` 与主线内核；正式版 `v3.0.22` 与上一预览 `v3.0.23-preview.3`（及已清理的 preview.2 / preview.1）为 `v1.15.0-beta.6`；上一正式版 `v3.0.19` 为 `v1.15.0-alpha.13-reF1nd` |
 
 `×5` 换算与渠道判定由 `tools/version_code.py` 统一实现，两条渠道不得各自用 shell 算术推断。升级方向硬门禁：APK `10275` 高于 `v3.0.22-preview.9`（`10274`）、`v3.0.19`（`10220`）、`v3.0.17`（`10175`）、`v3.0.14`（`10130`）、`v3.0.11`（`10065`）；模块 `2055` 高于 `2053 / 2044 / 2035 / 2026 / 2013`。
 
