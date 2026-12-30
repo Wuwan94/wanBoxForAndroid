@@ -1,18 +1,18 @@
 # 发布、源码与版本对照
 
-核对日期：2026-12-28（v3.0.22 正式版保留；v3.0.23-preview.1 已发布回填；上一预览 v3.0.22-preview.9 已被取代并已清理）。发布状态以 GitHub Release、tag 与实际下载资产为准，源码元数据本身不构成已发布证据。
+核对日期：2026-12-30（v3.0.22 正式版保留；v3.0.23-preview.3 已发布回填；上一预览 v3.0.23-preview.2 / v3.0.23-preview.1 已被取代，等待清理门控处理）。发布状态以 GitHub Release、tag 与实际下载资产为准，源码元数据本身不构成已发布证据。
 
 | 对象 | 版本与状态 | 版本码 |
 |---|---|---|
 | 已发布正式版 | [v3.0.22](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.22)，非 prerelease（Latest）；升版 PR #236 合并提交 `059302e3`，`release.yml` 两阶段发布（候选 run `51909604008` → 正式 run `51912086923`），2026-12-26 15:15 CST 上架；tag / `targetCommitish` / APK 内 `version-control-info` / `APPROVED_SHA` 四处同为 `059302e3` | APK / Root 模块 `10275 / 2055` |
-| 已发布预览版 | [v3.0.23-preview.2](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.23-preview.2)，prerelease，tag 与批准提交同为 `61bda66feb4a715aaea5d5e681447c0479379f4f`；`Preview Build` run `52353738260` 于 Tue 2026-12-29 2:03 AM CST (UTC+08:00) 发布 | APK `versionCode=10287` / Root 模块码 `2057`；四件套字节与 SHA-256 见下文 |
+| 已发布预览版 | [v3.0.23-preview.3](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.23-preview.3)，prerelease，tag 与批准提交同为 `1aee11c207dcceda25dff4f5e34e2e69889e5182`；`Preview Build` run `52593242470` 于 Wed 2026-12-30 3:09 AM CST (UTC+08:00) 发布 | APK `versionCode=10293` / Root 模块码 `2058`；四件套字节与 SHA-256 见下文 |
 | 上一正式版（回退目标） | [v3.0.19](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.19)、[v3.0.17](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.17)、[v3.0.14](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.14)、[v3.0.11](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.11) 均保留 | `10220 / 2044`、`10175 / 2035`、`10130 / 2026`、`10065 / 2013` |
-| 源码预览线 | `3.0.23-preview.3`（未发布候选；tag 与 Release 均未创建，发布后由回填更新本行） | `PRE_VERSION_NAME=3.0.23-preview.3`、`PRE_VERSION_CODE=2058`；APK `versionCode=10293`、Root 模块码 `2058` |
+| 源码预览线 | `3.0.23-preview.4`（未发布候选；tag 与 Release 均未创建，发布后由回填更新本行） | `PRE_VERSION_NAME=3.0.23-preview.4`、`PRE_VERSION_CODE=2059`；APK `versionCode=10299`、Root 模块码 `2059` |
 
-内核：主线 `main` / 下一预览内核为官方 `SINGBOX_VERSION=v1.15.0-beta.7`（pin `1914b704`，补丁 `sing-box-beta7-wanbox-compat.patch`），尚未发布；正式版 `v3.0.22` 为官方 `SINGBOX_VERSION=v1.15.0-beta.6`；最近已发布预览 `v3.0.23-preview.1` 同样为官方 `SINGBOX_VERSION=v1.15.0-beta.6`（沿用 pin `ad93cbc1`）；上一正式版 `v3.0.19` 为 `SINGBOX_VERSION=v1.15.0-alpha.13-reF1nd`；上一已发布预览 `v3.0.22-preview.9` 为官方 `SINGBOX_VERSION=v1.15.0-beta.6`（commit `ad93cbc1`，PR #231，并收录 PR #230 的 preview.8 复审修复）；`v3.0.22-preview.8` 为 `SINGBOX_VERSION=v1.15.0-beta.5`（PR #223–#227 上游全量跟进：sing-box beta.5、TUN 新 Go 栈、schema 对齐与 Go 1.27.5，并收录 preview.7 剩余修复与 D1/D3/D4）；`v3.0.22-preview.6`、`v3.0.22-preview.5` 与 `v3.0.22-preview.4` 为 `SINGBOX_VERSION=v1.15.0-beta.4`（随 PR #201 内核升级合入）；`v3.0.22-preview.3` 与 `v3.0.22-preview.2` 为 `v1.15.0-beta.1`（随 PR #183 同步 sing-box beta.1 与协议兼容性合入）。preview.3 收录 PR #198 复审修复、不升级内核；preview.4 为内核升级版；preview.5 为前端大改版（PR #203 / #205 / #206）；preview.6 为精简清理（PR #209–#213），preview.7 为更新与修复（未发布，沿用 beta.4）。两条发布渠道各自成套安装，禁止跨版本混用。
+内核：主线 `main` / 下一预览候选 `v3.0.23-preview.4` 内核为官方 `SINGBOX_VERSION=v1.15.0-beta.7`（pin `1914b704`，补丁 `sing-box-beta7-wanbox-compat.patch`），尚未发布；正式版 `v3.0.22` 为官方 `SINGBOX_VERSION=v1.15.0-beta.6`；最近已发布预览 `v3.0.23-preview.3`（及已被取代的 `v3.0.23-preview.2` / `v3.0.23-preview.1`）同样为官方 `SINGBOX_VERSION=v1.15.0-beta.6`（沿用 pin `ad93cbc1`）；上一正式版 `v3.0.19` 为 `SINGBOX_VERSION=v1.15.0-alpha.13-reF1nd`；上一已发布预览 `v3.0.22-preview.9` 为官方 `SINGBOX_VERSION=v1.15.0-beta.6`（commit `ad93cbc1`，PR #231，并收录 PR #230 的 preview.8 复审修复）；`v3.0.22-preview.8` 为 `SINGBOX_VERSION=v1.15.0-beta.5`（PR #223–#227 上游全量跟进：sing-box beta.5、TUN 新 Go 栈、schema 对齐与 Go 1.27.5，并收录 preview.7 剩余修复与 D1/D3/D4）；`v3.0.22-preview.6`、`v3.0.22-preview.5` 与 `v3.0.22-preview.4` 为 `SINGBOX_VERSION=v1.15.0-beta.4`（随 PR #201 内核升级合入）；`v3.0.22-preview.3` 与 `v3.0.22-preview.2` 为 `v1.15.0-beta.1`（随 PR #183 同步 sing-box beta.1 与协议兼容性合入）。preview.3 收录 PR #198 复审修复、不升级内核；preview.4 为内核升级版；preview.5 为前端大改版（PR #203 / #205 / #206）；preview.6 为精简清理（PR #209–#213），preview.7 为更新与修复（未发布，沿用 beta.4）。两条发布渠道各自成套安装，禁止跨版本混用。
 
 <!-- wanbox:published-preview-status:begin -->
-预览渠道当前指向已发布预览 [v3.0.23-preview.2](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.23-preview.2)（tag `61bda66f`，`Preview Build` run `52353738260`，Tue 2026-12-29 2:03 AM CST (UTC+08:00) 发布）；上一已发布预览 `v3.0.23-preview.1` 已被取代，其说明与资产快照只留在下文历史区。取证时 `v3.0.23-preview.1` 的 Release 仍在，只在本回填生效后由发布流程的清理门控处理。源码预览线 `3.0.23-preview.3 / 2058` 是另一未发布候选，见上表。
+预览渠道当前指向已发布预览 [v3.0.23-preview.3](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.23-preview.3)（tag `1aee11c2`，`Preview Build` run `52593242470`，Wed 2026-12-30 3:09 AM CST (UTC+08:00) 发布）；上一已发布预览 `v3.0.23-preview.2` 已被取代，其说明与资产快照只留在下文历史区。取证时 `v3.0.23-preview.2` 的 Release 仍在，只在本回填生效后由发布流程的清理门控处理。源码预览线 `3.0.23-preview.4 / 2059` 是另一未发布候选，见上表。
 <!-- wanbox:published-preview-status:end -->
 
 ## v3.0.19 正式版四件套（发布回读）
@@ -42,7 +42,21 @@ APK + 普通 Root 模块合计 23.57 MiB，低于 26 MiB 上限（余量 2.43 Mi
 APK + 普通 Root 模块合计 `27347333` B（26.08 MiB），低于 30 MiB 上限 `31457280` B；APK `versionCode=10275` / `versionName=3.0.22`、无 `lib/` 条目，模块 `module.prop` 为 `3.0.22` / `2055`。构建来源：`package-manifest.json` 的 `build` 段记录内核 pin `ad93cbc1`、补丁 SHA-256 与源树哈希，二进制 `vcs.revision=059302e3`、`vcs.modified=false`。
 
 <!-- wanbox:published-preview-assets:begin -->
-## v3.0.23-preview.2 已发布预览四件套（发布证据回读）
+## v3.0.23-preview.3 已发布预览四件套（发布证据回读）
+
+来源：[GitHub Release v3.0.23-preview.3](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.23-preview.3)，`Preview Build` [run 52593242470](https://github.com/Wuwan94/wanBoxForAndroid/actions/runs/52593242470) 于 Wed 2026-12-30 3:09 AM CST (UTC+08:00) 发布；tag 与发布 job 的 `APPROVED_SHA` 同为 `1aee11c207dcceda25dff4f5e34e2e69889e5182`。下表字节数与 SHA-256 由 `tools/diagnostics/sync_published_preview_docs.py` 从已验证的发布证据生成：Release asset digest、公开 `SHA256SUMS` 与下载回读三方一致。
+
+| 文件 | 字节数 | SHA-256 |
+|---|---:|---|
+| `wanBoxForAndroid-3.0.23-preview.3-arm64-v8a-release.apk` | 6850463 | `f1a4b749af65173f9b67afdeb90e21717598bb9e7e904b51ba6343e4fb9f2ce7` |
+| `wanbox-root-module-arm64-v8a.zip` | 20663044 | `2488ff511017b23b10e762a4468f28e0fae265472c3a0a9fd50896e8222c9f56` |
+| `wanbox-root-module-with-manager-arm64-v8a.zip` | 26832736 | `f383ca5f3670ba316fae059f8a102df94313862fb558934a1ba909f3e55fcae1` |
+| `SHA256SUMS` | 412 | `c4c096e36073c8265a9367b83a697a408105002673200e623378b939215c0c2c` |
+
+APK `6850463` B / `f1a4b749…fb9f2ce7`、普通 Root ZIP `20663044` B / `2488ff51…222c9f56`、合一 ZIP `26832736` B / `f383ca5f…e55fcae1`、`SHA256SUMS` `412` B / `c4c096e3…215c0c2c`。APK + 普通模块合计 `27513507` B（26.24 MiB），低于 30 MiB 上限 `31457280` B；模块 `module.prop` 为 `3.0.23-preview.3` / `2058`。
+<!-- wanbox:published-preview-assets:end -->
+
+### v3.0.23-preview.2 已发布预览四件套（发布证据回读）（历史，已由 v3.0.23-preview.3 取代）
 
 来源：[GitHub Release v3.0.23-preview.2](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.23-preview.2)，`Preview Build` [run 52353738260](https://github.com/Wuwan94/wanBoxForAndroid/actions/runs/52353738260) 于 Tue 2026-12-29 2:03 AM CST (UTC+08:00) 发布；tag 与发布 job 的 `APPROVED_SHA` 同为 `61bda66feb4a715aaea5d5e681447c0479379f4f`。下表字节数与 SHA-256 由 `tools/diagnostics/sync_published_preview_docs.py` 从已验证的发布证据生成：Release asset digest、公开 `SHA256SUMS` 与下载回读三方一致。
 
@@ -54,7 +68,6 @@ APK + 普通 Root 模块合计 `27347333` B（26.08 MiB），低于 30 MiB 上�
 | `SHA256SUMS` | 412 | `5fbe1821954926203d991776dc900fb83e55151affb45985c702aca8741d7c2a` |
 
 APK `6846719` B / `979dc8b5…2ed97fa1`、普通 Root ZIP `20663041` B / `085f3dbd…b1f0906f`、合一 ZIP `26827500` B / `d07218d9…d7b1a2ae`、`SHA256SUMS` `412` B / `5fbe1821…741d7c2a`。APK + 普通模块合计 `27509760` B（26.24 MiB），低于 30 MiB 上限 `31457280` B；模块 `module.prop` 为 `3.0.23-preview.2` / `2057`。
-<!-- wanbox:published-preview-assets:end -->
 
 ### v3.0.23-preview.1 已发布预览四件套（发布证据回读）（历史，已由 v3.0.23-preview.2 取代）
 
