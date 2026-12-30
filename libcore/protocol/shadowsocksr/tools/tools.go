@@ -10,8 +10,6 @@ import (
 	"io"
 )
 
-const HmacSHA1Len = 10
-
 func AppendRandBytes(b *bytes.Buffer, length int) {
 	if length <= 0 {
 		return
