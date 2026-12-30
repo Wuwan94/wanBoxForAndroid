@@ -4,6 +4,7 @@
 
 - 版本：`PRE_VERSION_NAME=3.0.23-preview.3` / `PRE_VERSION_CODE=2058`，派生 APK `versionCode=10293`、Root 模块码 `2058`；严格高于已发布预览 `v3.0.23-preview.2`（APK `10287` / 模块 `2057`）与正式版 `v3.0.22`（APK `10275` / 模块 `2055`），满足 `tools/version_code.py --published-floor` 的 APK 与模块码双严格递增。APK 与 Root 模块必须使用同一套本版文件。
 - 构建内核：官方 sing-box `v1.15.0-beta.6`（`nb4a.properties` 的 `SINGBOX_VERSION`，pin `ad93cbc1c4088f025dcc57842f66e76cb8c29085`），与 `v3.0.23-preview.2` 及正式版 `v3.0.22` 相同，本版不换内核。
+- 主线内核：本版发布之后，主线 `main` 内核已升级为官方 sing-box `v1.15.0-beta.7`（pin `1914b7044e237153661c19205a4f9f9fc525354d`，补丁 `sing-box-beta7-wanbox-compat.patch`），下一预览候选将使用该内核（`nb4a.properties` 的 `SINGBOX_VERSION=v1.15.0-beta.7`）；本版已发布构建仍为 `v1.15.0-beta.6`，不随主线改变。
 - 内容：收录 preview.2 复审修复 [PR #254](https://github.com/Wuwan94/wanBoxForAndroid/pull/254)——DNS 地址（如 `https://user:pass@host/dns-query`）带 userinfo 时失败关闭：不生成该 DNS 服务器并给出脱敏提示，凭据不会写进配置或日志；旧明文 HTTP DNS 回退提示脱敏，改为每次构建按槽位观察（设置改回正常即清除状态，再改回旧地址会重新提醒），订阅解析器按整体集合指纹只汇总一条提醒，去重状态最多保存 3 个 HMAC 指纹；DNS 地址规范化与服务器选项构建移出 `buildConfig`。
 - 界面：节点页工具栏「更多」是子菜单项，AppCompat 会在点击回调后同步打开子菜单，原输入法闸门挡不住，输入法未收起时弹窗会被压进缩小区域并盖住工具栏；现于点按时决策并在输入法收起前抑制同步打开。`NodeToolbarPopupLayoutTest` 的弹窗等待改用单一共享截止时间。
 - 发布流程：预览发布及文档回填核验完成后，旧预览 Release 与 tag 只经仓库单独的清理门控处理；正式版 Release 与 tag 不受影响。

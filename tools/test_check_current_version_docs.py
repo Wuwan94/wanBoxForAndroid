@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import re
 import shutil
 import tempfile
 import unittest
@@ -308,7 +309,10 @@ class CurrentVersionDocsTest(unittest.TestCase):
                     text = path.read_text(encoding="utf-8")
                     marker = text.find(checker.HISTORY_MARKER)
                     head, tail = text[:marker], text[marker:]
-                    head = head.replace(checker.PUBLISHED_SINGBOX_VERSION, "v1.15.0-beta.5")
+                    # 7b 断言的是 nb4a.properties 的构建内核（主线内核可能领先已发布内核）。
+                    built = checker.parse_properties(
+                        (root / checker.FILES["properties"]).read_text(encoding="utf-8"))["SINGBOX_VERSION"]
+                    head = head.replace(built, "v1.15.0-beta.5")
                     path.write_text(head + tail, encoding="utf-8")
                     errors = checker.failures(root)
                     self.assertTrue(any(checker.FILES[key] in e and "内核" in e for e in errors), errors)
@@ -319,8 +323,8 @@ class CurrentVersionDocsTest(unittest.TestCase):
         root, tmp = make_tree()
         try:
             props = root / checker.FILES["properties"]
-            props.write_text(props.read_text(encoding="utf-8").replace(
-                f"SINGBOX_VERSION={checker.PUBLISHED_SINGBOX_VERSION}", "SINGBOX_VERSION=v1.15.0-beta.5"), encoding="utf-8")
+            props.write_text(re.sub(r"(?m)^SINGBOX_VERSION=.*$", "SINGBOX_VERSION=v1.15.0-beta.5",
+                                    props.read_text(encoding="utf-8")), encoding="utf-8")
             errors = checker.failures(root)
             self.assertTrue(any("nb4a.properties" in e and "内核" in e for e in errors), errors)
         finally:

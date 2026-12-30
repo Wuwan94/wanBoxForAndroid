@@ -23,6 +23,7 @@ STABLE_APK_CODE = "10275"
 # 当前已发布预览 v3.0.23-preview.2 内核为官方 v1.15.0-beta.6，与 v3.0.23-preview.1 / v3.0.22-preview.9 同一 pin ad93cbc1；
 # preview.9 / preview.8 分别为 beta.6 / beta.5；preview.5 沿用 preview.4 随 PR #201 升级的官方 beta.4；
 # preview.3 与 preview.2 为 beta.1；已发布正式版 v3.0.19 仍为 alpha.13-reF1nd，文档当前区需明确区分。
+# 主线 main 已升官方 v1.15.0-beta.7（下一预览内核，未发布）；本常量只记已发布内核，等发布回填再改。
 PUBLISHED_SINGBOX_VERSION = "v1.15.0-beta.6"
 # wanbox:published-preview:begin — 由 tools/diagnostics/sync_published_preview_docs.py 依已验证发布证据生成，勿手改。
 # v3.0.23-preview.2 已发布：Preview Build run 52353738260 于 Tue 2026-12-29 2:03 AM CST (UTC+08:00) 上架；tag 与批准 SHA 同为

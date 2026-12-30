@@ -19,7 +19,7 @@
     <a href="#english">English</a>
   </p>
 
-  <p><sub>Android 12+ · arm64-v8a · Magisk / KernelSU / APatch · 官方 sing-box v1.15.0-beta.6</sub></p>
+  <p><sub>Android 12+ · arm64-v8a · Magisk / KernelSU / APatch · 官方 sing-box v1.15.0-beta.7（主线）</sub></p>
 </div>
 
 > **当前版本**：当前已发布正式版为 [v3.0.22](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.22)，已发布预览版为 [v3.0.23-preview.2](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.23-preview.2)（回退可选旧正式版 [v3.0.19](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.19)，最后一个旧协议栈版本）。
@@ -93,7 +93,7 @@ flowchart LR
 
 - **管理器**：Kotlin + Material 3，只读状态走回环通道，配置变更走 `wanboxctl`。
 - **Root 模块**：负责核心启停、5 秒探测看门狗、cgroup 限额与路由清理，卸载不留残规则。
-- **内核**：正式版 `v3.0.22` 与预览版 `v3.0.23-preview.2` 均为官方 sing-box **`v1.15.0-beta.6`**（加仓库兼容补丁）；旧正式版 `v3.0.19` 为 `v1.15.0-alpha.13-reF1nd`。
+- **内核**：正式版 `v3.0.22` 与预览版 `v3.0.23-preview.2` 均为官方 sing-box **`v1.15.0-beta.6`**（加仓库兼容补丁）；主线 `main` / 下一预览内核已升级为官方 **`v1.15.0-beta.7`**；旧正式版 `v3.0.19` 为 `v1.15.0-alpha.13-reF1nd`。
 
 ## 常见问题
 
