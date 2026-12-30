@@ -321,6 +321,25 @@ def render_checker(text: str, ev: Evidence, archived: str) -> str:
     return _replace_one(CHECKER_BLOCK.pattern, text, block, CHECKER_REL)
 
 
+KERNEL_VERSION = re.compile(r"v\d+\.\d+\.\d+(?:-[0-9A-Za-z.\-]+)?")
+PUBLISHED_KERNEL_LINE = re.compile(r'(?m)^PUBLISHED_SINGBOX_VERSION = "[^"\n]*"$')
+
+
+def published_kernel(record: dict) -> str | None:
+    """发布证据里的构建内核；缺失返回 None，格式非法抛 AnchorError（宁可不改，也不写入可疑值）。"""
+    kernel = (record.get("module_build") or {}).get("singBoxVersion")
+    if kernel is None:
+        return None
+    if not isinstance(kernel, str) or not KERNEL_VERSION.fullmatch(kernel):
+        raise AnchorError(f"发布证据的构建内核格式非法：{kernel!r}")
+    return kernel
+
+
+def render_checker_kernel(text: str, kernel: str) -> str:
+    """检查器 7b：源码预览线发布后，PUBLISHED_SINGBOX_VERSION 必须等于已发布构建的内核。"""
+    return _replace_one(PUBLISHED_KERNEL_LINE.pattern, text, f'PUBLISHED_SINGBOX_VERSION = "{kernel}"', CHECKER_REL)
+
+
 def _set_table_cell(text: str, header_needle: str, row_label: str, value: str, label: str) -> str:
     lines = text.split("\n")
     headers = [i for i, line in enumerate(lines) if line.startswith("|") and header_needle in line]
@@ -567,6 +586,12 @@ def plan_sync(root: Path, record: dict) -> SyncResult:
         source_tag = "v" + props.get("PRE_VERSION_NAME", "")
         new = dict(texts)
         new[CHECKER_REL] = render_checker(texts[CHECKER_REL], ev, archived)
+        kernel = published_kernel(record)
+        if kernel is None:
+            notes.append("发布证据未记录构建内核（模块 package-manifest.json build.singBoxVersion），"
+                         "PUBLISHED_SINGBOX_VERSION 保持不变；换内核的版本须人工核对检查器 7b")
+        else:
+            new[CHECKER_REL] = render_checker_kernel(new[CHECKER_REL], kernel)
         new[README_REL] = render_readme(texts[README_REL], ev, state["STABLE_TAG"], state["STABLE_CODE"])
         new[DOCS_README_REL] = render_docs_readme(texts[DOCS_README_REL], ev, archived)
         new[CURRENT_REL] = render_current(
@@ -646,6 +671,19 @@ def _file_facts(path: Path) -> dict:
     return {"size": len(data), "sha256": hashlib.sha256(data).hexdigest()}
 
 
+def _module_build(module_path: Path) -> dict:
+    """模块包 package-manifest.json 里与回填相关的构建事实；读不到时返回空字典（不猜）。"""
+    import zipfile
+
+    try:
+        with zipfile.ZipFile(module_path) as archive:
+            manifest = json.loads(archive.read("package-manifest.json").decode("utf-8"))
+    except (KeyError, zipfile.BadZipFile, UnicodeDecodeError, ValueError):
+        return {}
+    kernel = (manifest.get("build") or {}).get("singBoxVersion") if isinstance(manifest, dict) else None
+    return {"singBoxVersion": kernel} if isinstance(kernel, str) and kernel else {}
+
+
 def build_record(
     *, tag: str, approved_sha: str, run_id: int, release_json: dict | None, releases_pages: list | None,
     tag_commit: str | None, download_dir: Path, candidate_dir: Path | None, apk_version_code: int | None,
@@ -685,6 +723,7 @@ def build_record(
                            "versionCode": int(values["versionCode"]) if values.get("versionCode", "").isdigit() else None}
         except (KeyError, zipfile.BadZipFile, UnicodeDecodeError):
             module_prop = {}
+    module_build = _module_build(module_path) if module_path.is_file() else {}
     candidate = None
     if candidate_dir is not None:
         candidate = {name: _file_facts(candidate_dir / name)
@@ -702,6 +741,8 @@ def build_record(
         "readback": readback,
         "sha256sums": sums_path.read_text(encoding="utf-8") if sums_path.is_file() else "",
         "module_prop": module_prop,
+        # 构建内核取自模块包 package-manifest.json 的 build 段（构建时写入，与 rootbox 实际链接的 sing-box 一致）。
+        "module_build": module_build,
         "apk_version_code": apk_version_code,
         "candidate": candidate,
     }

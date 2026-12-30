@@ -526,5 +526,105 @@ class CheckerOnSyncedTreeTest(unittest.TestCase):
         self.assertTrue(any("未发布候选" in e for e in errors), errors)
 
 
+NEXT_KERNEL = "v9.9.9-beta.1"
+
+
+def upgrade_candidate_kernel(root: Path, kernel: str = NEXT_KERNEL) -> str:
+    """在合成候选树上模拟「候选换内核」：nb4a.properties 与各当前区都写明新内核（与真实升级 PR 同形）。"""
+    props = root / "nb4a.properties"
+    text = props.read_text(encoding="utf-8")
+    old = re.search(r"(?m)^SINGBOX_VERSION=(.*)$", text)[1].strip()
+    props.write_text(re.sub(r"(?m)^SINGBOX_VERSION=.*$", f"SINGBOX_VERSION={kernel}", text), encoding="utf-8")
+    for rel in ("PREVIEW_NOTES.md", "docs/release-notes-next.zh-CN.md"):
+        path = root / rel
+        path.write_text(path.read_text(encoding="utf-8").replace(
+            f"官方 sing-box `{old}`（合成候选", f"官方 sing-box `{kernel}`（合成候选", 1), encoding="utf-8")
+    readme = root / "README.md"
+    lines = readme.read_text(encoding="utf-8").splitlines(keepends=True)
+    at = next(i for i, line in enumerate(lines) if line.startswith("Published releases:"))
+    lines.insert(at + 1, f"\n主线 / 下一预览内核：官方 sing-box `{kernel}`。\n")
+    readme.write_text("".join(lines), encoding="utf-8")
+    current = root / "docs/current-version.zh-CN.md"
+    current.write_text(current.read_text(encoding="utf-8").replace(
+        "<!-- wanbox:published-preview-status:begin -->",
+        f"主线 / 下一预览内核：`SINGBOX_VERSION={kernel}`（合成候选）。\n\n<!-- wanbox:published-preview-status:begin -->", 1),
+        encoding="utf-8")
+    checklist = root / "docs/release-checklist.zh-CN.md"
+    checklist.write_text(re.sub(r"(?m)^(- 本版元数据：.*)$", rf"\1 候选内核 `{kernel}`。",
+                                checklist.read_text(encoding="utf-8"), count=1), encoding="utf-8")
+    return old
+
+
+class PublishedKernelBackfillTest(unittest.TestCase):
+    """发布证据记录构建内核：回填必须把 PUBLISHED_SINGBOX_VERSION 前移到该内核（检查器 7b）。
+
+    真实场景：preview.4 候选把内核从 beta.6 升到 beta.7；发布后 SOURCE == PUBLISHED，检查器 7b 要求
+    nb4a.properties 的构建内核等于 PUBLISHED_SINGBOX_VERSION。回填工具若不改该常量，回填补丁必然红。
+    """
+
+    def setUp(self):
+        self.root, tmp = make_candidate_tree()
+        self.addCleanup(tmp.cleanup)
+        self.old_kernel = upgrade_candidate_kernel(self.root)
+        kernel_errors = [e for e in load_checker(self.root).failures(self.root) if "内核" in e]
+        self.assertEqual([], kernel_errors, "换内核的合成候选本身内核口径应一致")
+        self.record = base_record()
+        self.record["module_build"] = {"singBoxVersion": NEXT_KERNEL}
+
+    def test_record_kernel_moves_published_kernel_constant(self):
+        result = apply(self.root, self.record)
+        self.assertEqual("verified", result.state, result.notes)
+        checker = load_checker(self.root)
+        self.assertEqual(NEXT_KERNEL, checker.PUBLISHED_SINGBOX_VERSION)
+        self.assertEqual([], checker.failures(self.root))
+
+    def test_second_run_is_idempotent(self):
+        apply(self.root, self.record)
+        self.assertEqual({}, sync.plan_sync(self.root, self.record).changes)
+
+    def test_record_without_kernel_keeps_constant_and_says_so(self):
+        del self.record["module_build"]
+        result = apply(self.root, self.record)
+        self.assertEqual("verified", result.state)
+        self.assertEqual(self.old_kernel, load_checker(self.root).PUBLISHED_SINGBOX_VERSION)
+        self.assertTrue(any("PUBLISHED_SINGBOX_VERSION" in note for note in result.notes), result.notes)
+
+    def test_malformed_kernel_is_rejected_not_written(self):
+        self.record["module_build"] = {"singBoxVersion": 'v1"; import os #'}
+        result = sync.plan_sync(self.root, self.record)
+        self.assertNotEqual("verified", result.state)
+        self.assertEqual({}, result.changes)
+
+
+class BuildRecordKernelTest(unittest.TestCase):
+    def test_kernel_is_read_from_module_package_manifest(self):
+        import zipfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            download = Path(tmp)
+            manifest = {"schemaVersion": 1, "build": {"singBoxVersion": NEXT_KERNEL}}
+            with zipfile.ZipFile(download / MODULE, "w") as archive:
+                archive.writestr("module.prop", "version=9.9.1-preview.2\nversionCode=9902\n")
+                archive.writestr("package-manifest.json", json.dumps(manifest))
+            record = sync.build_record(
+                tag="v9.9.1-preview.2", approved_sha="a" * 40, run_id=1, release_json=None, releases_pages=None,
+                tag_commit=None, download_dir=download, candidate_dir=None, apk_version_code=None,
+            )
+        self.assertEqual({"singBoxVersion": NEXT_KERNEL}, record["module_build"])
+
+    def test_module_without_manifest_records_no_kernel(self):
+        import zipfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            download = Path(tmp)
+            with zipfile.ZipFile(download / MODULE, "w") as archive:
+                archive.writestr("module.prop", "version=9.9.1-preview.2\nversionCode=9902\n")
+            record = sync.build_record(
+                tag="v9.9.1-preview.2", approved_sha="a" * 40, run_id=1, release_json=None, releases_pages=None,
+                tag_commit=None, download_dir=download, candidate_dir=None, apk_version_code=None,
+            )
+        self.assertEqual({}, record["module_build"])
+
+
 if __name__ == "__main__":
     unittest.main()
