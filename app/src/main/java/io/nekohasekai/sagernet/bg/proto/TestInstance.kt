@@ -3,16 +3,10 @@ package io.nekohasekai.sagernet.bg.proto
 
 import android.os.SystemClock
 import io.nekohasekai.sagernet.BuildConfig
-import io.nekohasekai.sagernet.SagerNet
 import io.nekohasekai.sagernet.bg.GuardedProcessPool
-import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.database.ProxyEntity
 import io.nekohasekai.sagernet.fmt.buildConfig
 import io.nekohasekai.sagernet.ktx.Logs
-import io.nekohasekai.sagernet.ktx.readableMessage
-import io.nekohasekai.sagernet.ktx.runOnDefaultDispatcher
-import io.nekohasekai.sagernet.ktx.tryResume
-import io.nekohasekai.sagernet.ktx.tryResumeWithException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.cancel
@@ -20,7 +14,6 @@ import kotlinx.coroutines.ensureActive
 import libcore.Libcore
 import moe.matsuri.nb4a.net.LocalResolverImpl
 import java.util.concurrent.atomic.AtomicLong
-import kotlin.coroutines.suspendCoroutine
 import io.nekohasekai.sagernet.core.CoreRuntime
 
 class TestInstance(profile: ProxyEntity, val link: String, private val timeout: Int) :

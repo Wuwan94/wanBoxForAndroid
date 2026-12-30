@@ -12,7 +12,6 @@ import io.nekohasekai.sagernet.ktx.Logs
 import io.nekohasekai.sagernet.utils.Commandline
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
-import libcore.Libcore
 import java.io.File
 import java.io.IOException
 import java.io.InputStream

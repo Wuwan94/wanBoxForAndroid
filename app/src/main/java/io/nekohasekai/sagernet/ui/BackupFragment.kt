@@ -16,10 +16,7 @@ import com.jakewharton.processphoenix.ProcessPhoenix
 import io.nekohasekai.sagernet.BuildConfig
 import io.nekohasekai.sagernet.R
 import io.nekohasekai.sagernet.SagerNet
-import io.nekohasekai.sagernet.bg.Executable
 import io.nekohasekai.sagernet.database.*
-import io.nekohasekai.sagernet.database.preference.KeyValuePair
-import io.nekohasekai.sagernet.database.preference.PublicDatabase
 import io.nekohasekai.sagernet.databinding.LayoutBackupBinding
 import io.nekohasekai.sagernet.databinding.LayoutImportBinding
 import io.nekohasekai.sagernet.databinding.LayoutProgressBinding
@@ -35,16 +32,12 @@ import io.nekohasekai.sagernet.utils.BackupHelper
 import io.nekohasekai.sagernet.utils.BoundedInput
 import io.nekohasekai.sagernet.utils.SecureNetwork
 import okhttp3.Credentials
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.toRequestBody
 import androidx.annotation.StringRes
 import com.google.android.material.snackbar.Snackbar
 import io.nekohasekai.sagernet.ktx.snackbar
-import java.io.BufferedInputStream
-import java.util.concurrent.TimeUnit
-import java.io.BufferedOutputStream
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 class BackupFragment : NamedFragment(R.layout.layout_backup) {

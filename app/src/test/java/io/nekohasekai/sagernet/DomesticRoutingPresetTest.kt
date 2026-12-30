@@ -1,7 +1,6 @@
 // @author 雾晚
 package io.nekohasekai.sagernet
 
-import io.nekohasekai.sagernet.database.RuleEntity
 import io.nekohasekai.sagernet.route.DomesticRoutingPreset
 import moe.matsuri.nb4a.SingBoxOptions
 import moe.matsuri.nb4a.makeSingBoxRule

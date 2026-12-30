@@ -17,7 +17,6 @@ import android.os.StrictMode
 import android.os.UserManager
 import androidx.core.content.getSystemService
 import go.Seq
-import io.nekohasekai.sagernet.bg.SagerConnection
 import io.nekohasekai.sagernet.bg.ServiceNotification
 import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.ktx.Logs

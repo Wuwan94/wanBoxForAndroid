@@ -149,7 +149,6 @@ class SpeedTestAndroidContractTest {
         val requiredKeys = setOf(
             "connection_test_url",
             "connection_test_url_test",
-            "speed_test_settings",
             "speed_test_mode",
             "speed_test_mode_download_upload",
             "speed_test_mode_download",

@@ -1,42 +1,16 @@
 package moe.matsuri.nb4a.utils
 
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.text.Editable
 import android.util.Base64
 import io.nekohasekai.sagernet.ktx.Logs
 import java.net.URLDecoder
-import java.net.URLEncoder
 import java.util.*
 
 // Copy form v2rayNG to parse their stupid format
 
 object NGUtil {
-
-    /**
-     * convert string to editalbe for kotlin
-     *
-     * @param text
-     * @return
-     */
-    fun getEditable(text: String): Editable {
-        return Editable.Factory.getInstance().newEditable(text)
-    }
-
-    /**
-     * find value in array position
-     */
-    fun arrayFind(array: Array<out String>, value: String): Int {
-        for (i in array.indices) {
-            if (array[i] == value) {
-                return i
-            }
-        }
-        return -1
-    }
 
     /**
      * parseInt
@@ -47,32 +21,6 @@ object NGUtil {
         } catch (e: Exception) {
             e.printStackTrace()
             0
-        }
-    }
-
-    /**
-     * get text from clipboard
-     */
-    fun getClipboard(context: Context): String {
-        return try {
-            val cmb = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-            cmb.primaryClip?.getItemAt(0)?.text.toString()
-        } catch (e: Exception) {
-            e.printStackTrace()
-            ""
-        }
-    }
-
-    /**
-     * set text to clipboard
-     */
-    fun setClipboard(context: Context, content: String) {
-        try {
-            val cmb = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-            val clipData = ClipData.newPlainText(null, content)
-            cmb.setPrimaryClip(clipData)
-        } catch (e: Exception) {
-            e.printStackTrace()
         }
     }
 
@@ -156,10 +104,6 @@ object NGUtil {
         }
     }
 
-    fun isPureIpAddress(value: String): Boolean {
-        return (isIpv4Address(value) || isIpv6Address(value))
-    }
-
     fun isIpv4Address(value: String): Boolean {
         val regV4 = Regex("^([01]?[0-9]?[0-9]|2[0-4][0-9]|25[0-5])\\.([01]?[0-9]?[0-9]|2[0-4][0-9]|25[0-5])\\.([01]?[0-9]?[0-9]|2[0-4][0-9]|25[0-5])\\.([01]?[0-9]?[0-9]|2[0-4][0-9]|25[0-5])$")
         return regV4.matches(value)
@@ -198,26 +142,6 @@ object NGUtil {
         } catch (e: Exception) {
             url
         }
-    }
-
-    fun urlEncode(url: String): String {
-        return try {
-            URLEncoder.encode(url, "UTF-8")
-        } catch (e: Exception) {
-            e.printStackTrace()
-            url
-        }
-    }
-
-    /**
-     * package path
-     */
-    fun packagePath(context: Context): String {
-        var path = context.filesDir.toString()
-        path = path.replace("files", "")
-        //path += "tun2socks"
-
-        return path
     }
 
     /**

@@ -143,16 +143,6 @@ object PackageCache {
         return multiUserMapByUser[userId]?.get(packageName)?.toList().orEmpty()
     }
 
-    /** B6（N5）：该包名已安装的所有用户（含当前用户）。 */
-    fun usersForPackage(packageName: String): List<Int> {
-        val users = linkedSetOf<Int>()
-        if (packageMap.containsKey(packageName)) users.add(0)
-        multiUserMapByUser.forEach { (userId, pkgs) ->
-            if (pkgs.containsKey(packageName)) users.add(userId)
-        }
-        return users.sorted()
-    }
-
     /** B6（N5）：其他用户的应用条目（userId, package, uid），供分应用列表按用户展示。 */
     fun multiUserEntries(): List<Triple<Int, String, Int>> {
         val out = mutableListOf<Triple<Int, String, Int>>()

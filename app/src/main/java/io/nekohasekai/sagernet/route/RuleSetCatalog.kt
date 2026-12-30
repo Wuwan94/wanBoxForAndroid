@@ -4,13 +4,11 @@ import android.content.Context
 import io.nekohasekai.sagernet.SagerNet
 import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.database.SagerDatabase
-import io.nekohasekai.sagernet.ktx.Logs
 import io.nekohasekai.sagernet.ktx.readableMessage
 import io.nekohasekai.sagernet.core.CoreRuntime
 import moe.matsuri.nb4a.utils.Util
 import moe.matsuri.nb4a.utils.listByLineOrComma
 import java.io.File
-import java.io.IOException
 import java.util.regex.Pattern
 
 /** The name -> .srs URL map of `routeprofiles/srslist.h` (~2300+ remote rule-sets). */

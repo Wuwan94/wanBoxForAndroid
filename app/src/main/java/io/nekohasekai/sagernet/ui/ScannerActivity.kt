@@ -4,14 +4,10 @@ package io.nekohasekai.sagernet.ui
 import android.Manifest
 import android.content.Intent
 import android.content.pm.ShortcutManager
-import android.graphics.ImageDecoder
-import android.graphics.BitmapFactory
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.*
-import io.nekohasekai.sagernet.utils.ImageBudget
 import android.os.Build
 import android.os.Bundle
-import android.provider.MediaStore
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.getSystemService

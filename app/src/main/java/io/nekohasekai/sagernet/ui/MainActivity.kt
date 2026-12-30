@@ -7,15 +7,10 @@ import android.content.Context
 import android.content.BroadcastReceiver
 import android.content.Intent
 import android.content.IntentFilter
-import android.content.res.ColorStateList
 import android.net.Uri
-import android.os.Build
 import android.os.Bundle
 import android.os.RemoteException
 import android.view.KeyEvent
-import android.view.Menu
-import android.view.MenuItem
-import android.view.View
 import androidx.activity.addCallback
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -44,7 +39,6 @@ import io.nekohasekai.sagernet.bg.SagerConnection
 import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.database.GroupManager
 import io.nekohasekai.sagernet.database.ProfileManager
-import libcore.Libcore
 import io.nekohasekai.sagernet.database.ProxyGroup
 import io.nekohasekai.sagernet.database.SubscriptionBean
 import io.nekohasekai.sagernet.database.preference.OnPreferenceDataStoreChangeListener
@@ -58,21 +52,12 @@ import io.nekohasekai.sagernet.group.GroupInterfaceAdapter
 import io.nekohasekai.sagernet.group.GroupUpdater
 import io.nekohasekai.sagernet.ktx.deduplicateProxies
 import io.nekohasekai.sagernet.ktx.alert
-import io.nekohasekai.sagernet.ktx.deduplicateProxies
-import io.nekohasekai.sagernet.ktx.isPlay
-import io.nekohasekai.sagernet.ktx.deduplicateProxies
 import io.nekohasekai.sagernet.ktx.isPreview
-import io.nekohasekai.sagernet.ktx.deduplicateProxies
 import io.nekohasekai.sagernet.ktx.launchCustomTab
-import io.nekohasekai.sagernet.ktx.deduplicateProxies
 import io.nekohasekai.sagernet.ktx.onMainDispatcher
-import io.nekohasekai.sagernet.ktx.deduplicateProxies
 import io.nekohasekai.sagernet.ktx.parseProxies
-import io.nekohasekai.sagernet.ktx.deduplicateProxies
 import io.nekohasekai.sagernet.ktx.readableMessage
-import io.nekohasekai.sagernet.ktx.deduplicateProxies
 import io.nekohasekai.sagernet.ui.MessageStore
-import io.nekohasekai.sagernet.ktx.deduplicateProxies
 import io.nekohasekai.sagernet.ktx.Logs
 import moe.matsuri.nb4a.utils.Util
 
@@ -643,25 +628,6 @@ class MainActivity : ThemedActivity(),
                 }
             }
             .show()
-    }
-
-    fun isCurrentFragment(@IdRes id: Int): Boolean {
-        val current = currentMainFragment
-            ?: supportFragmentManager.findFragmentById(R.id.fragment_holder)
-        return when (id) {
-            R.id.nav_configuration -> current is ConfigurationFragment
-            R.id.nav_group -> current is GroupFragment
-            R.id.nav_route -> current is RouteFragment
-            R.id.nav_settings -> current is SettingsFragment
-            R.id.nav_dashboard -> current is DashboardFragment
-            R.id.nav_nodes -> current is ConfigurationFragment
-            R.id.nav_subscriptions -> current is GroupFragment
-            R.id.nav_tools -> current is ToolsFragment
-            R.id.nav_logcat -> current is LogcatFragment
-            R.id.nav_docs -> current is DocsFragment
-            R.id.nav_about -> current is AboutFragment
-            else -> false
-        }
     }
 
     fun setCheckedItem(@IdRes id: Int) {

@@ -7,7 +7,6 @@ import io.nekohasekai.sagernet.database.ProxyEntity
 import io.nekohasekai.sagernet.database.SagerDatabase
 import io.nekohasekai.sagernet.fmt.TAG_PROXY
 import io.nekohasekai.sagernet.ktx.Logs
-import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 

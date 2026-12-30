@@ -6,7 +6,6 @@ import io.nekohasekai.sagernet.bg.ForegroundServicePolicy
 import org.junit.Assert.*
 import org.junit.Test
 import java.io.File
-import javax.xml.parsers.DocumentBuilderFactory
 
 /** Type selection and merged-contract prerequisites, independent of Root privilege. @author 雾晚 */
 class ForegroundServicePolicyTest {

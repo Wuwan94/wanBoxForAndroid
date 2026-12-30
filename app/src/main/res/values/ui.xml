@@ -17,7 +17,6 @@
     <dimen name="ui_list_row_min_height">56dp</dimen>
     <dimen name="ui_text_page_title">24sp</dimen>
     <dimen name="ui_text_section_title">17sp</dimen>
-    <dimen name="ui_text_card_title">17sp</dimen>
     <dimen name="ui_text_body_emphasis">15sp</dimen>
     <dimen name="ui_text_supporting">13sp</dimen>
     <dimen name="ui_space_small">4dp</dimen>

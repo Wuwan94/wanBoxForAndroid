@@ -1,7 +1,6 @@
 // @author 雾晚
 package io.nekohasekai.sagernet.fmt
 
-import io.nekohasekai.sagernet.Key
 import moe.matsuri.nb4a.SingBoxOptions
 import moe.matsuri.nb4a.makeSingBoxRule
 import org.junit.Assert.assertEquals

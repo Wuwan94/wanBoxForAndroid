@@ -210,7 +210,6 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     // @Preview 仅供 Android Studio 预览；预览函数放在 src/debug，release/benchmark 不打包 tooling。
     debugImplementation("androidx.compose.ui:ui-tooling-preview")
-    implementation("androidx.activity:activity-compose:1.13.0")
     debugImplementation("androidx.compose.ui:ui-tooling")
     implementation("androidx.fragment:fragment-ktx:1.9.2")
     implementation("androidx.browser:browser:1.5.0")
