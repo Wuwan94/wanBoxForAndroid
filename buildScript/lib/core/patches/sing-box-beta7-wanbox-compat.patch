@@ -45490,6 +45490,74 @@ index 212a2dab1..fd4d296c2 100644
  		subRule, err := NewRule(ctx, logger, subOptions, false)
  		if err != nil {
  			return nil, E.Cause(err, "sub rule[", i, "]")
+diff --git a/route/rule/rule_dns_ip_match_ptr_test.go b/route/rule/rule_dns_ip_match_ptr_test.go
+new file mode 100644
+index 000000000..612c33912
+--- /dev/null
++++ b/route/rule/rule_dns_ip_match_ptr_test.go
+@@ -0,0 +1,62 @@
++// @author 雾晚
++// SPDX-License-Identifier: GPL-3.0-or-later
++
++package rule
++
++import (
++	"context"
++	"testing"
++
++	"github.com/sagernet/sing-box/adapter"
++	"github.com/sagernet/sing-box/log"
++	"github.com/sagernet/sing-box/option"
++	"github.com/sagernet/sing/common/json"
++
++	"github.com/miekg/dns"
++	"github.com/stretchr/testify/require"
++)
++
++// ip_match_ptr (sing-box v1.15.0-beta.7) lets IP rule items match the address
++// encoded in a PTR query name. These cases pin the upstream behavior inside
++// the wanBox compat patch so a later rebase cannot silently drop it.
++func ipMatchPTRRule(t *testing.T, config string) adapter.DNSRule {
++	t.Helper()
++	ctx := context.Background()
++	var options option.DNSRule
++	require.NoError(t, json.UnmarshalContext(ctx, []byte(config), &options))
++	rule, err := NewDNSRule(ctx, log.NewNOPFactory().NewLogger("test"), options, true, false)
++	require.NoError(t, err)
++	require.NoError(t, rule.Start())
++	return rule
++}
++
++func ipMatchPTRMatches(rule adapter.DNSRule, queryType uint16, domain string) bool {
++	metadata := adapter.InboundContext{QueryType: queryType, Domain: domain}
++	metadata.ResetRuleCache()
++	return rule.Match(&metadata)
++}
++
++func TestDNSRuleIPMatchPTRIPv4(t *testing.T) {
++	rule := ipMatchPTRRule(t, `{"ip_match_ptr":true,"ip_cidr":["1.2.3.4/32"],"server":"dns-direct"}`)
++	require.True(t, ipMatchPTRMatches(rule, dns.TypePTR, "4.3.2.1.in-addr.arpa"))
++	require.True(t, ipMatchPTRMatches(rule, dns.TypePTR, "4.3.2.1.IN-ADDR.ARPA."), "case and root dot are normalized")
++	require.False(t, ipMatchPTRMatches(rule, dns.TypePTR, "5.3.2.1.in-addr.arpa"))
++	require.False(t, ipMatchPTRMatches(rule, dns.TypeA, "4.3.2.1.in-addr.arpa"), "only PTR queries are decoded")
++	require.False(t, ipMatchPTRMatches(rule, dns.TypePTR, "3.2.1.in-addr.arpa"), "truncated name is not an address")
++}
++
++func TestDNSRuleIPMatchPTRIPv6(t *testing.T) {
++	rule := ipMatchPTRRule(t, `{"ip_match_ptr":true,"ip_cidr":["2001:db8::/32"],"server":"dns-direct"}`)
++	const reverse = "1.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.8.b.d.0.1.0.0.2.ip6.arpa"
++	require.True(t, ipMatchPTRMatches(rule, dns.TypePTR, reverse))
++	require.True(t, ipMatchPTRMatches(rule, dns.TypePTR, "1.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.8.B.D.0.1.0.0.2.IP6.ARPA."))
++	require.False(t, ipMatchPTRMatches(rule, dns.TypePTR, reverse[2:]), "31 nibbles are not an address")
++	require.False(t, ipMatchPTRMatches(rule, dns.TypePTR, "1.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.8.b.d.0.2.0.0.2.ip6.arpa"))
++}
++
++func TestDNSRuleIPMatchPTRPrivateAddress(t *testing.T) {
++	rule := ipMatchPTRRule(t, `{"ip_match_ptr":true,"ip_is_private":true,"server":"dns-direct"}`)
++	require.True(t, ipMatchPTRMatches(rule, dns.TypePTR, "1.1.168.192.in-addr.arpa"))
++	require.False(t, ipMatchPTRMatches(rule, dns.TypePTR, "8.8.8.8.in-addr.arpa"))
++	require.False(t, ipMatchPTRMatches(rule, dns.TypePTR, "example.com"), "non reverse names carry no address")
++}
 diff --git a/route/rule/rule_headless.go b/route/rule/rule_headless.go
 index b131a5ea6..cf7dfd637 100644
 --- a/route/rule/rule_headless.go
