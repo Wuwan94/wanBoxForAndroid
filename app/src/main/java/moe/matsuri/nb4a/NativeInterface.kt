@@ -4,7 +4,6 @@ package moe.matsuri.nb4a
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import android.content.Context
-import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.wifi.WifiManager

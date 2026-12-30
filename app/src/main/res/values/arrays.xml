@@ -143,10 +143,6 @@
         <item>random_head</item>
     </string-array>
 
-    <string-array name="service_mode_values"><item>root</item></string-array>
-
-
-
     <string-array name="outbound_entry">
         <item>@string/route_proxy</item>
         <item>@string/route_bypass</item>
@@ -258,24 +254,6 @@
         <item>none</item>
         <item>tls</item>
     </string-array>
-
-    <string-array name="notification_entry">
-        <item>@string/disable</item>
-        <item>500ms</item>
-        <item>1s</item>
-        <item>3s</item>
-        <item>10s</item>
-    </string-array>
-
-    <string-array name="notification_value">
-        <item>0</item>
-        <item>500</item>
-        <item>1000</item>
-        <item>3000</item>
-        <item>10000</item>
-    </string-array>
-
-
 
     <string-array name="mieru_protocol">
         <item>TCP</item>

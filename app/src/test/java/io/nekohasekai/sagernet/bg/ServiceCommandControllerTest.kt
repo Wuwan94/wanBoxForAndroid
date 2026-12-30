@@ -4,7 +4,6 @@ package io.nekohasekai.sagernet.bg
 import io.nekohasekai.sagernet.route.OutboundReferenceValidator
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch

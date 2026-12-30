@@ -9,9 +9,6 @@ import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings
-import android.text.SpannableString
-import android.text.Spanned
-import android.text.style.ForegroundColorSpan
 import android.text.util.Linkify
 import android.view.Gravity
 import android.view.View
@@ -43,7 +40,6 @@ import io.nekohasekai.sagernet.utils.UpdateDownload
 import io.nekohasekai.sagernet.utils.UpdateFailureClassifier
 import io.nekohasekai.sagernet.utils.UpdateRelease
 import io.nekohasekai.sagernet.utils.UpdateProxyUnavailable
-import libcore.Libcore
 import moe.matsuri.nb4a.plugin.Plugins
 import java.io.File
 import androidx.core.net.toUri

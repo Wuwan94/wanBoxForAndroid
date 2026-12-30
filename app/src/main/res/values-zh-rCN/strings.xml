@@ -18,7 +18,6 @@
     <string name="app_version">版本</string>
     <string name="logcat">导出调试信息</string>
     <string name="menu_configuration">配置</string>
-    <string name="menu_group">分组</string>
     <string name="menu_about">关于</string>
     <string name="group_default">未分组</string>
     <string name="quick_toggle">切换</string>
@@ -314,8 +313,6 @@
     <string name="balancer_settings">策略组设置</string>
     <string name="balancer_type">策略组类型</string>
     <string name="balancer_strategy">策略</string>
-    <string name="list">列表</string>
-    <string name="random">随机</string>
     <string name="standard">标准</string>
     <string name="unavailable">不可用</string>
     <string name="always_show_address">始终显示地址</string>
@@ -619,7 +616,6 @@
     <string name="preset_applied_toast">预设分流规则已成功添加</string>
     <string name="preset_cn_apps">勾选常用国内应用</string>
     <string name="preset_foreign_apps">勾选常用海外应用</string>
-    <string name="speed_test_settings">速度测试</string>
     <string name="speed_test_mode">速度测试模式</string>
     <string name="speed_test_mode_download_upload">下载 + 上传</string>
     <string name="speed_test_mode_download">仅下载</string>
@@ -842,13 +838,6 @@
     <string name="traffic_unlimited">无限</string>
     <string name="traffic_available">可用流量: %s</string>
     <string name="menu_documentation">教程文档</string>
-    <string name="export_standard_link">复制标准链接</string>
-    <string name="export_standard_link_sum">兼容通用客户端 (vless://, ss://, vmess:// 等)</string>
-    <string name="export_sn_link">复制 SN Link</string>
-    <string name="export_sn_link_sum">Sing-box / Neko 专用链接格式 (sn://)</string>
-    <string name="export_to_file">导出为配置文件</string>
-    <string name="export_to_file_sum">保存当前节点为 .json 配置文件</string>
-    <string name="share_qr_sum">支持标准格式与 SN Link 双模切换</string>
     <string name="qrcode_format_standard">标准格式</string>
     <string name="qrcode_format_sn">SN Link</string>
     <string name="qrcode_standard_hint">标准协议链接格式（兼容各类通用客户端）</string>

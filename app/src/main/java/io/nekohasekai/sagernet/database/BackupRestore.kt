@@ -6,7 +6,6 @@ import io.nekohasekai.sagernet.Key
 import io.nekohasekai.sagernet.SagerNet
 import io.nekohasekai.sagernet.database.preference.KeyValuePair
 import io.nekohasekai.sagernet.database.preference.PublicDatabase
-import moe.matsuri.nb4a.utils.Util
 import org.json.JSONObject
 
 object BackupRestore {

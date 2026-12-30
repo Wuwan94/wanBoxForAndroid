@@ -25,16 +25,6 @@ class ExpandablePreferenceCategory @JvmOverloads constructor(
 
     companion object {
         private val expandedStateMap = HashMap<String, Boolean>()
-
-        fun isCategoryExpanded(key: String?): Boolean {
-            if (key == null) return false
-            return expandedStateMap[key] ?: false
-        }
-
-        fun setCategoryExpanded(key: String?, expanded: Boolean) {
-            if (key == null) return
-            expandedStateMap[key] = expanded
-        }
     }
 
     private val childVisibilityRules = mutableMapOf<String, () -> Boolean>()
@@ -91,20 +81,6 @@ class ExpandablePreferenceCategory @JvmOverloads constructor(
 
     fun toggle() {
         setExpanded(!isExpanded)
-    }
-
-    fun setChildVisibilityRule(key: String, rule: () -> Boolean) {
-        childVisibilityRules[key] = rule
-        if (isExpanded) {
-            findPreference<Preference>(key)?.isVisible = rule()
-        }
-    }
-
-    fun updateChildVisibility(key: String) {
-        if (isExpanded) {
-            val rule = childVisibilityRules[key]
-            findPreference<Preference>(key)?.isVisible = rule?.invoke() ?: true
-        }
     }
 
     fun applyChildrenVisibility() {

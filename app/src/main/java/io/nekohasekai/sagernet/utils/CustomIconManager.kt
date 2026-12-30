@@ -40,7 +40,6 @@ object CustomIconManager {
 
     fun hasCustomIcon(context: Context = app): Boolean = getIconFile(context).exists()
     fun hasCustomTile(context: Context = app): Boolean = getTileFile(context).exists()
-    fun isCustomActive(context: Context = app): Boolean = hasCustomIcon(context) && hasCustomTile(context)
 
     fun isTileApplied(context: Context = app): Boolean = getAppliedFile(context).exists() && hasCustomTile(context)
 

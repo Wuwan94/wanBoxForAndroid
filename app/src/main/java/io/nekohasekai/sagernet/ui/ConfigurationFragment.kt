@@ -34,7 +34,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.widget.PopupMenu
 import androidx.appcompat.widget.SearchView
 import androidx.appcompat.widget.Toolbar
-import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.drawable.DrawableCompat
 import androidx.core.net.toUri
 import androidx.core.view.updatePadding
@@ -58,7 +57,6 @@ import androidx.viewpager2.adapter.FragmentStateAdapter
 import androidx.viewpager2.widget.ViewPager2
 import com.google.android.material.card.MaterialCardView
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import com.google.android.material.progressindicator.LinearProgressIndicator
 import com.google.android.material.tabs.TabLayout
 import com.google.android.material.tabs.TabLayoutMediator
 import java.text.SimpleDateFormat
@@ -106,7 +104,6 @@ import io.nekohasekai.sagernet.ktx.getColorAttr
 import io.nekohasekai.sagernet.ktx.getColour
 import io.nekohasekai.sagernet.ktx.onMainDispatcher
 import io.nekohasekai.sagernet.ktx.readableMessage
-import io.nekohasekai.sagernet.ktx.runOnLifecycleDispatcher
 import io.nekohasekai.sagernet.ktx.runOnMainDispatcher
 import io.nekohasekai.sagernet.widget.SmoothFastScrollMath
 import io.nekohasekai.sagernet.widget.SmoothFastScrollRecyclerView
@@ -145,23 +142,17 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import moe.matsuri.nb4a.Protocols
 import moe.matsuri.nb4a.Protocols.getProtocolColor
 import moe.matsuri.nb4a.proxy.anytls.AnyTLSSettingsActivity
 import moe.matsuri.nb4a.proxy.config.ConfigSettingActivity
 import moe.matsuri.nb4a.proxy.shadowtls.ShadowTLSSettingsActivity
-import okhttp3.internal.closeQuietly
 import moe.matsuri.nb4a.utils.toBytesString
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
-import java.util.zip.ZipInputStream
 import kotlin.collections.set
 import androidx.appcompat.app.AlertDialog
 import io.nekohasekai.sagernet.database.SubscriptionBean
@@ -404,14 +395,6 @@ class ConfigurationFragment @JvmOverloads constructor(
         }
     }
 
-    fun switchAllGroupFragmentsLayout() {
-        adapter.groupFragments.values.forEach { fragment ->
-            if (fragment.isAdded && fragment.view != null) {
-                fragment.switchLayoutMode()
-            }
-        }
-    }
-
     private fun toggleDisplayPanel() {
         view?.findViewById<View>(R.id.node_display_panel)?.let { it.isVisible = !it.isVisible }
     }
@@ -634,14 +617,6 @@ class ConfigurationFragment @JvmOverloads constructor(
                 change == ProfileListPrefsChange.REBIND ->
                     visible.forEach { it.adapter?.notifyDataSetChanged() }
                 else -> Unit
-            }
-        }
-    }
-
-    fun refreshAllGroupFragmentsCardStyle() {
-        adapter.groupFragments.values.forEach { fragment ->
-            if (fragment.isAdded && fragment.view != null) {
-                fragment.adapter?.notifyDataSetChanged()
             }
         }
     }
@@ -4464,9 +4439,6 @@ class ConfigurationFragment @JvmOverloads constructor(
             }
 
             var currentName = ""
-            fun showCode(link: String) {
-                QRCodeDialog(link, currentName).showAllowingStateLoss(parentFragmentManager)
-            }
 
             fun export(link: String) {
                 val success = SagerNet.trySetPrimaryClip(link)

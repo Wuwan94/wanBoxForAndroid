@@ -1,8 +1,6 @@
 package io.nekohasekai.sagernet.route
 
-import android.content.Context
 import android.net.Uri
-import io.nekohasekai.sagernet.R
 import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.InputStream
@@ -193,32 +191,5 @@ object RuleSets {
             return t.lowercase()
         }
         return t
-    }
-
-    /** Formats `rulesUpdateInterval` into a human-readable string for UI summaries and subtitles. */
-    fun formatUpdateInterval(context: Context, raw: String?): String {
-        val normalized = normalizeUpdateInterval(raw)
-            ?: return context.getString(R.string.rule_set_auto_update_off)
-        val unit = normalized.last().lowercaseChar()
-        val value = normalized.dropLast(1).toLongOrNull()
-        if (value != null) {
-            return when (unit) {
-                'm' -> if (value % 60L == 0L && value >= 60L) {
-                    context.getString(R.string.rule_set_auto_update_every_hours, value / 60L)
-                } else {
-                    context.getString(R.string.rule_set_auto_update_every_minutes, value)
-                }
-                'h' -> context.getString(R.string.rule_set_auto_update_every_hours, value)
-                's' -> if (value % 3600L == 0L && value >= 3600L) {
-                    context.getString(R.string.rule_set_auto_update_every_hours, value / 3600L)
-                } else if (value % 60L == 0L && value >= 60L) {
-                    context.getString(R.string.rule_set_auto_update_every_minutes, value / 60L)
-                } else {
-                    normalized
-                }
-                else -> normalized
-            }
-        }
-        return normalized
     }
 }

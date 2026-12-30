@@ -92,7 +92,6 @@ object LandingIpManager {
     /** 只读：该节点自己的未过期落地 IP 结果；不触发查询。 */
     fun getCachedInfoFor(profileId: Long): LandingIpInfo? = gate.ifCurrent(exitGeneration) { cache.get(profileId) }
     fun isCurrentlyQuerying(): Boolean = isQuerying
-    fun updateCachedDuration(duration: Long) = cache.duration(duration)
 
     private fun isPrivateOrLocalIp(ip: String): Boolean {
         if (!ip.isIpAddress()) return false

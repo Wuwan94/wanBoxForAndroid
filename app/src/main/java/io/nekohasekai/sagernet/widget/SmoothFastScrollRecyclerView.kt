@@ -13,7 +13,6 @@ import android.util.AttributeSet
 import android.util.TypedValue
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
-import android.view.View
 import android.view.animation.DecelerateInterpolator
 import androidx.annotation.ColorInt
 import androidx.core.graphics.ColorUtils
@@ -225,32 +224,6 @@ class SmoothFastScrollRecyclerView @JvmOverloads constructor(
                 }
             }
         })
-    }
-
-    fun setThumbColor(@ColorInt color: Int) {
-        thumbActiveColor = color
-        thumbInactiveColor = ColorUtils.setAlphaComponent(color, 166)
-        invalidate()
-    }
-
-    fun setPopupEnabled(enabled: Boolean) {
-        popupEnabled = enabled
-        if (!enabled) {
-            bubbleProgress = 0f
-            invalidate()
-        }
-    }
-
-    fun setAutoHideEnabled(enabled: Boolean) {
-        autoHideEnabled = enabled
-        if (enabled) {
-            scheduleAutoHide()
-        } else {
-            removeCallbacks(hideRunnable)
-            if (isScrollable) {
-                animateThumbAlpha(1f, durationMs = 150L)
-            }
-        }
     }
 
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {

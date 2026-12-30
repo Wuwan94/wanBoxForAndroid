@@ -33,7 +33,6 @@ import androidx.core.graphics.drawable.IconCompat
 import io.nekohasekai.sagernet.aidl.ISagerNetService
 import io.nekohasekai.sagernet.bg.BaseService
 import io.nekohasekai.sagernet.bg.SagerConnection
-import io.nekohasekai.sagernet.database.DataStore
 
 @Suppress("DEPRECATION")
 /** System-published shortcuts execute directly through a private activity. @author 雾晚 */

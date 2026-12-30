@@ -11,7 +11,6 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.concurrent.Executors
-import java.util.concurrent.TimeUnit
 
 /**
  * P2-12：三个 Room 库去掉 allowMainThreadQueries 后，偏好存储在主线程上
