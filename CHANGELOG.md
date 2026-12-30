@@ -4,9 +4,12 @@
 
 ## wanBox 3.0.x 发布记录
 
-### v3.0.23-preview.3（预览候选，未发布）
+### v3.0.23-preview.3（已发布预览）
 
-- 候选未发布：`v3.0.23-preview.3` 的 tag 与 GitHub Release 均尚未创建。`PRE_VERSION_NAME=3.0.23-preview.3` / `PRE_VERSION_CODE=2058`，派生 APK `versionCode=10293`、Root 模块码 `2058`；内核为官方 sing-box `v1.15.0-beta.6`（不变）。本候选需在合入后的精确 `main` SHA 上先运行 `Preview Build`（`publish_release=false`），核对候选资产、签名、版本码、SHA-256 与 30 MiB 门禁后再发布。
+<!-- wanbox:published-preview-changelog:v3.0.23-preview.3:begin -->
+- 发布：[GitHub Release v3.0.23-preview.3](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.23-preview.3) 由 `Preview Build` [run `52593242470`](https://github.com/Wuwan94/wanBoxForAndroid/actions/runs/52593242470) 于 Wed 2026-12-30 3:09 AM CST (UTC+08:00) 发布；tag 与 `APPROVED_SHA` 同为 `1aee11c207dcceda25dff4f5e34e2e69889e5182`。四件套：APK `6850463` B / `f1a4b749…fb9f2ce7`、普通 Root ZIP `20663044` B / `2488ff51…222c9f56`、合一 ZIP `26832736` B / `f383ca5f…e55fcae1`、`SHA256SUMS` `412` B / `c4c096e3…215c0c2c`。APK + 普通模块合计 `27513507` B（26.24 MiB），低于 30 MiB 上限 `31457280` B。
+<!-- wanbox:published-preview-changelog:v3.0.23-preview.3:end -->
+- 内容：`v3.0.23-preview.3` 的 tag 与 GitHub Release 均尚未创建。`PRE_VERSION_NAME=3.0.23-preview.3` / `PRE_VERSION_CODE=2058`，派生 APK `versionCode=10293`、Root 模块码 `2058`；内核为官方 sing-box `v1.15.0-beta.6`（不变）。本候选需在合入后的精确 `main` SHA 上先运行 `Preview Build`（`publish_release=false`），核对候选资产、签名、版本码、SHA-256 与 30 MiB 门禁后再发布。
 - 内容：收录 [PR #254](https://github.com/Wuwan94/wanBoxForAndroid/pull/254)（preview.2 复审修复）：DNS 地址带 `user:password@` 时失败关闭并给出脱敏提示（不再把凭据写进配置）；旧明文 HTTP DNS 回退提示脱敏，按每次构建观察各槽位、订阅解析器按整体集合汇总一条，去重状态限 3 个 HMAC 指纹；节点页「更多」子菜单在输入法收起前不再同步打开，修复弹窗盖住工具栏；`NodeToolbarPopupLayoutTest` 改用单一共享截止时间。
 - 验证边界：Root 真机矩阵、DNS 提醒在真机上的出现与去重时机、输入法弹出时「更多」菜单的真机表现均未验证；Kotlin/JVM 与插桩测试以 CI 为准。
 

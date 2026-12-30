@@ -1,6 +1,6 @@
-# v3.0.23-preview.3 发行说明（候选）
+# v3.0.23-preview.3 发行说明
 
-**状态：未发布的稳定性预览版候选。** 本说明是 `v3.0.23-preview.3` 的候选稿，发布资产、签名与校验和以精确提交上的候选构建和发布回读为准；发布前不会创建 tag 或 Release。
+**状态：已发布的稳定性预览版。** 本说明是 `v3.0.23-preview.3` 的候选稿，发布资产、签名与校验和以精确提交上的候选构建和发布回读为准；发布前不会创建 tag 或 Release。
 
 - 版本：`PRE_VERSION_NAME=3.0.23-preview.3` / `PRE_VERSION_CODE=2058`，派生 APK `versionCode=10293`、Root 模块码 `2058`；严格高于已发布预览 `v3.0.23-preview.2`（APK `10287` / 模块 `2057`）与正式版 `v3.0.22`（APK `10275` / 模块 `2055`），满足 `tools/version_code.py --published-floor` 的 APK 与模块码双严格递增。APK 与 Root 模块必须使用同一套本版文件。
 - 构建内核：官方 sing-box `v1.15.0-beta.6`（`nb4a.properties` 的 `SINGBOX_VERSION`，pin `ad93cbc1c4088f025dcc57842f66e76cb8c29085`），与 `v3.0.23-preview.2` 及正式版 `v3.0.22` 相同，本版不换内核。
