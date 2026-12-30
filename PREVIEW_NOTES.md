@@ -5,13 +5,14 @@
 - 版本：`PRE_VERSION_NAME=3.0.23-preview.4` / `PRE_VERSION_CODE=2059`，派生 APK `versionCode=10299`、Root 模块码 `2059`；严格高于已发布预览 `v3.0.23-preview.3`（APK `10293` / 模块 `2058`）与正式版 `v3.0.22`（APK `10275` / 模块 `2055`），满足 `tools/version_code.py --published-floor` 的 APK 与模块码双严格递增。APK 与 Root 模块必须使用同一套本版文件。
 - 构建内核：官方 sing-box `v1.15.0-beta.7`（`nb4a.properties` 的 `SINGBOX_VERSION`，pin `1914b7044e237153661c19205a4f9f9fc525354d`，补丁 `sing-box-beta7-wanbox-compat.patch`），由 `v3.0.23-preview.3` 与正式版 `v3.0.22` 的 `v1.15.0-beta.6` 升级（[PR #260](https://github.com/Wuwan94/wanBoxForAndroid/pull/260)）：`SING_BOX_REPO` 仍为官方仓库，兼容补丁按 beta.7 重建并保留 pin / origin / `git apply --check` / 路径白名单校验，libcore 对齐 beta.7 依赖与 `PlatformInterface`。
 - DNS 规则：[PR #261](https://github.com/Wuwan94/wanBoxForAndroid/pull/261)——接入 beta.7 新 DNS 规则项 `ip_match_ptr`：PTR 查询把 `*.in-addr.arpa` / `*.ip6.arpa` 反解成 IP，再去匹配 `ip_cidr` / `ip_is_private` / `ip_accept_any`；App 侧 DNS 规则 POJO 支持该字段与 IP 类条件，并加入与内核一致的互斥校验（不可与 `match_response`、`rule_set_ip_cidr_match_source` 同用）。生成器不主动写入，自定义配置里的 `ip_match_ptr` 原样交给内核。
+- NetBird：[PR #262](https://github.com/Wuwan94/wanBoxForAndroid/pull/262)——内核默认构建加入 `with_netbird`，支持 beta.7 新增的 NetBird endpoint 与 NetBird DNS transport；App 侧补 `Endpoint_NetBirdOptions` 与 DNS 服务器 `endpoint` / `accept_default_resolvers` / `accept_search_domain` 字段（序列化键与内核一致）。本版只支持以 `setup_key` 或已保存的 NetBird 状态接入（写在自定义配置里），**不支持交互式登录**（留待后续版本）。普通 Root 模块 ZIP 因此增大约 1.47 MB，APK + 普通 Root 模块合计仍低于 30 MiB 硬门禁。
 - Root 错误提示：[PR #258](https://github.com/Wuwan94/wanBoxForAndroid/pull/258)——Root 主路径（模块启动/重载）遇到 DNS 地址带 `user:pass@` 而失败关闭时，错误信息先识别 `UnsupportedDnsCredentialsException`，显示「DNS 地址含凭据，不受支持」及脱敏后的原因（凭据以 `***` 代替），不再只显示笼统的模块错误。
 - 规则资源：[PR #263](https://github.com/Wuwan94/wanBoxForAndroid/pull/263)——上游 `SagerNet/sing-geosite` 删除了原钉定的 `20261216034132` release，geo 资产钉版升到 `20261230035147`（`geo-assets.lock.json` 同步 SHA-256），构建不再因 404 失败。
 - 回填与工具：preview.3 发布证据与版本码地板回填 [PR #257](https://github.com/Wuwan94/wanBoxForAndroid/pull/257)（地板 → APK `10293` / 模块 `2058`）；回填工具与 README / 发行说明模板对齐 [PR #259](https://github.com/Wuwan94/wanBoxForAndroid/pull/259)；回填工具按发布证据中模块 `package-manifest.json` 的 `build.singBoxVersion` 改写检查器的已发布内核常量 [PR #264](https://github.com/Wuwan94/wanBoxForAndroid/pull/264)，换内核的预览发布后回填不再被检查器 7b 拦下。
 - 发布流程：预览发布及文档回填核验完成后，旧预览 Release 与 tag 只经仓库单独的清理门控处理；正式版 Release 与 tag 不受影响。
 - 资产：Release 提供 5 个资产：瘦身管理器 APK、普通 Root 模块 ZIP、模块 + 管理器合一 ZIP、`version.json` 与 `SHA256SUMS`；安装前请核对校验和与版本码。
 - 兼容与回退：本版换内核（beta.6 → beta.7），回退到 preview.3 或正式版 `v3.0.22` 时请成套安装目标版本的 APK 与模块，不要跨版本混用；含 userinfo 的 DNS 地址仍被拒绝，请改用不含凭据的地址。
-- 验证边界：Root 真机矩阵尚未执行；Root 主路径 DNS 凭据提示的真机表现待验证；Kotlin/JVM 与插桩测试以 CI 为准。
+- 验证边界：Root 真机矩阵尚未执行；beta.7 内核、NetBird 接入与 `ip_match_ptr` 规则在真机上的表现，以及 Root 主路径 DNS 凭据提示的真机表现均待验证；Kotlin/JVM 与插桩测试以 CI 为准。
 
 ---
 
