@@ -15,8 +15,8 @@
 |---|---|---|
 | `VERSION_NAME` | `3.0.22` | tag 必须严格等于 `v$VERSION_NAME` → `v3.0.22` |
 | `VERSION_CODE` | `2055` | APK `versionCode = 2055 × 5 = 10275`；Root 模块码 `2055`（`2054 × 5 = 10270` 低于 preview.9 的 `10274`，不可用） |
-| `PRE_VERSION_NAME` | `3.0.23-preview.3` | 未发布预览候选（preview.2 已发布）；派生 APK `versionCode=2058 × 5 + 3 = 10293` |
-| `PRE_VERSION_CODE` | `2058` | 必须 `> VERSION_CODE`（`preview.yml` 硬断言）；模块码 `2058`，且必须严格高于已发布最高模块码 `2057`（`version_code.py --published-floor`） |
+| `PRE_VERSION_NAME` | `3.0.23-preview.4` | 未发布预览候选（preview.3 已发布）；派生 APK `versionCode=2059 × 5 + 4 = 10299` |
+| `PRE_VERSION_CODE` | `2059` | 必须 `> VERSION_CODE`（`preview.yml` 硬断言）；模块码 `2059`，且必须严格高于已发布最高模块码 `2058`（`version_code.py --published-floor`） |
 | `SINGBOX_VERSION` | `v1.15.0-beta.6` | 正式版 `v3.0.22` 与已发布预览 `v3.0.23-preview.3`（及 preview.2 / preview.1）同一内核；上一正式版 `v3.0.19` 为 `v1.15.0-alpha.13-reF1nd` |
 
 `×5` 换算与渠道判定由 `tools/version_code.py` 统一实现，两条渠道不得各自用 shell 算术推断。升级方向硬门禁：APK `10275` 高于 `v3.0.22-preview.9`（`10274`）、`v3.0.19`（`10220`）、`v3.0.17`（`10175`）、`v3.0.14`（`10130`）、`v3.0.11`（`10065`）；模块 `2055` 高于 `2053 / 2044 / 2035 / 2026 / 2013`。
