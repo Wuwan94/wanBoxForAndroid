@@ -53,7 +53,7 @@ export GOBIND=gobind-matsuri
 #   - with_utls       不可裁：TLS 指纹伪装（订阅方 UA/指纹依赖）。
 #   - with_clash_api  保留：仪表盘、流量统计、节点切换（实测仅 0.06MiB/端）。
 #   - with_conntrack / with_wireguard  保留：连接跟踪与 WireGuard endpoint。
-CORE_TAGS="${WANBOX_CORE_TAGS:-with_conntrack,with_quic,with_wireguard,with_utls,with_clash_api,with_ebpf,with_netbird}"
+CORE_TAGS="${WANBOX_CORE_TAGS:-with_conntrack,with_quic,with_wireguard,with_utls,with_clash_api,with_ebpf}"
 
 # @author 雾晚 (B 路线 · 构建提速): 发布只出 arm64-v8a（见 release-artifacts 的
 # -arm64-v8a-release.apk），本地量体积时没必要编另外三个 ABI。
