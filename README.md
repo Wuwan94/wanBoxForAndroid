@@ -56,7 +56,7 @@ Published releases: stable v3.0.22 and preview v3.0.23-preview.3.
 2. 打开 Magisk / KernelSU / APatch 本地刷入并重启。
 3. 打开管理器，导入订阅或节点后直接启动。
 
-只更新单包时：已装同版模块可用独立 APK（正式版 `wanBoxForAndroid-3.0.22-arm64-v8a.apk`，预览版 `wanBoxForAndroid-3.0.23-preview.2-arm64-v8a-release.apk`）；仅更新内核与 `wanboxctl` 可用独立模块 ZIP。**APK 与模块必须来自同一 Release，禁止跨版本混装。**
+只更新单包时：已装同版模块可用独立 APK（正式版 `wanBoxForAndroid-3.0.22-arm64-v8a.apk`，预览版 `wanBoxForAndroid-3.0.23-preview.3-arm64-v8a-release.apk`）；仅更新内核与 `wanboxctl` 可用独立模块 ZIP。**APK 与模块必须来自同一 Release，禁止跨版本混装。**
 
 <!-- wanbox:published-preview-details:begin -->
 <details>
@@ -98,7 +98,7 @@ flowchart LR
 
 - **管理器**：Kotlin + Material 3，只读状态走回环通道，配置变更走 `wanboxctl`。
 - **Root 模块**：负责核心启停、5 秒探测看门狗、cgroup 限额与路由清理，卸载不留残规则。
-- **内核**：正式版 `v3.0.22` 与预览版 `v3.0.23-preview.2` 均为官方 sing-box **`v1.15.0-beta.6`**（加仓库兼容补丁）；旧正式版 `v3.0.19` 为 `v1.15.0-alpha.13-reF1nd`。
+- **内核**：正式版 `v3.0.22` 与预览版 `v3.0.23-preview.3` 均为官方 sing-box **`v1.15.0-beta.6`**（加仓库兼容补丁）；旧正式版 `v3.0.19` 为 `v1.15.0-alpha.13-reF1nd`。
 
 ## 常见问题
 
