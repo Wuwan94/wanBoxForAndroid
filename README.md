@@ -45,9 +45,9 @@ Published releases: stable v3.0.22 and preview v3.0.23-preview.3.
 
 | 渠道 | 正式版 | 尝鲜预览 |
 |:--|:--|:--|
-| 版本 | [v3.0.22](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.22) | [v3.0.23-preview.3](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.23-preview.3)（prerelease） |
-| 版本码 | APK `10275` · 模块 `2055` | APK `10293` · 模块码 `2058` |
-| 体积 | 合一包 25.39 MiB（APK 6.37 / 模块 19.71） | APK 6.53 MiB · 模块 19.71 MiB · 合一包 25.59 MiB |
+| 版本 | [v3.0.22](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.22) | [v3.0.23-preview.3](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.23-preview.3) |
+| 版本码 | APK `10275` · 模块 `2055` | APK `10293` · 模块 `2058` |
+| 体积 | 合一包 25.39 MiB（APK 6.37 / 模块 19.71） | 合一包 25.59 MiB（APK 6.53 / 模块 19.71） |
 | 推荐人群 | 日常主力稳定使用 | 尝鲜新修复与依赖更新 |
 
 **3 步上手**
@@ -56,30 +56,25 @@ Published releases: stable v3.0.22 and preview v3.0.23-preview.3.
 2. 打开 Magisk / KernelSU / APatch 本地刷入并重启。
 3. 打开管理器，导入订阅或节点后直接启动。
 
-只更新单包时：已装同版模块可用独立 APK（正式版 `wanBoxForAndroid-3.0.22-arm64-v8a.apk`，预览版 `wanBoxForAndroid-3.0.23-preview.3-arm64-v8a-release.apk`）；仅更新内核与 `wanboxctl` 可用独立模块 ZIP。**APK 与模块必须来自同一 Release，禁止跨版本混装。**
+只更新单包时：已装同版模块可用独立 APK（正式版 `wanBoxForAndroid-3.0.22-arm64-v8a.apk`；预览版 APK 文件名见下方「下载直链与校验」）；仅更新内核与 `wanboxctl` 可用独立模块 ZIP。**APK 与模块必须来自同一 Release，禁止跨版本混装。**
 
 <!-- wanbox:published-preview-details:begin -->
 <details>
-<summary><strong>尝鲜预览 · v3.0.23-preview.3</strong>（与正式版并行发布，各自成套使用）</summary>
+<summary><strong>展开查看 · v3.0.23-preview.3 下载直链与校验</strong></summary>
 <br />
-
-`Preview Build` [run `52593242470`](https://github.com/Wuwan94/wanBoxForAndroid/actions/runs/52593242470) 于 Wed 2026-12-30 3:09 AM CST (UTC+08:00) 发布本版；tag 与发布 job 的 `APPROVED_SHA` 同为 `1aee11c207dcceda25dff4f5e34e2e69889e5182`。本段由已验证的发布证据生成，逐项改动、边界与真机验证状态见 [PREVIEW_NOTES.md](PREVIEW_NOTES.md)。
 
 | 资产 | 文件名 | 体积 |
 |:--|:--|--:|
-| 瘦身管理器 APK（`versionCode=10293`） | `wanBoxForAndroid-3.0.23-preview.3-arm64-v8a-release.apk` | 6.53 MiB |
-| Root 模块 ZIP（模块码 `2058`） | `wanbox-root-module-arm64-v8a.zip` | 19.71 MiB |
-| 模块 + 管理器合一 ZIP | `wanbox-root-module-with-manager-arm64-v8a.zip` | 25.59 MiB |
+| 合一包（推荐） | `wanbox-root-module-with-manager-arm64-v8a.zip` | 25.59 MiB |
+| 管理器 APK（`10293`） | `wanBoxForAndroid-3.0.23-preview.3-arm64-v8a-release.apk` | 6.53 MiB |
+| Root 模块 ZIP（`2058`） | `wanbox-root-module-arm64-v8a.zip` | 19.71 MiB |
 
-- 下载：[v3.0.23-preview.3 Release](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.23-preview.3)
+- Release 页：[v3.0.23-preview.3](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.23-preview.3)
 - 直链（合一包）：[wanbox-root-module-with-manager-arm64-v8a.zip](https://github.com/Wuwan94/wanBoxForAndroid/releases/download/v3.0.23-preview.3/wanbox-root-module-with-manager-arm64-v8a.zip)
 - 直链（管理器 APK）：[wanBoxForAndroid-3.0.23-preview.3-arm64-v8a-release.apk](https://github.com/Wuwan94/wanBoxForAndroid/releases/download/v3.0.23-preview.3/wanBoxForAndroid-3.0.23-preview.3-arm64-v8a-release.apk)
 - 直链（Root 模块）：[wanbox-root-module-arm64-v8a.zip](https://github.com/Wuwan94/wanBoxForAndroid/releases/download/v3.0.23-preview.3/wanbox-root-module-arm64-v8a.zip)
-- 直链（SHA-256 清单）：[SHA256SUMS](https://github.com/Wuwan94/wanBoxForAndroid/releases/download/v3.0.23-preview.3/SHA256SUMS)
-- 校验：同一 Release 页的 `SHA256SUMS`（APK 与两个模块包逐行对得上，安装前先 `sha256sum --check`）。
-- 回退：换回正式版 [v3.0.22](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.22) 的 APK 与配套模块（模块码 `2055`）成套重装，不要跨 Release 混用。
-
-四件套经发布证据核对（Release asset digest、公开 `SHA256SUMS` 与下载回读一致）：APK `6850463` B / `f1a4b749…fb9f2ce7`、普通 Root ZIP `20663044` B / `2488ff51…222c9f56`、合一 ZIP `26832736` B / `f383ca5f…e55fcae1`、`SHA256SUMS` `412` B / `c4c096e3…215c0c2c`。APK + 普通模块合计 `27513507` B（26.24 MiB），低于 30 MiB 上限 `31457280` B。
+- 直链（校验清单）：[SHA256SUMS](https://github.com/Wuwan94/wanBoxForAndroid/releases/download/v3.0.23-preview.3/SHA256SUMS)
+- 回退：成套换回正式版 [v3.0.22](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.22)（模块码 `2055`）；如遇后台任务异常，清除应用数据或从备份恢复。
 
 </details>
 <!-- wanbox:published-preview-details:end -->
@@ -98,7 +93,7 @@ flowchart LR
 
 - **管理器**：Kotlin + Material 3，只读状态走回环通道，配置变更走 `wanboxctl`。
 - **Root 模块**：负责核心启停、5 秒探测看门狗、cgroup 限额与路由清理，卸载不留残规则。
-- **内核**：正式版 `v3.0.22` 与预览版 `v3.0.23-preview.3` 均为官方 sing-box **`v1.15.0-beta.6`**（加仓库兼容补丁）；旧正式版 `v3.0.19` 为 `v1.15.0-alpha.13-reF1nd`。
+- **内核**：正式版 `v3.0.22` 与当前已发布预览版均为官方 sing-box **`v1.15.0-beta.6`**（加仓库兼容补丁）；旧正式版 `v3.0.19` 为 `v1.15.0-alpha.13-reF1nd`。
 
 ## 常见问题
 
