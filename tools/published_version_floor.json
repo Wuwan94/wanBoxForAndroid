@@ -10,11 +10,11 @@
       "module_version_code": 2055
     },
     "preview": {
-      "tag": "v3.0.23-preview.2",
-      "commit": "61bda66feb4a715aaea5d5e681447c0479379f4f",
-      "version_name": "3.0.23-preview.2",
-      "apk_version_code": 10287,
-      "module_version_code": 2057
+      "tag": "v3.0.23-preview.3",
+      "commit": "1aee11c207dcceda25dff4f5e34e2e69889e5182",
+      "version_name": "3.0.23-preview.3",
+      "apk_version_code": 10293,
+      "module_version_code": 2058
     }
   }
 }

@@ -192,6 +192,13 @@ MANAGED_RELS = (README_REL, DOCS_README_REL, CURRENT_REL, CHANGELOG_REL, *NOTES_
 CHECKER_BLOCK = re.compile(r"(?ms)^# wanbox:published-preview:begin[^\n]*\n.*?^# wanbox:published-preview:end\n")
 CANDIDATE_STATUS = "**状态：未发布的稳定性预览版候选。**"
 PUBLISHED_STATUS = "**状态：已发布的稳定性预览版。**"
+# 已发布后的整段状态（PR #246 / preview.3 回填口径）：不再保留候选段里的「候选稿 / 发布前不会创建」。
+PUBLISHED_STATUS_PARAGRAPH = (
+    PUBLISHED_STATUS + " 本说明已随发布证据更新，发布资产、签名与校验和以精确提交上的候选构建和 "
+    "[GitHub Release {tag}]({url}) 回读为准。"
+)
+# CHANGELOG 候选句里表示「尚未发布」的句子；整句删除，其余事实句（版本名/码、内核）留作「内容」。
+CANDIDATE_SENTENCE_MARKERS = ("尚未创建", "本候选", "未发布", "发布前", "候选稿")
 
 
 class AnchorError(ValueError):
@@ -314,6 +321,25 @@ def render_checker(text: str, ev: Evidence, archived: str) -> str:
     return _replace_one(CHECKER_BLOCK.pattern, text, block, CHECKER_REL)
 
 
+KERNEL_VERSION = re.compile(r"v\d+\.\d+\.\d+(?:-[0-9A-Za-z.\-]+)?")
+PUBLISHED_KERNEL_LINE = re.compile(r'(?m)^PUBLISHED_SINGBOX_VERSION = "[^"\n]*"$')
+
+
+def published_kernel(record: dict) -> str | None:
+    """发布证据里的构建内核；缺失返回 None，格式非法抛 AnchorError（宁可不改，也不写入可疑值）。"""
+    kernel = (record.get("module_build") or {}).get("singBoxVersion")
+    if kernel is None:
+        return None
+    if not isinstance(kernel, str) or not KERNEL_VERSION.fullmatch(kernel):
+        raise AnchorError(f"发布证据的构建内核格式非法：{kernel!r}")
+    return kernel
+
+
+def render_checker_kernel(text: str, kernel: str) -> str:
+    """检查器 7b：源码预览线发布后，PUBLISHED_SINGBOX_VERSION 必须等于已发布构建的内核。"""
+    return _replace_one(PUBLISHED_KERNEL_LINE.pattern, text, f'PUBLISHED_SINGBOX_VERSION = "{kernel}"', CHECKER_REL)
+
+
 def _set_table_cell(text: str, header_needle: str, row_label: str, value: str, label: str) -> str:
     lines = text.split("\n")
     headers = [i for i, line in enumerate(lines) if line.startswith("|") and header_needle in line]
@@ -355,34 +381,30 @@ def render_readme(text: str, ev: Evidence, stable_tag: str, stable_code: str) ->
                         f"{README_REL} 中文快照")
     match = _one(r"(?m)^(Published releases: stable \S+ and preview )v\S+?(\.)$", text, f"{README_REL} 英文快照")
     text = text[: match.start()] + f"{match.group(1)}{tag}{match.group(2)}" + text[match.end():]
+    # PR #256 紧凑模板：版本列只放链接，版本码与正式版列同式，体积以合一包为主。
     for row, value in (
-        ("版本", f"[{tag}]({url})（prerelease）"),
-        ("版本码", f"APK `{ev.apk_code}` · 模块码 `{ev.module_code}`"),
-        ("体积", f"APK {mib(ev.sizes[apk])} MiB · 模块 {mib(ev.sizes[MODULE])} MiB · 合一包 {mib(ev.sizes[BUNDLE])} MiB"),
+        ("版本", f"[{tag}]({url})"),
+        ("版本码", f"APK `{ev.apk_code}` · 模块 `{ev.module_code}`"),
+        ("体积", f"合一包 {mib(ev.sizes[BUNDLE])} MiB（APK {mib(ev.sizes[apk])} / 模块 {mib(ev.sizes[MODULE])}）"),
     ):
         text = _set_table_cell(text, "尝鲜预览", row, value, README_REL)
     download = f"{REPO_URL}/releases/download/{tag}"
     details = f"""<details>
-<summary><strong>尝鲜预览 · {tag}</strong>（与正式版并行发布，各自成套使用）</summary>
+<summary><strong>展开查看 · {tag} 下载直链与校验</strong></summary>
 <br />
-
-`Preview Build` [run `{ev.run_id}`]({ev.run_url}) 于 {ev.published_local} 发布本版；tag 与发布 job 的 `APPROVED_SHA` 同为 `{ev.sha}`。本段由已验证的发布证据生成，逐项改动、边界与真机验证状态见 [PREVIEW_NOTES.md](PREVIEW_NOTES.md)。
 
 | 资产 | 文件名 | 体积 |
 |:--|:--|--:|
-| 瘦身管理器 APK（`versionCode={ev.apk_code}`） | `{apk}` | {mib(ev.sizes[apk])} MiB |
-| Root 模块 ZIP（模块码 `{ev.module_code}`） | `{MODULE}` | {mib(ev.sizes[MODULE])} MiB |
-| 模块 + 管理器合一 ZIP | `{BUNDLE}` | {mib(ev.sizes[BUNDLE])} MiB |
+| 合一包（推荐） | `{BUNDLE}` | {mib(ev.sizes[BUNDLE])} MiB |
+| 管理器 APK（`{ev.apk_code}`） | `{apk}` | {mib(ev.sizes[apk])} MiB |
+| Root 模块 ZIP（`{ev.module_code}`） | `{MODULE}` | {mib(ev.sizes[MODULE])} MiB |
 
-- 下载：[{tag} Release]({url})
+- Release 页：[{tag}]({url})
 - 直链（合一包）：[{BUNDLE}]({download}/{BUNDLE})
 - 直链（管理器 APK）：[{apk}]({download}/{apk})
 - 直链（Root 模块）：[{MODULE}]({download}/{MODULE})
-- 直链（SHA-256 清单）：[SHA256SUMS]({download}/SHA256SUMS)
-- 校验：同一 Release 页的 `SHA256SUMS`（APK 与两个模块包逐行对得上，安装前先 `sha256sum --check`）。
-- 回退：换回正式版 [{stable_tag}]({REPO_URL}/releases/tag/{stable_tag}) 的 APK 与配套模块（模块码 `{stable_code}`）成套重装，不要跨 Release 混用。
-
-四件套经发布证据核对（Release asset digest、公开 `SHA256SUMS` 与下载回读一致）：{_payload_line(ev)}。
+- 直链（校验清单）：[SHA256SUMS]({download}/SHA256SUMS)
+- 回退：成套换回正式版 [{stable_tag}]({REPO_URL}/releases/tag/{stable_tag})（模块码 `{stable_code}`）；如遇后台任务异常，清除应用数据或从备份恢复。
 
 </details>
 """
@@ -499,7 +521,7 @@ def render_changelog(text: str, ev: Evidence) -> str:
     begin, end = f"<!-- wanbox:{name}:begin -->\n", f"<!-- wanbox:{name}:end -->\n"
     if begin in entry:
         entry = entry[: entry.index(begin)] + entry[entry.index(end) + len(end):]
-    entry = entry.replace("\n- 候选未发布：", "\n- 内容：", 1)
+    entry = _published_candidate_line(entry)
     bullet = (
         f"- 发布：[GitHub Release {ev.tag}]({ev.release_url}) 由 `Preview Build` [run `{ev.run_id}`]({ev.run_url}) 于 "
         f"{ev.published_local} 发布；tag 与 `APPROVED_SHA` 同为 `{ev.sha}`。四件套：{_payload_line(ev)}。\n"
@@ -508,10 +530,26 @@ def render_changelog(text: str, ev: Evidence) -> str:
     return text[: heading.start()] + new_heading + entry + text[entry_end:]
 
 
+def _published_candidate_line(entry: str) -> str:
+    """条目里第一行 `- 候选未发布：…`：删掉表示未发布的句子；剩下事实句时改写为 `- 内容：`，否则整行删除。"""
+    match = re.search(r"(?m)^- 候选未发布：([^\n]*)\n?", entry)
+    if not match:
+        return entry
+    sentences = re.findall(r"[^。]+。?", match.group(1))
+    kept = "".join(x for x in sentences if x.strip() and not any(m in x for m in CANDIDATE_SENTENCE_MARKERS)).strip()
+    line = f"- 内容：{kept}\n" if kept else ""
+    return entry[: match.start()] + line + entry[match.end():]
+
+
 def render_notes(text: str, tag: str) -> tuple[str, str | None]:
-    candidate = f"# {tag} 发行说明（候选）\n\n{CANDIDATE_STATUS}"
-    if text.startswith(candidate):
-        return f"# {tag} 发行说明\n\n{PUBLISHED_STATUS}" + text[len(candidate):], None
+    head = f"# {tag} 发行说明（候选）\n\n"
+    if text.startswith(head + CANDIDATE_STATUS):
+        # 整个状态段（到下一个空行）换成已发布模板，避免留下「候选稿 / 发布前不会创建 tag 或 Release」。
+        body = text[len(head):]
+        end = body.find("\n\n")
+        rest = body[end:] if end >= 0 else "\n"
+        status = PUBLISHED_STATUS_PARAGRAPH.format(tag=tag, url=f"{REPO_URL}/releases/tag/{tag}")
+        return f"# {tag} 发行说明\n\n{status}" + rest, None
     if text.startswith(f"# {tag} 发行说明\n"):
         return text, None
     return text, "当前区段不是该版本的候选说明，未改"
@@ -548,6 +586,12 @@ def plan_sync(root: Path, record: dict) -> SyncResult:
         source_tag = "v" + props.get("PRE_VERSION_NAME", "")
         new = dict(texts)
         new[CHECKER_REL] = render_checker(texts[CHECKER_REL], ev, archived)
+        kernel = published_kernel(record)
+        if kernel is None:
+            notes.append("发布证据未记录构建内核（模块 package-manifest.json build.singBoxVersion），"
+                         "PUBLISHED_SINGBOX_VERSION 保持不变；换内核的版本须人工核对检查器 7b")
+        else:
+            new[CHECKER_REL] = render_checker_kernel(new[CHECKER_REL], kernel)
         new[README_REL] = render_readme(texts[README_REL], ev, state["STABLE_TAG"], state["STABLE_CODE"])
         new[DOCS_README_REL] = render_docs_readme(texts[DOCS_README_REL], ev, archived)
         new[CURRENT_REL] = render_current(
@@ -627,6 +671,19 @@ def _file_facts(path: Path) -> dict:
     return {"size": len(data), "sha256": hashlib.sha256(data).hexdigest()}
 
 
+def _module_build(module_path: Path) -> dict:
+    """模块包 package-manifest.json 里与回填相关的构建事实；读不到时返回空字典（不猜）。"""
+    import zipfile
+
+    try:
+        with zipfile.ZipFile(module_path) as archive:
+            manifest = json.loads(archive.read("package-manifest.json").decode("utf-8"))
+    except (KeyError, zipfile.BadZipFile, UnicodeDecodeError, ValueError):
+        return {}
+    kernel = (manifest.get("build") or {}).get("singBoxVersion") if isinstance(manifest, dict) else None
+    return {"singBoxVersion": kernel} if isinstance(kernel, str) and kernel else {}
+
+
 def build_record(
     *, tag: str, approved_sha: str, run_id: int, release_json: dict | None, releases_pages: list | None,
     tag_commit: str | None, download_dir: Path, candidate_dir: Path | None, apk_version_code: int | None,
@@ -666,6 +723,7 @@ def build_record(
                            "versionCode": int(values["versionCode"]) if values.get("versionCode", "").isdigit() else None}
         except (KeyError, zipfile.BadZipFile, UnicodeDecodeError):
             module_prop = {}
+    module_build = _module_build(module_path) if module_path.is_file() else {}
     candidate = None
     if candidate_dir is not None:
         candidate = {name: _file_facts(candidate_dir / name)
@@ -683,6 +741,8 @@ def build_record(
         "readback": readback,
         "sha256sums": sums_path.read_text(encoding="utf-8") if sums_path.is_file() else "",
         "module_prop": module_prop,
+        # 构建内核取自模块包 package-manifest.json 的 build 段（构建时写入，与 rootbox 实际链接的 sing-box 一致）。
+        "module_build": module_build,
         "apk_version_code": apk_version_code,
         "candidate": candidate,
     }
