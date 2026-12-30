@@ -1,6 +1,6 @@
-# v3.0.23-preview.4 发行说明（候选）
+# v3.0.23-preview.4 发行说明
 
-**状态：未发布的稳定性预览版候选。** 本说明是 `v3.0.23-preview.4` 的候选稿，发布资产、签名与校验和以精确提交上的候选构建和发布回读为准；发布前不会创建 tag 或 Release。
+**状态：已发布的稳定性预览版。** 本说明已随发布证据更新，发布资产、签名与校验和以精确提交上的候选构建和 [GitHub Release v3.0.23-preview.4](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.23-preview.4) 回读为准。
 
 - 版本：`PRE_VERSION_NAME=3.0.23-preview.4` / `PRE_VERSION_CODE=2059`，派生 APK `versionCode=10299`、Root 模块码 `2059`；严格高于已发布预览 `v3.0.23-preview.3`（APK `10293` / 模块 `2058`）与正式版 `v3.0.22`（APK `10275` / 模块 `2055`），满足 `tools/version_code.py --published-floor` 的 APK 与模块码双严格递增。APK 与 Root 模块必须使用同一套本版文件。
 - 构建内核：官方 sing-box `v1.15.0-beta.7`（`nb4a.properties` 的 `SINGBOX_VERSION`，pin `1914b7044e237153661c19205a4f9f9fc525354d`，补丁 `sing-box-beta7-wanbox-compat.patch`），由 `v3.0.23-preview.3` 与正式版 `v3.0.22` 的 `v1.15.0-beta.6` 升级（[PR #260](https://github.com/Wuwan94/wanBoxForAndroid/pull/260)）：`SING_BOX_REPO` 仍为官方仓库，兼容补丁按 beta.7 重建并保留 pin / origin / `git apply --check` / 路径白名单校验，libcore 对齐 beta.7 依赖与 `PlatformInterface`。

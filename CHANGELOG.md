@@ -4,9 +4,12 @@
 
 ## wanBox 3.0.x 发布记录
 
-### v3.0.23-preview.4（预览候选，未发布）
+### v3.0.23-preview.4（已发布预览）
 
-- 候选未发布：`v3.0.23-preview.4` 的 tag 与 GitHub Release 均尚未创建。`PRE_VERSION_NAME=3.0.23-preview.4` / `PRE_VERSION_CODE=2059`，派生 APK `versionCode=10299`、Root 模块码 `2059`；构建内核以 `nb4a.properties` 的 `SINGBOX_VERSION` 为准。本候选需在合入后的精确 `main` SHA 上先运行 `Preview Build`（`publish_release=false`），核对候选资产、签名、版本码、SHA-256 与 30 MiB 门禁后再发布。
+<!-- wanbox:published-preview-changelog:v3.0.23-preview.4:begin -->
+- 发布：[GitHub Release v3.0.23-preview.4](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.23-preview.4) 由 `Preview Build` [run `52748046282`](https://github.com/Wuwan94/wanBoxForAndroid/actions/runs/52748046282) 于 Wed 2026-12-30 8:16 PM CST (UTC+08:00) 发布；tag 与 `APPROVED_SHA` 同为 `e6b23f21abd62ecbdc7f39394d41d23685cd6220`。四件套：APK `6852410` B / `e224f717…6352e4fe`、普通 Root ZIP `22114833` B / `8021f075…5fff9997`、合一 ZIP `28291445` B / `6c4d8f32…593e8ec3`、`SHA256SUMS` `412` B / `78320c5e…8a2ca700`。APK + 普通模块合计 `28967243` B（27.63 MiB），低于 30 MiB 上限 `31457280` B。
+<!-- wanbox:published-preview-changelog:v3.0.23-preview.4:end -->
+- 内容：`PRE_VERSION_NAME=3.0.23-preview.4` / `PRE_VERSION_CODE=2059`，派生 APK `versionCode=10299`、Root 模块码 `2059`；构建内核以 `nb4a.properties` 的 `SINGBOX_VERSION` 为准。
 - 内核：[PR #260](https://github.com/Wuwan94/wanBoxForAndroid/pull/260) 升级官方 sing-box `v1.15.0-beta.7`（pin `1914b704`，兼容补丁按 beta.7 重建）；[PR #261](https://github.com/Wuwan94/wanBoxForAndroid/pull/261) 接入 DNS 规则项 `ip_match_ptr`（PTR 反解后按 IP 规则匹配，App 侧互斥校验与内核一致）；[PR #262](https://github.com/Wuwan94/wanBoxForAndroid/pull/262) 默认构建加入 `with_netbird`（NetBird endpoint 与 DNS transport，仅 `setup_key` / 已保存状态接入，不含交互式登录）。
 - 内容：[PR #258](https://github.com/Wuwan94/wanBoxForAndroid/pull/258)（Root 主路径遇到 DNS 地址含凭据而失败关闭时，显示 `dns_credentials_unsupported` 与脱敏原因，不再只显示笼统错误）；[PR #263](https://github.com/Wuwan94/wanBoxForAndroid/pull/263)（上游 sing-geosite 删除旧 release 后，geo 资产钉版升到 `20261230035147` 并更新 SHA-256）；preview.3 发布回填 [PR #257](https://github.com/Wuwan94/wanBoxForAndroid/pull/257)、回填工具模板对齐 [PR #259](https://github.com/Wuwan94/wanBoxForAndroid/pull/259) 与回填工具按发布证据改写已发布内核常量 [PR #264](https://github.com/Wuwan94/wanBoxForAndroid/pull/264)。
 - 验证边界：Root 真机矩阵、beta.7 内核 / NetBird / `ip_match_ptr` 的真机表现、Root 主路径 DNS 凭据提示的真机表现均未验证；Kotlin/JVM 与插桩测试以 CI 为准。
