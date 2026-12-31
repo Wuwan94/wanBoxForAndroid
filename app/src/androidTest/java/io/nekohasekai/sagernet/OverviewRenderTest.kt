@@ -32,7 +32,9 @@ class OverviewRenderTest {
     private fun status(state: BaseService.State, phase: String = "", health: String = "", error: String = "", comm: Int = 0) =
         OverviewStatus.resolve(OverviewStatus.Input(state, phase, health, error, "", comm))
 
-    private val samples = linkedMapOf(
+    // 发布通道（R8 压缩、跨 APK 调用）不跑渲染预览：OverviewStatus 的 Companion 会被 R8 内联移除（run 52948693861
+    // NoSuchFieldError），且发布通道断言恰好 72 张玻璃 PNG。预览证据由调试通道产出；lazy 保证 assume 先于取值。
+    private val samples by lazy { linkedMapOf(
         "stopped" to status(BaseService.State.Stopped),
         "connecting" to status(BaseService.State.Connecting),
         "connected" to status(BaseService.State.Connected, phase = "running", health = "ok"),
@@ -44,9 +46,10 @@ class OverviewRenderTest {
         "module-failed" to status(BaseService.State.Stopped, phase = "failed", error = "startup_timeout"),
         "unreachable" to status(BaseService.State.Connected, phase = "running", comm = 3),
         "degraded" to status(BaseService.State.Connected, phase = "running", health = "degraded"),
-    )
+    ) }
 
     @Test fun overviewRendersEveryStatusReadablyAcrossThemesScalesAndWidths() {
+        org.junit.Assume.assumeTrue("overview render previews run in the debug lane only", BuildConfig.DEBUG)
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         instrumentation.runOnMainSync {
             val base = instrumentation.targetContext

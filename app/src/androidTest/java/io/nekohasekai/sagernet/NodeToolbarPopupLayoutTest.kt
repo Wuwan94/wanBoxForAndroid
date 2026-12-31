@@ -151,7 +151,7 @@ class NodeToolbarPopupLayoutTest {
                 preOpenWindowState = collapsedMorePreOpenState,
             )
             assertMenuGroupSamples(instrumentation, host, collapsedPopup)
-            dismissPopup(instrumentation)
+            dismissPopup(instrumentation, host)
 
             tapToolbarItem(instrumentation, host, R.id.action_add)
             assertFirstRowBelowToolbar(
@@ -161,7 +161,7 @@ class NodeToolbarPopupLayoutTest {
                 output,
                 "$themeName-plus-submenu",
             )
-            dismissPopup(instrumentation)
+            dismissPopup(instrumentation, host)
 
             var nodeMenuButton: View? = null
             instrumentation.runOnMainSync {
@@ -183,7 +183,7 @@ class NodeToolbarPopupLayoutTest {
                 output,
                 "$themeName-node-card-popup",
             )
-            dismissPopup(instrumentation)
+            dismissPopup(instrumentation, host)
 
             tapToolbarItem(instrumentation, host, R.id.action_search)
             awaitExpandedSearch(themeName, host)
@@ -202,7 +202,7 @@ class NodeToolbarPopupLayoutTest {
                 preOpenWindowState = expandedMorePreOpenState,
             )
             assertMenuGroupSamples(instrumentation, host, expandedPopup)
-            dismissPopup(instrumentation)
+            dismissPopup(instrumentation, host)
             val imeHiddenState = awaitImeHiddenStable(themeName, host)
             assertTrue("Second More must be requested after the IME is hidden: $imeHiddenState", "imeVisible=false" in imeHiddenState)
             var hiddenImeMorePreOpenState = ""
@@ -218,7 +218,7 @@ class NodeToolbarPopupLayoutTest {
                 preOpenWindowState = hiddenImeMorePreOpenState,
             )
             assertMenuGroupSamples(instrumentation, host, hiddenImeExpandedPopup)
-            dismissPopup(instrumentation)
+            dismissPopup(instrumentation, host)
 
             tapSearchCloseButton(instrumentation, host)
             awaitCollapsedSearch(themeName, host)
@@ -891,9 +891,57 @@ class NodeToolbarPopupLayoutTest {
         instrumentation.waitForIdleSync()
     }
 
-    private fun dismissPopup(instrumentation: android.app.Instrumentation) {
+    /**
+     * BACK 关闭弹窗后要等弹窗窗口真正从窗口列表移除，才能做下一次点按。
+     * UI 重设计 PR #276 的 CI（03631ec1 两轮、ca1b2365）三次在同一处失败：BACK 后约 70–100ms 就点节点卡片菜单，
+     * 此时弹窗窗口仍在退场，系统把这次触摸交给 ActivityRecordInputSink（logcat「Not sending touch gesture …
+     * NO_INPUT_CHANNEL」），菜单没有打开，随后 activeRootIsTarget=true 超时。这是测试与窗口退场的竞态，不是产品缺陷。
+     */
+    private fun dismissPopup(instrumentation: android.app.Instrumentation, activity: MainActivity) {
         instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
         instrumentation.waitForIdleSync()
+        val automation = instrumentation.uiAutomation
+        val hostWindowBounds = toolbarWindowBounds(instrumentation, activity)
+        val hostWindowId = findHostWindowId(automation, hostWindowBounds, activity.packageName)
+        val outcome = pollUntil(
+            deadline = PollDeadline(SystemClock::uptimeMillis, POPUP_BUDGET_MS),
+            pauseMs = SAMPLE_PAUSE_MS,
+            sleep = Thread::sleep,
+            sample = { sampleLeftoverPopups(automation, activity.packageName, hostWindowBounds, hostWindowId) },
+            accept = { it.isEmpty() },
+        )
+        if (outcome is PollOutcome.TimedOut) {
+            fail("Popup window was not removed after BACK (${outcome.describe()}); ${instrumentation.interactiveUiDiagnostics()}")
+        }
+        instrumentation.waitForIdleSync()
+    }
+
+    /** 本应用除宿主窗口外仍存在的应用窗口（即尚未移除的弹窗）。 */
+    private fun sampleLeftoverPopups(
+        automation: android.app.UiAutomation,
+        packageName: String,
+        hostWindowBounds: Rect,
+        hostWindowId: Int?,
+    ): Sample<List<String>> {
+        val windows = automation.windows
+        val leftovers = mutableListOf<String>()
+        try {
+            for (window in windows) {
+                if (window.type != android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION) continue
+                val bounds = Rect()
+                window.getBoundsInScreen(bounds)
+                if (window.id == hostWindowId || bounds == hostWindowBounds) continue
+                val root = window.root ?: continue
+                try {
+                    if (root.packageName?.toString() == packageName) leftovers += "id=${window.id},bounds=$bounds"
+                } finally {
+                    root.recycle()
+                }
+            }
+        } finally {
+            windows.forEach { it.recycle() }
+        }
+        return if (leftovers.isEmpty()) Sample.Seen(leftovers) else Sample.Absent("popup still present: $leftovers")
     }
 
     private fun await(

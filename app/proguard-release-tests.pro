@@ -596,3 +596,12 @@
 # @author 雾晚: GroupDraftAbandonPersistenceTest / OutboundReferenceAlarmTest build fake module status
 # with RootModuleBundle.requiredModuleVersion() so the start-time bundle gate passes (run 51736945467).
 -keep class io.nekohasekai.sagernet.bg.RootModuleBundle { *; }
+# UI 重设计 Room v12：SagerDatabaseMigration11To12InstrumentedTest 跨 APK 调用的 DAO（发布测试通道专用）。
+-keep class io.nekohasekai.sagernet.database.SagerDatabase {
+    public abstract io.nekohasekai.sagernet.database.ProxyEntity$Dao proxyDao();
+}
+-keep interface io.nekohasekai.sagernet.database.ProxyEntity$Dao {
+    public io.nekohasekai.sagernet.database.ProxyEntity getById(long);
+    public int updatePingResult(long, int, int, java.lang.String, java.lang.Long);
+    public int clearTestResults(long);
+}

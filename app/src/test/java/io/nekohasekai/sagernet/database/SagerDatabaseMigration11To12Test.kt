@@ -114,7 +114,7 @@ class SagerDatabaseMigration11To12Test {
             val fields = entity.getJSONArray("fields")
             return (0 until fields.length()).map {
                 val f = fields.getJSONObject(it)
-                Column(f.getString("columnName"), f.getString("affinity"), f.getBoolean("notNull"),
+                Column(f.getString("columnName"), f.getString("affinity"), f.optBoolean("notNull", false) /* Room 2.7 导出的可空列不写 notNull */,
                     if (f.has("defaultValue")) f.getString("defaultValue") else null)
             }
         }
