@@ -12,7 +12,6 @@ plugins {
     id("com.android.application")
     id("com.google.devtools.ksp")
     id("kotlin-parcelize")
-    id("org.jetbrains.kotlin.plugin.compose")
 }
 
 setupApp()
@@ -92,7 +91,6 @@ android {
         buildConfig = true
         viewBinding = true
         aidl = true
-        compose = true
     }
     namespace = "io.nekohasekai.sagernet"
     packaging {
@@ -104,10 +102,6 @@ android {
             excludes += "**/librootbox.so"
             // @author 雾晚 (B 路线): 瘦管理器剔除内嵌核心（APK 内 ~15.8MB），核心只随模块分发。
             if (wanboxThin) excludes += "**/libgojni.so"
-            // Compose 最小试点: androidx.graphics:graphics-path 是 ui-graphics 的传递依赖，
-            // 其 AAR 自带 libandroidx.graphics.path.so（仅 PathIterator 的 API<34 回退使用）。
-            // 瘦管理器 APK 不允许携带任何 native 库，且当前试点只渲染 Text，不触发 PathIterator。
-            excludes += "**/libandroidx.graphics.path.so"
         }
         // @author 雾晚 (size-budget): AGP 8.x stores classes.dex uncompressed by default;
         // forcing legacy packaging deflates it again (~4.12 MB -> ~1.92 MB in APK).
@@ -203,14 +197,6 @@ dependencies {
     implementation("androidx.core:core-ktx:1.19.0")
     implementation("androidx.recyclerview:recyclerview:1.3.0")
     implementation("androidx.activity:activity-ktx:1.13.0")
-    // Compose 试点：仅 layout_mtu_help 使用 ComposeView，其余页面保持 View/AppCompat。
-    implementation(platform("androidx.compose:compose-bom:2026.12.00"))
-    implementation("androidx.compose.ui:ui")
-    implementation("androidx.compose.foundation:foundation")
-    implementation("androidx.compose.material3:material3")
-    // @Preview 仅供 Android Studio 预览；预览函数放在 src/debug，release/benchmark 不打包 tooling。
-    debugImplementation("androidx.compose.ui:ui-tooling-preview")
-    debugImplementation("androidx.compose.ui:ui-tooling")
     implementation("androidx.fragment:fragment-ktx:1.9.2")
     implementation("androidx.browser:browser:1.5.0")
     implementation("androidx.swiperefreshlayout:swiperefreshlayout:1.1.0")
@@ -249,8 +235,6 @@ dependencies {
     // v3.0.23-preview.2 复审 P3：弹窗插桩测试共用 core-testing 的单一截止时间轮询（JVM 单测见 core/testing）。
     androidTestImplementation(project(":core-testing"))
     androidTestImplementation("androidx.room:room-testing:2.7.2")
-    androidTestImplementation(platform("androidx.compose:compose-bom:2026.12.00"))
-    androidTestImplementation("androidx.compose.ui:ui-test-junit4")
 
     implementation("androidx.room:room-runtime:2.7.2")
     ksp("androidx.room:room-compiler:2.7.2")
