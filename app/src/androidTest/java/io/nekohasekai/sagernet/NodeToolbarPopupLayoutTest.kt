@@ -123,7 +123,7 @@ class NodeToolbarPopupLayoutTest {
                 assertTrue("Fixture group $groupId is missing from the node pager", fixtureIndex >= 0)
                 fragment.groupPager.setCurrentItem(fixtureIndex, false)
             }
-            await("$themeName node card") {
+            await("$themeName node card", diagnostics = { nodeCardDiagnostics(host) }) {
                 val fragment = host.supportFragmentManager.findFragmentById(R.id.fragment_holder) as? ConfigurationFragment
                     ?: return@await false
                 val list = fragment.getCurrentGroupFragment()?.configurationListView ?: return@await false
@@ -661,6 +661,34 @@ class NodeToolbarPopupLayoutTest {
             windows.forEach { it.recycle() }
         }
         return null
+    }
+
+    /** 「node card」等待超时时的现场：分组页位置、各页偏移、当前分组列表与菜单按钮几何（PR #276 偶发超时取证）。 */
+    private fun nodeCardDiagnostics(activity: MainActivity): String {
+        var snapshot = "no-sample"
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val fragment = activity.supportFragmentManager.findFragmentById(R.id.fragment_holder) as? ConfigurationFragment
+            if (fragment == null || !fragment.isToolbarInitialized) {
+                snapshot = "fragment=${activity.supportFragmentManager.findFragmentById(R.id.fragment_holder)?.javaClass?.simpleName}"
+                return@runOnMainSync
+            }
+            val pager = fragment.groupPager
+            val inner = pager.getChildAt(0) as? androidx.recyclerview.widget.RecyclerView
+            val pages = (0 until (inner?.childCount ?: 0)).joinToString(";") { index ->
+                val child = inner!!.getChildAt(index)
+                "pos=${inner.getChildAdapterPosition(child)}@left=${child.left},tx=${child.translationX}"
+            }
+            val group = fragment.getCurrentGroupFragment()
+            val list = group?.configurationListView
+            val card = list?.findViewHolderForAdapterPosition(0)?.itemView
+            val menu = card?.findViewById<View>(R.id.double_column_menu)
+            snapshot = "groups=${fragment.adapter.groupList.map { it.id }} current=${pager.currentItem} " +
+                "scrollState=${pager.scrollState} pages=[$pages] groupFragment=${fragment.adapter.groupFragments.entries.firstOrNull { it.value === group }?.key} " +
+                "listChildren=${list?.childCount} cardName=${card?.findViewById<TextView>(R.id.profile_name)?.text} " +
+                "card=${card?.let(::screenBounds)?.toShortString()} menu=${menu?.let(::screenBounds)?.toShortString()} " +
+                "menuShown=${menu?.isShown} decor=${screenBounds(activity.window.decorView).toShortString()}"
+        }
+        return snapshot
     }
 
     private fun screenBounds(view: View): Rect {
