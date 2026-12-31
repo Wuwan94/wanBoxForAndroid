@@ -326,8 +326,8 @@
 }
 
 -keep,allowobfuscation class io.nekohasekai.sagernet.ui.ConfigurationFragment$GroupPagerAdapter {
-    public final java.util.ArrayList getGroupList();
-    public final java.util.HashMap getGroupFragments();
+    public java.util.ArrayList getGroupList();
+    public java.util.HashMap getGroupFragments();
 }
 
 -keep,allowobfuscation class io.nekohasekai.sagernet.ui.ConfigurationFragment$GroupFragment {
@@ -604,4 +604,12 @@
     public io.nekohasekai.sagernet.database.ProxyEntity getById(long);
     public int updatePingResult(long, int, int, java.lang.String, java.lang.Long);
     public int clearTestResults(long);
+}
+# UI 重设计批次 4：MinimalUiTest 注入/读取/清理订阅更新记录。R8 会把 object 方法静态化，
+# 测试 APK 仍按实例方法调用（IncompatibleClassChangeError，run 52960078599），故保留实例形态。
+-keep class io.nekohasekai.sagernet.group.SubscriptionUpdateHistory {
+    public static final io.nekohasekai.sagernet.group.SubscriptionUpdateHistory INSTANCE;
+    public java.lang.Object record(io.nekohasekai.sagernet.core.contracts.SubscriptionUpdateAttempt, kotlin.coroutines.Continuation);
+    public java.lang.Object delete(long, kotlin.coroutines.Continuation);
+    public java.lang.String reasonText(android.content.Context, java.lang.String);
 }
