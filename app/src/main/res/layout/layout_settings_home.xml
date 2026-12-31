@@ -55,6 +55,62 @@
             android:paddingTop="@dimen/ui_page_top"
             android:paddingEnd="@dimen/ui_page_horizontal"
             android:paddingBottom="@dimen/ui_page_bottom">
+            <!-- UI 全面重设计批次 6：诊断分层（Root / 模块协议与版本 / 服务 / 配置）；读不到即「未知」。点按进入核心与模块。 -->
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/diag_card"
+                style="@style/Widget.WanBox.Minimal.GroupedCard"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="@dimen/ui_card_spacing"
+                android:clickable="true"
+                android:focusable="true">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:paddingStart="@dimen/ui_card_padding"
+                    android:paddingTop="@dimen/space_l"
+                    android:paddingEnd="@dimen/ui_card_padding"
+                    android:paddingBottom="@dimen/space_l">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:minHeight="@dimen/ui_touch_target"
+                        android:orientation="horizontal">
+
+                        <ImageView
+                            android:id="@+id/diag_glyph"
+                            android:layout_width="20dp"
+                            android:layout_height="20dp"
+                            android:layout_marginEnd="@dimen/space_m"
+                            android:importantForAccessibility="no" />
+
+                        <TextView
+                            android:id="@+id/diag_title"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="@string/diag_title"
+                            android:textAppearance="@style/TextAppearance.WanBox.Section" />
+
+                        <ImageView
+                            android:layout_width="20dp"
+                            android:layout_height="20dp"
+                            android:importantForAccessibility="no"
+                            android:src="@drawable/ic_minimal_chevron"
+                            app:tint="?attr/colorOnSurfaceVariant" />
+                    </LinearLayout>
+
+                    <TextView android:id="@+id/diag_root" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="@dimen/space_xs" android:textAppearance="@style/TextAppearance.WanBox.RowSummary" />
+                    <TextView android:id="@+id/diag_module" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="@dimen/space_xs" android:textAppearance="@style/TextAppearance.WanBox.RowSummary" />
+                    <TextView android:id="@+id/diag_service" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="@dimen/space_xs" android:textAppearance="@style/TextAppearance.WanBox.RowSummary" />
+                    <TextView android:id="@+id/diag_config" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="@dimen/space_xs" android:textAppearance="@style/TextAppearance.WanBox.RowSummary" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
             <com.google.android.material.card.MaterialCardView
                 style="@style/Widget.WanBox.Minimal.GroupedCard"
                 android:layout_width="match_parent"

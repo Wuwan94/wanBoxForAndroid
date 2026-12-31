@@ -1612,4 +1612,28 @@
     <string name="route_effect_hint">修改立即保存；已连接时自动重载配置生效，未连接时下次连接生效。</string>
     <string name="route_priority">#%1$d</string>
     <string name="route_priority_a11y">优先级 %1$d</string>
+    <!-- UI 全面重设计批次 6：设置首页诊断分层 -->
+    <string name="diag_title">诊断</string>
+    <string name="diag_line">%1$s：%2$s</string>
+    <string name="diag_with_reason">%1$s——%2$s</string>
+    <string name="diag_root">Root</string>
+    <string name="diag_module">模块协议与版本</string>
+    <string name="diag_service">服务</string>
+    <string name="diag_config">配置</string>
+    <string name="diag_root_ok">已授权（模块可读）</string>
+    <string name="diag_root_denied">未授权</string>
+    <string name="diag_unreachable">模块无响应，无法确认</string>
+    <string name="diag_not_reported">未知（模块尚未上报）</string>
+    <string name="diag_module_ok">与应用配套 · 模块 %1$d</string>
+    <string name="diag_module_missing">模块未安装或已停用</string>
+    <string name="diag_module_mismatch">与应用版本不配套</string>
+    <string name="diag_service_running">运行中</string>
+    <string name="diag_service_starting">启动中</string>
+    <string name="diag_service_stopping">停止中</string>
+    <string name="diag_service_suspended">已暂停</string>
+    <string name="diag_service_stopped">未运行</string>
+    <string name="diag_config_ok">已应用，健康</string>
+    <string name="diag_config_failed">应用失败</string>
+    <string name="diag_config_degraded">已应用 · 当前节点不健康</string>
+    <string name="diag_config_not_running">未运行，未检查</string>
 </resources>

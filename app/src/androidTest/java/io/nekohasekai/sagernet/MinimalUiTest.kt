@@ -335,6 +335,13 @@ class MinimalUiTest {
                     host.findViewById<View>(R.id.settings_dns)?.isShown == true &&
                     host.findViewById<View>(R.id.settings_network)?.isShown == true
             }
+            // UI 全面重设计批次 6：设置首页顶部诊断分层卡，四层都有文字（读不到时为「未知」而非空白）。
+            instrumentation.runOnMainSync {
+                assertTrue(host.findViewById<View>(R.id.diag_card).isShown)
+                for (id in listOf(R.id.diag_root, R.id.diag_module, R.id.diag_service, R.id.diag_config)) {
+                    assertTrue("Diagnostics line $id must not be blank", host.findViewById<TextView>(id).text.isNotBlank())
+                }
+            }
             captureScreen("04-settings")
 
             instrumentation.runOnMainSync {

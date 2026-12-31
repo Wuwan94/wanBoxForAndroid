@@ -15,6 +15,11 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import io.nekohasekai.sagernet.BuildConfig
 import io.nekohasekai.sagernet.R
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 
 /** Settings landing page; existing preference handlers live in focused subpages. */
 class SettingsFragment : ToolbarFragment() {
@@ -54,6 +59,7 @@ class SettingsFragment : ToolbarFragment() {
             view.findViewById<View>(R.id.settings_logs).setOnClickListener { host.displayFragment(LogcatFragment()) }
             view.findViewById<View>(R.id.settings_about).setOnClickListener { host.displayFragment(AboutFragment()) }
             bindSearch(view, host)
+            bindDiagnostics(view, host)
         } else {
             toolbar.setTitle(when (page) {
                 "connection" -> R.string.minimal_connection
@@ -83,6 +89,38 @@ class SettingsFragment : ToolbarFragment() {
 
     /** Phase 3 §P3.2：首页本地搜索。空查询恢复卡片列表；命中首页行执行原点击动作，
      *  命中偏好项 / 核心动作则进入所在子页并滚动到该行。 */
+    /**
+     * UI 全面重设计批次 6：诊断分层卡。与概览同源（服务状态 + 模块健康上报 + 模块版本流），
+     * 页面可见时每 2s 重绘一次（纯内存读取，不触发模块调用）；点按进入「核心与模块」。
+     */
+    private fun bindDiagnostics(view: View, host: MainActivity) {
+        val card = view.findViewById<View>(R.id.diag_card) ?: return
+        card.setOnClickListener { host.displayFragment(forSection("core")) }
+        fun render() {
+            val health = host.lastModuleHealth
+            val input = OverviewStatus.Input(
+                state = host.serviceState,
+                modulePhase = health?.modulePhase.orEmpty(),
+                moduleHealth = health?.moduleHealth.orEmpty(),
+                moduleError = health?.moduleError.orEmpty(),
+                moduleLastReason = health?.moduleLastReason.orEmpty(),
+                commFailures = health?.commFailures ?: 0,
+                unreachableAfter = io.nekohasekai.sagernet.bg.RootTunService.FAILURES_BEFORE_UNKNOWN,
+            )
+            DiagnosticsCardBinder.bind(card, DiagnosticsSummary.resolve(
+                input, io.nekohasekai.sagernet.bg.RootModuleClient.moduleVersionFlow.value))
+        }
+        render()
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+                while (isActive) {
+                    render()
+                    delay(2_000)
+                }
+            }
+        }
+    }
+
     private fun bindSearch(view: View, host: MainActivity) {
         val input = view.findViewById<EditText>(R.id.home_search_input)
         val results = view.findViewById<RecyclerView>(R.id.home_search_results)
