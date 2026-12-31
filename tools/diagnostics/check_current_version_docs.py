@@ -28,12 +28,12 @@ STABLE_APK_CODE = "10275"
 # package-manifest.json 的 build.singBoxVersion）改写，不在升版或换内核 PR 里手改。
 PUBLISHED_SINGBOX_VERSION = "v1.15.0-beta.7"
 # wanbox:published-preview:begin — 由 tools/diagnostics/sync_published_preview_docs.py 依已验证发布证据生成，勿手改。
-# v3.0.23-preview.5 已发布：Preview Build run 52926823055 于 Thu 2026-12-31 3:53 PM CST (UTC+08:00) 上架；tag 与批准 SHA 同为
-# 524311b190067a3cdb0b94b6940e80037236f0f6，四件套经 Release 摘要、公开 SHA256SUMS 与下载回读核对一致。
-PUBLISHED_PREVIEW = "v3.0.23-preview.5"
-PUBLISHED_PREVIEW_COMMIT = "524311b190067a3cdb0b94b6940e80037236f0f6"
-# 上一已发布预览 v3.0.23-preview.4 已被取代：当前区不再指向它，说明与资产快照只留在历史区。
-ARCHIVED_PREVIEW = "v3.0.23-preview.4"
+# v3.0.23-preview.6 已发布：Preview Build run 52990709363 于 Thu 2026-12-31 11:28 PM CST (UTC+08:00) 上架；tag 与批准 SHA 同为
+# 3a6294d928719f91f0e175b798f8884368be4b1c，四件套经 Release 摘要、公开 SHA256SUMS 与下载回读核对一致。
+PUBLISHED_PREVIEW = "v3.0.23-preview.6"
+PUBLISHED_PREVIEW_COMMIT = "3a6294d928719f91f0e175b798f8884368be4b1c"
+# 上一已发布预览 v3.0.23-preview.5 已被取代：当前区不再指向它，说明与资产快照只留在历史区。
+ARCHIVED_PREVIEW = "v3.0.23-preview.5"
 # wanbox:published-preview:end
 # 源码预览线（nb4a.properties 的 PRE_VERSION_NAME / PRE_VERSION_CODE），由升版 PR 维护：与 PUBLISHED_PREVIEW
 # 相同表示该预览已发布；不同表示未发布候选，发行说明当前区段必须明确标为「未发布候选」。
