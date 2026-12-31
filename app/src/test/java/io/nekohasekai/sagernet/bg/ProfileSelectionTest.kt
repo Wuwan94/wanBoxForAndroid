@@ -55,6 +55,27 @@ class ProfileSelectionTest {
         assertFalse(selection.request(0)); selection.request(2); withTimeout(2000) { recovered.await() }
         owner.cancel(); owner.coroutineContext[Job]!!.join(); assertFalse(selection.request(3))
     }
+    @Test fun onlyLatestIntentSettlesAndReportsModuleOutcome() = runBlocking {
+        val owner = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val first = CompletableDeferred<Unit>(); val release = CompletableDeferred<Unit>()
+        val settled = java.util.Collections.synchronizedList(mutableListOf<Pair<Long, Boolean>>())
+        val done = CompletableDeferred<Unit>()
+        try {
+            val selection = ProfileSelection(owner, save = { id ->
+                if (id == 1L) { first.complete(Unit); release.await() }
+                if (id == 3L) throw java.io.IOException("node_switch_not_confirmed")
+            }, onError = {}, onSettled = { id, ok -> settled += id to ok; if (id == 3L) done.complete(Unit) })
+            assertEquals(0L, selection.pendingId)
+            selection.request(1); withTimeout(2000) { first.await() }
+            assertEquals(1L, selection.pendingId)
+            selection.request(3)
+            assertEquals(3L, selection.pendingId)
+            release.complete(Unit); withTimeout(2000) { done.await() }
+            // 1 被更新的意图取代：不发布结果；3 失败：发布 ok=false
+            assertEquals(listOf(3L to false), settled.toList())
+            assertEquals(0L, selection.pendingId)
+        } finally { owner.cancel(); owner.coroutineContext[Job]!!.join() }
+    }
     @Test fun selectionUsesModuleTruthAndAcknowledgementsDoNotUndoNewerIntent() {
         val app = File("src/main/java/io/nekohasekai/sagernet/SagerNet.kt").readText()
         // 应用入口走已覆盖的目标回退策略，不自行写入未经确认的运行状态。

@@ -298,15 +298,41 @@ class ConfigurationFragment @JvmOverloads constructor(
         }
     }
 
-    private fun updateSelectedProxySnapshot(profileId: Long) {
-        val generation = profileStateGeneration.incrementAndGet()
-        updateProfileStateSnapshots(
-            profileId,
-            currentProfileSnapshot,
-            DataStore.serviceState.started,
-        )
-        profileStateRequests.trySend(generation)
+    /** UI 重设计批次 3：最近一次节点切换意图（切换中／失败保留原节点），由 SagerNet 串行切换通道发布。 */
+    @Volatile
+    var profileSwitchSnapshot: ProfileSwitchState = ProfileSwitchState.Idle
+        private set
+
+    private fun startProfileSwitchObserver() {
+        lifecycleScope.launch(Dispatchers.Main.immediate) {
+            SagerNet.profileSwitchState.collect { state ->
+                val previous = profileSwitchSnapshot
+                profileSwitchSnapshot = state
+                val changed = buildSet {
+                    for (s in listOf(previous, state)) when (s) {
+                        is ProfileSwitchState.Switching -> add(s.target)
+                        is ProfileSwitchState.Failed -> { add(s.target); add(s.kept) }
+                        ProfileSwitchState.Idle -> Unit
+                    }
+                    add(selectedProxySnapshot)
+                }.filter { it > 0L }.toSet()
+                if (pagerAdapter != null) adapter.groupFragments.values.forEach { fragment ->
+                    fragment.adapter?.refreshProfileState(changed)
+                }
+                // 结束后重新读取模块确认的选择，刷新新旧节点
+                if (state !is ProfileSwitchState.Switching) refreshProfileState()
+            }
+        }
     }
+
+    /** 非多选时节点行的选择标记：以模块确认的选择为准。 */
+    fun selectionMark(profileId: Long): NodeSelectionMark = NodeRowState.mark(
+        id = profileId,
+        confirmedSelected = selectedProxySnapshot,
+        currentProfile = currentProfileSnapshot,
+        connected = serviceStartedSnapshot && DataStore.serviceState.connected,
+        switch = if (select) ProfileSwitchState.Idle else profileSwitchSnapshot,
+    )
 
     private fun startProfileStateActor() {
         lifecycleScope.launch(Dispatchers.Main.immediate) {
@@ -969,6 +995,7 @@ class ConfigurationFragment @JvmOverloads constructor(
         super.onCreate(savedInstanceState)
         setHasOptionsMenu(true)
         startProfileStateActor()
+        startProfileSwitchObserver()
         refreshProfileState()
 
         if (savedInstanceState != null) {
@@ -3115,6 +3142,17 @@ class ConfigurationFragment @JvmOverloads constructor(
                 if (item.offset < columns) outRect.top = dp2px(30)
             }
             override fun onDraw(canvas: android.graphics.Canvas, parent: RecyclerView, state: RecyclerView.State) {
+                if (!ProfileListPrefs.gridLayout) {
+                    // UI 重设计批次 3：单列密集行之间画 1dp 分隔线，代替卡片描边。
+                    paint.color = requireContext().getColor(R.color.minimal_line)
+                    val left = parent.paddingLeft.toFloat() + dp2px(16)
+                    val right = (parent.width - parent.paddingRight).toFloat()
+                    for (index in 0 until parent.childCount) {
+                        val child = parent.getChildAt(index)
+                        val bottom = child.bottom.toFloat() + child.translationY
+                        canvas.drawRect(left, bottom - 1f, right, bottom, paint)
+                    }
+                }
                 paint.color = requireContext().getColor(R.color.minimal_secondary)
                 paint.textSize = 12 * resources.displayMetrics.scaledDensity
                 for (index in 0 until parent.childCount) {
@@ -4210,7 +4248,7 @@ class ConfigurationFragment @JvmOverloads constructor(
                 if (SagerNet.isTv && DataStore.selectedProxy == proxyEntity.id) {
                     if (DataStore.serviceState.started) SagerNet.stopService() else SagerNet.startService()
                 } else {
-                    pf.updateSelectedProxySnapshot(proxyEntity.id)
+                    // UI 重设计批次 3：不再乐观标成已选择；行先显示「切换中」，模块确认后才变为选中。
                     SagerNet.selectProfile(proxyEntity.id)
                 }
             }
@@ -4243,17 +4281,24 @@ class ConfigurationFragment @JvmOverloads constructor(
                 }
             }
 
-            private fun applySelected(selected: Boolean, connected: Boolean) {
+            private var lastMark: NodeSelectionMark? = null
+
+            /** 多选模式沿用勾选语义；普通模式用模块确认的选择标记（含切换中／切换失败）。 */
+            private fun currentMark(pf: ConfigurationFragment, proxyEntity: ProxyEntity): NodeSelectionMark =
+                if (pf.multiSelect) {
+                    if (pf.isSelectedProfile(proxyEntity.id)) NodeSelectionMark.SELECTED else NodeSelectionMark.NONE
+                } else pf.selectionMark(proxyEntity.id)
+
+            private fun applySelected(mark: NodeSelectionMark) {
+                lastMark = mark
+                val selected = mark == NodeSelectionMark.SELECTED || mark == NodeSelectionMark.ACTIVE
                 card.isSelected = selected
                 // @author 雾晚: Keep full accessible state while using inline grid feedback.
-                cardStyle.selection(selected, connected)
-                val ctx = card.context
+                cardStyle.selection(mark)
                 selectedIndicator.isVisible = false
                 card.cardElevation = 0f
-                card.radius = dp2px(8).toFloat()
-                card.strokeWidth = dp2px(1)
-                card.strokeColor = ctx.getColor(R.color.minimal_line)
-                card.setCardBackgroundColor(ctx.getColor(if (selected) R.color.minimal_selected else R.color.minimal_card))
+                // UI 重设计批次 3：单列为密集平铺行（无描边、分隔线由列表绘制），多列仍是卡片。
+                cardStyle.surface(ProfileListPrefs.gridLayout, selected)
             }
 
             private fun speedTestResultText(proxyEntity: ProxyEntity): String? {
@@ -4299,23 +4344,31 @@ class ConfigurationFragment @JvmOverloads constructor(
                 }
 
                 val secondary = requireContext().getColorAttr(android.R.attr.textColorSecondary)
-                when (proxyEntity.status) {
-                    1 -> appendPart(
-                        "${proxyEntity.ping} ms",
+                val pf = parentFragment as? ConfigurationFragment
+                when (pf?.let { currentMark(it, proxyEntity) }) {
+                    NodeSelectionMark.SWITCHING -> appendPart(
+                        getString(R.string.node_switching), requireContext().getColor(R.color.wb_status_busy))
+                    NodeSelectionMark.SWITCH_FAILED -> appendPart(
+                        getString(R.string.node_switch_failed_kept), requireContext().getColor(R.color.wb_status_error))
+                    else -> Unit
+                }
+                // UI 重设计批次 3：数据库只有结果没有时间，测速结果一律标「上次」，不冒充实时值。
+                when (val label = NodeRowState.testLabel(proxyEntity.status, proxyEntity.ping, proxyEntity.error)) {
+                    is NodeTestLabel.LastOk -> appendPart(
+                        getString(R.string.node_last_test_ms, label.ms),
                         requireContext().getColor(R.color.minimal_secondary),
                     )
 
-                    2 -> appendPart(
-                        proxyEntity.error,
-                        requireContext().getColour(R.color.material_red_500),
-                    )
-
-                    3 -> {
+                    is NodeTestLabel.LastFailed -> if (proxyEntity.status == 2) appendPart(
+                        getString(R.string.node_last_test_failed_reason, label.reason ?: "<?>"),
+                        requireContext().getColour(R.color.wb_status_error),
+                    ) else {
                         val error = proxyEntity.error ?: "<?>"
                         val friendly = Protocols.genFriendlyMsg(error)
                         appendPart(
-                            if (friendly != error) friendly else getString(R.string.unavailable),
-                            requireContext().getColour(R.color.material_red_500),
+                            getString(R.string.node_last_test_failed_reason,
+                                if (friendly != error) friendly else getString(R.string.unavailable)),
+                            requireContext().getColour(R.color.wb_status_error),
                         )
                     }
 
@@ -4383,10 +4436,7 @@ class ConfigurationFragment @JvmOverloads constructor(
 
                 doubleColumnMenuButton.isVisible = !select
 
-                val selected = pf.isSelectedProfile(proxyEntity.id)
-                val started =
-                    selected && DataStore.serviceState.started && pf.isCurrentProfile(proxyEntity.id)
-                applySelected(selected, started && DataStore.serviceState.connected)
+                applySelected(currentMark(pf, proxyEntity))
 
                 lastBoundTx = tx
                 lastBoundRx = rx
@@ -4403,14 +4453,19 @@ class ConfigurationFragment @JvmOverloads constructor(
                     bind(proxyEntity)
                     return
                 }
-                val selected = pf.isSelectedProfile(proxyEntity.id)
-                val started = selected && DataStore.serviceState.started &&
-                        pf.isCurrentProfile(proxyEntity.id)
-                applySelected(selected, started && DataStore.serviceState.connected)
+                val mark = currentMark(pf, proxyEntity)
+                val transient = setOf(NodeSelectionMark.SWITCHING, NodeSelectionMark.SWITCH_FAILED)
+                if (mark != lastMark && (mark in transient || lastMark?.let { it in transient } == true)) {
+                    // 切换中／失败文案在状态行里，需要完整重绑
+                    bind(proxyEntity)
+                    return
+                }
+                applySelected(mark)
             }
 
             fun bindTraffic(proxyEntity: ProxyEntity) {
-                if (entity.id != proxyEntity.id) {
+                if (entity.id != proxyEntity.id || lastMark == NodeSelectionMark.SWITCHING ||
+                    lastMark == NodeSelectionMark.SWITCH_FAILED) {
                     bind(proxyEntity)
                     return
                 }

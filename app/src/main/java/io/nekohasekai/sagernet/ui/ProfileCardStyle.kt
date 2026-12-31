@@ -15,15 +15,39 @@ import io.nekohasekai.sagernet.database.DataStore
 
 internal class ProfileCardStyle(private val card: View) {
     private fun dp(value: Int) = (value * card.resources.displayMetrics.density + 0.5f).toInt()
-    fun selection(selected: Boolean, connected: Boolean) {
+    fun selection(selected: Boolean, connected: Boolean) = selection(
+        when { !selected -> NodeSelectionMark.NONE; connected -> NodeSelectionMark.ACTIVE; else -> NodeSelectionMark.SELECTED })
+    /** UI 重设计批次 3：形状 + 文字表达选择状态（不只靠颜色），切换中与失败另有图形。 */
+    fun selection(mark: NodeSelectionMark) {
         card.findViewById<View>(R.id.profile_selection_label).isVisible = false
-        card.findViewById<ImageView>(R.id.profile_check).apply {
-            isVisible = true
-            setImageResource(if (selected) R.drawable.ic_minimal_selected else R.drawable.ic_minimal_circle)
+        val icon = card.findViewById<ImageView>(R.id.profile_check)
+        icon.isVisible = true
+        icon.setImageResource(when (mark) {
+            NodeSelectionMark.ACTIVE, NodeSelectionMark.SELECTED -> R.drawable.ic_minimal_selected
+            NodeSelectionMark.SWITCHING -> R.drawable.ic_status_busy
+            NodeSelectionMark.SWITCH_FAILED -> R.drawable.ic_status_error
+            NodeSelectionMark.NONE -> R.drawable.ic_minimal_circle
+        })
+        val state = when (mark) {
+            NodeSelectionMark.ACTIVE -> R.string.ui_profile_connected
+            NodeSelectionMark.SELECTED -> R.string.ui_profile_selected
+            NodeSelectionMark.SWITCHING -> R.string.node_switching
+            NodeSelectionMark.SWITCH_FAILED -> R.string.node_switch_failed_kept
+            NodeSelectionMark.NONE -> 0
         }
-        val state = card.context.getString(if (connected) R.string.ui_profile_connected else R.string.ui_profile_selected)
-        ViewCompat.setStateDescription(card, if (selected) state else null)
+        ViewCompat.setStateDescription(card, if (state != 0) card.context.getString(state) else null)
     }
+
+    /** 多列：圆角描边卡片；单列：密集平铺行，分隔线由列表绘制。 */
+    fun surface(grid: Boolean, selected: Boolean) {
+        val view = card as? com.google.android.material.card.MaterialCardView ?: return
+        val ctx = view.context
+        view.radius = if (grid) dp(8).toFloat() else 0f
+        view.strokeWidth = if (grid) dp(1) else 0
+        view.strokeColor = ctx.getColor(R.color.minimal_line)
+        view.setCardBackgroundColor(ctx.getColor(if (selected) R.color.minimal_selected else R.color.minimal_card))
+    }
+
     private var actionRow: LinearLayout? = null
     private fun arrangeActions(threeColumns: Boolean) {
         val container = card.findViewById<LinearLayout>(R.id.container)
@@ -74,7 +98,8 @@ internal class ProfileCardStyle(private val card: View) {
             orientation = LinearLayout.VERTICAL
             updatePadding(bottom = dp(when (DataStore.nodeCardDensity) { 0 -> 6; 2 -> 18; else -> 10 }))
         }
-        val gap = DataStore.nodeCardSpacing.coerceIn(0, 20)
+        // 单列密集行贴边（间距只作用于多列卡片）；多列沿用用户设置的卡片间距。
+        val gap = if (compact) DataStore.nodeCardSpacing.coerceIn(0, 20) else 0
         val params = card.layoutParams as? ViewGroup.MarginLayoutParams
         params?.let { it.setMargins(dp(gap / 2), dp(gap / 2), dp(gap / 2), dp(gap / 2)); card.layoutParams = it }
     }

@@ -1666,4 +1666,9 @@
     <string name="overview_node_last_test">last test %1$d ms</string>
     <string name="overview_node_last_test_failed">last test failed</string>
     <string name="overview_status_a11y">%1$s. %2$s</string>
+    <!-- UI 全面重设计批次 3：节点行 -->
+    <string name="node_switching">Switching… (not confirmed yet)</string>
+    <string name="node_switch_failed_kept">Switch failed · previous node kept</string>
+    <string name="node_last_test_ms">Last test %1$d ms</string>
+    <string name="node_last_test_failed_reason">Last test failed: %1$s</string>
 </resources>

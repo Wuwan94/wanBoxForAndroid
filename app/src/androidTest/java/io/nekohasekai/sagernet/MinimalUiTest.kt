@@ -250,6 +250,29 @@ class MinimalUiTest {
             }
             captureScreen("02b-nodes-three-columns")
 
+            // UI 全面重设计批次 3：单列密集列表——平铺行、测速结果标「上次」、选中用形状表达。
+            instrumentation.runOnMainSync { host.findViewById<RadioGroup>(R.id.columnCountGroup).check(R.id.radioSingle) }
+            awaitReady("dense-list") {
+                val fragment = host.supportFragmentManager.findFragmentById(R.id.fragment_holder) as? ConfigurationFragment
+                val list = fragment?.getCurrentGroupFragment()?.configurationListView
+                list != null && list.layoutManager !is GridLayoutManager && list.childCount > 0 &&
+                    list.getChildAt(0).findViewById<TextView>(R.id.profile_status)?.text?.isNotBlank() == true
+            }
+            instrumentation.runOnMainSync {
+                val fragment = host.supportFragmentManager.findFragmentById(R.id.fragment_holder) as ConfigurationFragment
+                val list = fragment.getCurrentGroupFragment()!!.configurationListView
+                val row = list.getChildAt(0)
+                val status = row.findViewById<TextView>(R.id.profile_status).text.toString()
+                assertTrue("Latency must be labelled as a past result: $status", status.startsWith(context.getString(R.string.node_last_test_ms, 0).substringBefore("0")))
+                val card = row as com.google.android.material.card.MaterialCardView
+                assertEquals(0, card.strokeWidth)
+                val touch = (48 * context.resources.displayMetrics.density).toInt()
+                assertTrue("Dense row keeps a 48dp touch target", row.height >= touch)
+                val name = row.findViewById<TextView>(R.id.profile_name)
+                assertEquals(Int.MAX_VALUE, name.maxLines)
+            }
+            captureScreen("02c-nodes-dense-list")
+
             instrumentation.runOnMainSync {
                 host.findViewById<RadioGroup>(R.id.columnCountGroup).check(R.id.radioDouble)
                 host.binding.bottomNav.selectedItemId = R.id.nav_subscriptions
