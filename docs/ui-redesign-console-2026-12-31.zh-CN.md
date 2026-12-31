@@ -202,7 +202,9 @@
 | 4 | 订阅：行内上次更新结果（更新中／失败保留旧节点／部分失败）、订阅链接摘要掩码；新增 `SubscriptionRowStatus`／`SubscriptionLinkMask` 纯函数与 JVM 测试，MinimalUiTest 注入失败记录并断言 | 本分支 |
 | 5 | 规则：页头摘要与生效时机、优先级序号、本地搜索（过滤中禁改顺序）；`RuleListView` 纯函数与 JVM 测试，MinimalUiTest 断言页头与 #1 | 本分支 |
 | 6 | 设置首页诊断分层卡（`DiagnosticsSummary` 纯函数 + `DiagnosticsCardBinder`，JVM 测试 5 例）；设置分组与入口不变 | 本分支 |
-| 7 | 弹窗与表单：统一确认、危险操作文案、IME 与进程重建草稿 | **未开始** |
+| 6b | 节点测速时间戳 `lastTestedAt`（Room 11→12 显式幂等迁移，`schemas/12.json`；已授权的唯一数据层改动）：节点行／概览区分「上次测速」与「已过期」（>30 分钟或时间未知）；不进 Kryo／备份、不参与 `UrlTestCache` 指纹；JVM + 插桩 `MigrationTestHelper` 11→12 测试 | 本分支 |
+| 7 | 弹窗与表单：`DangerConfirm` 统一危险操作（标题写对象、正文写后果与能否撤销、确认按钮为具体动词并着错误色），修「重置规则」误用「清空分组」文案；`GroupEditorActivity`／`StunActivity` 输入法避让（`resolveBottomAvoidance`）；校验失败聚焦首个错误字段。草稿与进程重建沿用既有机制（`onSaveInstanceState`／`profileCacheStore`），本批未改 | 本分支 |
+| 收尾 | CI 修复：弹窗关闭竞态（等待弹窗窗口移除）、`OverviewRenderTest` 仅调试通道、11→12 JVM 测试按 Room 2.7 可空列口径；**产品缺陷**：主题切换重建 Activity 后分组 `ViewPager2` 停在两页之间（约 448px，当前页菜单按钮被推出屏幕）——关闭分组页内部 `RecyclerView` 条目动画，并在滚动空闲与每次重载后 `realignGroupPager()` 贴齐当前页 | 本分支 |
 
 验证结果（CI run、体积）见对应草稿 PR 正文；本文不复写会过期的数值。
 
