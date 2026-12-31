@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- @author 雾晚 · 大屏概览页边，保持可读行宽 -->
+<resources>
+    <dimen name="wb_overview_side_padding">120dp</dimen>
+</resources>

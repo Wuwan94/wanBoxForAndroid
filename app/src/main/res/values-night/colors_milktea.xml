@@ -39,12 +39,6 @@
     <color name="connect_on_on">#2A1214</color>
     <color name="connect_error_fill">#E9786C</color>
     <color name="connect_error_on">#2A0E0A</color>
-
-    <color name="mascot_face">#F6E2D5</color>
-    <color name="mascot_line">#5A3E33</color>
-    <color name="mascot_blush">#E99AA2</color>
-    <color name="mascot_accent">#F0A7AE</color>
-    <color name="mascot_sweat">#8EC5E8</color>
     <!-- phase2 语义色：已连接（薄荷）/ 异常（珊瑚红）。用于状态点、日志级别、节点延迟等 -->
     <color name="wb_state_connected">#8FD1B7</color>
     <color name="wb_state_warning">#E8C07A</color>

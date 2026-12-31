@@ -297,7 +297,7 @@ class BalancerManualLockTest {
         assertTrue(source.contains("balancerBanner"))
         assertTrue(source.contains("PolicyGroupsActivity::class.java"))
         // 锁定不可用时横幅红字高亮。
-        assertTrue(source.contains("R.color.connect_error_fill"))
+        assertTrue(source.contains("R.color.wb_status_error"))
     }
 
     @Test fun lockStringsExistInDefaultAndChinese() {

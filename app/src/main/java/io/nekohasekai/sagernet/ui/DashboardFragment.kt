@@ -1,6 +1,5 @@
 package io.nekohasekai.sagernet.ui
 
-import android.content.res.ColorStateList
 import android.os.Bundle
 import android.os.SystemClock
 import android.text.SpannableString
@@ -13,9 +12,6 @@ import android.widget.TextView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import android.view.animation.OvershootInterpolator
-import android.widget.ImageView
-import com.google.android.material.card.MaterialCardView
-import com.google.android.material.progressindicator.CircularProgressIndicator
 import io.nekohasekai.sagernet.R
 import io.nekohasekai.sagernet.SagerNet
 import io.nekohasekai.sagernet.bg.BaseService
@@ -52,18 +48,10 @@ class DashboardFragment : ToolbarFragment(R.layout.layout_dashboard) {
     private var bannerJob: Job? = null
     private val policyController = PolicyGroupControllerClient()
     private var renderedBanner: BalancerBannerState? = null
-    private var operationUntil = 0L
-    private var renderedHero: Hero? = null
+    // UI 全面重设计（批次 2）：主操作防重复提交（状态一变化或 5 秒后即放行，见 PrimaryActionGuard）。
+    private val actionGuard = PrimaryActionGuard()
+    private var renderedStatus: OverviewStatus? = null
     private var renderedDetail: CharSequence? = null
-
-    /** phase2: the four home states (未连接/连接中/已连接/异常), each with its own colour, text and mascot. */
-    private enum class Hero(val fill: Int, val on: Int, val mascot: Int, val title: Int) {
-        SUSPENDED(R.color.connect_idle_fill, R.color.connect_idle_on, R.drawable.ic_mascot_sleep, R.string.smart_auto_stop_suspended),
-        IDLE(R.color.connect_idle_fill, R.color.connect_idle_on, R.drawable.ic_mascot_sleep, R.string.service_state_idle),
-        CONNECTING(R.color.connect_busy_fill, R.color.connect_busy_on, R.drawable.ic_mascot_curious, R.string.service_state_connecting),
-        CONNECTED(R.color.connect_on_fill, R.color.connect_on_on, R.drawable.ic_mascot_happy, R.string.service_state_connected),
-        ERROR(R.color.connect_error_fill, R.color.connect_error_on, R.drawable.ic_mascot_worried, R.string.home_state_error),
-    }
 
     /** Only touch a TextView when its content actually changed (the render loop runs every second). */
     private fun TextView.setTextIfChanged(value: CharSequence) {
@@ -85,18 +73,20 @@ class DashboardFragment : ToolbarFragment(R.layout.layout_dashboard) {
             }
         }
         view.findViewById<View>(R.id.connectButton).setOnClickListener { button ->
-            if (SystemClock.elapsedRealtime() < operationUntil) return@setOnClickListener
             val host = activity as? MainActivity ?: return@setOnClickListener
-            if (DataStore.hapticFeedback) button.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY)
             val state = host.serviceState
-            when {
-                state == BaseService.State.Connecting || state == BaseService.State.Stopping -> return@setOnClickListener
-                state == BaseService.State.Suspended -> SagerNet.toggleService()
-                state.canStop -> SagerNet.stopService()
-                else -> SagerNet.startService() // 未连接 → 连接；异常(未运行) → 重试
+            // 主操作只由 OverviewStatus 决定；启动中 / 停止中不可点（按钮同时禁用）。
+            val action = overviewStatus(host).action
+            if (action == OverviewStatus.Action.NONE) return@setOnClickListener
+            if (!actionGuard.tryAcquire(SystemClock.elapsedRealtime(), state)) return@setOnClickListener
+            if (DataStore.hapticFeedback) button.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY)
+            when (action) {
+                OverviewStatus.Action.RESUME -> SagerNet.toggleService()
+                OverviewStatus.Action.DISCONNECT -> SagerNet.stopService()
+                OverviewStatus.Action.CONNECT, OverviewStatus.Action.RETRY -> SagerNet.startService() // 未连接 → 连接；异常(未运行) → 重试
+                OverviewStatus.Action.NONE -> Unit
             }
-            operationUntil = SystemClock.elapsedRealtime() + 5000L
-            bounce(button, 0.92f)
+            bounce(button, 0.97f)
         }
         view.findViewById<View>(R.id.btnFailover).setOnClickListener { failover(it) }
         view.findViewById<View>(R.id.currentNodeLayout).setOnClickListener {
@@ -382,7 +372,7 @@ class DashboardFragment : ToolbarFragment(R.layout.layout_dashboard) {
         val detail = root.findViewById<TextView>(R.id.balancerBannerDetail)
         if (state.lockedUnavailable) {
             detail.text = getString(R.string.balancer_locked_unavailable)
-            detail.setTextColor(ContextCompat.getColor(requireContext(), R.color.connect_error_fill))
+            detail.setTextColor(ContextCompat.getColor(requireContext(), R.color.wb_status_error))
         } else {
             detail.text = state.latencyMs?.let { getString(R.string.policy_latency, it) } ?: "—"
             detail.setTextColor(ContextCompat.getColor(requireContext(), R.color.minimal_secondary))
@@ -434,9 +424,9 @@ class DashboardFragment : ToolbarFragment(R.layout.layout_dashboard) {
     private fun render(root: View) {
         val host = activity as? MainActivity ?: return
         val state = host.serviceState
-        if (renderedState != state) operationUntil = 0L
+        if (renderedState != state) actionGuard.reset()
         renderedState = state
-        renderHero(root, host, state)
+        renderStatus(root, host, state)
         val profileId = if (state.connected && DataStore.currentProfile > 0) DataStore.currentProfile else DataStore.selectedProxy
         if (profileId != renderedProfile) {
             renderedProfile = profileId
@@ -452,8 +442,14 @@ class DashboardFragment : ToolbarFragment(R.layout.layout_dashboard) {
                 if (nodeBound) bounce(root.findViewById(R.id.currentNodeLayout), 0.97f)
                 nodeBound = true
                 root.findViewById<TextView>(R.id.nodeName).text = profile?.displayName() ?: getString(R.string.minimal_select)
+                // 延迟是节点上一次测速的结果，不是实时值：明确标注「上次测速」，失败也如实写出。
                 root.findViewById<TextView>(R.id.nodeInfo).text = profile?.let {
-                    listOfNotNull(result.second?.displayName(), if (it.status == 1) "${it.ping} ms" else it.displayType()).joinToString(" · ")
+                    val lastTest = when (it.status) {
+                        1 -> getString(R.string.overview_node_last_test, it.ping)
+                        2, 3 -> getString(R.string.overview_node_last_test_failed)
+                        else -> null
+                    }
+                    listOfNotNull(result.second?.displayName(), it.displayType(), lastTest).joinToString(" · ")
                 } ?: "—"
             }
         }
@@ -505,63 +501,38 @@ class DashboardFragment : ToolbarFragment(R.layout.layout_dashboard) {
             .setInterpolator(OvershootInterpolator(2.2f)).start()
     }
 
-    private fun renderHero(root: View, host: MainActivity, state: BaseService.State) {
+    private fun overviewStatus(host: MainActivity, state: BaseService.State = host.serviceState): OverviewStatus {
         val health = host.lastModuleHealth
-        val comm = health?.commFailures ?: 0
-        val unreachable = comm >= RootTunService.FAILURES_BEFORE_UNKNOWN
-        val failed = health?.modulePhase in setOf("failed", "cleanup_required") && !state.started
-        val degraded = state == BaseService.State.Connected && health?.moduleHealth == "degraded"
-        val hero = when {
-            unreachable || failed || degraded -> Hero.ERROR
-            state == BaseService.State.Suspended -> Hero.SUSPENDED
-            state == BaseService.State.Connected -> Hero.CONNECTED
-            state == BaseService.State.Connecting || state == BaseService.State.Stopping -> Hero.CONNECTING
-            else -> Hero.IDLE
-        }
-        val ctx = requireContext()
-        val detail: CharSequence = when {
-            state == BaseService.State.Suspended -> getString(R.string.smart_auto_stop_resume_hint)
-            unreachable -> getString(R.string.home_hint_unreachable, comm)
-            degraded -> getString(R.string.home_hint_degraded)
-            failed -> io.nekohasekai.sagernet.bg.RootModuleErrors.message(ctx,
-                health?.moduleError?.ifBlank { null } ?: health?.moduleLastReason?.ifBlank { null } ?: health?.modulePhase.orEmpty())
-            state == BaseService.State.Stopping -> getString(R.string.home_hint_stopping)
-            hero == Hero.CONNECTING -> getString(R.string.home_hint_connecting)
-            hero == Hero.CONNECTED -> host.lastSpeedStats?.uptimeSeconds?.takeIf { it >= 0 }?.let {
-                getString(R.string.home_hint_connected, String.format(Locale.ROOT, "%02d:%02d:%02d", it / 3600, it % 3600 / 60, it % 60))
-            } ?: getString(R.string.home_hint_connected_plain)
-            else -> getString(R.string.home_hint_idle)
-        }
-        if (detail.toString() != renderedDetail?.toString()) {
-            renderedDetail = detail
-            root.findViewById<TextView>(R.id.statusDetail).text = detail
-        }
-        root.findViewById<View>(R.id.btnFailover).isVisible = degraded
-        if (hero == renderedHero) return
-        val first = renderedHero == null
-        renderedHero = hero
+        return OverviewStatus.resolve(OverviewStatus.Input(
+            state = state,
+            modulePhase = health?.modulePhase.orEmpty(),
+            moduleHealth = health?.moduleHealth.orEmpty(),
+            moduleError = health?.moduleError.orEmpty(),
+            moduleLastReason = health?.moduleLastReason.orEmpty(),
+            commFailures = health?.commFailures ?: 0,
+            unreachableAfter = RootTunService.FAILURES_BEFORE_UNKNOWN,
+        ))
+    }
+
+    /** UI 全面重设计（批次 2）：状态带 + 主操作。归约在 OverviewStatus，绘制在 OverviewStatusBinder。 */
+    private fun renderStatus(root: View, host: MainActivity, state: BaseService.State) {
+        val status = overviewStatus(host, state)
+        val detail = OverviewStatusBinder.detail(requireContext(), status,
+            uptimeSeconds = host.lastSpeedStats?.uptimeSeconds,
+            commFailures = host.lastModuleHealth?.commFailures ?: 0)
+        if (status == renderedStatus && detail.toString() == renderedDetail?.toString()) return
+        val first = renderedStatus == null
+        val toneChanged = renderedStatus?.tone != status.tone
+        renderedStatus = status
+        renderedDetail = detail
+        OverviewStatusBinder.bind(root, status, detail)
         // phase2: mark the home as fully drawn once its state is known (Macrobenchmark / am_activity_launch_time)
         if (first) runCatching { activity?.reportFullyDrawn() }
-        val on = ContextCompat.getColor(ctx, hero.on)
-        root.findViewById<MaterialCardView>(R.id.connectButton).setCardBackgroundColor(ContextCompat.getColor(ctx, hero.fill))
-        root.findViewById<ImageView>(R.id.connectIcon).imageTintList = ColorStateList.valueOf(on)
-        root.findViewById<TextView>(R.id.connectLabel).apply {
-            setTextColor(on)
-            setText(when {
-                hero == Hero.SUSPENDED -> R.string.smart_auto_stop_resume
-                hero == Hero.CONNECTING -> R.string.home_action_connecting
-                state.canStop -> R.string.home_action_disconnect
-                hero == Hero.ERROR -> R.string.home_action_retry
-                else -> R.string.home_action_connect
-            })
-        }
-        root.findViewById<CircularProgressIndicator>(R.id.connectProgress).visibility =
-            if (hero == Hero.CONNECTING) View.VISIBLE else View.INVISIBLE
-        root.findViewById<ImageView>(R.id.mascot).setImageResource(hero.mascot)
-        root.findViewById<TextView>(R.id.statusText).setText(hero.title)
-        if (!first) {
-            bounce(root.findViewById(R.id.mascot), 0.85f)
-            if (hero == Hero.CONNECTED) bounce(root.findViewById(R.id.connectButton), 0.9f)
+        if (!first && toneChanged) {
+            root.findViewById<View>(R.id.statusGlyph).apply {
+                alpha = 0f
+                animate().alpha(1f).setDuration(150).start()
+            }
         }
     }
 
@@ -591,8 +562,8 @@ class DashboardFragment : ToolbarFragment(R.layout.layout_dashboard) {
         testJob?.cancel(); testJob = null
         landingJob?.cancel(); landingJob = null
         testResult = "—"; landingCheckedProfile = -1L
-        renderedProfile = -1L; renderedState = null; operationUntil = 0L
-        renderedHero = null; renderedDetail = null; nodeBound = false
+        renderedProfile = -1L; renderedState = null; actionGuard.reset()
+        renderedStatus = null; renderedDetail = null; nodeBound = false
         if (isToolbarInitialized) toolbar.subtitle = null
         super.onDestroyView()
     }

@@ -1580,4 +1580,16 @@
     <string name="docs_card_recommendation_label">💡 设置推荐（以最稳定为绝对核心）</string>
     <!-- Phase 3 §P3.4：文档搜索空态（中文） -->
     <string name="docs_search_empty">没有匹配的文档</string>
+
+    <!-- UI 全面重设计（2026-12-31）概览 -->
+    <string name="overview_state_stopping">停止中</string>
+    <string name="overview_state_unreachable">模块失联</string>
+    <string name="overview_state_root_denied">未授予 Root</string>
+    <string name="overview_state_module_missing">模块未安装或已停用</string>
+    <string name="overview_state_bundle_mismatch">APK 与模块版本不配套</string>
+    <string name="overview_state_degraded">运行中 · 当前节点异常</string>
+    <string name="home_action_stopping">正在停止…</string>
+    <string name="overview_node_last_test">上次测速 %1$d ms</string>
+    <string name="overview_node_last_test_failed">上次测速失败</string>
+    <string name="overview_status_a11y">%1$s。%2$s</string>
 </resources>

@@ -1654,4 +1654,16 @@
     <string name="docs_card_recommendation_label">💡 Recommended setup (stability first)</string>
     <!-- Phase 3 §P3.4：文档搜索空态（默认英文） -->
     <string name="docs_search_empty">No matching topics</string>
+
+    <!-- UI 全面重设计（2026-12-31）概览 -->
+    <string name="overview_state_stopping">Stopping</string>
+    <string name="overview_state_unreachable">Module not responding</string>
+    <string name="overview_state_root_denied">Root access not granted</string>
+    <string name="overview_state_module_missing">Root module missing or disabled</string>
+    <string name="overview_state_bundle_mismatch">App and module versions don\'t match</string>
+    <string name="overview_state_degraded">Running · current node unhealthy</string>
+    <string name="home_action_stopping">Stopping…</string>
+    <string name="overview_node_last_test">last test %1$d ms</string>
+    <string name="overview_node_last_test_failed">last test failed</string>
+    <string name="overview_status_a11y">%1$s. %2$s</string>
 </resources>

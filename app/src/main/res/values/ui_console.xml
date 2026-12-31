@@ -3,6 +3,8 @@
 <resources>
     <dimen name="wb_primary_action_height">56dp</dimen>
     <dimen name="wb_status_glyph">20dp</dimen>
+    <!-- 概览列宽：窄屏 16dp 页边；宽屏加大页边，避免一行文字过长。 -->
+    <dimen name="wb_overview_side_padding">16dp</dimen>
 
     <!-- 导航：选中态 = 主题色 18% 底 + 文字加粗；未选中 = 次要文字色。颜色 + 字重双重区分。 -->
     <style name="Widget.WanBox.Nav.ActiveIndicator" parent="Widget.Material3.BottomNavigationView.ActiveIndicator">
