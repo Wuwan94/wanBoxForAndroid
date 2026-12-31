@@ -33,7 +33,8 @@
 
 ## 界面与交互
 
-- [ui-redesign-2026-12.zh-CN.md](./ui-redesign-2026-12.zh-CN.md)：2026-12 前端大改（设计系统 Token、设置页 8 分区、设置搜索、i18n 与无障碍），当前界面以此为准。
+- [ui-redesign-console-2026-12-31.zh-CN.md](./ui-redesign-console-2026-12-31.zh-CN.md)：2026-12-31 管理器 UI 全面重设计（基线、新旧映射、令牌、线框、概览状态机与分批记录）。
+- [ui-redesign-2026-12.zh-CN.md](./ui-redesign-2026-12.zh-CN.md)：2026-12 前端大改（设计系统 Token、设置页 8 分区、设置搜索、i18n 与无障碍），其 token 与设置分区仍沿用。
 - [ui-redesign/](./ui-redesign/README.zh-CN.md)：早期界面重构记录（v3.0.8 起，历史）。
 - [liquid-glass.zh-CN.md](./liquid-glass.zh-CN.md)：Liquid Glass 视觉规范。
 - [ui-consistency.zh-CN.md](./ui-consistency.zh-CN.md)：原生控件行为一致性设计。
