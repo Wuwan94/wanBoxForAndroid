@@ -38,10 +38,10 @@ ARCHIVED_PREVIEW = "v3.0.23-preview.3"
 # 源码预览线（nb4a.properties 的 PRE_VERSION_NAME / PRE_VERSION_CODE），由升版 PR 维护：与 PUBLISHED_PREVIEW
 # 相同表示该预览已发布；不同表示未发布候选，发行说明当前区段必须明确标为「未发布候选」。
 # v3.0.22 正式版升版时，预览线改为下一条线的未发布占位（PRE_VERSION_CODE 必须高于正式线 2055）。
-# v3.0.23-preview.4：模块码严格高于 preview.3 的 2058，故为 2059（APK 2059 × 5 + 4 = 10299）；2026-12-30 已发布，
-# 源码预览线与 PUBLISHED_PREVIEW 相同。preview 序号上限为 9，本行还可用到 preview.9。
-SOURCE_PREVIEW = "v3.0.23-preview.4"
-SOURCE_PREVIEW_CODE = "2059"
+# v3.0.23-preview.5 候选：模块码须严格高于已发布 preview.4 的 2059（--published-floor），故升到 2060；
+# APK 2060 × 5 + 5 = 10305。preview 序号上限为 9，本行还可用到 preview.9。
+SOURCE_PREVIEW = "v3.0.23-preview.5"
+SOURCE_PREVIEW_CODE = "2060"
 HISTORY_MARKER = "历史归档"
 
 # F3：指向已清理 Release 的死链必须改成纯文字并注明「原链接现为 404」，
