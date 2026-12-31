@@ -20,26 +20,26 @@ ROOT = Path(__file__).resolve().parents[2]
 STABLE_TAG = "v3.0.22"
 STABLE_CODE = "2055"
 STABLE_APK_CODE = "10275"
-# 当前已发布预览 v3.0.23-preview.4（2026-12-30 核对）内核为官方 v1.15.0-beta.7（pin 1914b704，含 ip_match_ptr 与 with_netbird）；
-# 上一预览 v3.0.23-preview.3 及 .2 / .1 / v3.0.22-preview.9 为官方 v1.15.0-beta.6（pin ad93cbc1）；正式版 v3.0.22 仍为 beta.6；
+# 当前已发布预览 v3.0.23-preview.5（2026-12-31 核对）与上一预览 v3.0.23-preview.4 内核为官方 v1.15.0-beta.7（pin 1914b704，含 ip_match_ptr 与 with_netbird）；
+# 更早的预览 v3.0.23-preview.3 及 .2 / .1 / v3.0.22-preview.9 为官方 v1.15.0-beta.6（pin ad93cbc1）；正式版 v3.0.22 仍为 beta.6；
 # preview.9 / preview.8 分别为 beta.6 / beta.5；preview.5 沿用 preview.4 随 PR #201 升级的官方 beta.4；
 # preview.3 与 preview.2 为 beta.1；已发布正式版 v3.0.19 仍为 alpha.13-reF1nd，文档当前区需明确区分。
 # 本常量只记已发布内核：发布回填时由 tools/diagnostics/sync_published_preview_docs.py 依发布证据（模块包
 # package-manifest.json 的 build.singBoxVersion）改写，不在升版或换内核 PR 里手改。
 PUBLISHED_SINGBOX_VERSION = "v1.15.0-beta.7"
 # wanbox:published-preview:begin — 由 tools/diagnostics/sync_published_preview_docs.py 依已验证发布证据生成，勿手改。
-# v3.0.23-preview.4 已发布：Preview Build run 52748046282 于 Wed 2026-12-30 8:16 PM CST (UTC+08:00) 上架；tag 与批准 SHA 同为
-# e6b23f21abd62ecbdc7f39394d41d23685cd6220，四件套经 Release 摘要、公开 SHA256SUMS 与下载回读核对一致。
-PUBLISHED_PREVIEW = "v3.0.23-preview.4"
-PUBLISHED_PREVIEW_COMMIT = "e6b23f21abd62ecbdc7f39394d41d23685cd6220"
-# 上一已发布预览 v3.0.23-preview.3 已被取代：当前区不再指向它，说明与资产快照只留在历史区。
-ARCHIVED_PREVIEW = "v3.0.23-preview.3"
+# v3.0.23-preview.5 已发布：Preview Build run 52926823055 于 Thu 2026-12-31 3:53 PM CST (UTC+08:00) 上架；tag 与批准 SHA 同为
+# 524311b190067a3cdb0b94b6940e80037236f0f6，四件套经 Release 摘要、公开 SHA256SUMS 与下载回读核对一致。
+PUBLISHED_PREVIEW = "v3.0.23-preview.5"
+PUBLISHED_PREVIEW_COMMIT = "524311b190067a3cdb0b94b6940e80037236f0f6"
+# 上一已发布预览 v3.0.23-preview.4 已被取代：当前区不再指向它，说明与资产快照只留在历史区。
+ARCHIVED_PREVIEW = "v3.0.23-preview.4"
 # wanbox:published-preview:end
 # 源码预览线（nb4a.properties 的 PRE_VERSION_NAME / PRE_VERSION_CODE），由升版 PR 维护：与 PUBLISHED_PREVIEW
 # 相同表示该预览已发布；不同表示未发布候选，发行说明当前区段必须明确标为「未发布候选」。
 # v3.0.22 正式版升版时，预览线改为下一条线的未发布占位（PRE_VERSION_CODE 必须高于正式线 2055）。
-# v3.0.23-preview.5 候选：模块码须严格高于已发布 preview.4 的 2059（--published-floor），故升到 2060；
-# APK 2060 × 5 + 5 = 10305。preview 序号上限为 9，本行还可用到 preview.9。
+# v3.0.23-preview.5：模块码严格高于 preview.4 的 2059，故为 2060（APK 2060 × 5 + 5 = 10305）；2026-12-31 已发布，
+# 源码预览线与 PUBLISHED_PREVIEW 相同。preview 序号上限为 9，本行还可用到 preview.9。
 SOURCE_PREVIEW = "v3.0.23-preview.5"
 SOURCE_PREVIEW_CODE = "2060"
 HISTORY_MARKER = "历史归档"
@@ -51,7 +51,8 @@ HISTORY_MARKER = "历史归档"
 # 合成候选树（如 tools/test_preview_publication_sync.py 的 v9.9.1-preview.2）
 # 会改写 PUBLISHED_PREVIEW / ARCHIVED_PREVIEW，写死的白名单必然把它们误判为死链。
 # 2026-12-30 核对 GitHub 线上 Release：正式版 v3.0.11 / .14 / .17 / .19 / .22 保留；当前预览
-# v3.0.23-preview.4 已发布；上一预览 v3.0.23-preview.3 在清理门控执行前仍在线上，先列入仍存续集合；
+# v3.0.23-preview.5 已发布；上一预览 v3.0.23-preview.4 与更早的 v3.0.23-preview.3 均仍在线上（维护者决定保留，
+# 本次不运行清理门控），列入仍存续集合；
 # v3.0.23-preview.2 / .1 已由清理门控 run 52735348437 删除（Release 与 tag 均 404），移入墓碑集合；
 # v3.0.22-preview.9 及更早旧预览此前已清理。
 #
@@ -61,10 +62,10 @@ HISTORY_MARKER = "历史归档"
 # 只从被改写的常量推导会把真实存在的链接误判为死链。
 RETAINED_RELEASE_TAGS = frozenset({
     "v3.0.11", "v3.0.14", "v3.0.17", "v3.0.19",
-    # 2026-12-30 经 GitHub API 核对 preview.3 的 Release 仍为 200：在 v3.0.23-preview.4 回填合入并由维护者
-    # 执行清理门控前仍在线上，删除后移入墓碑集合。preview.3 虽是当前 ARCHIVED_PREVIEW，仍需显式列出：
-    # 合成候选树会把 ARCHIVED_PREVIEW 改写成虚构 tag，历史区里真实的 preview.3 链接不能因此被判死链。
-    "v3.0.23-preview.3",
+    # 2026-12-31 经 GitHub API 核对 preview.3 与 preview.4 的 Release 仍为 200：v3.0.23-preview.5 回填合入后
+    # 二者继续保留（未批准清理），删除后才移入墓碑集合。preview.4 虽是当前 ARCHIVED_PREVIEW，仍需显式列出：
+    # 合成候选树会把 ARCHIVED_PREVIEW 改写成虚构 tag，历史区里真实的 preview.4 / preview.3 链接不能因此被判死链。
+    "v3.0.23-preview.3", "v3.0.23-preview.4",
 })
 # 单预览清理门控已删除的旧版本。保留为显式墓碑，避免 ARCHIVED_PREVIEW 在发布流程
 # 尚未执行或合成测试改写时被误当作当前仍存续的 Release。

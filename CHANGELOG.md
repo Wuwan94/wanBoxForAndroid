@@ -4,9 +4,12 @@
 
 ## wanBox 3.0.x 发布记录
 
-### v3.0.23-preview.5（预览候选，未发布）
+### v3.0.23-preview.5（已发布预览）
 
-- 候选未发布：`v3.0.23-preview.5` 的 tag 与 GitHub Release 均尚未创建。`PRE_VERSION_NAME=3.0.23-preview.5` / `PRE_VERSION_CODE=2060`，派生 APK `versionCode=10305`、Root 模块码 `2060`；内核为官方 sing-box `v1.15.0-beta.7`（不变）。本候选需在合入后的精确 `main` SHA 上先运行 `Preview Build`（`publish_release=false`），核对候选资产、签名、版本码、SHA-256 与 30 MiB 门禁后再发布。
+<!-- wanbox:published-preview-changelog:v3.0.23-preview.5:begin -->
+- 发布：[GitHub Release v3.0.23-preview.5](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.23-preview.5) 由 `Preview Build` [run `52926823055`](https://github.com/Wuwan94/wanBoxForAndroid/actions/runs/52926823055) 于 Thu 2026-12-31 3:53 PM CST (UTC+08:00) 发布；tag 与 `APPROVED_SHA` 同为 `524311b190067a3cdb0b94b6940e80037236f0f6`。四件套：APK `6458617` B / `e1d1a215…22fa8246`、普通 Root ZIP `22113791` B / `da6f40a8…5aea724c`、合一 ZIP `27913429` B / `3725f27e…0b945e2e`、`SHA256SUMS` `412` B / `b13e14d6…e69b221f`。APK + 普通模块合计 `28572408` B（27.25 MiB），低于 30 MiB 上限 `31457280` B。
+<!-- wanbox:published-preview-changelog:v3.0.23-preview.5:end -->
+- 内容：`PRE_VERSION_NAME=3.0.23-preview.5` / `PRE_VERSION_CODE=2060`，派生 APK `versionCode=10305`、Root 模块码 `2060`；内核为官方 sing-box `v1.15.0-beta.7`（不变）。
 - 内容：死代码清理——[PR #267](https://github.com/Wuwan94/wanBoxForAndroid/pull/267)（`size-verify.sh` 体积账本修正，CI 的 libcore `go test` 标签对齐发布 `CORE_TAGS`）；[PR #270](https://github.com/Wuwan94/wanBoxForAndroid/pull/270)（App 侧零引用代码、未用资源与 import 删除）；[PR #271](https://github.com/Wuwan94/wanBoxForAndroid/pull/271)（核心侧零引用代码删除：旧 `HTTPClient` / `ech` / `bounded`、`upload_queue`、`crypto`、`Unzip`、vendored `pubsub` 等）；[PR #272](https://github.com/Wuwan94/wanBoxForAndroid/pull/272)（删除未接线的 `ChainDisplayHelper` 整组）；[PR #273](https://github.com/Wuwan94/wanBoxForAndroid/pull/273)（移除 Compose 试点，MTU 帮助回退普通 `TextView`，release APK 约小 390 KB）；preview.4 发布回填 [PR #266](https://github.com/Wuwan94/wanBoxForAndroid/pull/266)。
 - 验证边界：Root 真机矩阵、MTU 帮助对话框回退后的真机显示均未验证；Kotlin/JVM 与插桩测试以 CI 为准。
 
