@@ -128,8 +128,10 @@ class NodeToolbarPopupLayoutTest {
                     ?: return@await false
                 val list = fragment.getCurrentGroupFragment()?.configurationListView ?: return@await false
                 val card = list.findViewHolderForAdapterPosition(0)?.itemView ?: return@await false
+                val menu = card.findViewById<View>(R.id.double_column_menu)
+                // 菜单按钮必须真在屏幕内：PR #276 CI 中分组页停在两页之间，isShown 仍为 true 但按钮在屏幕外。
                 card.findViewById<TextView>(R.id.profile_name)?.text?.toString() == fixtureNodeName &&
-                    card.findViewById<View>(R.id.double_column_menu)?.isShown == true
+                    menu?.isShown == true && screenBounds(host.window.decorView).contains(screenBounds(menu))
             }
             await("$themeName collapsed search") {
                 val fragment = host.supportFragmentManager.findFragmentById(R.id.fragment_holder) as? ConfigurationFragment

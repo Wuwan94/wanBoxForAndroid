@@ -649,9 +649,22 @@ class ConfigurationFragment @JvmOverloads constructor(
 
     private var isUserInteractingWithPager = false
 
+    /** 分组页空闲时若当前页没有贴齐（left≠0 或残留位移），立即对齐到当前页；拖动/惯性滚动中不干预。 */
+    private fun realignGroupPager() {
+        val pager = groupPagerView ?: return
+        if (pager.scrollState != ViewPager2.SCROLL_STATE_IDLE) return
+        val list = pager.getChildAt(0) as? RecyclerView ?: return
+        if ((pager.adapter?.itemCount ?: 0) <= pager.currentItem) return
+        val page = list.layoutManager?.findViewByPosition(pager.currentItem)
+        if (page != null && page.left == 0 && page.translationX == 0f) return
+        page?.translationX = 0f
+        list.scrollToPosition(pager.currentItem)
+    }
+
     val updateSelectedCallback = object : ViewPager2.OnPageChangeCallback() {
         override fun onPageScrollStateChanged(state: Int) {
             isUserInteractingWithPager = (state == ViewPager2.SCROLL_STATE_DRAGGING || state == ViewPager2.SCROLL_STATE_SETTLING)
+            if (state == ViewPager2.SCROLL_STATE_IDLE) realignGroupPager()
         }
 
         override fun onPageSelected(position: Int) {
@@ -1049,6 +1062,10 @@ class ConfigurationFragment @JvmOverloads constructor(
 
         groupPager.adapter = adapter
         groupPager.offscreenPageLimit = 2
+        // PR #276 CI（03631ec1/ca1b2365/01ad25da/ae66b525 截图）：主题切换重建后分组页停在两页之间（偏移约 448px，
+        // 当前页的节点卡片与菜单按钮被推出屏幕）。FragmentStateAdapter 有稳定 id，notifyDataSetChanged 会让内部
+        // RecyclerView 播放移动动画；分组页本身不需要条目动画，关掉它，并在空闲/重载后把当前页对齐。
+        (groupPager.getChildAt(0) as? RecyclerView)?.itemAnimator = null
 
         val primaryTextColor = requireContext().getColorAttr(android.R.attr.textColorPrimary)
         if (!select) {
@@ -2819,6 +2836,7 @@ class ConfigurationFragment @JvmOverloads constructor(
                                 if (!isUserInteractingWithPager && newSelectedGroupIndex != null && groupPager.currentItem != selectedGroupIndex) {
                                     groupPager.setCurrentItem(selectedGroupIndex, false)
                                 }
+                                groupPager.post { realignGroupPager() }
                                 // Show tab if there are ≥2 real groups (or ≥3 items including sentinel)
                                 val realGroupCount = groupList.count { it.id != ALL_GROUPS_SENTINEL_ID }
                                 val hideTab = realGroupCount < 2
