@@ -1603,4 +1603,13 @@
     <string name="subscription_row_failed_kept">上次更新失败：%1$s · 已保留现有 %2$d 个节点</string>
     <string name="subscription_row_partial">上次更新部分失败：%1$d 个节点未更新（%2$s）</string>
     <string name="subscription_link_not_set">未设置</string>
+    <!-- UI 全面重设计批次 5：规则页 -->
+    <string name="route_search">搜索规则</string>
+    <string name="route_search_hint">名称、匹配内容或出站</string>
+    <string name="route_summary_counts">%1$d 条规则 · 已启用 %2$d</string>
+    <string name="route_order_hint">自上而下匹配，先命中先生效。拖动调整优先级，滑动删除。</string>
+    <string name="route_order_hint_filtered">正在显示搜索结果；清空搜索后才能拖动或删除。</string>
+    <string name="route_effect_hint">修改立即保存；已连接时自动重载配置生效，未连接时下次连接生效。</string>
+    <string name="route_priority">#%1$d</string>
+    <string name="route_priority_a11y">优先级 %1$d</string>
 </resources>

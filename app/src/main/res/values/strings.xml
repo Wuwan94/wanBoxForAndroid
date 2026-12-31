@@ -1677,4 +1677,13 @@
     <string name="subscription_row_failed_kept">Last update failed: %1$s · kept %2$d existing nodes</string>
     <string name="subscription_row_partial">Last update partly failed: %1$d nodes not updated (%2$s)</string>
     <string name="subscription_link_not_set">Not set</string>
+    <!-- UI 全面重设计批次 5：规则页 -->
+    <string name="route_search">Search rules</string>
+    <string name="route_search_hint">Name, match or outbound</string>
+    <string name="route_summary_counts">%1$d rules · %2$d enabled</string>
+    <string name="route_order_hint">Matched top to bottom; the first hit wins. Drag to change priority, swipe to delete.</string>
+    <string name="route_order_hint_filtered">Showing search results. Clear the search to drag or delete.</string>
+    <string name="route_effect_hint">Changes save immediately. While connected the config reloads automatically; otherwise they apply on the next connect.</string>
+    <string name="route_priority">#%1$d</string>
+    <string name="route_priority_a11y">Priority %1$d</string>
 </resources>

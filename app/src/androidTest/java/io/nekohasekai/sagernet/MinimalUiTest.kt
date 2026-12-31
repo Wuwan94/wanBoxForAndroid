@@ -311,6 +311,20 @@ class MinimalUiTest {
             instrumentation.runOnMainSync {
                 val fragment = host.supportFragmentManager.findFragmentById(R.id.fragment_holder) as io.nekohasekai.sagernet.ui.RouteFragment
                 assertNull("Top-level rules page must not show a back arrow", fragment.toolbar.navigationIcon)
+                // UI 全面重设计批次 5：页头给出规则数／已启用与生效时机；有规则时首行带优先级 #1。
+                val adapter = fragment.ruleAdapter
+                val header = adapter.onCreateViewHolder(fragment.ruleListView, adapter.getItemViewType(0))
+                adapter.onBindViewHolder(header, 0)
+                val total = adapter.ruleList.size
+                val enabled = adapter.ruleList.count { it.enabled }
+                assertEquals(context.getString(R.string.route_summary_counts, total, enabled),
+                    header.itemView.findViewById<TextView>(R.id.route_summary).text.toString())
+                if (total > 0) {
+                    val row = adapter.onCreateViewHolder(fragment.ruleListView, adapter.getItemViewType(1))
+                    adapter.onBindViewHolder(row, 1)
+                    assertEquals("#1", row.itemView.findViewById<TextView>(R.id.route_priority).text.toString())
+                }
+                assertNotNull(fragment.toolbar.menu.findItem(R.id.action_search_rules))
             }
             captureScreen("03b-rules")
 

@@ -55,6 +55,8 @@ internal fun reorderRuleItems(ruleList: MutableList<RuleEntity>, from: Int, to: 
 class RouteFragment : ToolbarFragment(R.layout.layout_route), Toolbar.OnMenuItemClickListener {
 
     companion object {
+        /** UI 重设计批次 5：只刷新优先级序号的局部绑定。 */
+        private val PRIORITY_PAYLOAD = Any()
         val CN_APPS = setOf(
             "com.tencent.mm",
             "com.tencent.mobileqq",
@@ -122,6 +124,16 @@ class RouteFragment : ToolbarFragment(R.layout.layout_route), Toolbar.OnMenuItem
         toolbar.setTitle(R.string.menu_route)
         toolbar.inflateMenu(R.menu.add_route_menu)
         toolbar.setOnMenuItemClickListener(this)
+        (toolbar.menu.findItem(R.id.action_search_rules)?.actionView as? androidx.appcompat.widget.SearchView)?.apply {
+            queryHint = getString(R.string.route_search_hint)
+            setOnQueryTextListener(object : androidx.appcompat.widget.SearchView.OnQueryTextListener {
+                override fun onQueryTextSubmit(query: String?) = true.also { clearFocus() }
+                override fun onQueryTextChange(newText: String?): Boolean {
+                    if (::ruleAdapter.isInitialized) ruleAdapter.setQuery(newText.orEmpty())
+                    return true
+                }
+            })
+        }
 
         ruleListView = view.findViewById(R.id.route_list)
         updateBottomPadding()
@@ -136,7 +148,7 @@ class RouteFragment : ToolbarFragment(R.layout.layout_route), Toolbar.OnMenuItem
             override fun getSwipeDirs(
                 recyclerView: RecyclerView,
                 viewHolder: RecyclerView.ViewHolder,
-            ) = if (viewHolder is RuleAdapter.DocumentHolder) {
+            ) = if (viewHolder is RuleAdapter.DocumentHolder || !ruleAdapter.reorderAllowed) {
                 0
             } else {
                 super.getSwipeDirs(recyclerView, viewHolder)
@@ -145,7 +157,7 @@ class RouteFragment : ToolbarFragment(R.layout.layout_route), Toolbar.OnMenuItem
             override fun getDragDirs(
                 recyclerView: RecyclerView,
                 viewHolder: RecyclerView.ViewHolder,
-            ) = if (viewHolder is RuleAdapter.DocumentHolder) {
+            ) = if (viewHolder is RuleAdapter.DocumentHolder || !ruleAdapter.reorderAllowed) {
                 0
             } else {
                 super.getDragDirs(recyclerView, viewHolder)
@@ -175,6 +187,8 @@ class RouteFragment : ToolbarFragment(R.layout.layout_route), Toolbar.OnMenuItem
             ) {
                 super.clearView(recyclerView, viewHolder)
                 ruleAdapter.commitMove()
+                // 拖拽结束后再刷新优先级序号，拖动过程中不打断手势
+                ruleAdapter.refreshPriorities()
             }
         }).attachToRecyclerView(ruleListView)
     }
@@ -313,6 +327,38 @@ class RouteFragment : ToolbarFragment(R.layout.layout_route), Toolbar.OnMenuItem
     inner class RuleAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>(), ProfileManager.RuleListener, UndoSnackbarManager.Interface<RuleEntity> {
 
         val ruleList = ArrayList<RuleEntity>()
+        // UI 重设计批次 5：搜索只过滤显示；shown 是 ruleList 的下标，优先级 = 下标 + 1。
+        private var query = ""
+        private var shown: List<Int> = emptyList()
+        val reorderAllowed: Boolean get() = RuleListView.reorderAllowed(query)
+
+        private fun row(rule: RuleEntity) = RuleListView.Row(
+            name = rule.displayName(),
+            summary = rule.mkSummary(),
+            outbound = when {
+                rule.policyGroupId != null -> getString(R.string.route_policy_group)
+                rule.outbound == 0L -> getString(R.string.route_proxy)
+                rule.outbound == -1L -> getString(R.string.route_bypass)
+                rule.outbound == -2L -> getString(R.string.route_block)
+                else -> ""
+            },
+            enabled = rule.enabled,
+        )
+
+        private fun recomputeShown() {
+            shown = if (RuleListView.normalize(query).isEmpty()) ruleList.indices.toList()
+            else RuleListView.visibleIndices(query, ruleList.map(::row))
+        }
+
+        fun setQuery(text: String) {
+            if (text == query) return
+            query = text
+            recomputeShown()
+            notifyDataSetChanged()
+        }
+
+        private fun ruleAt(position: Int): RuleEntity =
+            if (RuleListView.normalize(query).isEmpty()) ruleList[position - 1] else ruleList[shown[position - 1]]
         private var outboundErrors = emptyMap<Long, io.nekohasekai.sagernet.route.OutboundReferenceValidator.Issue>()
         private val reloadGeneration = java.util.concurrent.atomic.AtomicLong()
         suspend fun reload() {
@@ -329,6 +375,7 @@ class RouteFragment : ToolbarFragment(R.layout.layout_route), Toolbar.OnMenuItem
                 outboundErrors = errors
                 ruleList.clear()
                 ruleList.addAll(rules)
+                recomputeShown()
                 ruleAdapter.notifyDataSetChanged()
             }
         }
@@ -355,27 +402,41 @@ class RouteFragment : ToolbarFragment(R.layout.layout_route), Toolbar.OnMenuItem
             return 1
         }
 
+        fun refreshPriorities() {
+            if (itemCount > 1) notifyItemRangeChanged(1, itemCount - 1, PRIORITY_PAYLOAD)
+        }
+
+        override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int, payloads: MutableList<Any>) {
+            if (holder is RuleHolder && payloads.isNotEmpty() && payloads.all { it === PRIORITY_PAYLOAD }) {
+                holder.bindPriority()
+                return
+            }
+            super.onBindViewHolder(holder, position, payloads)
+        }
+
         override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
             if (holder is DocumentHolder) {
                 holder.bind()
             } else if (holder is RuleHolder) {
-                holder.bind(ruleList[position - 1])
+                holder.bind(ruleAt(position))
             }
         }
 
         override fun getItemCount(): Int {
-            return ruleList.size + 1
+            return (if (RuleListView.normalize(query).isEmpty()) ruleList.size else shown.size) + 1
         }
 
         override fun getItemId(position: Int): Long {
             if (position == 0) return 0L
-            return ruleList[position - 1].id
+            return ruleAt(position).id
         }
 
         private val updated = HashSet<RuleEntity>()
         fun move(from: Int, to: Int) {
             if (from == to) return
+            if (!reorderAllowed) return
             updated.addAll(reorderRuleItems(ruleList, from, to))
+            recomputeShown()
             notifyItemMoved(from, to)
         }
 
@@ -389,14 +450,18 @@ class RouteFragment : ToolbarFragment(R.layout.layout_route), Toolbar.OnMenuItem
 
         fun remove(index: Int) {
             ruleList.removeAt(index - 1)
+            recomputeShown()
             notifyItemRemoved(index)
+            notifyItemChanged(0)
         }
 
         override fun undo(actions: List<Pair<Int, RuleEntity>>) {
             for ((index, item) in actions) {
                 ruleList.add(index - 1, item)
+                recomputeShown()
                 notifyItemInserted(index)
             }
+            notifyItemChanged(0)
         }
 
         override fun commit(actions: List<Pair<Int, RuleEntity>>) {
@@ -429,11 +494,16 @@ class RouteFragment : ToolbarFragment(R.layout.layout_route), Toolbar.OnMenuItem
             onMainDispatcher { autoReloadServiceIfStarted() }
         }
 
-        inner class DocumentHolder(binding: LayoutEmptyRouteBinding) : RecyclerView.ViewHolder(binding.root) {
+        inner class DocumentHolder(private val binding: LayoutEmptyRouteBinding) : RecyclerView.ViewHolder(binding.root) {
             fun bind() {
                 itemView.setOnClickListener {
                     it.context.launchCustomTab("https://t.me/OwnBoxs")
                 }
+                // UI 重设计批次 5：规则数／已启用、匹配顺序与生效时机（运行中自动重载，未运行则下次连接生效）。
+                val summary = RuleListView.summary(ruleList.map(::row))
+                binding.routeSummary.text = getString(R.string.route_summary_counts, summary.total, summary.enabled)
+                binding.routeOrderHint.text = getString(
+                    if (reorderAllowed) R.string.route_order_hint else R.string.route_order_hint_filtered)
             }
         }
 
@@ -448,8 +518,18 @@ class RouteFragment : ToolbarFragment(R.layout.layout_route), Toolbar.OnMenuItem
             val shareLayout = binding.share
             val enableSwitch = binding.enable
 
+            val priority = binding.routePriority
+
+            fun bindPriority() {
+                val index = ruleList.indexOfFirst { it.id == rule.id }
+                priority.text = if (index >= 0) getString(R.string.route_priority, index + 1) else ""
+                priority.contentDescription = if (index >= 0) getString(R.string.route_priority_a11y, index + 1) else null
+            }
+
             fun bind(ruleEntity: RuleEntity) {
                 rule = ruleEntity
+                bindPriority()
+                itemView.alpha = if (rule.enabled) 1f else 0.6f
                 val issue = outboundErrors[rule.id]
                 outboundError.visibility = if (issue == null) View.GONE else View.VISIBLE
                 // N6：缺失策略组用 design.md §10 原句；缺失节点沿用既有条目格式。
@@ -480,6 +560,8 @@ class RouteFragment : ToolbarFragment(R.layout.layout_route), Toolbar.OnMenuItem
                 enableSwitch.setOnCheckedChangeListener(null)
                 enableSwitch.isChecked = rule.enabled
                 enableSwitch.setOnCheckedChangeListener { _, isChecked ->
+                    itemView.alpha = if (isChecked) 1f else 0.6f
+                    notifyItemChanged(0)
                     SagerNet.application.applicationScope.launch(Dispatchers.Default) {
                         rule.enabled = isChecked
                         SagerDatabase.rulesDao.updateRule(rule)
