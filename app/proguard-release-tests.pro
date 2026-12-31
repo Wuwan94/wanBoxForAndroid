@@ -207,10 +207,11 @@
 }
 -keep,allowobfuscation class androidx.preference.** { public *; }
 -keep,allowobfuscation class androidx.room.** { public *; }
-# Compose 试点：release 仪器测试的测试 APK 通过父 ClassLoader 复用 target APK 中的
-# Kotlin/AndroidX/Compose 类（如 ContinuationInterceptor$DefaultImpls、InfiniteAnimationPolicy、
-# ViewTreeLifecycleOwner、IntObjectMapKt）。生产路径未引用的类和方法会被 R8 裁剪或改名，
-# 测试 APK 按未混淆签名调用时会报 NoClassDefFoundError/NoSuchMethodError。
+# release 仪器测试的测试 APK 通过父 ClassLoader 复用 target APK 中的 Kotlin/AndroidX 类
+# （如 ContinuationInterceptor$DefaultImpls、ViewTreeLifecycleOwner、IntObjectMapKt）。
+# 生产路径未引用的类和方法会被 R8 裁剪或改名，测试 APK 按未混淆签名调用时会报
+# NoClassDefFoundError/NoSuchMethodError。最初为 Compose 试点加入；试点已于 2026-12-31 移除，
+# 但这三条是通用的跨 APK 保留规则，其余仪器测试（协程、room-testing 等）可能同样依赖，故保留。
 # 仅在 -PwanboxReleaseTests 验证构建中保留，发布产物不加载本文件。
 -keep class kotlin.** { *; }
 -keep class kotlinx.** { *; }

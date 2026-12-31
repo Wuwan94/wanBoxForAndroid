@@ -86,12 +86,6 @@ class DependencyFloorContractTest(unittest.TestCase):
                 self.assertGreaterEqual(len(versions), 2, versions)
                 self.assertEqual(len(set(versions.values())), 1, f'{group} versions drifted: {versions}')
 
-    def test_compose_artifacts_stay_governed_by_the_bom(self):
-        gradle = (ROOT / 'app/build.gradle.kts').read_text()
-        self.assertRegex(gradle, r'platform\("androidx\.compose:compose-bom:[^"]+"\)')
-        pinned = [coord for _, _, coord, _ in declarations() if coord.startswith('androidx.compose.')]
-        self.assertEqual(pinned, [], 'Compose artifacts must take their version from compose-bom')
-
 
 if __name__ == '__main__':
     unittest.main()
