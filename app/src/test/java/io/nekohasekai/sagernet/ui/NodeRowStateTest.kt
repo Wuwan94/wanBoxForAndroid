@@ -42,10 +42,24 @@ class NodeRowStateTest {
     }
 
     @Test fun testResultsAreHistoricalAndNeverInvented() {
-        assertEquals(NodeTestLabel.LastOk(28), NodeRowState.testLabel(1, 28, null))
-        assertEquals(NodeTestLabel.Untested, NodeRowState.testLabel(1, 0, null))
-        assertEquals(NodeTestLabel.Untested, NodeRowState.testLabel(0, 99, null))
-        assertEquals(NodeTestLabel.LastFailed("timeout"), NodeRowState.testLabel(2, 0, "timeout"))
-        assertEquals(NodeTestLabel.LastFailed(null), NodeRowState.testLabel(3, 0, " "))
+        val now = 10_000_000L
+        val recent = now - 60_000L
+        assertEquals(NodeTestLabel.LastOk(28, stale = false), NodeRowState.testLabel(1, 28, null, recent, now))
+        assertEquals(NodeTestLabel.Untested, NodeRowState.testLabel(1, 0, null, recent, now))
+        assertEquals(NodeTestLabel.Untested, NodeRowState.testLabel(0, 99, null, recent, now))
+        assertEquals(NodeTestLabel.LastFailed("timeout", stale = false), NodeRowState.testLabel(2, 0, "timeout", recent, now))
+        assertEquals(NodeTestLabel.LastFailed(null, stale = false), NodeRowState.testLabel(3, 0, " ", recent, now))
+    }
+
+    @Test fun resultsOlderThanThirtyMinutesOrUndatedAreStale() {
+        val now = 10_000_000L
+        // 30 分钟整仍算「上次测速」，超过才「已过期」。
+        assertEquals(NodeTestLabel.LastOk(28, stale = false), NodeRowState.testLabel(1, 28, null, now - 1_800_000L, now))
+        assertEquals(NodeTestLabel.LastOk(28, stale = true), NodeRowState.testLabel(1, 28, null, now - 1_800_001L, now))
+        // v11 升级来的旧行没有时间（NULL）：时间未知，不当作新鲜结果。
+        assertEquals(NodeTestLabel.LastOk(28, stale = true), NodeRowState.testLabel(1, 28, null, null, now))
+        assertEquals(NodeTestLabel.LastFailed("timeout", stale = true), NodeRowState.testLabel(2, 0, "timeout", null, now))
+        // 时钟回拨导致时间戳在未来：同样不可信。
+        assertEquals(NodeTestLabel.LastOk(28, stale = true), NodeRowState.testLabel(1, 28, null, now + 120_000L, now))
     }
 }

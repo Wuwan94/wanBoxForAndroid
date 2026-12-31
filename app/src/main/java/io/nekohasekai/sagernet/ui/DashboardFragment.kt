@@ -444,10 +444,15 @@ class DashboardFragment : ToolbarFragment(R.layout.layout_dashboard) {
                 root.findViewById<TextView>(R.id.nodeName).text = profile?.displayName() ?: getString(R.string.minimal_select)
                 // 延迟是节点上一次测速的结果，不是实时值：明确标注「上次测速」，失败也如实写出。
                 root.findViewById<TextView>(R.id.nodeInfo).text = profile?.let {
-                    val lastTest = when (it.status) {
-                        1 -> getString(R.string.overview_node_last_test, it.ping)
-                        2, 3 -> getString(R.string.overview_node_last_test_failed)
-                        else -> null
+                    // >30 分钟或时间未知（v11 旧行）标「已过期」。
+                    val lastTest = when (val label = NodeRowState.testLabel(
+                        it.status, it.ping, it.error, it.lastTestedAt, System.currentTimeMillis(),
+                    )) {
+                        is NodeTestLabel.LastOk -> getString(
+                            if (label.stale) R.string.node_stale_test_ms else R.string.overview_node_last_test, label.ms)
+                        is NodeTestLabel.LastFailed -> getString(
+                            if (label.stale) R.string.overview_node_stale_test_failed else R.string.overview_node_last_test_failed)
+                        NodeTestLabel.Untested -> null
                     }
                     listOfNotNull(result.second?.displayName(), it.displayType(), lastTest).joinToString(" · ")
                 } ?: "—"

@@ -1591,12 +1591,15 @@
     <string name="home_action_stopping">正在停止…</string>
     <string name="overview_node_last_test">上次测速 %1$d ms</string>
     <string name="overview_node_last_test_failed">上次测速失败</string>
+    <string name="overview_node_stale_test_failed">已过期 · 测速失败</string>
     <string name="overview_status_a11y">%1$s。%2$s</string>
     <!-- UI 全面重设计批次 3：节点行 -->
     <string name="node_switching">正在切换…（尚未确认）</string>
     <string name="node_switch_failed_kept">切换失败 · 已保留原节点</string>
     <string name="node_last_test_ms">上次测速 %1$d ms</string>
     <string name="node_last_test_failed_reason">上次测速失败：%1$s</string>
+    <string name="node_stale_test_ms">已过期 · %1$d ms</string>
+    <string name="node_stale_test_failed_reason">已过期 · 失败：%1$s</string>
     <!-- UI 全面重设计批次 4：订阅行 -->
     <string name="subscription_row_updating">正在更新…</string>
     <string name="subscription_row_failed">上次更新失败：%1$s</string>

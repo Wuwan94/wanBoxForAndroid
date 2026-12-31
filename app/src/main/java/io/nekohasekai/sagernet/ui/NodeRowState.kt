@@ -18,11 +18,14 @@ sealed interface ProfileSwitchState {
 
 enum class NodeSelectionMark { NONE, SELECTED, ACTIVE, SWITCHING, SWITCH_FAILED }
 
-/** 节点行上「上次测速」的展示归类；数据库只有结果没有时间戳，因此一律标为历史值。 */
+/**
+ * 节点行上测速结果的展示归类。结果一律是历史值（「上次测速」）；
+ * [stale] 为 true 表示超过 [NodeRowState.STALE_AFTER_MS] 或时间未知（v11 升级来的旧行、时钟回拨），显示「已过期」。
+ */
 sealed interface NodeTestLabel {
     data object Untested : NodeTestLabel
-    data class LastOk(val ms: Int) : NodeTestLabel
-    data class LastFailed(val reason: String?) : NodeTestLabel
+    data class LastOk(val ms: Int, val stale: Boolean) : NodeTestLabel
+    data class LastFailed(val reason: String?, val stale: Boolean) : NodeTestLabel
 }
 
 object NodeRowState {
@@ -46,10 +49,19 @@ object NodeRowState {
         return if (connected && currentProfile == id) NodeSelectionMark.ACTIVE else NodeSelectionMark.SELECTED
     }
 
-    /** Room `ProxyEntity.status`：1 成功、2 错误、3 不可用、其余未测。 */
-    fun testLabel(status: Int, ping: Int, error: String?): NodeTestLabel = when (status) {
-        1 -> if (ping > 0) NodeTestLabel.LastOk(ping) else NodeTestLabel.Untested
-        2, 3 -> NodeTestLabel.LastFailed(error?.takeIf { it.isNotBlank() })
+    /** 测速结果超过 30 分钟视为「已过期」。 */
+    const val STALE_AFTER_MS = 30 * 60_000L
+
+    fun isStale(testedAt: Long?, now: Long): Boolean =
+        testedAt == null || testedAt > now || now - testedAt > STALE_AFTER_MS
+
+    /**
+     * Room `ProxyEntity.status`：1 成功、2 错误、3 不可用、其余未测。
+     * @param testedAt `ProxyEntity.lastTestedAt`，NULL 表示时间未知。
+     */
+    fun testLabel(status: Int, ping: Int, error: String?, testedAt: Long?, now: Long): NodeTestLabel = when (status) {
+        1 -> if (ping > 0) NodeTestLabel.LastOk(ping, isStale(testedAt, now)) else NodeTestLabel.Untested
+        2, 3 -> NodeTestLabel.LastFailed(error?.takeIf { it.isNotBlank() }, isStale(testedAt, now))
         else -> NodeTestLabel.Untested
     }
 

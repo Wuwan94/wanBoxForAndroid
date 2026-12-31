@@ -2127,6 +2127,7 @@ class ConfigurationFragment @JvmOverloads constructor(
                             if (p != null) {
                                 p.status = 3
                                 p.error = sample.error
+                                p.lastTestedAt = System.currentTimeMillis()
                                 SagerDatabase.proxyDao.updateProxy(p)
                                 ProfileManager.postUpdate(sample.profileId)
                             }
@@ -2276,6 +2277,7 @@ class ConfigurationFragment @JvmOverloads constructor(
                             if (p != null) {
                                 p.status = 3
                                 p.error = sample.error
+                                p.lastTestedAt = System.currentTimeMillis()
                                 SagerDatabase.proxyDao.updateProxy(p)
                                 ProfileManager.postUpdate(sample.profileId)
                             }
@@ -2480,7 +2482,8 @@ class ConfigurationFragment @JvmOverloads constructor(
                 profile.error = e.readableMessage
             }
             try {
-                SagerDatabase.proxyDao.updatePingResult(profile.id, profile.status, profile.ping, profile.error)
+                profile.lastTestedAt = System.currentTimeMillis()
+                SagerDatabase.proxyDao.updatePingResult(profile.id, profile.status, profile.ping, profile.error, profile.lastTestedAt)
                 ProfileManager.postUpdate(profile, false)
             } catch (e: Exception) {
                 Logs.w(e)
@@ -2550,7 +2553,8 @@ class ConfigurationFragment @JvmOverloads constructor(
                         }
 
                         try {
-                            SagerDatabase.proxyDao.updatePingResult(profile.id, profile.status, profile.ping, profile.error)
+                            profile.lastTestedAt = System.currentTimeMillis()
+                            SagerDatabase.proxyDao.updatePingResult(profile.id, profile.status, profile.ping, profile.error, profile.lastTestedAt)
                             ProfileManager.postUpdate(profile, false)
                         } catch (e: Exception) {
                             Logs.w(e)
@@ -2638,7 +2642,8 @@ class ConfigurationFragment @JvmOverloads constructor(
                         }
 
                         try {
-                            SagerDatabase.proxyDao.updatePingResult(profile.id, profile.status, profile.ping, profile.error)
+                            profile.lastTestedAt = System.currentTimeMillis()
+                            SagerDatabase.proxyDao.updatePingResult(profile.id, profile.status, profile.ping, profile.error, profile.lastTestedAt)
                             ProfileManager.postUpdate(profile, false)
                         } catch (e: Exception) {
                             Logs.w(e)
@@ -4352,21 +4357,24 @@ class ConfigurationFragment @JvmOverloads constructor(
                         getString(R.string.node_switch_failed_kept), requireContext().getColor(R.color.wb_status_error))
                     else -> Unit
                 }
-                // UI 重设计批次 3：数据库只有结果没有时间，测速结果一律标「上次」，不冒充实时值。
-                when (val label = NodeRowState.testLabel(proxyEntity.status, proxyEntity.ping, proxyEntity.error)) {
+                // UI 重设计：测速结果一律是历史值；>30 分钟或时间未知标「已过期」，不冒充实时值。
+                when (val label = NodeRowState.testLabel(
+                    proxyEntity.status, proxyEntity.ping, proxyEntity.error,
+                    proxyEntity.lastTestedAt, System.currentTimeMillis(),
+                )) {
                     is NodeTestLabel.LastOk -> appendPart(
-                        getString(R.string.node_last_test_ms, label.ms),
+                        getString(if (label.stale) R.string.node_stale_test_ms else R.string.node_last_test_ms, label.ms),
                         requireContext().getColor(R.color.minimal_secondary),
                     )
 
                     is NodeTestLabel.LastFailed -> if (proxyEntity.status == 2) appendPart(
-                        getString(R.string.node_last_test_failed_reason, label.reason ?: "<?>"),
+                        getString(if (label.stale) R.string.node_stale_test_failed_reason else R.string.node_last_test_failed_reason, label.reason ?: "<?>"),
                         requireContext().getColour(R.color.wb_status_error),
                     ) else {
                         val error = proxyEntity.error ?: "<?>"
                         val friendly = Protocols.genFriendlyMsg(error)
                         appendPart(
-                            getString(R.string.node_last_test_failed_reason,
+                            getString(if (label.stale) R.string.node_stale_test_failed_reason else R.string.node_last_test_failed_reason,
                                 if (friendly != error) friendly else getString(R.string.unavailable)),
                             requireContext().getColour(R.color.wb_status_error),
                         )

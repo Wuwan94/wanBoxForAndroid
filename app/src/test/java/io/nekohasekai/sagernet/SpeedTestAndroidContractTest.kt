@@ -103,8 +103,9 @@ class SpeedTestAndroidContractTest {
         assertTrue(entity.contains("speedTestMode = ''"))
         assertTrue(entity.contains("speedTestDownloadBitsPerSecond = 0"))
         assertTrue(entity.contains("speedTestUploadBitsPerSecond = 0"))
-        // N6：Room 10→11（policyGroupId 字段，手写 MIGRATION_10_11）。
-        assertTrue(database.contains("version = 11"))
+        // N6：Room 10→11（policyGroupId 字段，手写 MIGRATION_10_11）；UI 重设计 11→12（lastTestedAt，手写 MIGRATION_11_12）。
+        assertTrue(database.contains("version = 12"))
+        assertTrue(entity.contains("lastTestedAt = NULL"))
         assertTrue(database.contains("AutoMigration(from = 8, to = 9)"))
     }
 

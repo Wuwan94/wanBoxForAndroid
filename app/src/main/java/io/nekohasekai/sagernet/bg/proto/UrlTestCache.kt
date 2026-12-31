@@ -28,6 +28,7 @@ object UrlTestCache {
         id = 0L, groupId = 0L, userOrder = 0L, tx = 0L, rx = 0L,
         status = 0, ping = 0, error = null, uuid = "",
         speedTestMode = "", speedTestDownloadBitsPerSecond = 0L, speedTestUploadBitsPerSecond = 0L,
+        lastTestedAt = null,
     ).hashCode()
 
     private fun freshKey(profileId: Long, fingerprint: Int) = FreshKey(profileId, fingerprint)
