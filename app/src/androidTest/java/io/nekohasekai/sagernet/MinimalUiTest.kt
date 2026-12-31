@@ -62,6 +62,8 @@ class MinimalUiTest {
                         }
                         val profile = ProfileManager.createProfile(group.id, bean)
                         profile.status = 1; profile.ping = 28 + index * 7 + node * 14
+                        // Room v12：带测速时间，行上显示「上次测速」而非「已过期」（>30 分钟或时间未知）。
+                        profile.lastTestedAt = System.currentTimeMillis()
                         ProfileManager.updateProfile(profile)
                         if (index == 0 && node == 0) DataStore.selectedProxy = profile.id
                     }
