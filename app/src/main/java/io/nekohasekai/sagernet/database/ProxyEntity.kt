@@ -87,6 +87,11 @@ data class ProxyEntity(
     var configBean: ConfigBean? = null,
     @ColumnInfo(defaultValue = "NULL") var snellBean: SnellBean? = null,
     @ColumnInfo(defaultValue = "NULL") var balancerBean: BalancerBean? = null,
+    /**
+     * UI 重设计：最近一次延迟测试写入结果的时间（epoch ms）。Room v12 新增可空列，旧行为 NULL（时间未知）。
+     * 仅用于「上次测速 / 已过期」展示；不进 Kryo / 备份格式，也不参与 UrlTestCache 配置指纹。
+     */
+    @ColumnInfo(defaultValue = "NULL") var lastTestedAt: Long? = null,
 ) : Serializable() {
 
     companion object {
@@ -692,8 +697,8 @@ data class ProxyEntity(
         @Update
         fun updateProxy(proxies: List<ProxyEntity>): Int
 
-        @Query("UPDATE proxy_entities SET status = :status, ping = :ping, error = :error WHERE id = :proxyId")
-        fun updatePingResult(proxyId: Long, status: Int, ping: Int, error: String?): Int
+        @Query("UPDATE proxy_entities SET status = :status, ping = :ping, error = :error, lastTestedAt = :testedAt WHERE id = :proxyId")
+        fun updatePingResult(proxyId: Long, status: Int, ping: Int, error: String?, testedAt: Long?): Int
 
         @Query("UPDATE proxy_entities SET rx = :rx, tx = :tx WHERE id = :proxyId")
         fun updateTraffic(proxyId: Long, rx: Long, tx: Long): Int
@@ -722,7 +727,8 @@ data class ProxyEntity(
                 error = NULL,
                 speedTestMode = '',
                 speedTestDownloadBitsPerSecond = 0,
-                speedTestUploadBitsPerSecond = 0
+                speedTestUploadBitsPerSecond = 0,
+                lastTestedAt = NULL
                 WHERE groupId = :groupId"""
         )
         fun clearTestResults(groupId: Long): Int
@@ -734,7 +740,8 @@ data class ProxyEntity(
                 error = NULL,
                 speedTestMode = '',
                 speedTestDownloadBitsPerSecond = 0,
-                speedTestUploadBitsPerSecond = 0"""
+                speedTestUploadBitsPerSecond = 0,
+                lastTestedAt = NULL"""
         )
         fun clearAllTestResults(): Int
 

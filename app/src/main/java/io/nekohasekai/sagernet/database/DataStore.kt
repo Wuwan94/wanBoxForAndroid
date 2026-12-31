@@ -86,7 +86,8 @@ object DataStore : OnPreferenceDataStoreChangeListener {
     var clashApiControllerPort by configurationStore.int("clash_api_controller_port") { 0 }
     var showBottomBar by configurationStore.boolean(Key.SHOW_BOTTOM_BAR)
     var confirmProfileDelete by configurationStore.boolean(Key.CONFIRM_PROFILE_DELETE) { true }
-    var groupLayoutMode by configurationStore.stringToInt(Key.GROUP_LAYOUT_MODE) { 1 }
+    // UI 全面重设计批次 3：未设置过的用户默认单列密集列表；已选择多列的用户保持原值。
+    var groupLayoutMode by configurationStore.stringToInt(Key.GROUP_LAYOUT_MODE) { 0 }
     // preview.18 UI 改造：节点页显示设置
     var nodeColumnCount by configurationStore.stringToInt(Key.NODE_COLUMN_COUNT) { 2 }
     var nodeNameTextSize by configurationStore.stringToInt(Key.NODE_NAME_TEXT_SIZE) { 14 }

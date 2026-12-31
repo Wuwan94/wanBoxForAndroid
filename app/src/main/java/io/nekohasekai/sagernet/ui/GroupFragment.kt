@@ -329,9 +329,18 @@ class GroupFragment : ToolbarFragment(R.layout.layout_group),
         val groupList = ArrayList<ProxyGroup>()
         // @author 雾晚: group sizes fetched once per reload; bind() must not hit DB per row.
         var groupCounts: Map<Long, Long> = emptyMap()
+        // UI 重设计批次 4：每组最近一次更新结果（已持久化的分类码与计数），随 reload 一次读出。
+        var lastResults: Map<Long, io.nekohasekai.sagernet.core.contracts.SubscriptionUpdateRecord> = emptyMap()
+
+        private fun readLastResults(groups: List<ProxyGroup>) = groups
+            .filter { it.type == GroupType.SUBSCRIPTION }
+            .mapNotNull { group ->
+                runCatching { io.nekohasekai.sagernet.group.SubscriptionUpdateHistory.readNow(group.id) }
+                    .getOrNull()?.let { group.id to it }
+            }.toMap()
 
         suspend fun reload() {
-            val (groups, counts) = withContext(Dispatchers.IO) {
+            val (groups, counts, results) = withContext(Dispatchers.IO) {
             val groups = SagerDatabase.groupDao.allGroups().toMutableList()
             groups.find { it.ungrouped }?.let { ungroupedGroup ->
                 if (groups.size > 1 && SagerDatabase.proxyDao.countByGroup(ungroupedGroup.id) == 0L) {
@@ -340,7 +349,8 @@ class GroupFragment : ToolbarFragment(R.layout.layout_group),
             }
             val counts = SagerDatabase.proxyDao.countByGroups(groups.map { it.id })
                 .associate { it.groupId to it.count }
-            groups to counts
+            val results = readLastResults(groups)
+            Triple(groups, counts, results)
             }
             // @author 雾晚：列表只在主线程替换（原先在 IO 线程改 groupList 存在竞态），
             // 并用 DiffUtil 派发增删/移动，订阅增减时有平滑动画。
@@ -348,6 +358,7 @@ class GroupFragment : ToolbarFragment(R.layout.layout_group),
                 val oldIds = groupList.map { it.id }
                 val newIds = groups.map { it.id }
                 groupCounts = counts
+                lastResults = results
                 groupList.clear()
                 groupList.addAll(groups)
                 if (oldIds.isEmpty()) {
@@ -513,6 +524,8 @@ class GroupFragment : ToolbarFragment(R.layout.layout_group),
             groupList[index] = group
             val ids = groupList.map { it.id }
             groupCounts = withContext(Dispatchers.IO) { SagerDatabase.proxyDao.countByGroups(ids).associate { it.groupId to it.count } }
+            val result = withContext(Dispatchers.IO) { readLastResults(listOf(group)) }
+            lastResults = lastResults - group.id + result
             onMainDispatcher {
                 undoManager.flush()
 
@@ -554,6 +567,7 @@ class GroupFragment : ToolbarFragment(R.layout.layout_group),
         val groupStatus = binding.groupStatus
         val groupTraffic = binding.groupTraffic
         val groupUser = binding.groupUser
+        val groupResult = binding.groupResult
         val optionsButton = binding.options
         val updateButton = binding.groupUpdate
         val subscriptionUpdateProgress = binding.subscriptionUpdateProgress
@@ -612,23 +626,31 @@ class GroupFragment : ToolbarFragment(R.layout.layout_group),
                 }
 
                 R.id.action_clear -> {
-                    MaterialAlertDialogBuilder(requireContext()).setTitle(R.string.confirm)
-                        .setMessage(R.string.clear_profiles_message)
-                        .setPositiveButton(R.string.yes) { _, _ ->
-                            runOnDefaultDispatcher {
-                                GroupManager.clearGroup(proxyGroup.id)
-                                groupAdapter.reload()
-                            }
+                    val count = (groupAdapter.groupCounts[proxyGroup.id] ?: 0L).toInt()
+                    var consequence = getString(R.string.danger_clear_group_message, count)
+                    if (proxyGroup.type == GroupType.SUBSCRIPTION) {
+                        consequence += "\n" + getString(R.string.danger_clear_group_subscription_hint)
+                    }
+                    DangerConfirm.show(
+                        requireContext(),
+                        getString(R.string.danger_clear_group_title, proxyGroup.displayName()),
+                        consequence,
+                        R.string.danger_action_clear,
+                    ) {
+                        runOnDefaultDispatcher {
+                            GroupManager.clearGroup(proxyGroup.id)
+                            groupAdapter.reload()
                         }
-                        .setNegativeButton(android.R.string.cancel, null)
-                        .show()
+                    }
                 }
 
                 R.id.action_delete_group -> {
-                    MaterialAlertDialogBuilder(requireContext())
-                        .setTitle(R.string.delete)
-                        .setMessage(R.string.group_delete_confirm_prompt)
-                        .setPositiveButton(R.string.yes) { _, _ ->
+                    DangerConfirm.show(
+                        requireContext(),
+                        getString(R.string.danger_delete_group_title, proxyGroup.displayName()),
+                        getString(R.string.danger_delete_group_message, (groupAdapter.groupCounts[proxyGroup.id] ?: 0L).toInt()),
+                        R.string.delete,
+                    ) {
                             val groupId = proxyGroup.id
                             undoManager.flush()
                             runOnDefaultDispatcher {
@@ -657,9 +679,7 @@ class GroupFragment : ToolbarFragment(R.layout.layout_group),
                                     safeSnackbar(getString(R.string.group_deleted, proxyGroup.displayName()))
                                 }
                             }
-                        }
-                        .setNegativeButton(android.R.string.cancel, null)
-                        .show()
+                    }
                 }
             }
 
@@ -835,6 +855,27 @@ class GroupFragment : ToolbarFragment(R.layout.layout_group),
                     }
                 }
             }
+            bindResult(group, size)
+        }
+
+        /** UI 重设计批次 4：更新中／上次失败（已保留现有节点）／部分失败；成功不加行。 */
+        private fun bindResult(group: ProxyGroup, size: Long) {
+            val result = if (group.type != GroupType.SUBSCRIPTION) SubscriptionRowResult.None else
+                SubscriptionRowStatus.resolve(groupAdapter.lastResults[group.id], group.id in GroupUpdater.updating, size)
+            fun reason(code: String?) = io.nekohasekai.sagernet.group.SubscriptionUpdateHistory.reasonText(
+                requireContext(), code ?: io.nekohasekai.sagernet.group.SubscriptionFailureReason.UNKNOWN)
+            val (text, color) = when (result) {
+                SubscriptionRowResult.None -> null to 0
+                SubscriptionRowResult.Updating -> getString(R.string.subscription_row_updating) to R.color.wb_status_busy
+                is SubscriptionRowResult.Failed -> (if (result.keptNodes > 0)
+                    getString(R.string.subscription_row_failed_kept, reason(result.reasonCode), result.keptNodes)
+                else getString(R.string.subscription_row_failed, reason(result.reasonCode))) to R.color.wb_status_error
+                is SubscriptionRowResult.Partial -> getString(
+                    R.string.subscription_row_partial, result.failed, reason(result.reasonCode)) to R.color.wb_status_busy
+            }
+            groupResult.isVisible = text != null
+            groupResult.text = text
+            if (color != 0) groupResult.setTextColor(requireContext().getColor(color))
         }
     }
 }

@@ -1,5 +1,6 @@
 package io.nekohasekai.sagernet.ui.profile
 
+import io.nekohasekai.sagernet.ui.DangerConfirm.dangerContent
 import android.annotation.SuppressLint
 import android.content.DialogInterface
 import android.content.Intent
@@ -72,14 +73,16 @@ abstract class ProfileSettingsActivity<T : AbstractBean>(
     data class ProfileIdArg(val profileId: Long, val groupId: Long) : Parcelable
     class DeleteConfirmationDialogFragment : AlertDialogFragment<ProfileIdArg, Empty>() {
         override fun AlertDialog.Builder.prepare(listener: DialogInterface.OnClickListener) {
-            setTitle(R.string.delete_confirm_prompt)
-            setPositiveButton(R.string.yes) { _, _ ->
+            dangerContent(
+                getString(R.string.danger_delete_this_node_title),
+                getString(R.string.danger_delete_this_node_message),
+                R.string.delete,
+            ) {
                 SagerNet.application.applicationScope.launch(Dispatchers.Default) {
                     ProfileManager.deleteProfile(arg.groupId, arg.profileId)
                 }
                 requireActivity().finish()
             }
-            setNegativeButton(R.string.no, null)
         }
     }
 

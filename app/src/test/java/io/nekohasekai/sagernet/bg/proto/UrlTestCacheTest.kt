@@ -33,6 +33,12 @@ class UrlTestCacheTest {
         assertFalse(UrlTestCache.hasFresh(profile, now + 5 * 60_000L + 1))
     }
 
+    @Test fun testTimestampDoesNotChangeConfigFingerprint() {
+        val untested = entity(9L)
+        val tested = entity(9L).apply { status = 1; ping = 40; lastTestedAt = 123_456L }
+        assertEquals(UrlTestCache.fingerprint(untested), UrlTestCache.fingerprint(tested))
+    }
+
     @Test fun coldStartWithoutSeedsIsNotFresh() {
         UrlTestCache.clearForTest()
         assertFalse(UrlTestCache.hasFresh(entity(7L), 100L))

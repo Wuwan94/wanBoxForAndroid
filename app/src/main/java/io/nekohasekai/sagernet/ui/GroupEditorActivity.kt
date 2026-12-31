@@ -17,6 +17,7 @@ import kotlinx.coroutines.withContext
 
 /** A local draft editor. No Clash display name is a reference or persistence key. */
 class GroupEditorActivity : ThemedActivity() {
+    override val avoidImeInContentRoot = true
     private lateinit var session: GroupEditSession
     private lateinit var draft: GroupDraft
     private lateinit var form: LinearLayout
@@ -204,6 +205,8 @@ class GroupEditorActivity : ThemedActivity() {
                     result.setText(R.string.group_editor_cleanup)
                 } else if (issues.isNotEmpty()) {
                     result.setText(R.string.group_editor_not_applied)
+                    // 批次 7：焦点落在第一个出错的字段（此前逐个 requestFocus，最终停在最后一个）。
+                    var firstInvalid: View? = null
                     issues.forEach { issue ->
                         val target: View = when (issue.field) {
                             "name" -> nameField
@@ -240,8 +243,9 @@ class GroupEditorActivity : ThemedActivity() {
                             result.append("\n" + if (index != null) getString(R.string.group_editor_member_detail, index + 1, entity, reason)
                                 else "${issue.field}: $entity $reason")
                         }
-                        target.requestFocus()
+                        if (firstInvalid == null) firstInvalid = target
                     }
+                    firstInvalid?.requestFocus()
                 } else {
                     withContext(Dispatchers.IO) { RootModuleClient.applyGroupDraft(draft, creating) }
                     creating = false; locked = true; nameField.isEnabled = false; modeField.isEnabled = false

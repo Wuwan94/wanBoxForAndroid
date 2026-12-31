@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- @author 雾晚 · UI 全面重设计（2026-12-31）控制台语义色，浅色。
+     固定值、不随「外观主题色」变化：状态语义必须在任何主题预设下都一致。
+     对比度由 ConsoleTokenContrastTest 锁定（文字 ≥ 4.5:1，轮廓 ≥ 3:1）。 -->
+<resources>
+    <color name="wb_status_running">#1E6B45</color>
+    <color name="wb_status_busy">#7A5200</color>
+    <color name="wb_status_stopped">#5B5F66</color>
+    <color name="wb_status_error">#A8221B</color>
+    <color name="wb_status_running_container">#E3F2E9</color>
+    <color name="wb_status_busy_container">#FBEFD8</color>
+    <color name="wb_status_stopped_container">#EEEFF1</color>
+    <color name="wb_status_error_container">#FBE6E4</color>
+    <color name="wb_on_status_container">#1C1D1F</color>
+
+    <color name="wb_action_primary">#1C1D1F</color>
+    <color name="wb_action_primary_on">#FFFFFF</color>
+    <color name="wb_action_neutral">#E9EAEC</color>
+    <color name="wb_action_neutral_on">#1C1D1F</color>
+    <color name="wb_action_error">#A8221B</color>
+    <color name="wb_action_error_on">#FFFFFF</color>
+    <color name="wb_action_outline">#7D8087</color>
+</resources>

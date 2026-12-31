@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- @author 雾晚 · 状态形状：异常／失联／不配套 = 三角感叹号。 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:pathData="M12,3.5 L21.5,20 L2.5,20 Z" android:fillColor="#00000000" android:strokeColor="#FF000000" android:strokeWidth="2" android:strokeLineJoin="round"/>
+    <path android:pathData="M11,9 L13,9 L12.7,14.5 L11.3,14.5 Z M12,16 A1.1,1.1 0 1,1 11.99,16 Z" android:fillColor="#FF000000"/>
+</vector>

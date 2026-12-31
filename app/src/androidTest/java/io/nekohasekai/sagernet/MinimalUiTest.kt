@@ -62,9 +62,16 @@ class MinimalUiTest {
                         }
                         val profile = ProfileManager.createProfile(group.id, bean)
                         profile.status = 1; profile.ping = 28 + index * 7 + node * 14
+                        // Room v12：带测速时间，行上显示「上次测速」而非「已过期」（>30 分钟或时间未知）。
+                        profile.lastTestedAt = System.currentTimeMillis()
                         ProfileManager.updateProfile(profile)
                         if (index == 0 && node == 0) DataStore.selectedProxy = profile.id
                     }
+                    // UI 全面重设计批次 4：订阅 B 的上次更新整体失败（只存分类码），行上应说明已保留现有节点。
+                    if (index == 1) io.nekohasekai.sagernet.group.SubscriptionUpdateHistory.record(
+                        io.nekohasekai.sagernet.core.contracts.SubscriptionUpdateAttempt.Failed(
+                            group.id, System.currentTimeMillis() - 5_000, System.currentTimeMillis(),
+                            io.nekohasekai.sagernet.group.SubscriptionFailureReason.NETWORK_TIMEOUT))
                 }
             }
             DataStore.selectedGroup = ids.first()
@@ -192,16 +199,20 @@ class MinimalUiTest {
             instrumentation.runOnMainSync {
                 val bottomNav = host.binding.bottomNav
                 val minTouchTarget = (48 * context.resources.displayMetrics.density).toInt()
+                // UI 全面重设计：窄屏底栏带文字标签（五栏，含「规则」）。
                 assertEquals(
-                    com.google.android.material.navigation.NavigationBarView.LABEL_VISIBILITY_UNLABELED,
+                    com.google.android.material.navigation.NavigationBarView.LABEL_VISIBILITY_LABELED,
                     bottomNav.labelVisibilityMode,
                 )
+                assertEquals(5, bottomNav.menu.size())
+                assertEquals(View.VISIBLE, bottomNav.visibility)
                 val menu = bottomNav.menu
                 (0 until menu.size()).forEach { index ->
                     val menuItem = menu.getItem(index)
                     val itemView = bottomNav.findViewById<View>(menuItem.itemId)
                     assertNotNull("Navigation item ${menuItem.itemId} is missing", itemView)
-                    assertEquals(menuItem.title.toString(), itemView.contentDescription.toString())
+                    val spoken = menuItem.contentDescription?.takeIf { it.isNotEmpty() } ?: menuItem.title
+                    assertEquals(spoken.toString(), itemView.contentDescription.toString())
                     assertTrue("Navigation item ${menuItem.itemId} is not clickable", itemView.isClickable)
                     assertTrue("Navigation item ${menuItem.itemId} is too narrow", itemView.width >= minTouchTarget)
                     assertTrue("Navigation item ${menuItem.itemId} is too short", itemView.height >= minTouchTarget)
@@ -246,6 +257,29 @@ class MinimalUiTest {
             }
             captureScreen("02b-nodes-three-columns")
 
+            // UI 全面重设计批次 3：单列密集列表——平铺行、测速结果标「上次」、选中用形状表达。
+            instrumentation.runOnMainSync { host.findViewById<RadioGroup>(R.id.columnCountGroup).check(R.id.radioSingle) }
+            awaitReady("dense-list") {
+                val fragment = host.supportFragmentManager.findFragmentById(R.id.fragment_holder) as? ConfigurationFragment
+                val list = fragment?.getCurrentGroupFragment()?.configurationListView
+                list != null && list.layoutManager !is GridLayoutManager && list.childCount > 0 &&
+                    list.getChildAt(0).findViewById<TextView>(R.id.profile_status)?.text?.isNotBlank() == true
+            }
+            instrumentation.runOnMainSync {
+                val fragment = host.supportFragmentManager.findFragmentById(R.id.fragment_holder) as ConfigurationFragment
+                val list = fragment.getCurrentGroupFragment()!!.configurationListView
+                val row = list.getChildAt(0)
+                val status = row.findViewById<TextView>(R.id.profile_status).text.toString()
+                assertTrue("Latency must be labelled as a past result: $status", status.startsWith(context.getString(R.string.node_last_test_ms, 0).substringBefore("0")))
+                val card = row as com.google.android.material.card.MaterialCardView
+                assertEquals(0, card.strokeWidth)
+                val touch = (48 * context.resources.displayMetrics.density).toInt()
+                assertTrue("Dense row keeps a 48dp touch target", row.height >= touch)
+                val name = row.findViewById<TextView>(R.id.profile_name)
+                assertEquals(Int.MAX_VALUE, name.maxLines)
+            }
+            captureScreen("02c-nodes-dense-list")
+
             instrumentation.runOnMainSync {
                 host.findViewById<RadioGroup>(R.id.columnCountGroup).check(R.id.radioDouble)
                 host.binding.bottomNav.selectedItemId = R.id.nav_subscriptions
@@ -259,7 +293,42 @@ class MinimalUiTest {
                     host.findViewById<TextView>(R.id.subscriptions_update_selected).text.toString(),
                 )
             }
+            instrumentation.runOnMainSync {
+                val list = host.findViewById<RecyclerView>(R.id.group_list)
+                val texts = (0 until list.childCount).mapNotNull { list.getChildAt(it).findViewById<TextView>(R.id.group_result) }
+                    .filter { it.visibility == View.VISIBLE }.map { it.text.toString() }
+                val expected = context.getString(R.string.subscription_row_failed_kept,
+                    io.nekohasekai.sagernet.group.SubscriptionUpdateHistory.reasonText(context,
+                        io.nekohasekai.sagernet.group.SubscriptionFailureReason.NETWORK_TIMEOUT), 2)
+                assertTrue("Failed subscription must say existing nodes were kept: $texts", texts.contains(expected))
+            }
             captureScreen("03-subscriptions")
+
+            // UI 全面重设计：规则是一级栏，点按后显示规则页且高亮「规则」。
+            instrumentation.runOnMainSync { host.binding.bottomNav.selectedItemId = R.id.nav_rules }
+            awaitReady("rules") {
+                val fragment = host.supportFragmentManager.findFragmentById(R.id.fragment_holder) as? io.nekohasekai.sagernet.ui.RouteFragment
+                fragment?.isToolbarInitialized == true && host.binding.bottomNav.menu.findItem(R.id.nav_rules).isChecked
+            }
+            instrumentation.runOnMainSync {
+                val fragment = host.supportFragmentManager.findFragmentById(R.id.fragment_holder) as io.nekohasekai.sagernet.ui.RouteFragment
+                assertNull("Top-level rules page must not show a back arrow", fragment.toolbar.navigationIcon)
+                // UI 全面重设计批次 5：页头给出规则数／已启用与生效时机；有规则时首行带优先级 #1。
+                val adapter = fragment.ruleAdapter
+                val header = adapter.onCreateViewHolder(fragment.ruleListView, adapter.getItemViewType(0))
+                adapter.onBindViewHolder(header, 0)
+                val total = adapter.ruleList.size
+                val enabled = adapter.ruleList.count { it.enabled }
+                assertEquals(context.getString(R.string.route_summary_counts, total, enabled),
+                    header.itemView.findViewById<TextView>(R.id.route_summary).text.toString())
+                if (total > 0) {
+                    val row = adapter.onCreateViewHolder(fragment.ruleListView, adapter.getItemViewType(1))
+                    adapter.onBindViewHolder(row, 1)
+                    assertEquals("#1", row.itemView.findViewById<TextView>(R.id.route_priority).text.toString())
+                }
+                assertNotNull(fragment.toolbar.menu.findItem(R.id.action_search_rules))
+            }
+            captureScreen("03b-rules")
 
             instrumentation.runOnMainSync { host.binding.bottomNav.selectedItemId = R.id.nav_settings }
             awaitReady("settings") {
@@ -267,6 +336,13 @@ class MinimalUiTest {
                 fragment?.toolbar?.title?.toString() == context.getString(R.string.settings) &&
                     host.findViewById<View>(R.id.settings_dns)?.isShown == true &&
                     host.findViewById<View>(R.id.settings_network)?.isShown == true
+            }
+            // UI 全面重设计批次 6：设置首页顶部诊断分层卡，四层都有文字（读不到时为「未知」而非空白）。
+            instrumentation.runOnMainSync {
+                assertTrue(host.findViewById<View>(R.id.diag_card).isShown)
+                for (id in listOf(R.id.diag_root, R.id.diag_module, R.id.diag_service, R.id.diag_config)) {
+                    assertTrue("Diagnostics line $id must not be blank", host.findViewById<TextView>(id).text.isNotBlank())
+                }
             }
             captureScreen("04-settings")
 
@@ -276,7 +352,10 @@ class MinimalUiTest {
             }
         } finally {
             activity?.let { host -> instrumentation.runOnMainSync { host.finish() } }
-            ids.forEach { id -> runBlocking { GroupManager.deleteGroup(id) } }
+            ids.forEach { id -> runBlocking {
+                GroupManager.deleteGroup(id)
+                io.nekohasekai.sagernet.group.SubscriptionUpdateHistory.delete(id)
+            } }
             DataStore.selectedProxy = oldSelected; DataStore.selectedGroup = oldGroup
             DataStore.groupLayoutMode = oldLayout; DataStore.nodeColumnCount = oldColumns
             DataStore.showSubscriptionInfoCard = oldInfo

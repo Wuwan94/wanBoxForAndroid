@@ -40,13 +40,6 @@
     <color name="connect_on_on">#FFFFFF</color>
     <color name="connect_error_fill">#E27064</color>
     <color name="connect_error_on">#FFFFFF</color>
-
-    <!-- 吉祥物（猫耳）配色 -->
-    <color name="mascot_face">#FFF3EA</color>
-    <color name="mascot_line">#6B4A3E</color>
-    <color name="mascot_blush">#F4AEB4</color>
-    <color name="mascot_accent">#D9848B</color>
-    <color name="mascot_sweat">#8EC5E8</color>
     <!-- phase2 语义色：已连接（薄荷）/ 异常（珊瑚红）。用于状态点、日志级别、节点延迟等 -->
     <color name="wb_state_connected">#3F8A6C</color>
     <color name="wb_state_warning">#A86B12</color>

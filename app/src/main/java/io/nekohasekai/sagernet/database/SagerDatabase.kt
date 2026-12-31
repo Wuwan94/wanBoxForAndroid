@@ -19,7 +19,7 @@ import io.nekohasekai.sagernet.database.preference.RoomTxOpenHelperFactory
 
 @Database(
     entities = [ProxyGroup::class, ProxyEntity::class, RuleEntity::class],
-    version = 11,
+    version = 12,
     autoMigrations = [
         AutoMigration(from = 3, to = 4),
         AutoMigration(from = 4, to = 5),
@@ -96,6 +96,30 @@ abstract class SagerDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_11_12 = object : Migration(11, 12) {
+            // UI 重设计：proxy_entities 新增可空测速时间戳；旧行保持 NULL（时间未知，展示为已过期）。幂等。
+            override fun migrate(database: SupportSQLiteDatabase) {
+                try {
+                    val cursor = database.query("PRAGMA table_info(proxy_entities)")
+                    var hasColumn = false
+                    val nameIndex = cursor.getColumnIndex("name")
+                    while (cursor.moveToNext()) {
+                        if (nameIndex >= 0 && cursor.getString(nameIndex) == "lastTestedAt") {
+                            hasColumn = true
+                            break
+                        }
+                    }
+                    cursor.close()
+                    if (!hasColumn) {
+                        database.execSQL("ALTER TABLE proxy_entities ADD COLUMN lastTestedAt INTEGER DEFAULT NULL")
+                    }
+                } catch (e: Throwable) {
+                    Logs.w(e)
+                    throw e
+                }
+            }
+        }
+
         @Suppress("EXPERIMENTAL_API_USAGE")
         val instance by lazy {
             val app = SagerNet.application
@@ -106,7 +130,7 @@ abstract class SagerDatabase : RoomDatabase() {
                     .openHelperFactory(RoomTxOpenHelperFactory("profile"))
                     // P2-12: no main-thread queries; see DatabaseThreads.
                     .enableMultiInstanceInvalidation()
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_9_10, MIGRATION_10_11)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12)
                     .setQueryExecutor(java.util.concurrent.Executors.newFixedThreadPool(2))
                     .build()
             }

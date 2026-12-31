@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- @author 雾晚 · UI 全面重设计（2026-12-31）控制台语义色，深色（含纯黑主题）。 -->
+<resources>
+    <color name="wb_status_running">#7CD8A6</color>
+    <color name="wb_status_busy">#F0C674</color>
+    <color name="wb_status_stopped">#B9BDC4</color>
+    <color name="wb_status_error">#FF9C92</color>
+    <color name="wb_status_running_container">#14291D</color>
+    <color name="wb_status_busy_container">#2E2410</color>
+    <color name="wb_status_stopped_container">#26272A</color>
+    <color name="wb_status_error_container">#3A1714</color>
+    <color name="wb_on_status_container">#ECEDEF</color>
+
+    <color name="wb_action_primary">#ECEDEF</color>
+    <color name="wb_action_primary_on">#141516</color>
+    <color name="wb_action_neutral">#2C2D30</color>
+    <color name="wb_action_neutral_on">#ECEDEF</color>
+    <color name="wb_action_error">#FF9C92</color>
+    <color name="wb_action_error_on">#3A0703</color>
+    <color name="wb_action_outline">#8E9198</color>
+</resources>

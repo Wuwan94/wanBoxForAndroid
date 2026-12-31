@@ -285,7 +285,7 @@ class SagerNet : Application(),
                 apply = { io.nekohasekai.sagernet.bg.RootModuleClient.startOrReload(startIfStopped = false) },
                 onError = ::reportModuleError)
         }
-        private val profileSelection by lazy {
+        private val profileSelection: io.nekohasekai.sagernet.bg.ProfileSelection by lazy {
             io.nekohasekai.sagernet.bg.ProfileSelection(application.applicationScope, save = { id ->
                 // 持久化之前必须由模块确认目标；热切换不生效时重建目标配置。
                 val previous = DataStore.selectedProxy
@@ -323,8 +323,18 @@ class SagerNet : Application(),
                     Logs.e("Module did not confirm target profile $id")
                     throw java.io.IOException("node_switch_not_confirmed")
                 }
-            }, onError = ::reportModuleError, onRequest = io.nekohasekai.sagernet.utils.LandingIpManager::clearCache)
+            }, onError = ::reportModuleError, onRequest = {
+                io.nekohasekai.sagernet.utils.LandingIpManager.clearCache()
+                profileSwitchFlow.value = io.nekohasekai.sagernet.ui.ProfileSwitchState.Switching(profileSelection.pendingId)
+            }, onSettled = { id, ok ->
+                // UI 重设计批次 3：只有模块确认并持久化后才算切换成功，否则保留原节点并标「切换失败」。
+                profileSwitchFlow.value = io.nekohasekai.sagernet.ui.NodeRowState.settle(id, ok, DataStore.selectedProxy)
+            })
         }
+        private val profileSwitchFlow = kotlinx.coroutines.flow.MutableStateFlow<io.nekohasekai.sagernet.ui.ProfileSwitchState>(
+            io.nekohasekai.sagernet.ui.ProfileSwitchState.Idle)
+        /** 节点切换的用户可见状态（切换中／失败保留原节点），供节点页渲染。 */
+        val profileSwitchState: kotlinx.coroutines.flow.StateFlow<io.nekohasekai.sagernet.ui.ProfileSwitchState> get() = profileSwitchFlow
         val isProfileSwitching: Boolean get() = profileSelection.isSwitching
         fun selectProfile(id: Long) { profileSelection.request(id) }
 

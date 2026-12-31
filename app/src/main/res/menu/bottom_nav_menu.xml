@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- @author 雾晚 - preview.18 UI 改造：底部四栏导航 -->
+<!-- @author 雾晚 - UI 全面重设计（2026-12-31）：五个一级目的地，带文字标签；
+     底栏与 ≥600dp 的导航轨共用本菜单。映射与返回语义见 ui/MainNavigation.kt。 -->
 <menu xmlns:android="http://schemas.android.com/apk/res/android">
     <item
         android:id="@+id/nav_dashboard"
@@ -11,8 +12,13 @@
         android:title="@string/tab_nodes" />
     <item
         android:id="@+id/nav_subscriptions"
+        android:contentDescription="@string/tab_subscriptions"
         android:icon="@drawable/ic_minimal_subscription"
-        android:title="@string/tab_subscriptions" />
+        android:title="@string/tab_subscriptions_short" />
+    <item
+        android:id="@+id/nav_rules"
+        android:icon="@drawable/ic_minimal_rules"
+        android:title="@string/tab_rules" />
     <item
         android:id="@+id/nav_settings"
         android:icon="@drawable/ic_minimal_settings"

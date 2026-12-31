@@ -1,6 +1,8 @@
 package io.nekohasekai.sagernet
 
+import io.nekohasekai.sagernet.widget.BottomAvoidance
 import io.nekohasekai.sagernet.widget.InsetsPadding
+import io.nekohasekai.sagernet.widget.resolveBottomAvoidance
 import io.nekohasekai.sagernet.widget.calculateSafeAreaPadding
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -43,5 +45,19 @@ class EdgeToEdgePaddingTest {
 
         assertEquals(InsetsPadding(left = 34, top = 10, right = 6, bottom = 42), firstDispatch)
         assertEquals(firstDispatch, repeatedDispatch)
+    }
+
+    @Test
+    fun formPagesLiftContentAboveTheKeyboardInsteadOfPaddingTheNavigationBar() {
+        // 键盘 900px 可见：内容根抬高 900，不再叠加导航栏 48。
+        assertEquals(BottomAvoidance(padding = 0, margin = 900), resolveBottomAvoidance(48, 900, includeBottom = true, avoidIme = true))
+        // 键盘收起：回到导航栏内边距。
+        assertEquals(BottomAvoidance(padding = 48, margin = 0), resolveBottomAvoidance(48, 0, includeBottom = true, avoidIme = true))
+    }
+
+    @Test
+    fun pagesThatDoNotOptInKeepTheirOldBottomBehaviour() {
+        assertEquals(BottomAvoidance(padding = 48, margin = 0), resolveBottomAvoidance(48, 900, includeBottom = true, avoidIme = false))
+        assertEquals(BottomAvoidance(padding = 0, margin = 0), resolveBottomAvoidance(48, 900, includeBottom = false, avoidIme = false))
     }
 }

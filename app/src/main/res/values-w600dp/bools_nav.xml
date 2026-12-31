@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- @author 雾晚 · ≥600dp 宽度：导航轨替代底栏，内容区不再被底栏压缩高度。 -->
+<resources>
+    <bool name="wb_use_navigation_rail">true</bool>
+</resources>

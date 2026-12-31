@@ -123,13 +123,15 @@ class NodeToolbarPopupLayoutTest {
                 assertTrue("Fixture group $groupId is missing from the node pager", fixtureIndex >= 0)
                 fragment.groupPager.setCurrentItem(fixtureIndex, false)
             }
-            await("$themeName node card") {
+            await("$themeName node card", diagnostics = { nodeCardDiagnostics(host) }) {
                 val fragment = host.supportFragmentManager.findFragmentById(R.id.fragment_holder) as? ConfigurationFragment
                     ?: return@await false
                 val list = fragment.getCurrentGroupFragment()?.configurationListView ?: return@await false
                 val card = list.findViewHolderForAdapterPosition(0)?.itemView ?: return@await false
+                val menu = card.findViewById<View>(R.id.double_column_menu)
+                // 菜单按钮必须真在屏幕内：PR #276 CI 中分组页停在两页之间，isShown 仍为 true 但按钮在屏幕外。
                 card.findViewById<TextView>(R.id.profile_name)?.text?.toString() == fixtureNodeName &&
-                    card.findViewById<View>(R.id.double_column_menu)?.isShown == true
+                    menu?.isShown == true && screenBounds(host.window.decorView).contains(screenBounds(menu))
             }
             await("$themeName collapsed search") {
                 val fragment = host.supportFragmentManager.findFragmentById(R.id.fragment_holder) as? ConfigurationFragment
@@ -151,7 +153,7 @@ class NodeToolbarPopupLayoutTest {
                 preOpenWindowState = collapsedMorePreOpenState,
             )
             assertMenuGroupSamples(instrumentation, host, collapsedPopup)
-            dismissPopup(instrumentation)
+            dismissPopup(instrumentation, host)
 
             tapToolbarItem(instrumentation, host, R.id.action_add)
             assertFirstRowBelowToolbar(
@@ -161,7 +163,7 @@ class NodeToolbarPopupLayoutTest {
                 output,
                 "$themeName-plus-submenu",
             )
-            dismissPopup(instrumentation)
+            dismissPopup(instrumentation, host)
 
             var nodeMenuButton: View? = null
             instrumentation.runOnMainSync {
@@ -183,7 +185,7 @@ class NodeToolbarPopupLayoutTest {
                 output,
                 "$themeName-node-card-popup",
             )
-            dismissPopup(instrumentation)
+            dismissPopup(instrumentation, host)
 
             tapToolbarItem(instrumentation, host, R.id.action_search)
             awaitExpandedSearch(themeName, host)
@@ -202,7 +204,7 @@ class NodeToolbarPopupLayoutTest {
                 preOpenWindowState = expandedMorePreOpenState,
             )
             assertMenuGroupSamples(instrumentation, host, expandedPopup)
-            dismissPopup(instrumentation)
+            dismissPopup(instrumentation, host)
             val imeHiddenState = awaitImeHiddenStable(themeName, host)
             assertTrue("Second More must be requested after the IME is hidden: $imeHiddenState", "imeVisible=false" in imeHiddenState)
             var hiddenImeMorePreOpenState = ""
@@ -218,7 +220,7 @@ class NodeToolbarPopupLayoutTest {
                 preOpenWindowState = hiddenImeMorePreOpenState,
             )
             assertMenuGroupSamples(instrumentation, host, hiddenImeExpandedPopup)
-            dismissPopup(instrumentation)
+            dismissPopup(instrumentation, host)
 
             tapSearchCloseButton(instrumentation, host)
             awaitCollapsedSearch(themeName, host)
@@ -661,6 +663,34 @@ class NodeToolbarPopupLayoutTest {
         return null
     }
 
+    /** 「node card」等待超时时的现场：分组页位置、各页偏移、当前分组列表与菜单按钮几何（PR #276 偶发超时取证）。 */
+    private fun nodeCardDiagnostics(activity: MainActivity): String {
+        var snapshot = "no-sample"
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val fragment = activity.supportFragmentManager.findFragmentById(R.id.fragment_holder) as? ConfigurationFragment
+            if (fragment == null || !fragment.isToolbarInitialized) {
+                snapshot = "fragment=${activity.supportFragmentManager.findFragmentById(R.id.fragment_holder)?.javaClass?.simpleName}"
+                return@runOnMainSync
+            }
+            val pager = fragment.groupPager
+            val inner = pager.getChildAt(0) as? androidx.recyclerview.widget.RecyclerView
+            val pages = (0 until (inner?.childCount ?: 0)).joinToString(";") { index ->
+                val child = inner!!.getChildAt(index)
+                "pos=${inner.getChildAdapterPosition(child)}@left=${child.left},tx=${child.translationX}"
+            }
+            val group = fragment.getCurrentGroupFragment()
+            val list = group?.configurationListView
+            val card = list?.findViewHolderForAdapterPosition(0)?.itemView
+            val menu = card?.findViewById<View>(R.id.double_column_menu)
+            snapshot = "groups=${fragment.adapter.groupList.map { it.id }} current=${pager.currentItem} " +
+                "scrollState=${pager.scrollState} pages=[$pages] groupFragment=${fragment.adapter.groupFragments.entries.firstOrNull { it.value === group }?.key} " +
+                "listChildren=${list?.childCount} cardName=${card?.findViewById<TextView>(R.id.profile_name)?.text} " +
+                "card=${card?.let(::screenBounds)?.toShortString()} menu=${menu?.let(::screenBounds)?.toShortString()} " +
+                "menuShown=${menu?.isShown} decor=${screenBounds(activity.window.decorView).toShortString()}"
+        }
+        return snapshot
+    }
+
     private fun screenBounds(view: View): Rect {
         val location = IntArray(2)
         view.getLocationOnScreen(location)
@@ -891,9 +921,57 @@ class NodeToolbarPopupLayoutTest {
         instrumentation.waitForIdleSync()
     }
 
-    private fun dismissPopup(instrumentation: android.app.Instrumentation) {
+    /**
+     * BACK 关闭弹窗后要等弹窗窗口真正从窗口列表移除，才能做下一次点按。
+     * UI 重设计 PR #276 的 CI（03631ec1 两轮、ca1b2365）三次在同一处失败：BACK 后约 70–100ms 就点节点卡片菜单，
+     * 此时弹窗窗口仍在退场，系统把这次触摸交给 ActivityRecordInputSink（logcat「Not sending touch gesture …
+     * NO_INPUT_CHANNEL」），菜单没有打开，随后 activeRootIsTarget=true 超时。这是测试与窗口退场的竞态，不是产品缺陷。
+     */
+    private fun dismissPopup(instrumentation: android.app.Instrumentation, activity: MainActivity) {
         instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
         instrumentation.waitForIdleSync()
+        val automation = instrumentation.uiAutomation
+        val hostWindowBounds = toolbarWindowBounds(instrumentation, activity)
+        val hostWindowId = findHostWindowId(automation, hostWindowBounds, activity.packageName)
+        val outcome = pollUntil(
+            deadline = PollDeadline(SystemClock::uptimeMillis, POPUP_BUDGET_MS),
+            pauseMs = SAMPLE_PAUSE_MS,
+            sleep = Thread::sleep,
+            sample = { sampleLeftoverPopups(automation, activity.packageName, hostWindowBounds, hostWindowId) },
+            accept = { it.isEmpty() },
+        )
+        if (outcome is PollOutcome.TimedOut) {
+            fail("Popup window was not removed after BACK (${outcome.describe()}); ${instrumentation.interactiveUiDiagnostics()}")
+        }
+        instrumentation.waitForIdleSync()
+    }
+
+    /** 本应用除宿主窗口外仍存在的应用窗口（即尚未移除的弹窗）。 */
+    private fun sampleLeftoverPopups(
+        automation: android.app.UiAutomation,
+        packageName: String,
+        hostWindowBounds: Rect,
+        hostWindowId: Int?,
+    ): Sample<List<String>> {
+        val windows = automation.windows
+        val leftovers = mutableListOf<String>()
+        try {
+            for (window in windows) {
+                if (window.type != android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION) continue
+                val bounds = Rect()
+                window.getBoundsInScreen(bounds)
+                if (window.id == hostWindowId || bounds == hostWindowBounds) continue
+                val root = window.root ?: continue
+                try {
+                    if (root.packageName?.toString() == packageName) leftovers += "id=${window.id},bounds=$bounds"
+                } finally {
+                    root.recycle()
+                }
+            }
+        } finally {
+            windows.forEach { it.recycle() }
+        }
+        return if (leftovers.isEmpty()) Sample.Seen(leftovers) else Sample.Absent("popup still present: $leftovers")
     }
 
     private fun await(
