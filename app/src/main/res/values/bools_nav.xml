@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- @author 雾晚 · UI 重设计：窄屏用底栏；≥600dp（平板、横屏大屏、折叠屏展开）改用左侧导航轨。 -->
+<resources>
+    <bool name="wb_use_navigation_rail">false</bool>
+</resources>

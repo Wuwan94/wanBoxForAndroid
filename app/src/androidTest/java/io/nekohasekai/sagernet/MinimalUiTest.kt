@@ -192,16 +192,20 @@ class MinimalUiTest {
             instrumentation.runOnMainSync {
                 val bottomNav = host.binding.bottomNav
                 val minTouchTarget = (48 * context.resources.displayMetrics.density).toInt()
+                // UI 全面重设计：窄屏底栏带文字标签（五栏，含「规则」）。
                 assertEquals(
-                    com.google.android.material.navigation.NavigationBarView.LABEL_VISIBILITY_UNLABELED,
+                    com.google.android.material.navigation.NavigationBarView.LABEL_VISIBILITY_LABELED,
                     bottomNav.labelVisibilityMode,
                 )
+                assertEquals(5, bottomNav.menu.size())
+                assertEquals(View.VISIBLE, bottomNav.visibility)
                 val menu = bottomNav.menu
                 (0 until menu.size()).forEach { index ->
                     val menuItem = menu.getItem(index)
                     val itemView = bottomNav.findViewById<View>(menuItem.itemId)
                     assertNotNull("Navigation item ${menuItem.itemId} is missing", itemView)
-                    assertEquals(menuItem.title.toString(), itemView.contentDescription.toString())
+                    val spoken = menuItem.contentDescription?.takeIf { it.isNotEmpty() } ?: menuItem.title
+                    assertEquals(spoken.toString(), itemView.contentDescription.toString())
                     assertTrue("Navigation item ${menuItem.itemId} is not clickable", itemView.isClickable)
                     assertTrue("Navigation item ${menuItem.itemId} is too narrow", itemView.width >= minTouchTarget)
                     assertTrue("Navigation item ${menuItem.itemId} is too short", itemView.height >= minTouchTarget)
@@ -260,6 +264,18 @@ class MinimalUiTest {
                 )
             }
             captureScreen("03-subscriptions")
+
+            // UI 全面重设计：规则是一级栏，点按后显示规则页且高亮「规则」。
+            instrumentation.runOnMainSync { host.binding.bottomNav.selectedItemId = R.id.nav_rules }
+            awaitReady("rules") {
+                val fragment = host.supportFragmentManager.findFragmentById(R.id.fragment_holder) as? io.nekohasekai.sagernet.ui.RouteFragment
+                fragment?.isToolbarInitialized == true && host.binding.bottomNav.menu.findItem(R.id.nav_rules).isChecked
+            }
+            instrumentation.runOnMainSync {
+                val fragment = host.supportFragmentManager.findFragmentById(R.id.fragment_holder) as io.nekohasekai.sagernet.ui.RouteFragment
+                assertNull("Top-level rules page must not show a back arrow", fragment.toolbar.navigationIcon)
+            }
+            captureScreen("03b-rules")
 
             instrumentation.runOnMainSync { host.binding.bottomNav.selectedItemId = R.id.nav_settings }
             awaitReady("settings") {

@@ -85,9 +85,13 @@ class MainActivity : ThemedActivity(),
         get() = telemetrySession.lastHealth
 
     fun navigateToNodes() {
-        // 跳转到节点页（底部导航的节点 tab）
-        binding.bottomNav.selectedItemId = R.id.nav_nodes
+        // 跳转到节点页（底栏或导航轨的节点栏）
+        displayFragmentWithId(R.id.nav_nodes)
     }
+
+    /** UI 重设计：≥600dp 用左侧导航轨，否则用带标签底栏（二者共用同一菜单）。 */
+    private val useNavigationRail: Boolean
+        get() = resources.getBoolean(R.bool.wb_use_navigation_rail)
 
     private val serviceModeReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -136,15 +140,33 @@ class MainActivity : ThemedActivity(),
         )
         // preview.19: 移除悬浮小飞机按钮，连接操作统一在仪表盘（原先的 FAB 配色分支随之删除）
 
-        // preview.18 UI 改造：底部导航
-        binding.bottomNav.setOnItemSelectedListener { item ->
+        // UI 全面重设计：底栏（窄屏）/ 导航轨（≥600dp）共用菜单与同一个选择入口。
+        binding.navRail.visibility = if (useNavigationRail) android.view.View.VISIBLE else android.view.View.GONE
+        binding.bottomNav.visibility = if (useNavigationRail) android.view.View.GONE else android.view.View.VISIBLE
+        if (useNavigationRail) {
+            WindowInsetsPolicy.applySafeAreaPadding(
+                binding.navRail,
+                includeTop = false,
+                includeHorizontal = false,
+                includeBottom = true,
+            )
+            // 底栏隐藏时由内容区自己避开手势条，列表末项不被遮挡。
+            WindowInsetsPolicy.applySafeAreaPadding(
+                binding.fragmentHolder,
+                includeTop = false,
+                includeHorizontal = false,
+                includeBottom = true,
+            )
+        }
+        val navigationListener = com.google.android.material.navigation.NavigationBarView.OnItemSelectedListener { item ->
             displayFragmentWithId(item.itemId)
         }
+        binding.bottomNav.setOnItemSelectedListener(navigationListener)
+        binding.navRail.setOnItemSelectedListener(navigationListener)
 
         if (savedInstanceState == null) {
             if (TileNavigation.destinationFor(intent?.action) == null) {
                 displayFragmentWithId(R.id.nav_dashboard)
-                binding.bottomNav.selectedItemId = R.id.nav_dashboard
             }
         } else {
             currentMainFragment =
@@ -153,9 +175,10 @@ class MainActivity : ThemedActivity(),
         onBackPressedDispatcher.addCallback {
             val fragment = supportFragmentManager.findFragmentById(R.id.fragment_holder) as? ToolbarFragment
             if (fragment?.onBackPressed() == true) return@addCallback
-            if (fragment is DashboardFragment) moveTaskToBack(true)
-            else if (fragment is ConfigurationFragment || fragment is GroupFragment || fragment is SettingsFragment) displayFragmentWithId(R.id.nav_dashboard)
-            else displayFragmentWithId(R.id.nav_settings)
+            when (val back = MainNavigation.backFrom(destinationOf(fragment))) {
+                MainNavigation.Back.ToBackground -> moveTaskToBack(true)
+                is MainNavigation.Back.Navigate -> displayFragmentWithId(back.destination)
+            }
         }
 
         setContentView(binding.root)
@@ -631,13 +654,20 @@ class MainActivity : ThemedActivity(),
     }
 
     fun setCheckedItem(@IdRes id: Int) {
-        val tabId = when (id) {
-            R.id.nav_configuration -> R.id.nav_nodes
-            R.id.nav_group -> R.id.nav_subscriptions
-            R.id.nav_dashboard, R.id.nav_nodes, R.id.nav_subscriptions, R.id.nav_settings -> id
-            else -> R.id.nav_settings
-        }
+        val tabId = MainNavigation.tabFor(id)
         binding.bottomNav.menu.findItem(tabId)?.isChecked = true
+        binding.navRail.menu.findItem(tabId)?.isChecked = true
+    }
+
+    /** 当前屏幕对应的目的地 id（返回语义用）；未知页按设置下的高级页处理。 */
+    @IdRes
+    private fun destinationOf(fragment: ToolbarFragment?): Int = when (fragment) {
+        is DashboardFragment -> R.id.nav_dashboard
+        is ConfigurationFragment -> R.id.nav_configuration
+        is GroupFragment -> R.id.nav_group
+        is RouteFragment -> R.id.nav_route
+        is SettingsFragment -> R.id.nav_settings
+        else -> R.id.nav_tools
     }
 
 
@@ -659,23 +689,11 @@ class MainActivity : ThemedActivity(),
     }
 
     fun displayFragmentWithId(@IdRes id: Int): Boolean {
-        when (id) {
-            // preview.18 UI 改造：底部导航四栏
-            R.id.nav_dashboard -> {
-                displayFragment(DashboardFragment())
-            }
-            R.id.nav_nodes -> {
-                displayFragment(ConfigurationFragment())
-            }
-            R.id.nav_subscriptions -> {
-                displayFragment(GroupFragment())
-            }
+        // UI 全面重设计：栏 id 与旧目的地 id 先归一为屏幕 id（MainNavigation.screenFor）。
+        when (MainNavigation.screenFor(id)) {
+            R.id.nav_dashboard -> displayFragment(DashboardFragment())
             R.id.nav_settings -> displayFragment(SettingsFragment())
-
-            R.id.nav_configuration -> {
-                displayFragment(ConfigurationFragment())
-            }
-
+            R.id.nav_configuration -> displayFragment(ConfigurationFragment())
             R.id.nav_group -> displayFragment(GroupFragment())
             R.id.nav_route -> displayFragment(RouteFragment())
             R.id.nav_tools -> displayFragment(ToolsFragment())
@@ -708,9 +726,8 @@ class MainActivity : ThemedActivity(),
 
     override fun snackbarInternal(text: CharSequence): Snackbar {
         return Snackbar.make(binding.coordinator, text, Snackbar.LENGTH_LONG).apply {
-            // preview.19: 锚定到底部导航
-            anchorView = binding.bottomNav
-            // TODO
+            // preview.19: 锚定到底部导航；导航轨模式下底栏隐藏，不锚定。
+            if (!useNavigationRail) anchorView = binding.bottomNav
         }
     }
 

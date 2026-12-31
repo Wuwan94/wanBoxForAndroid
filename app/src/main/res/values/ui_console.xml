@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- @author 雾晚 · UI 全面重设计（2026-12-31）：控制台组件样式。令牌说明见 docs/ui-redesign-console-2026-12-31.zh-CN.md §5。 -->
+<resources>
+    <dimen name="wb_primary_action_height">56dp</dimen>
+    <dimen name="wb_status_glyph">20dp</dimen>
+
+    <!-- 导航：选中态 = 主题色 18% 底 + 文字加粗；未选中 = 次要文字色。颜色 + 字重双重区分。 -->
+    <style name="Widget.WanBox.Nav.ActiveIndicator" parent="Widget.Material3.BottomNavigationView.ActiveIndicator">
+        <item name="android:color">@color/minimal_active</item>
+        <item name="shapeAppearance">@style/ShapeAppearance.WanBox.NavIndicator</item>
+    </style>
+    <style name="ShapeAppearance.WanBox.NavIndicator" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">@dimen/corner_small</item>
+    </style>
+    <style name="TextAppearance.WanBox.NavLabel" parent="TextAppearance.Material3.LabelMedium">
+        <item name="android:textSize">12sp</item>
+        <item name="android:fontFamily">sans-serif</item>
+    </style>
+    <style name="TextAppearance.WanBox.NavLabel.Active">
+        <item name="android:fontFamily">sans-serif-medium</item>
+    </style>
+
+    <!-- 状态带标题 / 区块标题 / 数值 -->
+    <style name="TextAppearance.WanBox.StatusTitle" parent="TextAppearance.Material3.TitleLarge">
+        <item name="android:textSize">22sp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textColor">?attr/colorOnSurface</item>
+    </style>
+    <style name="TextAppearance.WanBox.ConsoleSection" parent="TextAppearance.Material3.TitleSmall">
+        <item name="android:textSize">14sp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textColor">?attr/colorOnSurfaceVariant</item>
+    </style>
+    <style name="TextAppearance.WanBox.Metric" parent="TextAppearance.WanBox.Numeric">
+        <item name="android:textSize">20sp</item>
+    </style>
+
+    <!-- 概览主操作：全宽 56dp、单一实心按钮；颜色由 OverviewStatus 决定（连接=近黑实心，断开/忙碌=中性+轮廓，重试=错误色）。 -->
+    <style name="Widget.WanBox.PrimaryAction" parent="">
+        <item name="android:layout_height">@dimen/wb_primary_action_height</item>
+        <item name="android:minHeight">@dimen/wb_primary_action_height</item>
+        <item name="cardCornerRadius">@dimen/corner_small</item>
+        <item name="cardElevation">0dp</item>
+        <item name="strokeWidth">1dp</item>
+        <item name="strokeColor">@color/wb_action_outline</item>
+        <item name="cardBackgroundColor">@color/wb_action_primary</item>
+    </style>
+</resources>

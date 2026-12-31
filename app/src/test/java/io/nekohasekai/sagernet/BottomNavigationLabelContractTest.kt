@@ -10,11 +10,14 @@ import javax.xml.parsers.DocumentBuilderFactory
 
 class BottomNavigationLabelContractTest {
     @Test
-    fun bottomNavigationHidesVisibleLabelsAndRetainsMenuTitlesAndIcons() {
+    fun navigationShowsShortLabelsKeepsFullSpokenNamesAndSharesOneMenu() {
+        // UI 全面重设计（2026-12-31）：五栏带文字标签（规则升为一级）；底栏与 ≥600dp 导航轨共用同一菜单。
         val expectedTabs = listOf(
-            ExpectedTab("nav_dashboard", "tab_dashboard", "Dashboard", "仪表盘", "ic_minimal_home"),
+            ExpectedTab("nav_dashboard", "tab_dashboard", "Overview", "概览", "ic_minimal_home"),
             ExpectedTab("nav_nodes", "tab_nodes", "Nodes", "节点", "ic_minimal_layers"),
-            ExpectedTab("nav_subscriptions", "tab_subscriptions", "Subscriptions", "订阅", "ic_minimal_subscription"),
+            ExpectedTab("nav_subscriptions", "tab_subscriptions_short", "Subs", "订阅", "ic_minimal_subscription",
+                spokenResource = "tab_subscriptions", spoken = "Subscriptions", chineseSpoken = "订阅"),
+            ExpectedTab("nav_rules", "tab_rules", "Rules", "规则", "ic_minimal_rules"),
             ExpectedTab("nav_settings", "tab_settings", "Settings", "设置", "ic_minimal_settings"),
         )
 
@@ -23,14 +26,15 @@ class BottomNavigationLabelContractTest {
             "com.google.android.material.bottomnavigation.BottomNavigationView"
         )
         assertEquals(1, bottomNavigationViews.length)
-        val bottomNavigationView = bottomNavigationViews.item(0) as Element
-        assertEquals("unlabeled", bottomNavigationView.getAttributeNS(APP_NAMESPACE, "labelVisibilityMode"))
-        // unlabeled 下不再渲染可见文字，文字外观与文字颜色属性均为死配置，不得留在布局里。
-        listOf("itemTextAppearanceActive", "itemTextAppearanceInactive", "itemTextColor").forEach { attribute ->
-            assertFalse(
-                "Dead label attribute app:$attribute must not be set while labels are hidden",
-                bottomNavigationView.hasAttributeNS(APP_NAMESPACE, attribute),
-            )
+        val rails = layout.getElementsByTagName("com.google.android.material.navigationrail.NavigationRailView")
+        assertEquals(1, rails.length)
+        listOf(bottomNavigationViews.item(0) as Element, rails.item(0) as Element).forEach { bar ->
+            assertEquals("labeled", bar.getAttributeNS(APP_NAMESPACE, "labelVisibilityMode"))
+            assertEquals("@menu/bottom_nav_menu", bar.getAttributeNS(APP_NAMESPACE, "menu"))
+            // 选中态 = 颜色 + 字重，不只靠颜色。
+            assertEquals("@style/TextAppearance.WanBox.NavLabel.Active", bar.getAttributeNS(APP_NAMESPACE, "itemTextAppearanceActive"))
+            assertEquals("@style/TextAppearance.WanBox.NavLabel", bar.getAttributeNS(APP_NAMESPACE, "itemTextAppearanceInactive"))
+            assertFalse("itemBackground would paint over the M3 active indicator", bar.hasAttributeNS(APP_NAMESPACE, "itemBackground"))
         }
 
         val menu = parseXml("src/main/res/menu/bottom_nav_menu.xml")
@@ -53,6 +57,14 @@ class BottomNavigationLabelContractTest {
             assertEquals("@drawable/${tab.iconResource}", menuItem.getAttributeNS(ANDROID_NAMESPACE, "icon"))
             assertEquals(tab.title, stringsByName[tab.titleResource])
             assertEquals(tab.chineseTitle, chineseStringsByName[tab.titleResource])
+            if (tab.spokenResource != null) {
+                // 标签被缩短时，读屏仍念完整名称。
+                assertEquals("@string/${tab.spokenResource}", menuItem.getAttributeNS(ANDROID_NAMESPACE, "contentDescription"))
+                assertEquals(tab.spoken, stringsByName[tab.spokenResource])
+                assertEquals(tab.chineseSpoken, chineseStringsByName[tab.spokenResource])
+            } else {
+                assertFalse(menuItem.hasAttributeNS(ANDROID_NAMESPACE, "contentDescription"))
+            }
         }
     }
 
@@ -75,6 +87,9 @@ class BottomNavigationLabelContractTest {
         val title: String,
         val chineseTitle: String,
         val iconResource: String,
+        val spokenResource: String? = null,
+        val spoken: String? = null,
+        val chineseSpoken: String? = null,
     )
 
     private companion object {

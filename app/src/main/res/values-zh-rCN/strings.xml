@@ -1510,6 +1510,8 @@
     <string name="node_column_single">单列</string>
     <string name="per_app_proxy">分应用代理</string>
     <string name="tab_settings">设置</string>
+    <string name="tab_rules">规则</string>
+    <string name="tab_subscriptions_short">订阅</string>
     <string name="per_app_proxy_summary">为每个应用指定代理节点</string>
     <string name="tab_nodes">节点</string>
     <string name="tab_subscriptions">订阅</string>
@@ -1518,7 +1520,7 @@
     <string name="node_card_medium">中</string>
     <string name="service_state_connecting">启动中</string>
     <string name="node_column_count">列数</string>
-    <string name="tab_dashboard">仪表盘</string>
+    <string name="tab_dashboard">概览</string>
     <string name="node_column_double">双列</string>
     <string name="node_card_small">小</string>
     <string name="node_select_urltest_hint">该分组开启了自动优选，手动选择将完整重载，且自动优选可能再次切换节点</string>

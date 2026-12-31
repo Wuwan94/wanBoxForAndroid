@@ -46,7 +46,8 @@ class SettingsFragment : ToolbarFragment() {
             ).forEach { (id, destination) ->
                 view.findViewById<View>(id).setOnClickListener { host.displayFragment(forSection(destination)) }
             }
-            view.findViewById<View>(R.id.settings_route).setOnClickListener { host.displayFragment(RouteFragment()) }
+            // UI 重设计：规则已是一级栏；设置里的入口保留，点按切到「规则」栏以保持导航高亮一致。
+            view.findViewById<View>(R.id.settings_route).setOnClickListener { host.displayFragmentWithId(R.id.nav_rules) }
             view.findViewById<View>(R.id.settings_tools).setOnClickListener { host.displayFragment(ToolsFragment()) }
             view.findViewById<View>(R.id.settings_docs).setOnClickListener { host.displayFragment(DocsFragment()) }
             view.findViewById<View>(R.id.settings_traffic).setOnClickListener { TrafficChartDialog.show(host) }

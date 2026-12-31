@@ -9,36 +9,64 @@
     android:clipChildren="false"
     android:background="@color/minimal_background">
 
+    <!-- UI 全面重设计（2026-12-31）：窄屏 = 内容 + 带标签底栏；≥600dp = 左侧导航轨 + 内容。
+         两者共用 bottom_nav_menu，MainActivity 按 wb_use_navigation_rail 只显示其一。 -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:orientation="vertical">
+        android:orientation="horizontal">
 
-        <androidx.coordinatorlayout.widget.CoordinatorLayout
-            android:id="@+id/fragment_holder"
-            android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="1" />
-
-        <!-- preview.19: 移除悬浮小飞机按钮，连接操作统一在仪表盘 -->
-
-        <!-- remove(D3): 底部 StatsBar 宿主已删除；连接测试 / 落地 IP 迁到首页「连接检查」卡片 -->
-
-        <!-- preview.18 UI 改造：底部导航 -->
-        <com.google.android.material.bottomnavigation.BottomNavigationView
-            android:id="@+id/bottom_nav"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
+        <com.google.android.material.navigationrail.NavigationRailView
+            android:id="@+id/nav_rail"
+            android:layout_width="wrap_content"
+            android:layout_height="match_parent"
             android:background="@color/minimal_background"
-            android:minHeight="64dp"
+            android:visibility="gone"
             app:elevation="0dp"
-            app:labelVisibilityMode="unlabeled"
-            app:itemHorizontalTranslationEnabled="false"
-            app:itemBackground="@drawable/bg_minimal_bottom_nav"
+            app:itemActiveIndicatorStyle="@style/Widget.WanBox.Nav.ActiveIndicator"
             app:itemIconSize="22dp"
             app:itemIconTint="@color/minimal_nav_tint"
-            app:menu="@menu/bottom_nav_menu" />
+            app:itemTextAppearanceActive="@style/TextAppearance.WanBox.NavLabel.Active"
+            app:itemTextAppearanceInactive="@style/TextAppearance.WanBox.NavLabel"
+            app:itemTextColor="@color/minimal_nav_tint"
+            app:labelVisibilityMode="labeled"
+            app:menu="@menu/bottom_nav_menu"
+            app:menuGravity="center" />
 
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <androidx.coordinatorlayout.widget.CoordinatorLayout
+                android:id="@+id/fragment_holder"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1" />
+
+            <!-- preview.19: 移除悬浮小飞机按钮，连接操作统一在仪表盘 -->
+
+            <!-- remove(D3): 底部 StatsBar 宿主已删除；连接测试 / 落地 IP 迁到首页「连接检查」卡片 -->
+
+            <com.google.android.material.bottomnavigation.BottomNavigationView
+                android:id="@+id/bottom_nav"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@color/minimal_background"
+                android:minHeight="64dp"
+                app:elevation="0dp"
+                app:labelVisibilityMode="labeled"
+                app:itemHorizontalTranslationEnabled="false"
+                app:itemActiveIndicatorStyle="@style/Widget.WanBox.Nav.ActiveIndicator"
+                app:itemIconSize="22dp"
+                app:itemIconTint="@color/minimal_nav_tint"
+                app:itemTextAppearanceActive="@style/TextAppearance.WanBox.NavLabel.Active"
+                app:itemTextAppearanceInactive="@style/TextAppearance.WanBox.NavLabel"
+                app:itemTextColor="@color/minimal_nav_tint"
+                app:menu="@menu/bottom_nav_menu" />
+
+        </LinearLayout>
     </LinearLayout>
 
 </androidx.coordinatorlayout.widget.CoordinatorLayout>

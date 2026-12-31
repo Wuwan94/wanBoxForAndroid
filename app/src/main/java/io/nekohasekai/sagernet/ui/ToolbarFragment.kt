@@ -33,7 +33,8 @@ open class ToolbarFragment : Fragment {
         val tb = view.findViewById<Toolbar?>(R.id.toolbar)
         if (tb != null) {
             toolbar = tb
-            val mainPage = this is DashboardFragment || this is ConfigurationFragment || this is GroupFragment || this is SettingsFragment
+            // UI 重设计：规则升为一级栏，与其它一级页一样不显示返回箭头。
+            val mainPage = this is DashboardFragment || this is ConfigurationFragment || this is GroupFragment || this is SettingsFragment || this is RouteFragment
             if (mainPage) {
                 toolbar.navigationIcon = null
             } else {

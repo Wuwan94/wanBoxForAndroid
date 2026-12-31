@@ -1065,10 +1065,12 @@
 
 
     <!-- preview.18 UI 改造：底部导航标题 -->
-    <string name="tab_dashboard">Dashboard</string>
+    <string name="tab_dashboard">Overview</string>
     <string name="tab_nodes">Nodes</string>
     <string name="tab_subscriptions">Subscriptions</string>
     <string name="tab_settings">Settings</string>
+    <string name="tab_rules">Rules</string>
+    <string name="tab_subscriptions_short">Subs</string>
     <!-- preview.18 UI 改造：节点页显示设置 -->
     <string name="node_display_settings">Display settings</string>
     <string name="node_column_count">Columns</string>
