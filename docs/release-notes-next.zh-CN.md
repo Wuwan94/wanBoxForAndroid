@@ -1,24 +1,31 @@
-# v3.0.23-preview.5 发行说明
+# v3.0.23-preview.6 发行说明（候选）
 
-**状态：已发布的稳定性预览版。** 本说明已随发布证据更新，发布资产、签名与校验和以精确提交上的候选构建和 [GitHub Release v3.0.23-preview.5](https://github.com/Wuwan94/wanBoxForAndroid/releases/tag/v3.0.23-preview.5) 回读为准。
+**状态：未发布的稳定性预览版候选。** 本说明是 `v3.0.23-preview.6` 的候选稿，发布资产、签名与校验和以精确提交上的候选构建和发布回读为准；发布前不会创建 tag 或 Release。
 
-- 版本：`PRE_VERSION_NAME=3.0.23-preview.5` / `PRE_VERSION_CODE=2060`，派生 APK `versionCode=10305`、Root 模块码 `2060`；严格高于已发布预览 `v3.0.23-preview.4`（APK `10299` / 模块 `2059`）与正式版 `v3.0.22`（APK `10275` / 模块 `2055`），满足 `tools/version_code.py --published-floor` 的 APK 与模块码双严格递增。APK 与 Root 模块必须使用同一套本版文件。
-- 构建内核：官方 sing-box `v1.15.0-beta.7`（`nb4a.properties` 的 `SINGBOX_VERSION`，pin `1914b7044e237153661c19205a4f9f9fc525354d`，补丁 `sing-box-beta7-wanbox-compat.patch`），与 `v3.0.23-preview.4` 相同，本版不换内核；`with_netbird` 与 tor 均保留。
-- 本版性质：死代码清理预览，只删除零引用或未接线的代码与资源，不新增功能。
-- 体积与 CI：[PR #267](https://github.com/Wuwan94/wanBoxForAndroid/pull/267)——`buildScript/size-verify.sh` 去掉从未生效的 `--tags-matrix` / `CORE_TAGS_OVERRIDE`，Root 模块改用 `bash build.sh` 构建，预算文案对齐 30 MiB 硬门禁；三条流水线里 libcore 的 `go test` 标签改为与 `libcore/build.sh` 默认 `CORE_TAGS` 一致，契约测试从 `build.sh` 读取标签。
-- App 侧清理：[PR #270](https://github.com/Wuwan94/wanBoxForAndroid/pull/270)——删除零引用的类与成员（如 `ServiceButton`、`MarqueeTextView`、`Subnet` 及若干工具函数）、未用字符串 / 图标 / 颜色等资源、未用 import，以及未使用的 `activity-compose` 依赖。
-- 核心侧清理：[PR #271](https://github.com/Wuwan94/wanBoxForAndroid/pull/271)——删除 libcore 中零引用的旧 `HTTPClient`（`http.go`，App 早已改用 OkHttp）及仅被它引用的 `ech`、`internal/bounded`，`upload_queue.go`、`crypto.go`、`io.go` 中的 `Unzip`、vendored xray `signal/pubsub`、恒为空操作的 `GoDebug` 等；App 侧对应的 `HTTPClient.tryProxyOutbound` 扩展一并删除。
-- 链式详情：[PR #272](https://github.com/Wuwan94/wanBoxForAndroid/pull/272)——删除生产中从未接线的 `ChainDisplayHelper` 整组（含其测试与 15 个 `chain_detail_*` / `chain_hop_*` 字符串）；链式出站的配置生成（`ConfigBuilder`）不受影响。
-- MTU 帮助：[PR #273](https://github.com/Wuwan94/wanBoxForAndroid/pull/273)——移除 Compose 试点（Compose 插件、BOM 与相关依赖、`MtuHelpCompose` 及其预览 / 测试），MTU 帮助对话框回退为试点前的普通 `TextView`，显示文本与弹出方式不变；CI 实测 release APK 约小 391 KB。
-- 回填：preview.4 发布证据与版本码地板回填 [PR #266](https://github.com/Wuwan94/wanBoxForAndroid/pull/266)（地板 → APK `10299` / 模块 `2059`）。
+- 版本：`PRE_VERSION_NAME=3.0.23-preview.6` / `PRE_VERSION_CODE=2061`，派生 APK `versionCode=10311`、Root 模块码 `2061`；严格高于已发布预览 `v3.0.23-preview.5`（APK `10305` / 模块 `2060`）与正式版 `v3.0.22`（APK `10275` / 模块 `2055`），满足 `tools/version_code.py --published-floor` 的 APK 与模块码双严格递增。APK 与 Root 模块必须使用同一套本版文件。
+- 构建内核：官方 sing-box `v1.15.0-beta.7`（`nb4a.properties` 的 `SINGBOX_VERSION`，pin `1914b7044e237153661c19205a4f9f9fc525354d`，补丁 `sing-box-beta7-wanbox-compat.patch`），与 `v3.0.23-preview.5` 相同，本版不换内核；`with_netbird` 与 tor 均保留。
+- 本版性质：管理器 UI 全面重设计（[PR #276](https://github.com/Wuwan94/wanBoxForAndroid/pull/276)，「清晰、克制、有技术感的网络控制台」），继续使用 View + Material Components，不引入 Compose、不新增依赖。
+- 导航：底栏改为 5 栏带标签——概览／节点／订阅／规则／设置；屏宽 ≥600dp 时改为左侧导航轨；深链、快捷开关与通知入口保留。
+- 概览：状态带（形状 + 颜色 + 文字 + 原因，覆盖未授权／未安装／不配套／失联／异常／降级／暂停／连接中／停止中／已连接／未连接）+ 56dp 全宽主操作（防重复提交）+ 当前节点与模式 + 运行条 + 连接检查；读不到的数据显示「—」与原因，不伪造流量或延迟。
+- 节点：默认单列密集行（只改未设置过的默认值）；切换节点显示「正在切换…」，以模块确认为准，失败时提示「切换失败 · 已保留原节点」；测速显示「上次测速 N ms」，超过 30 分钟或时间未知标「已过期」。
+- 订阅：行内显示上次更新结果（更新中／失败保留现有节点／部分失败）；订阅链接摘要默认掩码。
+- 规则：页头显示规则数、已启用数、匹配顺序与生效时机；优先级序号；本地搜索（过滤中禁止拖拽与滑删）。规则类型、顺序与匹配语义不变。
+- 设置与诊断：入口与顺序原样保留，顶部新增诊断分层卡（Root／模块协议与版本／服务／配置，读不到即「未知」）。
+- 危险操作确认：`DangerConfirm` 统一文案——标题写对象、正文写后果、范围与能否撤销，确认按钮使用具体动词；修正「重置规则」误显「清空分组」。输入法避让与首个错误字段聚焦。
+- 数据库：Room 11→12，`ProxyEntity` 新增可空列 `lastTestedAt`（显式幂等迁移，无破坏性回退）；不进入 Kryo／备份，不参与测速缓存指纹。**无降级迁移**：回退到 preview.5 及更早版本前请先导出备份并清除数据后再安装旧版。
+- 缺陷修复：主题切换重建 Activity 后，节点分组页可能停在两页之间、菜单按钮被推出屏幕（`ViewPager2` 内部动画与 `setCurrentItem` 竞争）；现关闭分组页内部条目动画并在空闲时贴齐。
 - 发布流程：预览发布及文档回填核验完成后，旧预览 Release 与 tag 只经仓库单独的清理门控处理；正式版 Release 与 tag 不受影响。
 - 资产：Release 提供 5 个资产：瘦身管理器 APK、普通 Root 模块 ZIP、模块 + 管理器合一 ZIP、`version.json` 与 `SHA256SUMS`；安装前请核对校验和与版本码。
-- 兼容与回退：本版无数据格式变化、不换内核；回退到 preview.4 或正式版 `v3.0.22` 时请成套安装目标版本的 APK 与模块，不要跨版本混用。
-- 验证边界：Root 真机矩阵尚未执行；MTU 帮助对话框回退后的真机显示待验证；Kotlin/JVM 与插桩测试以 CI 为准。
+- 兼容与回退：本版不换内核、模块配置协议不变；回退时请成套安装目标版本的 APK 与模块，不要跨版本混用，并注意上方数据库不可降级的说明。
+- 验证边界：Root 真机、平板、TalkBack 与性能均未验证；截图仅来自 CI 模拟器（非 Root、假模块状态）；Kotlin/JVM 与插桩测试以 CI 为准。
 
 ---
 
 ## 历史归档
+
+### v3.0.23-preview.5 已发布说明
+
+`v3.0.23-preview.5`（2026-12-31 15:53 CST 发布，tag `524311b1`，APK `10305` / 模块 `2060`）：死代码清理预览，内核不变（官方 sing-box `v1.15.0-beta.7`）——体积账本与 CI 测试标签对齐（PR #267）、App 侧与核心侧零引用代码删除（PR #270 / #271）、删除未接线的 `ChainDisplayHelper`（PR #272）、移除 Compose 试点（PR #273），以及 preview.4 回填 PR #266。资产 APK 6,458,617 B + 普通 Root 模块 22,113,791 B = 28,572,408 B，低于 30 MiB 硬门禁。Root 真机未测。
 
 ### v3.0.23-preview.4 已发布说明
 
