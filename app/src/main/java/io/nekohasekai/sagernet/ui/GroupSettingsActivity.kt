@@ -253,6 +253,12 @@ class GroupSettingsActivity(
         val groupSubscription = findPreference<PreferenceCategory>(Key.GROUP_SUBSCRIPTION)!!
         val subscriptionUpdate = findPreference<PreferenceCategory>(Key.SUBSCRIPTION_UPDATE)!!
 
+        // UI 重设计批次 4：订阅链接摘要默认掩码（只露协议与主机）；点开编辑框仍是原文，语义不变。
+        findPreference<EditTextPreference>("subscriptionLink")?.summaryProvider =
+            Preference.SummaryProvider<EditTextPreference> { pref ->
+                SubscriptionLinkMask.mask(pref.text) ?: getString(R.string.subscription_link_not_set)
+            }
+
         lastUpdatePreference = findPreference<Preference>(KEY_SUBSCRIPTION_LAST_UPDATE)?.apply {
             // A new group has never run; the stored result belongs to an existing group id.
             isVisible = DataStore.editingId > 0L

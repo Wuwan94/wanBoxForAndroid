@@ -1671,4 +1671,10 @@
     <string name="node_switch_failed_kept">Switch failed · previous node kept</string>
     <string name="node_last_test_ms">Last test %1$d ms</string>
     <string name="node_last_test_failed_reason">Last test failed: %1$s</string>
+    <!-- UI 全面重设计批次 4：订阅行 -->
+    <string name="subscription_row_updating">Updating…</string>
+    <string name="subscription_row_failed">Last update failed: %1$s</string>
+    <string name="subscription_row_failed_kept">Last update failed: %1$s · kept %2$d existing nodes</string>
+    <string name="subscription_row_partial">Last update partly failed: %1$d nodes not updated (%2$s)</string>
+    <string name="subscription_link_not_set">Not set</string>
 </resources>

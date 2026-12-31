@@ -1597,4 +1597,10 @@
     <string name="node_switch_failed_kept">切换失败 · 已保留原节点</string>
     <string name="node_last_test_ms">上次测速 %1$d ms</string>
     <string name="node_last_test_failed_reason">上次测速失败：%1$s</string>
+    <!-- UI 全面重设计批次 4：订阅行 -->
+    <string name="subscription_row_updating">正在更新…</string>
+    <string name="subscription_row_failed">上次更新失败：%1$s</string>
+    <string name="subscription_row_failed_kept">上次更新失败：%1$s · 已保留现有 %2$d 个节点</string>
+    <string name="subscription_row_partial">上次更新部分失败：%1$d 个节点未更新（%2$s）</string>
+    <string name="subscription_link_not_set">未设置</string>
 </resources>

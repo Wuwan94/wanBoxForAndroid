@@ -65,6 +65,11 @@ class MinimalUiTest {
                         ProfileManager.updateProfile(profile)
                         if (index == 0 && node == 0) DataStore.selectedProxy = profile.id
                     }
+                    // UI 全面重设计批次 4：订阅 B 的上次更新整体失败（只存分类码），行上应说明已保留现有节点。
+                    if (index == 1) io.nekohasekai.sagernet.group.SubscriptionUpdateHistory.record(
+                        io.nekohasekai.sagernet.core.contracts.SubscriptionUpdateAttempt.Failed(
+                            group.id, System.currentTimeMillis() - 5_000, System.currentTimeMillis(),
+                            io.nekohasekai.sagernet.group.SubscriptionFailureReason.NETWORK_TIMEOUT))
                 }
             }
             DataStore.selectedGroup = ids.first()
@@ -286,6 +291,15 @@ class MinimalUiTest {
                     host.findViewById<TextView>(R.id.subscriptions_update_selected).text.toString(),
                 )
             }
+            instrumentation.runOnMainSync {
+                val list = host.findViewById<RecyclerView>(R.id.group_list)
+                val texts = (0 until list.childCount).mapNotNull { list.getChildAt(it).findViewById<TextView>(R.id.group_result) }
+                    .filter { it.visibility == View.VISIBLE }.map { it.text.toString() }
+                val expected = context.getString(R.string.subscription_row_failed_kept,
+                    io.nekohasekai.sagernet.group.SubscriptionUpdateHistory.reasonText(context,
+                        io.nekohasekai.sagernet.group.SubscriptionFailureReason.NETWORK_TIMEOUT), 2)
+                assertTrue("Failed subscription must say existing nodes were kept: $texts", texts.contains(expected))
+            }
             captureScreen("03-subscriptions")
 
             // UI 全面重设计：规则是一级栏，点按后显示规则页且高亮「规则」。
@@ -315,7 +329,10 @@ class MinimalUiTest {
             }
         } finally {
             activity?.let { host -> instrumentation.runOnMainSync { host.finish() } }
-            ids.forEach { id -> runBlocking { GroupManager.deleteGroup(id) } }
+            ids.forEach { id -> runBlocking {
+                GroupManager.deleteGroup(id)
+                io.nekohasekai.sagernet.group.SubscriptionUpdateHistory.delete(id)
+            } }
             DataStore.selectedProxy = oldSelected; DataStore.selectedGroup = oldGroup
             DataStore.groupLayoutMode = oldLayout; DataStore.nodeColumnCount = oldColumns
             DataStore.showSubscriptionInfoCard = oldInfo
