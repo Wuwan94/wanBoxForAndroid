@@ -28,6 +28,8 @@ abstract class ThemedActivity : AppCompatActivity {
     var uiMode = 0
     open val isDialog = false
     protected open val includeBottomInsetInContentRoot: Boolean = true
+    /** 批次 7：含内联输入框的表单页设为 true，输入法弹出时内容根整体抬到键盘之上。 */
+    protected open val avoidImeInContentRoot: Boolean = false
     private var lastUseSystemTheme: Boolean = false
     private var lastWallpaperColor: Int? = null
     private var lastAppTheme: Int = 0
@@ -88,6 +90,7 @@ abstract class ThemedActivity : AppCompatActivity {
         WindowInsetsPolicy.applySafeAreaPadding(
             contentRoot,
             includeBottom = includeBottomInsetInContentRoot,
+            avoidIme = avoidImeInContentRoot,
         )
     }
 

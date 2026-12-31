@@ -626,23 +626,31 @@ class GroupFragment : ToolbarFragment(R.layout.layout_group),
                 }
 
                 R.id.action_clear -> {
-                    MaterialAlertDialogBuilder(requireContext()).setTitle(R.string.confirm)
-                        .setMessage(R.string.clear_profiles_message)
-                        .setPositiveButton(R.string.yes) { _, _ ->
-                            runOnDefaultDispatcher {
-                                GroupManager.clearGroup(proxyGroup.id)
-                                groupAdapter.reload()
-                            }
+                    val count = (groupAdapter.groupCounts[proxyGroup.id] ?: 0L).toInt()
+                    var consequence = getString(R.string.danger_clear_group_message, count)
+                    if (proxyGroup.type == GroupType.SUBSCRIPTION) {
+                        consequence += "\n" + getString(R.string.danger_clear_group_subscription_hint)
+                    }
+                    DangerConfirm.show(
+                        requireContext(),
+                        getString(R.string.danger_clear_group_title, proxyGroup.displayName()),
+                        consequence,
+                        R.string.danger_action_clear,
+                    ) {
+                        runOnDefaultDispatcher {
+                            GroupManager.clearGroup(proxyGroup.id)
+                            groupAdapter.reload()
                         }
-                        .setNegativeButton(android.R.string.cancel, null)
-                        .show()
+                    }
                 }
 
                 R.id.action_delete_group -> {
-                    MaterialAlertDialogBuilder(requireContext())
-                        .setTitle(R.string.delete)
-                        .setMessage(R.string.group_delete_confirm_prompt)
-                        .setPositiveButton(R.string.yes) { _, _ ->
+                    DangerConfirm.show(
+                        requireContext(),
+                        getString(R.string.danger_delete_group_title, proxyGroup.displayName()),
+                        getString(R.string.danger_delete_group_message, (groupAdapter.groupCounts[proxyGroup.id] ?: 0L).toInt()),
+                        R.string.delete,
+                    ) {
                             val groupId = proxyGroup.id
                             undoManager.flush()
                             runOnDefaultDispatcher {
@@ -671,9 +679,7 @@ class GroupFragment : ToolbarFragment(R.layout.layout_group),
                                     safeSnackbar(getString(R.string.group_deleted, proxyGroup.displayName()))
                                 }
                             }
-                        }
-                        .setNegativeButton(android.R.string.cancel, null)
-                        .show()
+                    }
                 }
             }
 

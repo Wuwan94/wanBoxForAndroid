@@ -34,7 +34,6 @@
     <string name="group_status_proxies">%d 个配置</string>
     <string name="group_no_difference">%s: 没有变化</string>
     <string name="group_updated">%1$s: 更新了 %2$d 个节点</string>
-    <string name="group_delete_confirm_prompt">您确定要删除这个分组吗\?</string>
     <string name="group_added">新增:
         \n%s</string>
     <string name="group_changed">更新:
@@ -171,7 +170,6 @@
     <!-- profile -->
     <string name="profile_config">服务器配置</string>
     <string name="delete">删除</string>
-    <string name="delete_confirm_prompt">您确定要删除这个服务器配置吗\?</string>
     <string name="confirm_profile_delete">删除配置文件确认</string>
     <string name="share_qr_nfc">二维码</string>
     <string name="add_profile_methods_scan_qr_code">扫描二维码</string>
@@ -251,7 +249,6 @@
     <string name="circular_reference_sum">路由中不能包含自己.</string>
     <string name="mux_sum">多路复用是为了减少 TCP 的握手延迟而设计, 而非提高连接的吞吐量. 用于看视频、下载或者测速通常都有反效果。如果服务器不支持，则无法上网。</string>
     <string name="route_add">新建路由规则</string>
-    <string name="delete_route_prompt">您确定要移除此路由吗\?</string>
     <string name="route_name">路由名称</string>
     <string name="route_profile">选择配置…</string>
     <!-- N6：路由规则目标策略组（design.md §10 原句）。 -->
@@ -334,7 +331,6 @@
     <string name="subscription">订阅</string>
     <string name="subscription_settings">订阅设置</string>
     <string name="group_type">分组类型</string>
-    <string name="delete_group_prompt">您确定要删除该分组吗 \?</string>
     <string name="force_resolve">强制解析</string>
     <string name="force_resolve_sum">更新时解析所有域名到 IP 地址. 如果可能, 主机与服务器名称指示值将被自动覆盖</string>
     <string name="deduplication_sum">更新时移除重复配置</string>
@@ -386,7 +382,6 @@
     <string name="profile_import_message">确认要导入配置 %s？</string>
     <string name="no_proxies_found_in_subscription">未在此订阅内找到服务器配置</string>
     <string name="action_export">导出</string>
-    <string name="clear_profiles_message">您确定要清空该分组吗\?</string>
     <string name="remote_dns">远程 DNS</string>
     <string name="remote_dns_https_required">远程 DNS 不支持明文 http://，请使用 https://、h3://、tcp://、udp:// 或 tls://</string>
     <string name="dns_credentials_unsupported">DNS 地址不能包含用户名或密码（user:password@），内核无法发送这类认证。请删去这一段，或改用无需登录的 DNS 服务器。</string>
@@ -1639,4 +1634,23 @@
     <string name="diag_config_failed">应用失败</string>
     <string name="diag_config_degraded">已应用 · 当前节点不健康</string>
     <string name="diag_config_not_running">未运行，未检查</string>
+    <!-- UI 重设计批次 7：危险操作确认（标题说明对象，正文说明后果） -->
+    <string name="danger_action_clear">清空</string>
+    <string name="danger_reset_routes_title">重置路由规则？</string>
+    <string name="danger_reset_routes_message">将删除当前全部 %1$d 条路由规则并恢复默认规则。自定义规则无法找回，如需保留请先备份。服务运行中会自动重新加载。</string>
+    <string name="danger_clear_group_title">清空分组「%1$s」？</string>
+    <string name="danger_clear_group_message">将删除该分组中的全部 %1$d 个节点，分组本身保留。此操作无法撤销。</string>
+    <string name="danger_clear_group_subscription_hint">订阅分组的节点可在下次更新订阅时重新获取。</string>
+    <string name="danger_delete_group_title">删除分组「%1$s」？</string>
+    <string name="danger_delete_group_message">将删除该分组及其中的全部 %1$d 个节点；订阅分组的链接与更新设置也会一并移除。此操作无法撤销。分组被路由规则引用时会阻止删除。</string>
+    <string name="danger_delete_this_group_title">删除此分组？</string>
+    <string name="danger_delete_this_group_message">将删除该分组及其中的全部节点；订阅分组的链接与更新设置也会一并移除。此操作无法撤销。分组被路由规则引用时会阻止删除。</string>
+    <string name="danger_delete_node_title">删除节点「%1$s」？</string>
+    <string name="danger_delete_node_message">将从列表中删除该节点及其配置。删除后可立即在提示条中撤销。</string>
+    <string name="danger_delete_this_node_title">删除此节点？</string>
+    <string name="danger_delete_this_node_message">将删除该节点及其配置并关闭编辑页。此操作无法撤销。</string>
+    <string name="danger_delete_unavailable_title">删除 %1$d 个不可用节点？</string>
+    <string name="danger_delete_unavailable_message">将删除「%1$s」中上次连接测试失败的节点，未测与测试通过的节点保留。此操作无法撤销。</string>
+    <string name="danger_delete_rule_title">删除此路由规则？</string>
+    <string name="danger_delete_rule_message">将删除该规则并关闭编辑页，服务运行中会自动重新加载。此操作无法撤销。</string>
 </resources>

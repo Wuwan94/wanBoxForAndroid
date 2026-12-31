@@ -1,6 +1,7 @@
 // @author 雾晚
 package io.nekohasekai.sagernet.ui
 
+import io.nekohasekai.sagernet.ui.DangerConfirm.dangerContent
 import android.app.Activity
 import android.content.DialogInterface
 import android.content.Intent
@@ -264,15 +265,17 @@ class RouteSettingsActivity(
     data class ProfileIdArg(val ruleId: Long) : Parcelable
     class DeleteConfirmationDialogFragment : AlertDialogFragment<ProfileIdArg, Empty>() {
         override fun AlertDialog.Builder.prepare(listener: DialogInterface.OnClickListener) {
-            setTitle(R.string.delete_route_prompt)
-            setPositiveButton(R.string.yes) { _, _ ->
+            dangerContent(
+                getString(R.string.danger_delete_rule_title),
+                getString(R.string.danger_delete_rule_message),
+                R.string.delete,
+            ) {
                 SagerNet.application.applicationScope.launch(Dispatchers.Default) {
                     ProfileManager.deleteRule(arg.ruleId)
                     runCatching { SagerNet.restartService() }
                 }
                 requireActivity().finish()
             }
-            setNegativeButton(R.string.no, null)
         }
     }
 

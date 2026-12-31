@@ -1,5 +1,6 @@
 package io.nekohasekai.sagernet.ui
 
+import io.nekohasekai.sagernet.ui.DangerConfirm.dangerContent
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.DialogInterface
@@ -380,8 +381,11 @@ class GroupSettingsActivity(
     data class GroupIdArg(val groupId: Long) : Parcelable
     class DeleteConfirmationDialogFragment : AlertDialogFragment<GroupIdArg, Empty>() {
         override fun AlertDialog.Builder.prepare(listener: DialogInterface.OnClickListener) {
-            setTitle(R.string.delete_group_prompt)
-            setPositiveButton(R.string.yes) { _, _ ->
+            dangerContent(
+                getString(R.string.danger_delete_this_group_title),
+                getString(R.string.danger_delete_this_group_message),
+                R.string.delete,
+            ) {
                 val activity = requireActivity()
                 SagerNet.application.applicationScope.launch(Dispatchers.Default) {
                     try {
@@ -408,7 +412,6 @@ class GroupSettingsActivity(
                     onMainDispatcher { activity.finish() }
                 }
             }
-            setNegativeButton(R.string.no, null)
         }
     }
 

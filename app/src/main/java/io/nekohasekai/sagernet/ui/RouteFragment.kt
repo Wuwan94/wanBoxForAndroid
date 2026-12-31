@@ -250,18 +250,20 @@ class RouteFragment : ToolbarFragment(R.layout.layout_route), Toolbar.OnMenuItem
                 startActivity(Intent(context, RouteSettingsActivity::class.java))
             }
             R.id.action_reset_route -> {
-                MaterialAlertDialogBuilder(activity).setTitle(R.string.confirm)
-                    .setMessage(R.string.clear_profiles_message)
-                    .setPositiveButton(R.string.yes) { _, _ ->
-                        SagerNet.application.applicationScope.launch(Dispatchers.Default) {
-                            SagerDatabase.rulesDao.reset()
-                            DataStore.rulesFirstCreate = false
-                            ruleAdapter.reload()
-                            autoReloadServiceIfStarted()
-                        }
+                // 批次 7：此前误用「确定要清空该分组吗」文案；改为说明对象（路由规则）与后果（删除全部并恢复默认）。
+                DangerConfirm.show(
+                    requireContext(),
+                    getString(R.string.danger_reset_routes_title),
+                    getString(R.string.danger_reset_routes_message, ruleAdapter.ruleList.size),
+                    R.string.route_reset,
+                ) {
+                    SagerNet.application.applicationScope.launch(Dispatchers.Default) {
+                        SagerDatabase.rulesDao.reset()
+                        DataStore.rulesFirstCreate = false
+                        ruleAdapter.reload()
+                        autoReloadServiceIfStarted()
                     }
-                    .setNegativeButton(R.string.no, null)
-                    .show()
+                }
             }
             R.id.action_manage_assets -> {
                 startActivity(Intent(requireContext(), AssetsActivity::class.java))

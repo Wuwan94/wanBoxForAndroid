@@ -110,6 +110,7 @@ class NetworkFragment : NamedFragment(R.layout.layout_network) {
             val target = binding.toolboxTraceTarget.text.toString().trim()
             if (target.isBlank() || target.any { it.isWhitespace() || it in "/?#@[]%" }) {
                 binding.toolboxTraceTarget.error = getString(R.string.toolbox_trace_target)
+                binding.toolboxTraceTarget.requestFocus()
                 return@setOnClickListener
             }
             val mode = modes.getOrNull(binding.toolboxTraceMode.selectedItemPosition) ?: "trace"
@@ -117,6 +118,7 @@ class NetworkFragment : NamedFragment(R.layout.layout_network) {
             val port = if (rawPort.isEmpty()) 443 else rawPort.toIntOrNull()
             if (port == null || port !in 1..65535) {
                 binding.toolboxTracePort.error = getString(R.string.toolbox_trace_port_invalid)
+                binding.toolboxTracePort.requestFocus()
                 return@setOnClickListener
             }
             val network = if (binding.toolboxTraceUdp.isChecked) "udp" else "tcp"
@@ -191,6 +193,7 @@ class NetworkFragment : NamedFragment(R.layout.layout_network) {
             val input = binding.toolboxIpInput.text.toString().trim()
             if (!InetAddresses.isInetAddress(input) || '%' in input) {
                 binding.toolboxIpInput.error = getString(R.string.toolbox_ip_literal)
+                binding.toolboxIpInput.requestFocus()
                 return@setOnClickListener
             }
             binding.toolboxIpInput.error = null

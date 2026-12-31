@@ -1757,10 +1757,14 @@ class ConfigurationFragment @JvmOverloads constructor(
                         }
                     }
                     if (toClear.isNotEmpty()) {
+                        val scope = if (isAll) getString(R.string.group_tab_all) else DataStore.currentGroup().displayName()
                         onMainDispatcher {
-                            MaterialAlertDialogBuilder(requireContext()).setTitle(R.string.confirm)
-                                .setMessage(R.string.delete_confirm_prompt)
-                                .setPositiveButton(R.string.yes) { _, _ ->
+                            DangerConfirm.show(
+                                requireContext(),
+                                getString(R.string.danger_delete_unavailable_title, toClear.size),
+                                getString(R.string.danger_delete_unavailable_message, scope),
+                                R.string.delete,
+                            ) {
                                     for (profile in toClear) {
                                         adapter.groupFragments.values.forEach { groupFragment ->
                                             groupFragment.adapter?.apply {
@@ -1780,9 +1784,7 @@ class ConfigurationFragment @JvmOverloads constructor(
                                             )
                                         }
                                     }
-                                }
-                                .setNegativeButton(R.string.no, null)
-                                .show()
+                            }
                         }
                     }
                 }
@@ -4275,12 +4277,12 @@ class ConfigurationFragment @JvmOverloads constructor(
                     undoManager.remove(index to proxyEntity)
                 }
                 if (DataStore.confirmProfileDelete) {
-                    MaterialAlertDialogBuilder(requireContext())
-                        .setTitle(R.string.delete)
-                        .setMessage(R.string.delete_confirm_prompt)
-                        .setPositiveButton(R.string.yes) { _, _ -> removeAction() }
-                        .setNegativeButton(R.string.no, null)
-                        .show()
+                    DangerConfirm.show(
+                        requireContext(),
+                        getString(R.string.danger_delete_node_title, proxyEntity.displayName()),
+                        getString(R.string.danger_delete_node_message),
+                        R.string.delete,
+                    ) { removeAction() }
                 } else {
                     removeAction()
                 }

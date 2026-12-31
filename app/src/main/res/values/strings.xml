@@ -46,7 +46,6 @@
     <string name="group_no_difference">%s: No difference</string>
     <string name="group_updated">%1$s: Updated %2$d proxies</string>
     <string name="group_diff">Diff (%s)</string>
-    <string name="group_delete_confirm_prompt">Are you sure you want to remove this group?</string>
     <string name="group_added">Added: \n%s</string>
     <string name="group_changed">Updated: \n%s</string>
     <string name="group_deleted">Deleted: \n%s</string>
@@ -210,7 +209,6 @@
     <string name="metered_summary">Hint system to treat VPN as metered</string>
     <string name="menu_route">Route</string>
     <string name="route_add">Create Route</string>
-    <string name="delete_route_prompt">Are you sure you want to remove this route?</string>
     <string name="route_name">Route Name</string>
     <string name="route_proxy">Proxy</string>
     <string name="route_bypass">Bypass</string>
@@ -335,7 +333,6 @@
     <!-- profile -->
     <string name="profile_config">Profile config</string>
     <string name="delete">Remove</string>
-    <string name="delete_confirm_prompt">Are you sure you want to remove this profile?</string>
     <string name="confirm_profile_delete">Delete profile confirmation</string>
     <string name="share_qr_nfc">QR code</string>
     <string name="add_profile_methods_scan_qr_code">Scan QR code</string>
@@ -417,7 +414,6 @@
     <string name="subscription">Subscription</string>
     <string name="subscription_settings">Subscription Settings</string>
     <string name="group_type">Group Type</string>
-    <string name="delete_group_prompt">Are you sure you want to remove this group?</string>
     <string name="force_resolve">Force Resolve</string>
     <string name="force_resolve_sum">Resolve all domain names to IP addresses when updating. Host
         and SNI will be automatically appended if possible</string>
@@ -474,7 +470,6 @@
         being leaked.</string>
     <string name="profile_import">Import profile</string>
     <string name="profile_import_message">Confirm you want to import profile %s?</string>
-    <string name="clear_profiles_message">Are you sure you want to clear this group?</string>
     <string name="apps">Applications</string>
     <string name="select_apps">Select Applications</string>
     <string name="apps_message">%d Applications</string>
@@ -1713,4 +1708,23 @@
     <string name="diag_config_failed">Failed to apply</string>
     <string name="diag_config_degraded">Applied · current node unhealthy</string>
     <string name="diag_config_not_running">Not running, not checked</string>
+    <!-- UI 重设计批次 7：危险操作确认（标题说明对象，正文说明后果） -->
+    <string name="danger_action_clear">Clear</string>
+    <string name="danger_reset_routes_title">Reset routing rules?</string>
+    <string name="danger_reset_routes_message">All %1$d current routing rules will be deleted and the default rules restored. Custom rules cannot be recovered; back them up first if you need them. A running service reloads automatically.</string>
+    <string name="danger_clear_group_title">Clear group “%1$s”?</string>
+    <string name="danger_clear_group_message">All %1$d nodes in this group will be deleted; the group itself is kept. This cannot be undone.</string>
+    <string name="danger_clear_group_subscription_hint">Nodes of a subscription group come back with the next subscription update.</string>
+    <string name="danger_delete_group_title">Delete group “%1$s”?</string>
+    <string name="danger_delete_group_message">The group and all %1$d of its nodes will be deleted. For a subscription group, its link and update settings are removed too. This cannot be undone. Deletion is blocked while a routing rule references the group.</string>
+    <string name="danger_delete_this_group_title">Delete this group?</string>
+    <string name="danger_delete_this_group_message">The group and all of its nodes will be deleted. For a subscription group, its link and update settings are removed too. This cannot be undone. Deletion is blocked while a routing rule references the group.</string>
+    <string name="danger_delete_node_title">Delete node “%1$s”?</string>
+    <string name="danger_delete_node_message">The node and its configuration will be removed from this list. You can undo from the message bar right after deleting.</string>
+    <string name="danger_delete_this_node_title">Delete this node?</string>
+    <string name="danger_delete_this_node_message">The node and its configuration will be deleted and the editor closed. This cannot be undone.</string>
+    <string name="danger_delete_unavailable_title">Delete %1$d unavailable nodes?</string>
+    <string name="danger_delete_unavailable_message">Nodes whose last connection test failed in “%1$s” will be deleted. Untested and passing nodes are kept. This cannot be undone.</string>
+    <string name="danger_delete_rule_title">Delete this routing rule?</string>
+    <string name="danger_delete_rule_message">The rule will be deleted and the editor closed. A running service reloads automatically. This cannot be undone.</string>
 </resources>

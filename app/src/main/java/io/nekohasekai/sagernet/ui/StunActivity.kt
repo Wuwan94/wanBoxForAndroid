@@ -14,6 +14,7 @@ import libcore.Libcore
 import io.nekohasekai.sagernet.core.CoreRuntime
 
 class StunActivity : ThemedActivity() {
+    override val avoidImeInContentRoot = true
 
     private lateinit var binding: LayoutStunBinding
 
