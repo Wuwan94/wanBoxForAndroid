@@ -150,7 +150,8 @@ class SettingsFragment : ToolbarFragment() {
             when (entry.homeTarget) {
                 SettingsSearchIndex.HomeTarget.SECTION ->
                     host.displayFragment(forSection(entry.section ?: "connection"))
-                SettingsSearchIndex.HomeTarget.ROUTE -> host.displayFragment(RouteFragment())
+                // 与首页「路由」行一致：经栏 id 切换，底栏同步高亮「规则」（preview.6 复审 P3-1）。
+                SettingsSearchIndex.HomeTarget.ROUTE -> host.displayFragmentWithId(R.id.nav_rules)
                 SettingsSearchIndex.HomeTarget.TOOLS -> host.displayFragment(ToolsFragment())
                 SettingsSearchIndex.HomeTarget.DOCS -> host.displayFragment(DocsFragment())
                 SettingsSearchIndex.HomeTarget.TRAFFIC -> TrafficChartDialog.show(host)
