@@ -44,4 +44,49 @@ class SubscriptionRowStatusTest {
             SubscriptionLinkMask.mask("https://u:abc123@a.example/x#abc123"),
         )) assertFalse(masked!!.contains("abc123"))
     }
+    // P2-3（preview.6 复审）：只有 http(s) 且 authority 像主机时才露主机；其余 scheme 一律只露协议。
+    @Test fun httpLinksKeepOnlyHostLikeAuthority() {
+        assertEquals("https://a.example.com:8443/•••", SubscriptionLinkMask.mask("https://user:pw@a.example.com:8443/sub?token=abc123#frag"))
+        assertEquals("https://a.example/•••", SubscriptionLinkMask.mask("https://a.example/s?token=abc123"))
+        assertEquals("http://A.Example.com/•••", SubscriptionLinkMask.mask("HTTP://A.Example.com/path"))
+        assertEquals("https://[2001:db8::1]:443/•••", SubscriptionLinkMask.mask("https://[2001:db8::1]:443/sub"))
+        assertEquals("content://•••", SubscriptionLinkMask.mask("content://com.example.provider/secret"))
+        assertEquals("https://•••", SubscriptionLinkMask.mask("https://bad host/x"))
+        assertEquals("https://•••", SubscriptionLinkMask.mask("https://a.example:99999/x"))
+        assertEquals("https://•••", SubscriptionLinkMask.mask("https://a.example:0/x"))
+        assertEquals("https://•••", SubscriptionLinkMask.mask("https://a.example:1:2/x"))
+        assertEquals("https://•••", SubscriptionLinkMask.mask("https://a%40b.example/x"))
+        assertEquals("https://•••", SubscriptionLinkMask.mask("https://"))
+        assertEquals("•••", SubscriptionLinkMask.mask("ht_tp://a.example"))
+    }
+
+    @Test fun opaqueProxyLinksNeverExposePayload() {
+        val vmess = "vmess://eyJ2IjoiMiIsInBzIjoibm9kZSIsImFkZCI6ImEuZXhhbXBsZS5jb20iLCJwb3J0IjoiNDQzIiwiaWQiOiIxMTExMTExMS0yMjIyLTMzMzMtNDQ0NC01NTU1NTU1NTU1NTUiLCJhaWQiOiIwIn0="
+        assertEquals("vmess://•••", SubscriptionLinkMask.mask(vmess))
+        assertFalse(SubscriptionLinkMask.mask(vmess)!!.contains("eyJ2"))
+        val ss = "ss://YWVzLTI1Ni1nY206cGFzc0BleGFtcGxlLmNvbTo0NDM="
+        assertEquals("ss://•••", SubscriptionLinkMask.mask(ss))
+        assertFalse(SubscriptionLinkMask.mask(ss)!!.contains("YWVz"))
+        assertEquals("ssr://•••", SubscriptionLinkMask.mask("ssr://ZXhhbXBsZS5jb206NDQzOm9yaWdpbjphZXMtMjU2LWNmYjpwbGFpbjpjR0Z6Y3cv"))
+        assertEquals("vless://•••", SubscriptionLinkMask.mask("vless://11111111-2222-3333-4444-555555555555@host:443?type=ws#name"))
+        for (scheme in listOf("trojan", "tuic", "hysteria", "hysteria2", "anytls", "wireguard", "VMESS")) {
+            assertEquals("${scheme.lowercase()}://•••", SubscriptionLinkMask.mask("$scheme://secret-payload-xyz"))
+        }
+    }
+
+    @Test fun maskedOutputNeverContainsRandomPayload() {
+        val rnd = java.util.Random(20270101)
+        val alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=-_"
+        repeat(500) {
+            val token = (1..(12 + rnd.nextInt(40))).map { alphabet[rnd.nextInt(alphabet.length)] }.joinToString("")
+            // 用户信息段按 URL 语法不含 `/`，用 base64url 形式的 token 构造。
+            val userInfo = token.replace('/', '_').replace('+', '-')
+            for (link in listOf("vmess://$token", "ss://$token", "trojan://$token@h:1", "https://h.example/?t=$token",
+                "https://$userInfo:$userInfo@h.example", "https://bad $token/x", "http://h.example#$token")) {
+                val masked = SubscriptionLinkMask.mask(link)!!
+                assertFalse("$link -> $masked", masked.contains(token) || masked.contains(userInfo))
+                assertTrue(masked.length <= 280)
+            }
+        }
+    }
 }
