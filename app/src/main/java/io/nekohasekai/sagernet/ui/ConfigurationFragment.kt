@@ -1065,7 +1065,24 @@ class ConfigurationFragment @JvmOverloads constructor(
         // PR #276 CI（03631ec1/ca1b2365/01ad25da/ae66b525 截图）：主题切换重建后分组页停在两页之间（偏移约 448px，
         // 当前页的节点卡片与菜单按钮被推出屏幕）。FragmentStateAdapter 有稳定 id，notifyDataSetChanged 会让内部
         // RecyclerView 播放移动动画；分组页本身不需要条目动画，关掉它，并在空闲/重载后把当前页对齐。
-        (groupPager.getChildAt(0) as? RecyclerView)?.itemAnimator = null
+        (groupPager.getChildAt(0) as? RecyclerView)?.apply {
+            itemAnimator = null
+            // preview.6 复审 P2-1：run 52991125245（a81de632，第 1/2 次）白色主题首次进入即停在两页之间：
+            // pager scrollState=IDLE、当前页 left=446、15 秒不恢复。内部 RecyclerView 被非拖动来源（如分页内
+            // 列表抢焦点触发的矩形可见滚动）挪动时，ViewPager2 不会经历 IDLE 状态切换，旧的对齐钩子不触发。
+            // 这里在内部列表静止/被挪动且分组页本身空闲时再对齐一次；用户拖动与惯性中不干预。
+            addOnScrollListener(object : RecyclerView.OnScrollListener() {
+                override fun onScrollStateChanged(recyclerView: RecyclerView, newState: Int) {
+                    if (newState == RecyclerView.SCROLL_STATE_IDLE) recyclerView.postOnAnimation { realignGroupPager() }
+                }
+
+                override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
+                    if (recyclerView.scrollState == RecyclerView.SCROLL_STATE_IDLE && !isUserInteractingWithPager) {
+                        recyclerView.postOnAnimation { realignGroupPager() }
+                    }
+                }
+            })
+        }
 
         val primaryTextColor = requireContext().getColorAttr(android.R.attr.textColorPrimary)
         if (!select) {
