@@ -62,4 +62,22 @@ class NodeRowStateTest {
         // 时钟回拨导致时间戳在未来：同样不可信。
         assertEquals(NodeTestLabel.LastOk(28, stale = true), NodeRowState.testLabel(1, 28, null, now + 120_000L, now))
     }
+    // preview.6 复审 P3-3：页面停留时「已过期」要能在跨过 30 分钟边界后翻转，先算出边界时刻。
+    @Test fun nextStaleAtIsTheFirstMillisecondAfterThirtyMinutes() {
+        val now = 1_800_000_000_000L
+        val testedAt = now - 30 * 60_000L + 5_000L
+        val boundary = NodeRowState.nextStaleAt(testedAt, now)
+        assertEquals(now + 5_001L, boundary)
+        assertEquals(false, NodeRowState.isStale(testedAt, boundary!! - 1))
+        assertEquals(true, NodeRowState.isStale(testedAt, boundary))
+        // 边界整 30 分钟不算过期（既有语义）。
+        assertEquals(false, NodeRowState.isStale(testedAt, testedAt + NodeRowState.STALE_AFTER_MS))
+        // 无法预定：未知、未来、0 或负数时间本就立即显示为过期或无时间。
+        assertEquals(null, NodeRowState.nextStaleAt(null, now))
+        assertEquals(null, NodeRowState.nextStaleAt(now + 1, now))
+        assertEquals(null, NodeRowState.nextStaleAt(0L, now))
+        assertEquals(null, NodeRowState.nextStaleAt(-5L, now))
+        // 已过期的旧结果：边界在过去，调用方据此只翻转一次。
+        assertEquals(now - 60_000L + 1, NodeRowState.nextStaleAt(now - 31 * 60_000L, now))
+    }
 }

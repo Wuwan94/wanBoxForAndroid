@@ -56,6 +56,14 @@ object NodeRowState {
         testedAt == null || testedAt > now || now - testedAt > STALE_AFTER_MS
 
     /**
+     * 该结果从何时起变为「已过期」：`testedAt + STALE_AFTER_MS + 1`（跨过这一毫秒后 [isStale] 为 true）。
+     * [testedAt] 为 null、≤ 0 或晚于 [now] 时无法预定，返回 null（这些情况下 [isStale] 本就为 true 或无时间可言）。
+     * 已过期的旧结果返回过去的时刻，调用方用「now ≥ 边界且该边界未渲染过」只翻转一次（preview.6 复审 P3-3）。
+     */
+    fun nextStaleAt(testedAt: Long?, now: Long): Long? =
+        if (testedAt == null || testedAt <= 0L || testedAt > now) null else testedAt + STALE_AFTER_MS + 1
+
+    /**
      * Room `ProxyEntity.status`：1 成功、2 错误、3 不可用、其余未测。
      * @param testedAt `ProxyEntity.lastTestedAt`，NULL 表示时间未知。
      */
