@@ -3069,8 +3069,56 @@ class ConfigurationFragment @JvmOverloads constructor(
             }
         }
 
+        /**
+         * preview.6 复审 P3-3：行上最近一次绑定显示的「已过期」与否（只记有测速结果的行）。
+         * 30 秒轻量巡检只对翻转的行 notifyItemChanged，不全量刷新、不写数据库。
+         */
+        private val shownStale = HashMap<Long, Boolean>()
+        private var staleTicker: Job? = null
+
+        fun recordShownStale(id: Long, label: NodeTestLabel) {
+            when (label) {
+                is NodeTestLabel.LastOk -> shownStale[id] = label.stale
+                is NodeTestLabel.LastFailed -> shownStale[id] = label.stale
+                NodeTestLabel.Untested -> shownStale.remove(id)
+            }
+        }
+
+        private fun refreshStaleRows(now: Long = System.currentTimeMillis()) {
+            val adapter = adapter ?: return
+            if (listView == null) return
+            val entries = shownStale.entries.iterator()
+            while (entries.hasNext()) {
+                val (id, shown) = entries.next()
+                val entity = adapter.configurationList[id]
+                if (entity == null) {
+                    entries.remove()
+                    continue
+                }
+                if (NodeRowState.isStale(entity.lastTestedAt, now) != shown) {
+                    val index = adapter.configurationIdList.indexOf(id)
+                    if (index >= 0) adapter.notifyItemChanged(index) else entries.remove()
+                }
+            }
+        }
+
+        override fun onPause() {
+            staleTicker?.cancel()
+            staleTicker = null
+            super.onPause()
+        }
+
         override fun onResume() {
             super.onResume()
+            if (view != null) {
+                staleTicker?.cancel()
+                staleTicker = viewLifecycleOwner.lifecycleScope.launch {
+                    while (isActive) {
+                        refreshStaleRows()
+                        delay(30_000)
+                    }
+                }
+            }
 
             if ((listView != null) && configurationListView.size == 0) {
                 configurationListView.adapter = adapter
@@ -4365,10 +4413,12 @@ class ConfigurationFragment @JvmOverloads constructor(
                     else -> Unit
                 }
                 // UI 重设计：测速结果一律是历史值；>30 分钟或时间未知标「已过期」，不冒充实时值。
-                when (val label = NodeRowState.testLabel(
+                val label = NodeRowState.testLabel(
                     proxyEntity.status, proxyEntity.ping, proxyEntity.error,
                     proxyEntity.lastTestedAt, System.currentTimeMillis(),
-                )) {
+                )
+                recordShownStale(proxyEntity.id, label)
+                when (label) {
                     is NodeTestLabel.LastOk -> appendPart(
                         getString(if (label.stale) R.string.node_stale_test_ms else R.string.node_last_test_ms, label.ms),
                         requireContext().getColor(R.color.minimal_secondary),
