@@ -68,7 +68,11 @@ object OverviewStatusBinder {
         Action.DISCONNECT -> R.string.home_action_disconnect
         Action.RESUME -> R.string.smart_auto_stop_resume
         Action.RETRY -> R.string.home_action_retry
-        Action.NONE -> if (status.reason == Reason.STOPPING) R.string.home_action_stopping else R.string.home_action_connecting
+        Action.NONE -> if (status.reason == Reason.STOPPING || status.busyStopping) {
+            R.string.home_action_stopping
+        } else {
+            R.string.home_action_connecting
+        }
     }
 
     /**
