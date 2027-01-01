@@ -649,16 +649,11 @@ class ConfigurationFragment @JvmOverloads constructor(
 
     private var isUserInteractingWithPager = false
 
+    private var groupPagerAligner: GroupPagerAligner? = null
+
     /** 分组页空闲时若当前页没有贴齐（left≠0 或残留位移），立即对齐到当前页；拖动/惯性滚动中不干预。 */
     private fun realignGroupPager() {
-        val pager = groupPagerView ?: return
-        if (pager.scrollState != ViewPager2.SCROLL_STATE_IDLE) return
-        val list = pager.getChildAt(0) as? RecyclerView ?: return
-        if ((pager.adapter?.itemCount ?: 0) <= pager.currentItem) return
-        val page = list.layoutManager?.findViewByPosition(pager.currentItem)
-        if (page != null && page.left == 0 && page.translationX == 0f) return
-        page?.translationX = 0f
-        list.scrollToPosition(pager.currentItem)
+        groupPagerAligner?.realign()
     }
 
     val updateSelectedCallback = object : ViewPager2.OnPageChangeCallback() {
@@ -1083,6 +1078,8 @@ class ConfigurationFragment @JvmOverloads constructor(
                 }
             })
         }
+        // preview.6 复审 P2-1 续：焦点锚定的重新布局（不产生滚动回调）也会把当前页排偏，每次布局后再巡检一次。
+        groupPagerAligner = GroupPagerAligner(groupPager).also { it.install() }
 
         val primaryTextColor = requireContext().getColorAttr(android.R.attr.textColorPrimary)
         if (!select) {
@@ -1330,6 +1327,7 @@ class ConfigurationFragment @JvmOverloads constructor(
         tabMediator = null
         groupPagerView?.unregisterOnPageChangeCallback(updateSelectedCallback)
         groupPagerView?.adapter = null
+        groupPagerAligner = null
         groupPagerView = null
         tabLayoutView = null
         if (pagerAdapter != null) {
