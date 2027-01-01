@@ -4055,7 +4055,7 @@ class ConfigurationFragment @JvmOverloads constructor(
                     if (generation != reloadGeneration.get() || adapter !== this || listView == null) return@post
                     ++diffGeneration
                     val revision = listRevision
-                    val search = (parentFragment as? ConfigurationFragment)?.currentSearchQuery.orEmpty().trim().lowercase()
+                    val search = SearchText.lower((parentFragment as? ConfigurationFragment)?.currentSearchQuery.orEmpty().trim())
                     runOnDefaultDispatcher { reloadProfilesNow(generation, revision, search) }
                 }
             }
@@ -4120,9 +4120,7 @@ class ConfigurationFragment @JvmOverloads constructor(
                 }
                 val newProfileMap = newProfiles.associateBy { it.id }
                 val newProfileIds = newProfiles.filter { entity ->
-                    search.isEmpty() || entity.displayName().lowercase().contains(search) ||
-                            entity.displayType().lowercase().contains(search) ||
-                            entity.displayAddress().lowercase().contains(search)
+                    search.isEmpty() || SearchText.nodeMatches(search, entity.displayName(), entity.displayType(), entity.displayAddress())
                 }.map { it.id }.distinct()
 
                 var selectedProfileIndex = -1
@@ -4142,13 +4140,13 @@ class ConfigurationFragment @JvmOverloads constructor(
                 listView?.post {
                     if (adapter !== this || listView == null) return@post
                     if (generation != reloadGeneration.get()) return@post
-                    if (revision != listRevision || search != pf?.currentSearchQuery.orEmpty().trim().lowercase()) {
+                    if (revision != listRevision || search != SearchText.lower(pf?.currentSearchQuery.orEmpty().trim())) {
                         reloadProfiles()
                         return@post
                     }
                     submitIdChange(newProfileIds, newProfileMap, isCurrent = {
                         generation == reloadGeneration.get() &&
-                                search == pf?.currentSearchQuery.orEmpty().trim().lowercase()
+                                search == SearchText.lower(pf?.currentSearchQuery.orEmpty().trim())
                     }) {
                         if (selectedProfileIndex != -1) {
                             configurationListView.scrollTo(selectedProfileIndex, true)

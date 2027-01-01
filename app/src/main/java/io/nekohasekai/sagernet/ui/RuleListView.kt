@@ -12,14 +12,14 @@ object RuleListView {
     data class Row(val name: String, val summary: String, val outbound: String, val enabled: Boolean)
     data class Summary(val total: Int, val enabled: Int)
 
-    fun normalize(query: String?): String = query?.trim()?.lowercase().orEmpty()
+    fun normalize(query: String?): String = query?.trim()?.let(SearchText::lower).orEmpty()
 
     fun matches(query: String?, row: Row): Boolean {
         val q = normalize(query)
         if (q.isEmpty()) return true
         return q.split(Regex("\\s+")).all { token ->
-            row.name.lowercase().contains(token) || row.summary.lowercase().contains(token) ||
-                row.outbound.lowercase().contains(token)
+            SearchText.lower(row.name).contains(token) || SearchText.lower(row.summary).contains(token) ||
+                SearchText.lower(row.outbound).contains(token)
         }
     }
 
