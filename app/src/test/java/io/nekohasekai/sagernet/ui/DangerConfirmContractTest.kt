@@ -65,6 +65,27 @@ class DangerConfirmContractTest {
         }
     }
 
+    // preview.6 复审 P3-4：「清理重复节点」改走 DangerConfirm（标题写对象、正文写后果、按钮用「删除」），
+    // 只约束去重分支本身，不误伤其他合法的通用确认框。
+    @Test fun removeDuplicatesUsesDangerConfirm() {
+        val nodes = src("ConfigurationFragment.kt")
+        val dedupe = block(nodes, "R.id.action_remove_duplicate ->", "R.id.action_export_clipboard ->")
+        assertTrue(dedupe.contains("DangerConfirm.show("))
+        assertTrue(dedupe.contains("R.string.danger_dedupe_title, toClear.size"))
+        assertTrue(dedupe.contains("R.string.danger_dedupe_message, toClear.size"))
+        assertTrue(dedupe.contains("R.string.delete"))
+        assertFalse(dedupe.contains(".setPositiveButton(R.string.yes)"))
+        assertFalse(dedupe.contains("setTitle(R.string.confirm)"))
+        assertFalse(dedupe.contains("config_dedupe_confirm_header"))
+        // 删除逻辑原样保留：选中项迁移、删库、编辑器成员清理、重排与重载。
+        assertTrue(dedupe.contains("keptMapping[currentSelected]"))
+        assertTrue(dedupe.contains("SagerDatabase.proxyDao.deleteProxy(toClear)"))
+        assertTrue(dedupe.contains("GroupEditorStore.removeDeletedMembers(toClear.map { it.id }.toSet())"))
+        assertTrue(dedupe.contains("R.string.duplicate_profiles_removed, count"))
+        assertFalse(res("values").contains("name=\"config_dedupe_confirm_header\""))
+        assertFalse(res("values-zh-rCN").contains("name=\"config_dedupe_confirm_header\""))
+    }
+
     @Test fun everyDangerStringIsTranslatedWithMatchingPlaceholders() {
         fun strings(dir: String) = Regex("""<string name="(danger_[a-z_]+)">(.*?)</string>""")
             .findAll(res(dir)).associate { it.groupValues[1] to it.groupValues[2] }

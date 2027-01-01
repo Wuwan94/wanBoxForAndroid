@@ -1620,7 +1620,6 @@
     <string name="dns_trace_unreachable">• Cloudflare trace did not respond (DNS leak cannot be judged from this)\n</string>
     <string name="dns_diag_completed_error">• Check finished: %1$s</string>
     <string name="dns_diag_unknown">unknown</string>
-    <string name="config_dedupe_confirm_header">Found %1$d redundant duplicate nodes (the first copy of each is kept, only duplicates are removed). Delete them?\n</string>
     <string name="config_search_no_match">No matching search results</string>
     <string name="config_no_standard_link_nodes">No nodes support standard link export</string>
     <string name="config_no_qr_nodes">No nodes support QR code export</string>
@@ -1727,4 +1726,6 @@
     <string name="danger_delete_unavailable_message">Nodes whose last connection test failed in “%1$s” will be deleted. Untested and passing nodes are kept. This cannot be undone.</string>
     <string name="danger_delete_rule_title">Delete this routing rule?</string>
     <string name="danger_delete_rule_message">The rule will be deleted and the editor closed. A running service reloads automatically. This cannot be undone.</string>
+    <string name="danger_dedupe_title">Delete %1$d duplicate nodes?</string>
+    <string name="danger_dedupe_message">These %1$d duplicate nodes will be removed, keeping one per group. This cannot be undone:\n%2$s</string>
 </resources>

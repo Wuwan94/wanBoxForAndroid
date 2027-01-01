@@ -1843,51 +1843,50 @@ class ConfigurationFragment @JvmOverloads constructor(
                         } else {
                             val ctx = context ?: MessageStore.getCurrentActivity()
                             if (ctx != null) {
-                                val promptHeader = ctx.getString(R.string.config_dedupe_confirm_header, toClear.size)
-                                MaterialAlertDialogBuilder(ctx).setTitle(R.string.confirm)
-                                    .setMessage(
-                                        promptHeader +
-                                                toClear.mapIndexedNotNull { index, proxyEntity ->
-                                                    if (index < 20) {
-                                                        proxyEntity.displayName()
-                                                    } else if (index == 20) {
-                                                        "......"
-                                                    } else {
-                                                        null
-                                                    }
-                                                }.joinToString("\n")
-                                    )
-                                    .setPositiveButton(R.string.yes) { _, _ ->
-                                        val count = toClear.size
-                                        runOnDefaultDispatcher {
-                                            // 平滑迁移选中项：若当前选中的节点在删除列表中，无缝迁移至保留节点
-                                            val currentSelected = DataStore.selectedProxy
-                                            if (keptMapping.containsKey(currentSelected)) {
-                                                DataStore.selectedProxy = keptMapping[currentSelected] ?: 0L
-                                            }
+                                val listText = toClear.mapIndexedNotNull { index, proxyEntity ->
+                                    if (index < 20) {
+                                        proxyEntity.displayName()
+                                    } else if (index == 20) {
+                                        "......"
+                                    } else {
+                                        null
+                                    }
+                                }.joinToString("\n")
+                                // preview.6 复审 P3-4：标题写对象、正文写后果、按钮用「删除」；删除逻辑原样保留。
+                                DangerConfirm.show(
+                                    ctx,
+                                    ctx.getString(R.string.danger_dedupe_title, toClear.size),
+                                    ctx.getString(R.string.danger_dedupe_message, toClear.size, listText),
+                                    R.string.delete,
+                                ) {
+                                    val count = toClear.size
+                                    runOnDefaultDispatcher {
+                                        // 平滑迁移选中项：若当前选中的节点在删除列表中，无缝迁移至保留节点
+                                        val currentSelected = DataStore.selectedProxy
+                                        if (keptMapping.containsKey(currentSelected)) {
+                                            DataStore.selectedProxy = keptMapping[currentSelected] ?: 0L
+                                        }
 
-                                            SagerDatabase.proxyDao.deleteProxy(toClear)
-                                            io.nekohasekai.sagernet.group.editor.GroupEditorStore.removeDeletedMembers(toClear.map { it.id }.toSet())
-                                            val affectedGroupIds = toClear.map { it.groupId }.distinct().filter { it > 0L }
-                                            if (isAll) {
-                                                affectedGroupIds.forEach { gid ->
-                                                    GroupManager.rearrange(gid)
-                                                    GroupManager.postReload(gid)
-                                                }
-                                            } else {
-                                                GroupManager.rearrange(targetGroupId)
-                                                GroupManager.postReload(targetGroupId)
+                                        SagerDatabase.proxyDao.deleteProxy(toClear)
+                                        io.nekohasekai.sagernet.group.editor.GroupEditorStore.removeDeletedMembers(toClear.map { it.id }.toSet())
+                                        val affectedGroupIds = toClear.map { it.groupId }.distinct().filter { it > 0L }
+                                        if (isAll) {
+                                            affectedGroupIds.forEach { gid ->
+                                                GroupManager.rearrange(gid)
+                                                GroupManager.postReload(gid)
                                             }
+                                        } else {
+                                            GroupManager.rearrange(targetGroupId)
+                                            GroupManager.postReload(targetGroupId)
+                                        }
 
-                                            onMainDispatcher {
-                                                adapter.groupFragments.values.forEach { it.adapter?.reloadProfiles() }
-                                                val res = (context ?: SagerNet.application).resources
-                                                safeSnackbar(res.getString(R.string.duplicate_profiles_removed, count))
-                                            }
+                                        onMainDispatcher {
+                                            adapter.groupFragments.values.forEach { it.adapter?.reloadProfiles() }
+                                            val res = (context ?: SagerNet.application).resources
+                                            safeSnackbar(res.getString(R.string.duplicate_profiles_removed, count))
                                         }
                                     }
-                                    .setNegativeButton(R.string.no, null)
-                                    .show()
+                                }
                             }
                         }
                     }
