@@ -95,6 +95,17 @@ object OverviewStatusBinder {
             Reason.STOPPED -> context.getString(R.string.home_hint_idle)
         }
 
+    /**
+     * 状态带的朗读原因：已连接时用不含时长的静态短语 [connectedText]（`home_hint_connected_plain`），
+     * 其余状态原样使用 [detail]（这些分支不含每秒变化的内容）。
+     */
+    fun a11yDetail(status: OverviewStatus, detail: CharSequence, connectedText: CharSequence): CharSequence =
+        if (status.reason == Reason.CONNECTED) connectedText else detail
+
+    /** 朗读用的状态身份：只由 tone、reason、errorCode 决定；相同则不重写 contentDescription。 */
+    fun a11yIdentity(status: OverviewStatus): String =
+        "${status.tone.name}|${status.reason.name}|${status.errorCode.orEmpty()}"
+
     /** 渲染状态带与主操作；[detail] 是已脱敏的一句话原因或提示（见 [detail]）。 */
     fun bind(root: View, status: OverviewStatus, detail: CharSequence) {
         val context = root.context
@@ -117,8 +128,17 @@ object OverviewStatusBinder {
             setTextColor(color(R.color.wb_on_status_container))
         }
         // 状态标题 + 原因作为一个读屏单元朗读（标题本身是 live region，状态变化会被播报）。
-        root.findViewById<View>(R.id.statusHeader).contentDescription =
-            context.getString(R.string.overview_status_a11y, title, detail)
+        // preview.6 复审 P2-2：朗读文案不含每秒变化的在线时长；状态身份与朗读文字都没变时不重写，
+        // 避免每秒赋值触发 live region。可见的 statusDetail 仍每秒刷新（它本身 importantForAccessibility=no）。
+        val spoken = context.getString(R.string.overview_status_a11y, title,
+            a11yDetail(status, detail, context.getString(R.string.home_hint_connected_plain)))
+        val identity = a11yIdentity(status)
+        root.findViewById<View>(R.id.statusHeader).apply {
+            if (getTag(R.id.statusHeader) != identity || contentDescription?.toString() != spoken) {
+                contentDescription = spoken
+                setTag(R.id.statusHeader, identity)
+            }
+        }
 
         val action = actionStyle(status.action)
         val label = context.getString(actionLabelRes(status))
