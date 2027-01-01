@@ -458,12 +458,23 @@ class RouteFragment : ToolbarFragment(R.layout.layout_route), Toolbar.OnMenuItem
         }
 
         override fun undo(actions: List<Pair<Int, RuleEntity>>) {
-            for ((index, item) in actions) {
-                ruleList.add(index - 1, item)
-                recomputeShown()
-                notifyItemInserted(index)
+            when (RuleListView.undoNotifyMode(query)) {
+                RuleListView.UndoNotify.INSERT -> {
+                    for ((index, item) in actions) {
+                        ruleList.add(index - 1, item)
+                        recomputeShown()
+                        notifyItemInserted(index)
+                    }
+                    notifyItemChanged(0)
+                }
+                // preview.6 复审 P3-7：过滤中被撤回的规则不一定可见，全局下标不能当显示位置用，改为整表刷新。
+                RuleListView.UndoNotify.DATASET_CHANGED -> {
+                    for ((index, item) in actions) ruleList.add(index - 1, item)
+                    recomputeShown()
+                    notifyDataSetChanged()
+                    notifyItemChanged(0)
+                }
             }
-            notifyItemChanged(0)
         }
 
         override fun commit(actions: List<Pair<Int, RuleEntity>>) {

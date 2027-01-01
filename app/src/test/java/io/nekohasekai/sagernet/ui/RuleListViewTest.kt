@@ -49,4 +49,11 @@ class RuleListViewTest {
             java.util.Locale.setDefault(old)
         }
     }
+    // preview.6 复审 P3-7：过滤中撤销删除不能按全局下标 notifyItemInserted（与过滤后的 itemCount 不一致）。
+    @Test fun undoWhileFilteredRefreshesTheWholeList() {
+        assertEquals(RuleListView.UndoNotify.INSERT, RuleListView.undoNotifyMode(null))
+        assertEquals(RuleListView.UndoNotify.INSERT, RuleListView.undoNotifyMode("   "))
+        assertEquals(RuleListView.UndoNotify.DATASET_CHANGED, RuleListView.undoNotifyMode("cn"))
+        assertEquals(RuleListView.UndoNotify.DATASET_CHANGED, RuleListView.undoNotifyMode(" 直连 "))
+    }
 }
