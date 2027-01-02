@@ -198,7 +198,10 @@ class LogcatFragment : ToolbarFragment(R.layout.layout_logcat),
     private suspend fun readLines(ctx: Context): List<LogcatFilter.Line> = withContext(Dispatchers.IO) {
         val out = ArrayList<LogcatFilter.Line>()
         val events = try {
-            io.nekohasekai.sagernet.bg.RootModuleClient.call("logs").events
+            // 无 Root/模块不可用时不让页面一直等：最多等 3 秒，超时按空处理（应用日志照常显示）。
+            kotlinx.coroutines.withTimeoutOrNull(3_000L) {
+                io.nekohasekai.sagernet.bg.RootModuleClient.call("logs").events
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
