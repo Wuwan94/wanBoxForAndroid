@@ -193,6 +193,10 @@ class MinimalUiTest {
                 screenshot(name)
             }
 
+            // 筛选按钮是 MaterialButton（实现 Checkable），用框架接口读选中态，避免插桩测试对 Material 类名做显式类型引用。
+            fun isFilterChecked(host: MainActivity, id: Int): Boolean =
+                (host.findViewById<View>(id) as? android.widget.Checkable)?.isChecked == true
+
             awaitReady("dashboard") { host.findViewById<TextView>(R.id.nodeName)?.text.toString() == "日本 01" }
             captureScreen("01-dashboard")
 
@@ -413,6 +417,106 @@ class MinimalUiTest {
                 assertTrue(host.supportFragmentManager.findFragmentById(R.id.fragment_holder) is io.nekohasekai.sagernet.ui.RouteFragment)
                 assertTrue(host.binding.bottomNav.menu.findItem(R.id.nav_rules).isChecked)
                 assertFalse(host.binding.bottomNav.menu.findItem(R.id.nav_settings).isChecked)
+            }
+
+            // 批 C-1：日志页筛选条（全部/ERROR/WARN/INFO）+ 搜索/暂停/复制菜单项；点 WARN 后文本变化，清除后恢复。
+            // 走公开路由 displayFragmentWithId(R.id.nav_logcat)，与底栏旧路由一致，release 通道保留该方法。
+            instrumentation.runOnMainSync { assertTrue(host.displayFragmentWithId(R.id.nav_logcat)) }
+            awaitReady("logcat-filter-bar") {
+                val fragment = host.supportFragmentManager.findFragmentById(R.id.fragment_holder) as? io.nekohasekai.sagernet.ui.LogcatFragment
+                fragment?.isToolbarInitialized == true &&
+                    host.findViewById<View>(R.id.logcat_filter_bar)?.isShown == true &&
+                    host.findViewById<TextView>(R.id.textview)?.text?.isNotEmpty() == true
+            }
+            var beforeFilter = ""
+            instrumentation.runOnMainSync {
+                val fragment = host.supportFragmentManager.findFragmentById(R.id.fragment_holder) as? io.nekohasekai.sagernet.ui.LogcatFragment
+                assertNotNull(fragment)
+                for (id in listOf(R.id.logcat_filter_all, R.id.logcat_filter_error, R.id.logcat_filter_warn, R.id.logcat_filter_info)) {
+                    assertNotNull("missing filter button $id", host.findViewById<View>(id))
+                }
+                assertTrue("default filter should be ALL", isFilterChecked(host, R.id.logcat_filter_all))
+                val toolbar = fragment!!.toolbar
+                assertNotNull("missing logcat toolbar", toolbar)
+                for (menuId in listOf(R.id.action_search_logcat, R.id.action_pause_logcat, R.id.action_copy_logcat)) {
+                    assertNotNull("missing logcat menu item $menuId", toolbar.menu.findItem(menuId))
+                }
+                assertNotNull("missing legacy logcat menu items", toolbar.menu.findItem(R.id.action_refresh))
+                assertNotNull(toolbar.menu.findItem(R.id.action_send_logcat))
+                assertNotNull(toolbar.menu.findItem(R.id.action_clear_logcat))
+                beforeFilter = host.findViewById<TextView>(R.id.textview).text.toString()
+                assertTrue(beforeFilter.isNotEmpty())
+                host.findViewById<View>(R.id.logcat_filter_warn).performClick()
+            }
+            awaitReady("logcat-filter-warn") {
+                val clear = host.findViewById<View>(R.id.logcat_filter_clear)
+                val status = host.findViewById<TextView>(R.id.logcat_filter_status)
+                val text = host.findViewById<TextView>(R.id.textview)?.text?.toString()
+                isFilterChecked(host, R.id.logcat_filter_warn) &&
+                    clear?.visibility == View.VISIBLE && status?.visibility == View.VISIBLE &&
+                    text != null && text != beforeFilter
+            }
+            captureScreen("logcat-filter")
+            instrumentation.runOnMainSync {
+                host.findViewById<View>(R.id.logcat_filter_clear).performClick()
+            }
+            awaitReady("logcat-filter-cleared") {
+                val clear = host.findViewById<View>(R.id.logcat_filter_clear)
+                val status = host.findViewById<TextView>(R.id.logcat_filter_status)
+                val text = host.findViewById<TextView>(R.id.textview)?.text?.toString()
+                isFilterChecked(host, R.id.logcat_filter_all) &&
+                    clear?.visibility != View.VISIBLE && status?.visibility != View.VISIBLE &&
+                    text == beforeFilter
+            }
+
+            // 批 C-2：设置搜索命中词着色（标题为 Spanned 且含 ForegroundColorSpan，文本内容不变）；
+            // 点击结果进入子页后目标行出现 1.8s 圆角描边（foreground 为 GradientDrawable），到期清除，且不触发该项点击。
+            instrumentation.runOnMainSync { assertTrue(host.displayFragmentWithId(R.id.nav_settings)) }
+            awaitReady("settings-home-for-search") {
+                val fragment = host.supportFragmentManager.findFragmentById(R.id.fragment_holder) as? SettingsFragment
+                fragment?.isToolbarInitialized == true && host.findViewById<View>(R.id.settings_dns)?.isShown == true
+            }
+            instrumentation.runOnMainSync {
+                host.findViewById<android.widget.EditText>(R.id.home_search_input).setText("MTU")
+            }
+            awaitReady("settings-search-highlight-title") {
+                val list = host.findViewById<RecyclerView>(R.id.home_search_results)
+                if (list?.isShown != true || list.childCount == 0) return@awaitReady false
+                val title = list.getChildAt(0).findViewById<TextView>(R.id.search_item_title)?.text
+                title is android.text.Spanned && title.toString() == "MTU" &&
+                    title.getSpans(0, title.length, android.text.style.ForegroundColorSpan::class.java).isNotEmpty()
+            }
+            instrumentation.runOnMainSync {
+                val list = host.findViewById<RecyclerView>(R.id.home_search_results)
+                list.getChildAt(0).performClick()
+            }
+            awaitReady("settings-search-highlight-outline") {
+                val landing = host.supportFragmentManager.findFragmentById(R.id.fragment_holder) as? SettingsFragment
+                val page = landing?.childFragmentManager?.findFragmentById(R.id.settings) as? SettingsPreferenceFragment
+                val listView = page?.listView ?: return@awaitReady false
+                val adapter = listView.adapter as? androidx.preference.PreferenceGroupAdapter ?: return@awaitReady false
+                val position = adapter.getPreferenceAdapterPosition("mtu")
+                if (position < 0) return@awaitReady false
+                val itemView = listView.findViewHolderForAdapterPosition(position)?.itemView
+                itemView?.foreground is android.graphics.drawable.GradientDrawable
+            }
+            captureScreen("settings-search-highlight")
+            awaitReady("settings-search-highlight-cleared") {
+                val landing = host.supportFragmentManager.findFragmentById(R.id.fragment_holder) as? SettingsFragment
+                val page = landing?.childFragmentManager?.findFragmentById(R.id.settings) as? SettingsPreferenceFragment
+                val listView = page?.listView ?: return@awaitReady false
+                val adapter = listView.adapter as? androidx.preference.PreferenceGroupAdapter ?: return@awaitReady false
+                val position = adapter.getPreferenceAdapterPosition("mtu")
+                if (position < 0) return@awaitReady false
+                val itemView = listView.findViewHolderForAdapterPosition(position)?.itemView ?: return@awaitReady true
+                itemView.foreground !is android.graphics.drawable.GradientDrawable
+            }
+            instrumentation.runOnMainSync {
+                // 描边只是视觉提示：仍停留在设置子页，没有触发目标项点击跳走。
+                val landing = host.supportFragmentManager.findFragmentById(R.id.fragment_holder)
+                assertTrue(landing is SettingsFragment)
+                val page = landing!!.childFragmentManager.findFragmentById(R.id.settings) as? SettingsPreferenceFragment
+                assertNotNull("settings subpage should stay open after highlight", page)
             }
         } finally {
             activity?.let { host -> instrumentation.runOnMainSync { host.finish() } }

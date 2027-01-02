@@ -1735,4 +1735,21 @@
     <string name="subscription_update_chain_part_delete_skipped">已跳过删除</string>
     <string name="subscription_update_chain_part_hidden">已隐藏失效节点</string>
     <string name="subscription_update_chain_part_sorted">已按延迟排序</string>
+    <!-- 批 C-1：日志页筛选 / 搜索 / 暂停 / 复制 -->
+    <string name="logcat_search">搜索日志</string>
+    <string name="logcat_pause">暂停日志</string>
+    <string name="logcat_resume">继续日志</string>
+    <string name="logcat_copy_filtered">复制筛选结果</string>
+    <string name="logcat_copied_lines">已复制 %1$d 行</string>
+    <string name="logcat_copy_label">筛选后的日志</string>
+    <string name="logcat_filter_all">全部</string>
+    <string name="logcat_level_error" translatable="false">ERROR</string>
+    <string name="logcat_level_warn" translatable="false">WARN</string>
+    <string name="logcat_level_info" translatable="false">INFO</string>
+    <string name="logcat_filter_status_level">级别：%1$s · 已隐藏 %2$d 行</string>
+    <string name="logcat_paused_new_lines">已暂停 · %1$d 条新日志</string>
+    <string name="logcat_filter_clear">清除筛选</string>
+    <string name="logcat_filter_empty">没有符合条件的日志</string>
+    <string name="logcat_app_log_title">应用日志</string>
+    <string name="logcat_clear_failed">无法清空日志</string>
 </resources>

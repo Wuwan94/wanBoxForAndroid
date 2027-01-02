@@ -613,3 +613,6 @@
     public java.lang.Object delete(long, kotlin.coroutines.Continuation);
     public java.lang.String reasonText(android.content.Context, java.lang.String);
 }
+# UI 重设计批次 C：MinimalUiTest 走公开路由进入日志页，按 LogcatFragment 取 toolbar（ToolbarFragment 已保留）
+# 并断言筛选条状态；保留类名以免发布通道链接失败。仅 -PwanboxReleaseTests 生效，发布 APK 不受影响。
+-keep,allowobfuscation class io.nekohasekai.sagernet.ui.LogcatFragment

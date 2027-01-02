@@ -4,7 +4,10 @@ package io.nekohasekai.sagernet.ui
 import android.content.Intent
 import android.os.Bundle
 import android.text.Editable
+import android.text.Spannable
+import android.text.SpannableString
 import android.text.TextWatcher
+import android.text.style.ForegroundColorSpan
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -140,7 +143,7 @@ class SettingsFragment : ToolbarFragment() {
                 content.visibility = if (searching) View.GONE else View.VISIBLE
                 results.visibility = if (searching && hits.isNotEmpty()) View.VISIBLE else View.GONE
                 empty.visibility = if (searching && hits.isEmpty()) View.VISIBLE else View.GONE
-                adapter.submit(hits, resolve)
+                adapter.submit(hits, query, resolve)
             }
         })
     }
@@ -177,9 +180,11 @@ class SettingsFragment : ToolbarFragment() {
     ) : RecyclerView.Adapter<SearchResultsAdapter.Holder>() {
         private val items = mutableListOf<SettingsSearchIndex.Entry>()
         private var resolve: (Int) -> String = { "" }
+        private var query: String = ""
 
-        fun submit(entries: List<SettingsSearchIndex.Entry>, resolve: (Int) -> String) {
+        fun submit(entries: List<SettingsSearchIndex.Entry>, query: String, resolve: (Int) -> String) {
             this.resolve = resolve
+            this.query = query
             items.clear()
             items.addAll(entries)
             notifyDataSetChanged()
@@ -198,7 +203,19 @@ class SettingsFragment : ToolbarFragment() {
 
         override fun onBindViewHolder(holder: Holder, position: Int) {
             val entry = items[position]
-            holder.title.text = entry.title(resolve)
+            val title = entry.title(resolve)
+            // 批 C-2：命中词只着色、不改文本（读屏仍读到完整标题）；path 行不变。
+            val ranges = SearchHighlight.highlightRanges(title, query)
+            if (ranges.isEmpty()) {
+                holder.title.text = title
+            } else {
+                val accent = holder.itemView.context.getColor(R.color.wb_search_hit)
+                holder.title.text = SpannableString(title).apply {
+                    ranges.forEach { range ->
+                        setSpan(ForegroundColorSpan(accent), range.first, range.last + 1, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    }
+                }
+            }
             holder.path.text = entry.path(resolve)
             holder.itemView.setOnClickListener { onClick(entry) }
         }
