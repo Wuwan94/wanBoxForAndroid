@@ -249,7 +249,10 @@ class GroupFragment : ToolbarFragment(R.layout.layout_group),
             .setPositiveButton(R.string.subscription_update_chain_start, null)
             .setNegativeButton(android.R.string.cancel, null)
             .create()
-        dialog.setOnShowListener {
+        // 按钮在 show() 之后即存在；同步接管「开始」，不依赖异步投递的 OnShowListener
+        //（否则显示后立刻点按会走默认的关闭，校验与启动都被跳过）。
+        dialog.show()
+        run {
             val start = dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE)
             start.isEnabled = subscriptions.isNotEmpty()
             start.setOnClickListener {
@@ -275,7 +278,6 @@ class GroupFragment : ToolbarFragment(R.layout.layout_group),
                 if (!updateChain.start(options, nodeTests)) safeSnackbar(R.string.subscription_update_chain_busy)
             }
         }
-        dialog.show()
         return dialog
     }
 
