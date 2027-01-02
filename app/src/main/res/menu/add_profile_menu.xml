@@ -141,6 +141,11 @@
             </group>
             <group android:id="@+id/group_actions_test">
                 <item
+                    android:id="@+id/action_test_progress"
+                    android:title="@string/test_panel_menu_progress"
+                    android:visible="false"
+                    app:showAsAction="never" />
+                <item
                     android:id="@+id/action_connection_url_test"
                     android:title="@string/connection_test_url_test" />
                 <item

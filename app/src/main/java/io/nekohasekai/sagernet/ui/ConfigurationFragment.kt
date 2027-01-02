@@ -289,10 +289,17 @@ class ConfigurationFragment @JvmOverloads constructor(
     private val profileStateInitialized = CompletableDeferred<Unit>()
     private var speedTestJob: Job? = null
     /** 批 A-2：批量测速在 Activity 级 ViewModel 里执行，旋转/切页不取消。 */
-    internal val nodeTests: NodeTestViewModel by activityViewModels()
+    val nodeTests: NodeTestViewModel by activityViewModels()
     private var batchTestDialog: android.app.Dialog? = null
     private var batchTestDialogView: TestDialog? = null
     private val nodeTestListener = NodeTestViewModel.Listener { event -> onNodeTestChanged(event) }
+    private var testPanel: NodeTestPanel? = null
+    /** 底部测速面板占用的高度；列表据此加底部留白，保证最后一行可滚到面板之上。 */
+    internal var testPanelInset = 0
+        private set
+    /** 「按延迟排序（仅本次）」：只影响当前展示顺序，面板关闭或开始新一轮即失效，不写设置/数据库。 */
+    @Volatile internal var sortByDelayOnce = false
+        private set
     private var speedTestRunner: SpeedTestQueueRunner<ProxyEntity>? = null
     private var speedTestDialog: AlertDialog? = null
     private var speedTestHidden = false
@@ -749,6 +756,7 @@ class ConfigurationFragment @JvmOverloads constructor(
         val isSearching = currentSearchQuery.isNotBlank()
         // 批 A-1：仅主节点页显示；无选中时仍可点，点击给出提示而不是无响应。
         toolbar.menu.findItem(R.id.action_locate_selected)?.isVisible = !select
+        updateTestProgressMenu()
         val exportItem = toolbar.menu.findItem(R.id.action_export)
         if (isSearching) {
             exportItem?.setTitle(R.string.menu_export_search_results)
@@ -1292,7 +1300,14 @@ class ConfigurationFragment @JvmOverloads constructor(
 
         DataStore.profileCacheStore.registerChangeListener(this)
         DataStore.configurationStore.registerChangeListener(this)
+        testPanel = NodeTestPanel(view.findViewById(R.id.node_test_panel), testPanelActions).also { panel ->
+            panel.root.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
+                if (bottom - top != oldBottom - oldTop) updateTestPanelInset()
+            }
+        }
         nodeTests.addListener(nodeTestListener)
+        // 旋转/切页回来后恢复面板与进度。
+        renderTestPanel()
     }
 
     override fun onPrepareOptionsMenu(menu: Menu) {
@@ -1331,6 +1346,8 @@ class ConfigurationFragment @JvmOverloads constructor(
         restoreSuppressedMoreSubmenu()
         cancelViewTests()
         cancelLocateHighlight()
+        testPanel = null
+        testPanelInset = 0
         searchJob?.cancel()
         searchJob = null
         tabMediator?.detach()
@@ -1400,6 +1417,12 @@ class ConfigurationFragment @JvmOverloads constructor(
     }
 
     override fun onBackPressed(): Boolean {
+        // 批 A-2：展开的测速面板先收起（批次继续）；已收起则交给正常导航。
+        if (testPanel?.root?.isVisible == true && nodeTests.expanded) {
+            nodeTests.expanded = false
+            renderTestPanel()
+            return true
+        }
         val searchItem = toolbar.menu.findItem(R.id.action_search)
         val searchView = (searchItem?.actionView as? SearchView) ?: toolbar.findViewById<SearchView>(R.id.action_search)
         if (searchView != null && !searchView.isIconified) {
@@ -2142,6 +2165,11 @@ class ConfigurationFragment @JvmOverloads constructor(
                 locateSelectedNode()
             }
 
+            R.id.action_test_progress -> {
+                nodeTests.expanded = true
+                renderTestPanel()
+            }
+
             R.id.action_hide_unavailable -> {
                 item.isChecked = !item.isChecked
                 DataStore.hideUnavailableProfiles = item.isChecked
@@ -2590,27 +2618,77 @@ class ConfigurationFragment @JvmOverloads constructor(
     }
 
     private fun showBatchTestProgress() {
-        if (batchTestDialog?.isShowing == true || !isAdded) return
-        val test = TestDialog()
-        batchTestDialogView = test
-        batchTestDialog = test.builder.show()
-        nodeTests.snapshot()?.let(test::render)
+        nodeTests.expanded = true
+        renderTestPanel()
+    }
+
+    private val testPanelActions = object : NodeTestPanel.Actions {
+        override fun onToggle() {
+            nodeTests.expanded = !nodeTests.expanded
+            renderTestPanel()
+        }
+
+        override fun onMinimize() {
+            nodeTests.expanded = false
+            renderTestPanel()
+        }
+
+        override fun onStop() = nodeTests.stop()
+
+        override fun onRetryFailed() {
+            nodeTests.retryFailed()
+        }
+
+        override fun onSortByDelay() {
+            sortByDelayOnce = true
+            getCurrentGroupFragment()?.adapter?.reloadProfiles()
+        }
+
+        override fun onClose() = nodeTests.dismissFinished()
+    }
+
+    private fun renderTestPanel() {
+        val panel = testPanel ?: return
+        panel.render(if (select) null else nodeTests.snapshot(), nodeTests.expanded)
+        updateTestPanelInset()
+        updateTestProgressMenu()
+    }
+
+    private fun updateTestPanelInset() {
+        val panel = testPanel?.root
+        val inset = if (panel != null && panel.isVisible && panel.height > 0) {
+            panel.height + ((panel.layoutParams as? ViewGroup.MarginLayoutParams)?.bottomMargin ?: 0)
+        } else 0
+        if (inset == testPanelInset) return
+        testPanelInset = inset
+        if (pagerAdapter != null) adapter.groupFragments.values.forEach { it.updateListBottomPadding() }
+    }
+
+    /** 最小化后的重开入口：「更多」里的「查看测速进度 (N/M)」，有批次（运行中或已结束未关闭）时显示。 */
+    private fun updateTestProgressMenu() {
+        if (!isToolbarInitialized) return
+        val item = toolbar.menu.findItem(R.id.action_test_progress) ?: return
+        val snapshot = if (select) null else nodeTests.snapshot()
+        item.isVisible = snapshot != null
+        if (snapshot != null) item.title = getString(R.string.test_panel_menu_progress, snapshot.done, snapshot.total)
+    }
+
+    private fun clearSortByDelayOnce() {
+        if (!sortByDelayOnce) return
+        sortByDelayOnce = false
+        if (pagerAdapter != null) adapter.groupFragments.values.forEach { it.adapter?.reloadProfiles() }
     }
 
     private fun onNodeTestChanged(event: NodeTestViewModel.Event) {
         if (view == null) return
         when (event) {
-            NodeTestViewModel.Event.STARTED, NodeTestViewModel.Event.PROGRESS ->
-                nodeTests.snapshot()?.let { batchTestDialogView?.render(it) }
-            NodeTestViewModel.Event.FINISHED, NodeTestViewModel.Event.STOPPED, NodeTestViewModel.Event.DISMISSED -> {
-                batchTestDialog?.dismiss()
-                batchTestDialog = null
-                batchTestDialogView = null
-                if (event == NodeTestViewModel.Event.STOPPED && pagerAdapter != null) {
-                    adapter.groupFragments.values.forEach { it.adapter?.reloadProfiles() }
-                }
+            NodeTestViewModel.Event.STARTED, NodeTestViewModel.Event.DISMISSED -> clearSortByDelayOnce()
+            NodeTestViewModel.Event.STOPPED -> if (pagerAdapter != null) {
+                adapter.groupFragments.values.forEach { it.adapter?.reloadProfiles() }
             }
+            NodeTestViewModel.Event.PROGRESS, NodeTestViewModel.Event.FINISHED -> Unit
         }
+        renderTestPanel()
     }
 
     inner class GroupPagerAdapter : FragmentStateAdapter(this),
@@ -2903,7 +2981,8 @@ class ConfigurationFragment @JvmOverloads constructor(
                     recyclerView: RecyclerView,
                     viewHolder: RecyclerView.ViewHolder,
                 ): Int {
-                    return if (isEnabled) {
+                    // 「按延迟排序（仅本次）」期间展示顺序不等于保存的顺序，禁止拖动以免写乱 userOrder。
+                    return if (isEnabled && (parentFragment as? ConfigurationFragment)?.sortByDelayOnce != true) {
                         if (ProfileListPrefs.gridLayout) {
                             ItemTouchHelper.UP or ItemTouchHelper.DOWN or ItemTouchHelper.LEFT or ItemTouchHelper.RIGHT
                         } else {
@@ -3375,9 +3454,10 @@ class ConfigurationFragment @JvmOverloads constructor(
         // @author 雾晚: view-scoped listeners; no preference rewrite or service/test work.
         private var emptyListObserver: RecyclerView.AdapterDataObserver? = null
 
-        private fun updateListBottomPadding() {
+        internal fun updateListBottomPadding() {
             val list = listView ?: return
-            list.updatePadding(bottom = dp2px(12))
+            // 批 A-2：底部测速面板可见时加上它的高度，最后一行可以滚到面板之上。
+            list.updatePadding(bottom = dp2px(12) + ((parentFragment as? ConfigurationFragment)?.testPanelInset ?: 0))
         }
 
         private fun setupAdaptiveListChrome() {
@@ -4061,6 +4141,11 @@ class ConfigurationFragment @JvmOverloads constructor(
                 if (isAllGroupsTab) {
                     val groupOrder = SagerDatabase.groupDao.allGroups().mapIndexed { index, group -> group.id to index }.toMap()
                     newProfiles = newProfiles.sortedBy { groupOrder[it.groupId] ?: Int.MAX_VALUE }
+                }
+                if (pf?.sortByDelayOnce == true) {
+                    // 批 A-2：仅本次按本轮测速延迟排序（纯展示，不改 GroupOrder / 设置 / 数据库）。
+                    val byId = newProfiles.associateBy { it.id }
+                    newProfiles = pf.nodeTests.orderByDelay(newProfiles.map { it.id }).mapNotNull { byId[it] }
                 }
                 val newProfileMap = newProfiles.associateBy { it.id }
                 val newProfileIds = newProfiles.filter { entity ->

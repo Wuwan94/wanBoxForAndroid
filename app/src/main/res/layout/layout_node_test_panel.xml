@@ -1,0 +1,180 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- @author 雾晚 · 批 A-2：节点页底部批量测速面板（可最小化为一行条 / 重开 / 完成摘要）。
+     颜色只用现有语义令牌；无壁纸、模糊、渐变（R7）。 -->
+<com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    style="@style/Widget.WanBox.Card"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_gravity="bottom"
+    android:layout_marginHorizontal="@dimen/ui_page_horizontal"
+    android:layout_marginBottom="@dimen/ui_space_medium"
+    app:cardElevation="2dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingStart="@dimen/ui_page_padding"
+        android:paddingEnd="@dimen/ui_space_small"
+        android:paddingBottom="@dimen/ui_space_medium">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <LinearLayout
+                android:id="@+id/test_panel_summary"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:accessibilityLiveRegion="polite"
+                android:focusable="true"
+                android:gravity="center_vertical"
+                android:minHeight="@dimen/ui_touch_target"
+                android:orientation="horizontal">
+
+                <ImageView
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_minimal_refresh" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="@dimen/ui_space_medium"
+                    android:layout_weight="1"
+                    android:importantForAccessibility="noHideDescendants"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/test_panel_title"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:maxLines="2"
+                        android:ellipsize="end"
+                        android:textAppearance="@style/TextAppearance.WanBox.Body"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/test_panel_caption"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:textAppearance="@style/TextAppearance.WanBox.Caption" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <ImageButton
+                android:id="@+id/test_panel_toggle"
+                android:layout_width="@dimen/ui_touch_target"
+                android:layout_height="@dimen/ui_touch_target"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/test_panel_collapse_desc"
+                android:src="@drawable/ic_minimal_chevron" />
+
+            <ImageButton
+                android:id="@+id/test_panel_dismiss"
+                android:layout_width="@dimen/ui_touch_target"
+                android:layout_height="@dimen/ui_touch_target"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/test_panel_close"
+                android:src="@drawable/ic_dialog_close"
+                android:visibility="gone" />
+        </LinearLayout>
+
+        <com.google.android.material.progressindicator.LinearProgressIndicator
+            android:id="@+id/test_panel_progress"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="@dimen/ui_space_medium"
+            android:importantForAccessibility="no"
+            android:indeterminate="false"
+            app:indicatorColor="@color/wb_status_running"
+            app:trackColor="@color/minimal_line"
+            app:trackCornerRadius="3dp"
+            app:trackThickness="5dp" />
+
+        <LinearLayout
+            android:id="@+id/test_panel_details"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="@dimen/ui_space_medium"
+            android:orientation="vertical">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/ui_space_medium"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/test_panel_ok"
+                    style="@style/Widget.WanBox.NodeTestCount" />
+
+                <TextView
+                    android:id="@+id/test_panel_failed"
+                    style="@style/Widget.WanBox.NodeTestCount" />
+
+                <TextView
+                    android:id="@+id/test_panel_skipped"
+                    style="@style/Widget.WanBox.NodeTestCount" />
+            </LinearLayout>
+
+            <io.nekohasekai.sagernet.ui.NodeTestDistributionView
+                android:id="@+id/test_panel_histogram"
+                android:layout_width="match_parent"
+                android:layout_height="88dp"
+                android:layout_marginTop="@dimen/ui_space_medium"
+                android:importantForAccessibility="no" />
+
+            <TextView
+                android:id="@+id/test_panel_fastest"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/ui_space_medium"
+                android:textAppearance="@style/TextAppearance.WanBox.Caption" />
+
+            <TextView
+                android:id="@+id/test_panel_failures"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/ui_space_small"
+                android:textAppearance="@style/TextAppearance.WanBox.Caption" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/ui_space_medium"
+                android:orientation="horizontal">
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/test_panel_minimize"
+                    style="@style/Widget.WanBox.NodeTestAction"
+                    android:text="@string/test_panel_minimize" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/test_panel_stop"
+                    style="@style/Widget.WanBox.NodeTestAction"
+                    android:text="@string/test_panel_stop"
+                    android:textColor="@color/wb_status_error" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/test_panel_retry"
+                    style="@style/Widget.WanBox.NodeTestAction" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/test_panel_sort"
+                    style="@style/Widget.WanBox.NodeTestAction"
+                    android:text="@string/test_panel_sort_by_delay_once" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/test_panel_close"
+                    style="@style/Widget.WanBox.NodeTestAction"
+                    android:text="@string/test_panel_close" />
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+</com.google.android.material.card.MaterialCardView>

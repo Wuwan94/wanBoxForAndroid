@@ -1658,4 +1658,30 @@
     <string name="action_locate_selected">定位当前节点</string>
     <string name="locate_selected_unavailable">当前没有选中的节点</string>
     <string name="locate_selected_search_cleared">已清除搜索并定位当前节点</string>
+    <!-- 批 A-2：节点页底部批量测速面板 -->
+    <string name="test_panel_title_url">URLTest · %1$s</string>
+    <string name="test_panel_title_tcp">TCP Ping · %1$s</string>
+    <string name="test_panel_title_done">完成 · 成功 %1$d · 失败 %2$d · 跳过 %3$d · 用时 %4$s s</string>
+    <string name="test_panel_title_stopped">已停止 · 成功 %1$d · 失败 %2$d · 未测 %3$d</string>
+    <string name="test_panel_progress">%1$d/%2$d</string>
+    <string name="test_panel_elapsed">%1$s s</string>
+    <string name="test_panel_ok">成功</string>
+    <string name="test_panel_failed">失败</string>
+    <string name="test_panel_skipped">跳过</string>
+    <string name="test_panel_fastest_title">最快</string>
+    <string name="test_panel_fastest_item">%1$s · %2$d ms</string>
+    <string name="test_panel_no_fastest">无成功结果</string>
+    <string name="test_panel_failure_timeout">超时 %1$d</string>
+    <string name="test_panel_failure_dns">DNS %1$d</string>
+    <string name="test_panel_failure_refused">拒绝 %1$d</string>
+    <string name="test_panel_failure_other">其他 %1$d</string>
+    <string name="test_panel_retry_failed">重试失败 (%1$d)</string>
+    <string name="test_panel_sort_by_delay_once">按延迟排序（仅本次）</string>
+    <string name="test_panel_minimize">最小化</string>
+    <string name="test_panel_stop">停止</string>
+    <string name="test_panel_close">关闭</string>
+    <string name="test_panel_menu_progress">查看测速进度 (%1$d/%2$d)</string>
+    <string name="test_panel_expand_desc">展开测速面板</string>
+    <string name="test_panel_collapse_desc">收起测速面板</string>
+    <string name="test_panel_a11y_summary">测速进度 %1$d/%2$d，成功 %3$d，失败 %4$d</string>
 </resources>

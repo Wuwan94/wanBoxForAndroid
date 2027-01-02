@@ -88,7 +88,7 @@ class NodeTestViewModel : ViewModel() {
     /** 仅供插桩测试：用假探测函数跑一轮，不联网。 */
     @VisibleForTesting
     @MainThread
-    internal fun startForTest(label: String, targetIds: List<Long>, probe: suspend (ProxyEntity) -> Int): Boolean =
+    fun startForTest(label: String, targetIds: List<Long>, probe: suspend (ProxyEntity) -> Int): Boolean =
         start(NodeTestBatch.Kind.URL_TEST, label, false, 0L, targetIds) { probe }
 
     /** 「重试失败 (N)」：以上一轮失败项开全新一轮。 */
