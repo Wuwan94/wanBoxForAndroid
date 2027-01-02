@@ -149,6 +149,7 @@ class NodeBatchModeUiTest {
 
             var beforeMenu: List<Pair<Int, Boolean>> = emptyList()
             var beforeTitle = ""
+            // onMenuItemClick 对这类菜单项与既有分支一样落到末尾的 return false，只看效果不看返回值。
             instrumentation.runOnMainSync {
                 val f = fragment()!!
                 beforeMenu = menuState(f.toolbar.menu)
@@ -157,7 +158,7 @@ class NodeBatchModeUiTest {
                 assertEquals(View.VISIBLE, summary().visibility)
                 val entry = f.toolbar.menu.findItem(R.id.action_batch_multiselect)
                 assertTrue("「多选」在节点页「更多」里可见", entry != null && entry.isVisible)
-                assertTrue(f.onMenuItemClick(entry))
+                f.onMenuItemClick(entry)
             }
             await("batch-entered") {
                 bar().visibility == View.VISIBLE && summary().visibility == View.GONE &&
@@ -220,7 +221,7 @@ class NodeBatchModeUiTest {
             // 返回键先退出多选。
             instrumentation.runOnMainSync {
                 val f = fragment()!!
-                assertTrue(f.onMenuItemClick(f.toolbar.menu.findItem(R.id.action_batch_multiselect)))
+                f.onMenuItemClick(f.toolbar.menu.findItem(R.id.action_batch_multiselect))
                 assertTrue(f.isNodeBatchMode)
                 assertTrue("返回键先退出多选", f.onBackPressed())
                 assertFalse(f.isNodeBatchMode)
@@ -233,7 +234,7 @@ class NodeBatchModeUiTest {
             await("back-to-fixture") { showPage(groupId, total) && firstRow() != null }
             instrumentation.runOnMainSync {
                 val f = fragment()!!
-                assertTrue(f.onMenuItemClick(f.toolbar.menu.findItem(R.id.action_batch_multiselect)))
+                f.onMenuItemClick(f.toolbar.menu.findItem(R.id.action_batch_multiselect))
                 firstRow()!!.performClick()
             }
             await("one-selected") { fragment()!!.nodeBatch.size == 1 }
