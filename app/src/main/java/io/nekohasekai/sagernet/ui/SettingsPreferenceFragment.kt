@@ -3,14 +3,20 @@ package io.nekohasekai.sagernet.ui
 
 import android.content.Intent
 import android.graphics.Color
+import android.graphics.drawable.Drawable
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.text.InputType
 import android.view.View
 import android.widget.EditText
 import androidx.appcompat.content.res.AppCompatResources
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.drawable.DrawableCompat
+import androidx.core.graphics.ColorUtils
 import androidx.preference.*
+import androidx.recyclerview.widget.LinearLayoutManager
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import io.nekohasekai.sagernet.bg.AutoStartSettings
@@ -273,7 +279,15 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat(), OnPreferenceDataS
         }
     }
 
-    /** 折叠组祖先先展开，再滚动并短暂高亮；只做一次性视觉提示，不改变任何持久状态。 */
+    private val highlightHandler = Handler(Looper.getMainLooper())
+    private var highlightRunnable: Runnable? = null
+    private var highlightView: View? = null
+    private var highlightPreviousForeground: Drawable? = null
+
+    /**
+     * 批 C-2：折叠组祖先先展开，再滚动并给目标行 1.8 秒圆角描边提示。
+     * 只做一次性视觉提示，不改变任何持久状态；绝不调用 performClick()/触发 onPreferenceClick。
+     */
     private fun scrollToPreferenceKey(key: String) {
         val preference = findPreference<Preference>(key) ?: return
         var parent = preference.parent
@@ -284,22 +298,68 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat(), OnPreferenceDataS
         listView.post {
             val position = (listView.adapter as? PreferenceGroupAdapter)
                 ?.getPreferenceAdapterPosition(key) ?: return@post
-            listView.scrollToPosition(position)
-            listView.post {
-                val holder = listView.findViewHolderForAdapterPosition(position) ?: return@post
-                val background = holder.itemView.background
-                val highlight = MaterialColors.getColor(
-                    listView, com.google.android.material.R.attr.colorPrimary, Color.TRANSPARENT,
-                )
-                holder.itemView.setBackgroundColor(
-                    androidx.core.graphics.ColorUtils.setAlphaComponent(highlight, 0x33),
-                )
-                holder.itemView.postDelayed({ holder.itemView.background = background }, 1200L)
+            if (position < 0) return@post
+            val manager = listView.layoutManager as? LinearLayoutManager
+            // 目标行当前已在可视区时不滚动，避免不必要跳动。
+            val existing = listView.findViewHolderForAdapterPosition(position)?.itemView
+            val visible = existing != null && existing.isShown &&
+                existing.top >= listView.paddingTop &&
+                existing.bottom <= listView.height - listView.paddingBottom
+            if (!visible) {
+                if (position <= 2 || manager == null) {
+                    listView.scrollToPosition(position)
+                } else {
+                    // 42dp 顶部留白，让描边与上方分组标题同时可见。
+                    manager.scrollToPositionWithOffset(position, dp2px(42))
+                }
             }
+            var attempts = 0
+            fun attachHighlight() {
+                val holder = listView.findViewHolderForAdapterPosition(position)
+                if (holder != null) {
+                    showRowHighlight(holder.itemView)
+                } else if (attempts++ < 3) {
+                    // 滚动后的 layout 尚未完成时再等一次 post。
+                    listView.post { attachHighlight() }
+                }
+            }
+            listView.post { attachHighlight() }
         }
     }
 
+    /** 1.8 秒圆角描边：不改 itemView.background（保留 ripple/卡片底），用 foreground 叠加后恢复原值。 */
+    private fun showRowHighlight(itemView: View) {
+        clearRowHighlight()
+        val primary = MaterialColors.getColor(
+            listView, com.google.android.material.R.attr.colorPrimary, Color.TRANSPARENT,
+        )
+        val density = resources.displayMetrics.density
+        val outline = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = 12f * density
+            setColor(ColorUtils.setAlphaComponent(primary, 0x22))
+            setStroke((2f * density).toInt().coerceAtLeast(1), ColorUtils.setAlphaComponent(primary, 0xA6))
+        }
+        highlightView = itemView
+        highlightPreviousForeground = itemView.foreground
+        itemView.foreground = outline
+        val runnable = Runnable {
+            if (highlightView === itemView) clearRowHighlight()
+        }
+        highlightRunnable = runnable
+        highlightHandler.postDelayed(runnable, HIGHLIGHT_DURATION_MS)
+    }
+
+    private fun clearRowHighlight() {
+        highlightRunnable?.let { highlightHandler.removeCallbacks(it) }
+        highlightRunnable = null
+        highlightView?.let { view -> view.foreground = highlightPreviousForeground }
+        highlightView = null
+        highlightPreviousForeground = null
+    }
+
     override fun onDestroyView() {
+        clearRowHighlight()
         DataStore.configurationStore.unregisterChangeListener(this)
         super.onDestroyView()
     }
@@ -1266,4 +1326,8 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat(), OnPreferenceDataS
 
     }
 
+
+    companion object {
+        private const val HIGHLIGHT_DURATION_MS = 1800L
+    }
 }
