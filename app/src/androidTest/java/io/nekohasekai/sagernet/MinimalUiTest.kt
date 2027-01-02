@@ -193,6 +193,10 @@ class MinimalUiTest {
                 screenshot(name)
             }
 
+            // 筛选按钮是 MaterialButton（实现 Checkable），用框架接口读选中态，避免插桩测试对 Material 类名做显式类型引用。
+            fun isFilterChecked(host: MainActivity, id: Int): Boolean =
+                (host.findViewById<View>(id) as? android.widget.Checkable)?.isChecked == true
+
             awaitReady("dashboard") { host.findViewById<TextView>(R.id.nodeName)?.text.toString() == "日本 01" }
             captureScreen("01-dashboard")
 
@@ -428,13 +432,11 @@ class MinimalUiTest {
             instrumentation.runOnMainSync {
                 val fragment = host.supportFragmentManager.findFragmentById(R.id.fragment_holder) as? io.nekohasekai.sagernet.ui.LogcatFragment
                 assertNotNull(fragment)
-                val group = host.findViewById<com.google.android.material.button.MaterialButtonToggleGroup>(R.id.logcat_filter_group)
-                assertNotNull(group)
                 for (id in listOf(R.id.logcat_filter_all, R.id.logcat_filter_error, R.id.logcat_filter_warn, R.id.logcat_filter_info)) {
                     assertNotNull("missing filter button $id", host.findViewById<View>(id))
                 }
-                assertEquals(R.id.logcat_filter_all, group.checkedButtonId)
-                val toolbar = host.findViewById<androidx.appcompat.widget.Toolbar>(R.id.toolbar)
+                assertTrue("default filter should be ALL", isFilterChecked(host, R.id.logcat_filter_all))
+                val toolbar = fragment!!.toolbar
                 assertNotNull("missing logcat toolbar", toolbar)
                 for (menuId in listOf(R.id.action_search_logcat, R.id.action_pause_logcat, R.id.action_copy_logcat)) {
                     assertNotNull("missing logcat menu item $menuId", toolbar.menu.findItem(menuId))
@@ -447,11 +449,10 @@ class MinimalUiTest {
                 host.findViewById<View>(R.id.logcat_filter_warn).performClick()
             }
             awaitReady("logcat-filter-warn") {
-                val group = host.findViewById<com.google.android.material.button.MaterialButtonToggleGroup>(R.id.logcat_filter_group)
                 val clear = host.findViewById<View>(R.id.logcat_filter_clear)
                 val status = host.findViewById<TextView>(R.id.logcat_filter_status)
                 val text = host.findViewById<TextView>(R.id.textview)?.text?.toString()
-                group?.checkedButtonId == R.id.logcat_filter_warn &&
+                isFilterChecked(host, R.id.logcat_filter_warn) &&
                     clear?.visibility == View.VISIBLE && status?.visibility == View.VISIBLE &&
                     text != null && text != beforeFilter
             }
@@ -460,11 +461,10 @@ class MinimalUiTest {
                 host.findViewById<View>(R.id.logcat_filter_clear).performClick()
             }
             awaitReady("logcat-filter-cleared") {
-                val group = host.findViewById<com.google.android.material.button.MaterialButtonToggleGroup>(R.id.logcat_filter_group)
                 val clear = host.findViewById<View>(R.id.logcat_filter_clear)
                 val status = host.findViewById<TextView>(R.id.logcat_filter_status)
                 val text = host.findViewById<TextView>(R.id.textview)?.text?.toString()
-                group?.checkedButtonId == R.id.logcat_filter_all &&
+                isFilterChecked(host, R.id.logcat_filter_all) &&
                     clear?.visibility != View.VISIBLE && status?.visibility != View.VISIBLE &&
                     text == beforeFilter
             }
