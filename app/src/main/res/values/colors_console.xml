@@ -23,4 +23,6 @@
     <!-- 批 C-1：日志关键字命中底色与命中文字（底色/文字配对 ≥ 4.5:1，由 ConsoleTokenContrastTest 锁定）。 -->
     <color name="wb_logcat_hit_bg">#FFE08A</color>
     <color name="wb_logcat_hit_text">#2B1D00</color>
+    <!-- 批 C-2：设置搜索结果标题命中词着色（对白/奶茶底 ≥ 4.5:1，由 ConsoleTokenContrastTest 锁定）。 -->
+    <color name="wb_search_hit">#9B3B44</color>
 </resources>
