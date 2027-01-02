@@ -40,6 +40,7 @@ class NodeTestPanelUiTest {
         val context = instrumentation.targetContext
         val oldSelected = DataStore.selectedProxy
         val oldGroup = DataStore.selectedGroup
+        val oldColumns = DataStore.nodeColumnCount
         var groupId = 0L
         val ids = ArrayList<Long>()
         var activity: MainActivity? = null
@@ -63,27 +64,51 @@ class NodeTestPanelUiTest {
             }
             DataStore.selectedProxy = ids.first()
             DataStore.selectedGroup = groupId
+            DataStore.nodeColumnCount = 1
             DataStore.runningTest = false
             activity = instrumentation.startActivitySync(
                 Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as MainActivity
-
-            fun resumed(): MainActivity? {
-                var found: MainActivity? = null
-                instrumentation.runOnMainSync {
-                    found = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED)
-                        .filterIsInstance<MainActivity>().firstOrNull()
+            // 页面就绪前一直用启动时拿到的 Activity；只在 recreate 之后换成新实例。
+            // 以下查找只在主线程（runOnMainSync / await 的谓词里）调用：主线程上再嵌套 runOnMainSync 会直接抛异常，
+            // 被 runCatching 吞掉后谓词永远为 false——这正是此前「nodes-loaded」超时的原因。
+            var host: MainActivity = activity!!
+            fun resumedOnMain(): MainActivity? = ActivityLifecycleMonitorRegistry.getInstance()
+                .getActivitiesInStage(Stage.RESUMED).filterIsInstance<MainActivity>().firstOrNull()
+            fun fragment() = host.supportFragmentManager.findFragmentById(R.id.fragment_holder) as? ConfigurationFragment
+            fun diagnostics(): String {
+                val f = fragment()
+                return buildString {
+                    append("host=").append(Integer.toHexString(System.identityHashCode(host)))
+                    append(" destroyed=").append(host.isDestroyed)
+                    append(" resumed=").append(resumedOnMain()?.let { Integer.toHexString(System.identityHashCode(it)) })
+                    append(" fragment=").append(f?.javaClass?.simpleName)
+                    append(" toolbar=").append(f?.isToolbarInitialized)
+                    if (f != null && f.isToolbarInitialized) {
+                        val current = runCatching { f.getCurrentGroupFragment() }.getOrNull()
+                        append(" groups=").append(runCatching { f.adapter.groupList.map { it.id } }.getOrNull())
+                        append(" fixture=").append(groupId)
+                        append(" page=").append(runCatching { f.groupPager.currentItem }.getOrNull())
+                        append(" currentGroup=").append(current?.proxyGroup?.id)
+                        append(" nodes=").append(current?.adapter?.itemCount)
+                    }
+                    append(" selectedGroup=").append(DataStore.selectedGroup)
+                    append(" columns=").append(DataStore.nodeColumnCount)
+                    append(" runningTest=").append(DataStore.runningTest)
                 }
-                return found
             }
-            fun fragment() = resumed()?.supportFragmentManager?.findFragmentById(R.id.fragment_holder) as? ConfigurationFragment
             fun await(step: String, predicate: () -> Boolean) {
+                var lastError: Throwable? = null
                 repeat(150) {
                     var ready = false
-                    instrumentation.runOnMainSync { ready = runCatching(predicate).getOrDefault(false) }
+                    instrumentation.runOnMainSync {
+                        ready = runCatching(predicate).onFailure { lastError = it }.getOrDefault(false)
+                    }
                     if (ready) return
                     Thread.sleep(100)
                 }
-                fail("Timed out at step: $step (runningTest=${DataStore.runningTest})")
+                var state = ""
+                instrumentation.runOnMainSync { state = runCatching { diagnostics() }.getOrElse { "diagnostics failed: $it" } }
+                fail("Timed out at step: $step ($state; lastError=${lastError?.let { "${it.javaClass.simpleName}: ${it.message}" }})")
             }
             fun panel(): View? = fragment()?.view?.findViewById(R.id.node_test_panel)
             fun details(): View? = fragment()?.view?.findViewById(R.id.test_panel_details)
@@ -98,7 +123,7 @@ class NodeTestPanelUiTest {
                 }
             }
 
-            instrumentation.runOnMainSync { activity!!.binding.bottomNav.selectedItemId = R.id.nav_nodes }
+            instrumentation.runOnMainSync { host.binding.bottomNav.selectedItemId = R.id.nav_nodes }
             // 节点页首次加载固定落在「全部」页签；等分组列表就绪后切到夹具分组（首轮重载可能把页签拨回 0，故在等待中重复切换）。
             await("nodes-loaded") {
                 val f = fragment()
@@ -142,9 +167,13 @@ class NodeTestPanelUiTest {
             await("minimized") { panel()?.visibility == View.VISIBLE && details()?.visibility == View.GONE }
 
             // 3) Activity 重建（等同旋转）：批次不取消，新页面恢复面板与菜单。
-            val before = resumed()
-            instrumentation.runOnMainSync { before!!.recreate() }
-            await("recreated") { resumed() != null && resumed() !== before && fragment()?.isToolbarInitialized == true }
+            val before = host
+            instrumentation.runOnMainSync { before.recreate() }
+            await("recreated") {
+                val next = resumedOnMain()
+                if (next != null && next !== before) host = next
+                host !== before && fragment()?.isToolbarInitialized == true
+            }
             await("panel-restored") { panel()?.visibility == View.VISIBLE && progressItemVisible() }
             assertTrue("Recreate must not cancel the batch", DataStore.runningTest)
             instrumentation.runOnMainSync { assertTrue(fragment()!!.nodeTests.isRunning) }
@@ -199,12 +228,16 @@ class NodeTestPanelUiTest {
             assertEquals(1, stored?.status)
             gate.complete(Unit)
         } finally {
-            resumedOrNull(instrumentation)?.let { host ->
+            activity?.let { first ->
                 instrumentation.runOnMainSync {
-                    (host.supportFragmentManager.findFragmentById(R.id.fragment_holder) as? ConfigurationFragment)?.nodeTests?.stop()
-                    host.finish()
+                    val live = (ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED)
+                        .filterIsInstance<MainActivity>() + first).distinct().filterNot { it.isDestroyed }
+                    live.forEach { host ->
+                        (host.supportFragmentManager.findFragmentById(R.id.fragment_holder) as? ConfigurationFragment)?.nodeTests?.stop()
+                        host.finish()
+                    }
                 }
-            } ?: activity?.let { host -> instrumentation.runOnMainSync { host.finish() } }
+            }
             // 等所有 MainActivity 真正销毁（监听已解除）再删夹具分组，避免删组触发的分组重载撞上正在销毁的页面。
             for (attempt in 0 until 100) {
                 var alive = false
@@ -219,15 +252,7 @@ class NodeTestPanelUiTest {
             }
             if (groupId > 0) runBlocking { GroupManager.deleteGroup(groupId) }
             DataStore.selectedProxy = oldSelected; DataStore.selectedGroup = oldGroup
+            DataStore.nodeColumnCount = oldColumns
         }
-    }
-
-    private fun resumedOrNull(instrumentation: android.app.Instrumentation): MainActivity? {
-        var found: MainActivity? = null
-        instrumentation.runOnMainSync {
-            found = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED)
-                .filterIsInstance<MainActivity>().firstOrNull()
-        }
-        return found
     }
 }
