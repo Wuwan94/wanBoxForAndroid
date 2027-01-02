@@ -63,4 +63,22 @@
         <item name="android:textAllCaps">false</item>
         <item name="cornerRadius">@dimen/corner_small</item>
     </style>
+    <!-- 批 A-2：底部测速面板的计数列与动作按钮（≥48dp 触控，沿用 Minimal.Action 外观）。 -->
+    <style name="Widget.WanBox.NodeTestCount" parent="">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:gravity">center</item>
+        <item name="android:textAppearance">@style/TextAppearance.WanBox.Numeric</item>
+    </style>
+    <style name="Widget.WanBox.NodeTestAction" parent="Widget.WanBox.Minimal.Action">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:layout_marginEnd">@dimen/ui_space_small</item>
+        <item name="android:maxLines">2</item>
+        <item name="android:singleLine">false</item>
+        <item name="android:paddingLeft">4dp</item>
+        <item name="android:paddingRight">4dp</item>
+    </style>
 </resources>

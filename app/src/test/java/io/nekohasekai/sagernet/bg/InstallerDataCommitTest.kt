@@ -79,11 +79,15 @@ class InstallerDataCommitTest {
     }
 
     @Test fun cancelledBatchGuardAndBothWorkerServicesHaveLifecycleOwners() {
-        val source = File("src/main/java/io/nekohasekai/sagernet/ui/ConfigurationFragment.kt").readText()
-        assertEquals(2, Regex("trackBatchTest\\(mainJob, dialog\\)").findAll(source).count())
-        assertTrue(source.contains("batchTestJob?.cancel()"))
-        assertTrue(source.substringAfter("private fun trackBatchTest").substringBefore("inner class GroupPagerAdapter")
-            .contains("job.invokeOnCompletion"))
+        // 批 A-2：批量测速迁入 NodeTestViewModel；测速锁只在唯一的 finish() 里复位，
+        // 由 job.invokeOnCompletion 触发（不依赖可能已取消的 UI 协程）。
+        val source = File("src/main/java/io/nekohasekai/sagernet/ui/NodeTestViewModel.kt").readText()
+        assertTrue(source.contains("j.invokeOnCompletion { cause -> finish(j, cause) }"))
+        val finish = source.substringAfter("private fun finish(j: Job, cause: Throwable?)").substringBefore("private suspend fun run(")
+        assertTrue(finish.contains("DataStore.runningTest = false"))
+        // 除 reconcileLock 兜底外，没有别的路径复位测速锁。
+        assertEquals(0, Regex("DataStore\\.runningTest = false").findAll(source.substringBefore("fun reconcileLock")).count())
+        assertEquals(1, Regex("DataStore\\.runningTest = false").findAll(finish).count())
         val recovery = File("src/main/java/io/nekohasekai/sagernet/bg/RootModuleDataUpdate.kt").readText()
         val ownerCheck = "android.app.Application.getProcessName() != io.nekohasekai.sagernet.BuildConfig.APPLICATION_ID"
         assertTrue(recovery.substringAfter("suspend fun prepare").substringBefore("val existing").contains("requireMainProcess()"))

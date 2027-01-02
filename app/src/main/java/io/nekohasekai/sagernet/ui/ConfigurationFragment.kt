@@ -47,7 +47,10 @@ import androidx.core.widget.addTextChangedListener
 import io.nekohasekai.sagernet.utils.LandingIpManager
 import io.nekohasekai.sagernet.utils.Theme
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.android.awaitFrame
+import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
+import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.lifecycleScope
 import androidx.preference.PreferenceDataStore
 import androidx.recyclerview.widget.ItemTouchHelper
@@ -74,7 +77,6 @@ import io.nekohasekai.sagernet.bg.BaseService
 import io.nekohasekai.sagernet.bg.proto.AndroidSpeedTestSession
 import io.nekohasekai.sagernet.bg.proto.SpeedTestQueueRunner
 import io.nekohasekai.sagernet.bg.proto.SpeedTestSnapshot
-import io.nekohasekai.sagernet.bg.proto.NodeTestRunner
 import io.nekohasekai.sagernet.bg.proto.UrlTest
 import io.nekohasekai.sagernet.bg.proto.completedSpeedTestCount
 import io.nekohasekai.sagernet.database.DataStore
@@ -135,22 +137,17 @@ import io.nekohasekai.sagernet.widget.QRCodeDialog
 import io.nekohasekai.sagernet.widget.UndoSnackbarManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.isActive
-import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import moe.matsuri.nb4a.Protocols
-import moe.matsuri.nb4a.Protocols.getProtocolColor
 import moe.matsuri.nb4a.proxy.anytls.AnyTLSSettingsActivity
 import moe.matsuri.nb4a.proxy.config.ConfigSettingActivity
 import moe.matsuri.nb4a.proxy.shadowtls.ShadowTLSSettingsActivity
 import moe.matsuri.nb4a.utils.toBytesString
-import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.collections.set
@@ -285,8 +282,16 @@ class ConfigurationFragment @JvmOverloads constructor(
     private val profileStateGeneration = AtomicLong()
     private val profileStateInitialized = CompletableDeferred<Unit>()
     private var speedTestJob: Job? = null
-    private var batchTestJob: Job? = null
-    private var batchTestDialog: android.app.Dialog? = null
+    /** 批 A-2：批量测速在 Activity 级 ViewModel 里执行，旋转/切页不取消。 */
+    val nodeTests: NodeTestViewModel by activityViewModels()
+    private val nodeTestListener = NodeTestViewModel.Listener { event -> onNodeTestChanged(event) }
+    private var testPanel: NodeTestPanel? = null
+    /** 底部测速面板占用的高度；列表据此加底部留白，保证最后一行可滚到面板之上。 */
+    internal var testPanelInset = 0
+        private set
+    /** 「按延迟排序（仅本次）」：只影响当前展示顺序，面板关闭或开始新一轮即失效，不写设置/数据库。 */
+    @Volatile internal var sortByDelayOnce = false
+        private set
     private var speedTestRunner: SpeedTestQueueRunner<ProxyEntity>? = null
     private var speedTestDialog: AlertDialog? = null
     private var speedTestHidden = false
@@ -741,6 +746,9 @@ class ConfigurationFragment @JvmOverloads constructor(
         if (!isToolbarInitialized) return
         val isAll = isCurrentAllGroups()
         val isSearching = currentSearchQuery.isNotBlank()
+        // 批 A-1：仅主节点页显示；无选中时仍可点，点击给出提示而不是无响应。
+        toolbar.menu.findItem(R.id.action_locate_selected)?.isVisible = !select
+        updateTestProgressMenu()
         val exportItem = toolbar.menu.findItem(R.id.action_export)
         if (isSearching) {
             exportItem?.setTitle(R.string.menu_export_search_results)
@@ -1284,6 +1292,14 @@ class ConfigurationFragment @JvmOverloads constructor(
 
         DataStore.profileCacheStore.registerChangeListener(this)
         DataStore.configurationStore.registerChangeListener(this)
+        testPanel = NodeTestPanel(view.findViewById(R.id.node_test_panel), testPanelActions).also { panel ->
+            panel.root.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
+                if (bottom - top != oldBottom - oldTop) updateTestPanelInset()
+            }
+        }
+        nodeTests.addListener(nodeTestListener)
+        // 旋转/切页回来后恢复面板与进度。
+        renderTestPanel()
     }
 
     override fun onPrepareOptionsMenu(menu: Menu) {
@@ -1321,6 +1337,9 @@ class ConfigurationFragment @JvmOverloads constructor(
         dispatchingStabilizedMoreMenu = false
         restoreSuppressedMoreSubmenu()
         cancelViewTests()
+        cancelLocateHighlight()
+        testPanel = null
+        testPanelInset = 0
         searchJob?.cancel()
         searchJob = null
         tabMediator?.detach()
@@ -1340,9 +1359,8 @@ class ConfigurationFragment @JvmOverloads constructor(
     }
 
     private fun cancelViewTests() {
-        batchTestJob?.cancel()
-        batchTestDialog?.dismiss()
-        batchTestDialog = null
+        // 批 A-2：视图销毁（旋转/切页）不再取消批量测速，只停止接收它的进度。
+        nodeTests.removeListener(nodeTestListener)
         if (speedTestJob != null) {
             speedTestRunner?.cancel()
             speedTestJob?.cancel()
@@ -1357,6 +1375,8 @@ class ConfigurationFragment @JvmOverloads constructor(
 
     override fun onDestroy() {
         cancelViewTests()
+        // 只有退出应用（Activity finishing）才取消批量测速；ViewModel.onCleared 也会兜底取消。
+        if (activity?.isFinishing == true) nodeTests.stop()
         DataStore.profileCacheStore.unregisterChangeListener(this)
         DataStore.configurationStore.unregisterChangeListener(this)
 
@@ -1381,9 +1401,17 @@ class ConfigurationFragment @JvmOverloads constructor(
             speedTestHidden = false
             speedTestDialog?.show()
         }
+        // 节点选择器（其他 Activity）不持有主页的批次，不在那里兜底，免得误放主页正在用的锁。
+        if (!select) nodeTests.reconcileLock(otherOwner = speedTestJob != null)
     }
 
     override fun onBackPressed(): Boolean {
+        // 批 A-2：展开的测速面板先收起（批次继续）；已收起则交给正常导航。
+        if (testPanel?.root?.isVisible == true && nodeTests.expanded) {
+            nodeTests.expanded = false
+            renderTestPanel()
+            return true
+        }
         val searchItem = toolbar.menu.findItem(R.id.action_search)
         val searchView = (searchItem?.actionView as? SearchView) ?: toolbar.findViewById<SearchView>(R.id.action_search)
         if (searchView != null && !searchView.isIconified) {
@@ -1523,6 +1551,104 @@ class ConfigurationFragment @JvmOverloads constructor(
         if (failures.isEmpty()) return ""
         return "\n\n" + ctx.getString(R.string.import_report_failed_count, failures.size) +
             "\n" + ImportReportDialog.failureLines(ctx, failures)
+    }
+
+    private var locateJob: Job? = null
+    private var locateHighlight: android.animation.Animator? = null
+
+    /**
+     * 批 A-1「定位当前节点」：滚到选中节点并短暂高亮（≤1.2s）。只动滚动位置与一次性覆盖层，
+     * 不改选中态、排序或任何持久状态。「全部」页签直接在全部列表里定位；单个分组页里找不到时切到所属分组。
+     */
+    private fun locateSelectedNode() {
+        val selectedId = selectedItem?.id ?: DataStore.selectedProxy
+        if (selectedId <= 0L) {
+            snackbar(getString(R.string.locate_selected_unavailable)).show()
+            return
+        }
+        locateJob?.cancel()
+        locateJob = viewLifecycleOwner.lifecycleScope.launch {
+            var searchCleared = false
+            if (locateIndex(selectedId) < 0 && currentSearchQuery.isNotBlank()) {
+                val searchView = (toolbar.menu.findItem(R.id.action_search)?.actionView as? SearchView)
+                    ?: toolbar.findViewById<SearchView>(R.id.action_search)
+                if (searchView != null) cancelSearch(searchView) else {
+                    currentSearchQuery = ""
+                    getCurrentGroupFragment()?.adapter?.filter("")
+                }
+                searchCleared = true
+                awaitLocateIndex(selectedId)
+            }
+            if (locateIndex(selectedId) < 0 && !isCurrentAllGroups()) {
+                val groupId = withContext(Dispatchers.IO) { SagerDatabase.proxyDao.getById(selectedId)?.groupId }
+                val target = adapter.groupList.indexOfFirst { it.id == groupId }
+                if (target >= 0 && target != groupPager.currentItem) {
+                    groupPager.setCurrentItem(target, false)
+                    awaitLocateIndex(selectedId)
+                }
+            }
+            val fragment = getCurrentGroupFragment()
+            val index = locateIndex(selectedId)
+            val list = fragment?.configurationListView
+            val layoutManager = list?.layoutManager as? LinearLayoutManager
+            val plan = NodeLocate.plan(
+                hasSelection = true,
+                indexInVisibleList = index,
+                firstVisible = layoutManager?.findFirstVisibleItemPosition() ?: -1,
+                lastVisible = layoutManager?.findLastVisibleItemPosition() ?: -1,
+            )
+            if (plan is NodeLocatePlan.Unavailable || list == null) {
+                snackbar(getString(R.string.locate_selected_unavailable)).show()
+                return@launch
+            }
+            if (plan is NodeLocatePlan.ScrollTo) {
+                list.stopScroll()
+                // 目标落在视口约 1/3 处，而不是贴边。
+                layoutManager?.scrollToPositionWithOffset(plan.index, list.height / 3) ?: list.scrollToPosition(plan.index)
+                awaitFrame()
+                awaitFrame()
+            }
+            list.findViewHolderForAdapterPosition(index)?.itemView?.let(::highlightLocatedRow)
+            if (searchCleared) snackbar(getString(R.string.locate_selected_search_cleared)).show()
+        }
+    }
+
+    private fun locateIndex(profileId: Long): Int =
+        getCurrentGroupFragment()?.adapter?.configurationIdList?.indexOf(profileId) ?: -1
+
+    /** 等目标页/搜索清空后的重载把节点放进列表（条件等待，最多约 2 秒）。 */
+    private suspend fun awaitLocateIndex(profileId: Long) {
+        repeat(40) {
+            if (locateIndex(profileId) >= 0) return
+            delay(50)
+        }
+    }
+
+    private fun highlightLocatedRow(row: View) {
+        // 只结束上一次高亮；不取消正在执行本函数的定位协程。
+        locateHighlight?.end()
+        val flash = android.graphics.drawable.ColorDrawable(
+            androidx.core.graphics.ColorUtils.setAlphaComponent(
+                ContextCompat.getColor(row.context, R.color.wb_action_primary), 0x29
+            )
+        ).apply { setBounds(0, 0, row.width, row.height) }
+        row.overlay.add(flash)
+        locateHighlight = android.animation.ObjectAnimator.ofInt(flash, "alpha", 255, 0).apply {
+            duration = 1100L
+            addListener(object : android.animation.AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: android.animation.Animator) {
+                    row.overlay.remove(flash)
+                }
+            })
+            start()
+        }
+    }
+
+    private fun cancelLocateHighlight() {
+        locateJob?.cancel()
+        locateJob = null
+        locateHighlight?.end()
+        locateHighlight = null
     }
 
     fun isCurrentAllGroups(): Boolean {
@@ -2024,6 +2150,15 @@ class ConfigurationFragment @JvmOverloads constructor(
                 urlTest()
             }
 
+            R.id.action_locate_selected -> {
+                locateSelectedNode()
+            }
+
+            R.id.action_test_progress -> {
+                nodeTests.expanded = true
+                renderTestPanel()
+            }
+
             R.id.action_hide_unavailable -> {
                 item.isChecked = !item.isChecked
                 DataStore.hideUnavailableProfiles = item.isChecked
@@ -2403,95 +2538,6 @@ class ConfigurationFragment @JvmOverloads constructor(
         }
     }
 
-    inner class TestDialog {
-        val binding = LayoutProgressListBinding.inflate(layoutInflater)
-        val builder = MaterialAlertDialogBuilder(requireContext()).setView(binding.root)
-            .setPositiveButton(R.string.minimize) { _, _ ->
-                minimize()
-            }
-            .setNegativeButton(android.R.string.cancel) { _, _ ->
-                cancel()
-            }
-            .setCancelable(false)
-
-        lateinit var cancel: () -> Unit
-        lateinit var minimize: () -> Unit
-
-        val dialogStatus = AtomicInteger(0) // 1: hidden 2: cancelled
-
-        val results: MutableSet<ProxyEntity> = ConcurrentHashMap.newKeySet()
-        var proxyN = 0
-        val finishedN = AtomicInteger(0)
-
-        fun update(profile: ProxyEntity) {
-            if (dialogStatus.get() != 2) {
-                results.add(profile)
-            }
-            runOnMainDispatcher {
-                val context = context ?: return@runOnMainDispatcher
-                val progress = finishedN.addAndGet(1)
-                val status = dialogStatus.get()
-                if (status >= 1) return@runOnMainDispatcher
-                if (!isAdded) return@runOnMainDispatcher
-
-                // refresh dialog
-
-                var profileStatusText: String? = null
-                var profileStatusColor = 0
-
-                when (profile.status) {
-                    -1 -> {
-                        profileStatusText = profile.error
-                        profileStatusColor = context.getColorAttr(android.R.attr.textColorSecondary)
-                    }
-
-                    0 -> {
-                        profileStatusText = getString(R.string.connection_test_testing)
-                        profileStatusColor = context.getColorAttr(android.R.attr.textColorSecondary)
-                    }
-
-                    1 -> {
-                        profileStatusText = getString(R.string.available, profile.ping)
-                        profileStatusColor = context.getColour(R.color.material_green_500)
-                    }
-
-                    2 -> {
-                        profileStatusText = profile.error
-                        profileStatusColor = context.getColour(R.color.material_red_500)
-                    }
-
-                    3 -> {
-                        val err = profile.error ?: ""
-                        val msg = Protocols.genFriendlyMsg(err)
-                        profileStatusText = if (msg != err) msg else getString(R.string.unavailable)
-                        profileStatusColor = context.getColour(R.color.material_red_500)
-                    }
-                }
-
-                val text = SpannableStringBuilder().apply {
-                    append("\n" + profile.displayName())
-                    append("\n")
-                    append(
-                        profile.displayType(),
-                        ForegroundColorSpan(context.getProtocolColor(profile.type)),
-                        SPAN_EXCLUSIVE_EXCLUSIVE
-                    )
-                    append(" ")
-                    append(
-                        profileStatusText,
-                        ForegroundColorSpan(profileStatusColor),
-                        SPAN_EXCLUSIVE_EXCLUSIVE
-                    )
-                    append("\n")
-                }
-
-                binding.nowTesting.text = text
-                binding.progress.text = "$progress / $proxyN"
-            }
-        }
-
-    }
-
     fun urlTestSingle(profile: ProxyEntity) {
         val targetUrl = DataStore.resolvedGroupUrlTestUrl(profile.groupId)
         runOnDefaultDispatcher {
@@ -2524,212 +2570,100 @@ class ConfigurationFragment @JvmOverloads constructor(
         }
     }
 
-    @OptIn(DelicateCoroutinesApi::class)
-    fun urlTest() {
-        if (DataStore.runningTest) return else DataStore.runningTest = true
-        val test = TestDialog()
-        val dialog = test.builder.show()
-        batchTestDialog = dialog
-        val testJobs = mutableListOf<Job>()
+    /** 当前页签的批量 URL 测试；[targetIds] 非空时只测这些节点（供批 B 复用）。 */
+    fun urlTest(targetIds: List<Long>? = null) = startBatchTest(NodeTestBatch.Kind.URL_TEST, targetIds)
+
+    /** 当前页签的批量 TCP Ping。 */
+    fun tcpPingTest(targetIds: List<Long>? = null) = startBatchTest(NodeTestBatch.Kind.TCP_PING, targetIds)
+
+    private fun startBatchTest(kind: NodeTestBatch.Kind, targetIds: List<Long>?) {
+        if (nodeTests.isRunning) {
+            showBatchTestProgress()
+            return
+        }
         val isAll = isCurrentAllGroups()
         val group = DataStore.currentGroup()
-        val displayName = if (isAll) getString(R.string.group_tab_all) else group.displayName()
-        // @author 雾晚: requested batch endpoint; connected service probes remain unchanged.
-        val targetUrl = NodeTestRunner.DEFAULT_URL
-        Logs.d(
-            "URLTestTrace batch=start isAll=$isAll groupId=${group.id} group=${group.name} " +
-                    "concurrent=${DataStore.connectionTestConcurrent} timeout=${NodeTestRunner.resolveTimeoutMs()}ms " +
-                    "link=$targetUrl serviceState=${DataStore.serviceState} " +
-                    "currentProfile=${DataStore.currentProfile} network=${SagerNet.underlyingNetwork}"
-        )
-
-        val mainJob = runOnDefaultDispatcher {
-            val profilesList = if (isAll) {
-                SagerDatabase.proxyDao.getAll().filter { !DataStore.isGroupDisabled(it.groupId) }
-            } else {
-                if (DataStore.isGroupDisabled(group.id)) emptyList() else SagerDatabase.proxyDao.getByGroup(group.id)
-            }
-            test.proxyN = profilesList.size
-            val profiles = ConcurrentLinkedQueue(profilesList)
-            Logs.d("URLTestTrace batch=loaded profiles=${profilesList.size}")
-            repeat(DataStore.connectionTestConcurrent.coerceIn(1, NodeTestRunner.CONCURRENCY)) { workerId ->
-                testJobs.add(launch(Dispatchers.IO) {
-                    val urlTest = UrlTest(targetUrl) // note: this is NOT in bg process
-                    while (isActive) {
-                        val profile = profiles.poll() ?: break
-                        profile.status = 0
-                        profile.ping = 0
-                        profile.error = null
-                        Logs.d(
-                            "URLTestTrace batch=dispatch worker=$workerId profileId=${profile.id} " +
-                                    "profile=${profile.displayName()} isCurrent=${profile.id == DataStore.currentProfile}"
-                        )
-
-                        try {
-                            val result = urlTest.doTest(profile)
-                            profile.status = 1
-                            profile.ping = result
-                            profile.error = null
-                            Logs.d("URLTest ${profile.displayName()}: done, ping=${result}ms")
-                        } catch (cancel: kotlinx.coroutines.CancellationException) {
-                            throw cancel
-                        } catch (e: PluginManager.PluginNotFoundException) {
-                            profile.status = 2
-                            profile.error = e.readableMessage
-                        } catch (e: Exception) {
-                            profile.status = 3
-                            profile.error = e.readableMessage
-                            Logs.w(
-                                "URLTestTrace batch=result worker=$workerId profileId=${profile.id} " +
-                                        "profile=${profile.displayName()} failed error=${e.readableMessage}"
-                            )
-                        }
-
-                        try {
-                            profile.lastTestedAt = System.currentTimeMillis()
-                            SagerDatabase.proxyDao.updatePingResult(profile.id, profile.status, profile.ping, profile.error, profile.lastTestedAt)
-                            ProfileManager.postUpdate(profile, false)
-                        } catch (e: Exception) {
-                            Logs.w(e)
-                        }
-
-                        test.update(profile)
-                    }
-                })
-            }
-
-            testJobs.joinAll()
-            Logs.d("URLTestTrace batch=finished profiles=${profilesList.size}")
-
-            runOnMainDispatcher {
-                test.cancel()
-            }
+        val label = if (isAll) getString(R.string.group_tab_all) else group.displayName()
+        val started = if (kind == NodeTestBatch.Kind.URL_TEST) {
+            nodeTests.startUrlTest(label, isAll, group.id, targetIds)
+        } else {
+            nodeTests.startTcpPing(label, isAll, group.id, targetIds)
         }
-        trackBatchTest(mainJob, dialog)
-        test.cancel = {
-            test.dialogStatus.set(2)
-            dialog.dismiss()
-            runOnDefaultDispatcher {
-                mainJob.cancel()
-                testJobs.forEach { it.cancel() }
-                if (isAll) {
-                    onMainDispatcher {
-                        adapter.groupFragments.values.forEach { it.adapter?.reloadProfiles() }
-                    }
-                } else {
-                    GroupManager.postReload(DataStore.currentGroupId())
-                }
-            }
-        }
-        test.minimize = {
-            test.dialogStatus.set(1)
-            dialog.hide()
-        }
+        if (started) showBatchTestProgress()
     }
 
-    @OptIn(DelicateCoroutinesApi::class)
-    fun tcpPingTest() {
-        if (DataStore.runningTest) return else DataStore.runningTest = true
-        val test = TestDialog()
-        val dialog = test.builder.show()
-        batchTestDialog = dialog
-        val testJobs = mutableListOf<Job>()
-        val isAll = isCurrentAllGroups()
-        val group = DataStore.currentGroup()
-        val displayName = if (isAll) getString(R.string.group_tab_all) else group.displayName()
-        Logs.d("TcpPingTrace batch=start isAll=$isAll groupId=${group.id} group=${group.name}")
-
-        val mainJob = runOnDefaultDispatcher {
-            val profilesList = if (isAll) {
-                SagerDatabase.proxyDao.getAll().filter { !DataStore.isGroupDisabled(it.groupId) }
-            } else {
-                if (DataStore.isGroupDisabled(group.id)) emptyList() else SagerDatabase.proxyDao.getByGroup(group.id)
-            }
-            val candidates = profilesList.filter { io.nekohasekai.sagernet.bg.proto.TcpPing.supports(it) }
-            if (candidates.size != profilesList.size) runOnMainDispatcher {
-                context?.let { android.widget.Toast.makeText(it, R.string.tcp_rtt_udp_unavailable,
-                    android.widget.Toast.LENGTH_LONG).show() }
-            }
-            test.proxyN = candidates.size
-            val profiles = ConcurrentLinkedQueue(candidates)
-            val tcpPing = io.nekohasekai.sagernet.bg.proto.TcpPing()
-            repeat(DataStore.connectionTestConcurrent.coerceIn(1, 4)) { workerId ->
-                testJobs.add(launch(Dispatchers.IO) {
-                    while (isActive) {
-                        val profile = profiles.poll() ?: break
-                        profile.status = 0
-                        profile.ping = 0
-                        profile.error = null
-                        try {
-                            val result = tcpPing.doTest(profile)
-                            profile.status = 1
-                            profile.ping = result
-                            profile.error = null
-                            Logs.d("TcpPing ${profile.displayName()}: done, ping=${result}ms")
-                        } catch (e: kotlinx.coroutines.CancellationException) {
-                            throw e
-                        } catch (e: Exception) {
-                            profile.status = if (e is UnsupportedOperationException) 2 else 3
-                            profile.error = e.readableMessage
-                            Logs.w("TcpPing ${profile.displayName()} failed error=${e.readableMessage}")
-                        }
-
-                        try {
-                            profile.lastTestedAt = System.currentTimeMillis()
-                            SagerDatabase.proxyDao.updatePingResult(profile.id, profile.status, profile.ping, profile.error, profile.lastTestedAt)
-                            ProfileManager.postUpdate(profile, false)
-                        } catch (e: Exception) {
-                            Logs.w(e)
-                        }
-
-                        test.update(profile)
-                    }
-                })
-            }
-
-            testJobs.joinAll()
-            Logs.d("TcpPingTrace batch=finished profiles=${profilesList.size}")
-
-            runOnMainDispatcher {
-                test.cancel()
-            }
-        }
-        trackBatchTest(mainJob, dialog)
-        test.cancel = {
-            test.dialogStatus.set(2)
-            dialog.dismiss()
-            runOnDefaultDispatcher {
-                mainJob.cancel()
-                testJobs.forEach { it.cancel() }
-                if (isAll) {
-                    onMainDispatcher {
-                        adapter.groupFragments.values.forEach { it.adapter?.reloadProfiles() }
-                    }
-                } else {
-                    GroupManager.postReload(DataStore.currentGroupId())
-                }
-            }
-        }
-        test.minimize = {
-            test.dialogStatus.set(1)
-            dialog.hide()
-        }
+    private fun showBatchTestProgress() {
+        nodeTests.expanded = true
+        renderTestPanel()
     }
 
-    // Completion runs after all workers have finished, including lifecycle cancellation.
-    // Releasing the guard in a cancelled UI coroutine could leave it stuck forever.
-    private fun trackBatchTest(job: Job, dialog: android.app.Dialog) {
-        batchTestJob = job
-        job.invokeOnCompletion {
-            DataStore.runningTest = false
-            android.os.Handler(android.os.Looper.getMainLooper()).post {
-                dialog.dismiss()
-                if (batchTestJob === job) {
-                    batchTestJob = null
-                    batchTestDialog = null
-                }
-            }
+    private val testPanelActions = object : NodeTestPanel.Actions {
+        override fun onToggle() {
+            nodeTests.expanded = !nodeTests.expanded
+            renderTestPanel()
         }
+
+        override fun onMinimize() {
+            nodeTests.expanded = false
+            renderTestPanel()
+        }
+
+        override fun onStop() = nodeTests.stop()
+
+        override fun onRetryFailed() {
+            nodeTests.retryFailed()
+        }
+
+        override fun onSortByDelay() {
+            sortByDelayOnce = true
+            getCurrentGroupFragment()?.adapter?.reloadProfiles()
+        }
+
+        override fun onClose() = nodeTests.dismissFinished()
+    }
+
+    private fun renderTestPanel() {
+        val panel = testPanel ?: return
+        panel.render(if (select) null else nodeTests.snapshot(), nodeTests.expanded)
+        updateTestPanelInset()
+        updateTestProgressMenu()
+    }
+
+    private fun updateTestPanelInset() {
+        val panel = testPanel?.root
+        val inset = if (panel != null && panel.isVisible && panel.height > 0) {
+            panel.height + ((panel.layoutParams as? ViewGroup.MarginLayoutParams)?.bottomMargin ?: 0)
+        } else 0
+        if (inset == testPanelInset) return
+        testPanelInset = inset
+        if (pagerAdapter != null) adapter.groupFragments.values.forEach { it.updateListBottomPadding() }
+    }
+
+    /** 最小化后的重开入口：「更多」里的「查看测速进度 (N/M)」，有批次（运行中或已结束未关闭）时显示。 */
+    private fun updateTestProgressMenu() {
+        if (!isToolbarInitialized) return
+        val item = toolbar.menu.findItem(R.id.action_test_progress) ?: return
+        val snapshot = if (select) null else nodeTests.snapshot()
+        item.isVisible = snapshot != null
+        if (snapshot != null) item.title = getString(R.string.test_panel_menu_progress, snapshot.done, snapshot.total)
+    }
+
+    private fun clearSortByDelayOnce() {
+        if (!sortByDelayOnce) return
+        sortByDelayOnce = false
+        if (pagerAdapter != null) adapter.groupFragments.values.forEach { it.adapter?.reloadProfiles() }
+    }
+
+    private fun onNodeTestChanged(event: NodeTestViewModel.Event) {
+        if (view == null) return
+        when (event) {
+            NodeTestViewModel.Event.STARTED, NodeTestViewModel.Event.DISMISSED -> clearSortByDelayOnce()
+            NodeTestViewModel.Event.STOPPED -> if (pagerAdapter != null) {
+                adapter.groupFragments.values.forEach { it.adapter?.reloadProfiles() }
+            }
+            NodeTestViewModel.Event.PROGRESS, NodeTestViewModel.Event.FINISHED -> Unit
+        }
+        renderTestPanel()
     }
 
     inner class GroupPagerAdapter : FragmentStateAdapter(this),
@@ -2822,45 +2756,47 @@ class ConfigurationFragment @JvmOverloads constructor(
                     }
                 }
 
-                val runFunc = if (now) activity?.let { it::runOnUiThread } else groupPager::post
-                if (runFunc != null) {
-                    val reloadAdapter = this@GroupPagerAdapter
-                    runFunc {
-                        val viewOwner = viewLifecycleOwnerLiveData.value
-                        if (generation == reloadGeneration.get() && viewOwner != null &&
-                            isCurrentGroupPagerAdapter(reloadAdapter)
-                        ) {
-                            viewOwner.lifecycleScope.launch(Dispatchers.Main.immediate) {
-                                profileStateInitialized.await()
-                                if (generation != reloadGeneration.get() ||
-                                    viewLifecycleOwnerLiveData.value !== viewOwner ||
-                                    !isCurrentGroupPagerAdapter(reloadAdapter)
-                                ) {
-                                    return@launch
-                                }
-                                refreshProfileState()
-                                if (!select && initialGroupsLoad && newGroupList.firstOrNull()?.id == ALL_GROUPS_SENTINEL_ID) {
-                                    newSelectedGroupIndex = 0
-                                }
-                                initialGroupsLoad = false
-                                newSelectedGroupIndex?.let { selectedGroupIndex = it }
-                                groupFragments.keys.retainAll(newGroupList.map { it.id }.toSet())
-                                groupList = newGroupList
-                                notifyDataSetChanged()
-                                if (!isUserInteractingWithPager && newSelectedGroupIndex != null && groupPager.currentItem != selectedGroupIndex) {
-                                    groupPager.setCurrentItem(selectedGroupIndex, false)
-                                }
-                                groupPager.post { realignGroupPager() }
-                                // Show tab if there are ≥2 real groups (or ≥3 items including sentinel)
-                                val realGroupCount = groupList.count { it.id != ALL_GROUPS_SENTINEL_ID }
-                                val hideTab = realGroupCount < 2
-                                tabLayout.isGone = hideTab
-                                toolbar.elevation = 0f
-                                toolbar.setTitle(R.string.tab_nodes)
-                                refreshNodeSummary()
-                                if (!select) {
-                                    groupPager.registerOnPageChangeCallback(updateSelectedCallback)
-                                }
+                val reloadAdapter = this@GroupPagerAdapter
+                // 页面在查询期间销毁时跳过投递（不再在后台线程解引用已置空的 groupPager）。
+                GroupReloadHandoff.dispatch(
+                    immediate = now,
+                    activityPoster = activity?.let { host -> { r: Runnable -> host.runOnUiThread(r) } },
+                    pagerPoster = { groupPagerView?.let { pager -> { r: Runnable -> pager.post(r); Unit } } },
+                ) {
+                    val viewOwner = viewLifecycleOwnerLiveData.value
+                    if (generation == reloadGeneration.get() && viewOwner != null &&
+                        isCurrentGroupPagerAdapter(reloadAdapter)
+                    ) {
+                        viewOwner.lifecycleScope.launch(Dispatchers.Main.immediate) {
+                            profileStateInitialized.await()
+                            if (generation != reloadGeneration.get() ||
+                                viewLifecycleOwnerLiveData.value !== viewOwner ||
+                                !isCurrentGroupPagerAdapter(reloadAdapter)
+                            ) {
+                                return@launch
+                            }
+                            refreshProfileState()
+                            if (!select && initialGroupsLoad && newGroupList.firstOrNull()?.id == ALL_GROUPS_SENTINEL_ID) {
+                                newSelectedGroupIndex = 0
+                            }
+                            initialGroupsLoad = false
+                            newSelectedGroupIndex?.let { selectedGroupIndex = it }
+                            groupFragments.keys.retainAll(newGroupList.map { it.id }.toSet())
+                            groupList = newGroupList
+                            notifyDataSetChanged()
+                            if (!isUserInteractingWithPager && newSelectedGroupIndex != null && groupPager.currentItem != selectedGroupIndex) {
+                                groupPager.setCurrentItem(selectedGroupIndex, false)
+                            }
+                            groupPager.post { realignGroupPager() }
+                            // Show tab if there are ≥2 real groups (or ≥3 items including sentinel)
+                            val realGroupCount = groupList.count { it.id != ALL_GROUPS_SENTINEL_ID }
+                            val hideTab = realGroupCount < 2
+                            tabLayout.isGone = hideTab
+                            toolbar.elevation = 0f
+                            toolbar.setTitle(R.string.tab_nodes)
+                            refreshNodeSummary()
+                            if (!select) {
+                                groupPager.registerOnPageChangeCallback(updateSelectedCallback)
                             }
                         }
                     }
@@ -3022,7 +2958,8 @@ class ConfigurationFragment @JvmOverloads constructor(
                     recyclerView: RecyclerView,
                     viewHolder: RecyclerView.ViewHolder,
                 ): Int {
-                    return if (isEnabled) {
+                    // 「按延迟排序（仅本次）」期间展示顺序不等于保存的顺序，禁止拖动以免写乱 userOrder。
+                    return if (isEnabled && (parentFragment as? ConfigurationFragment)?.sortByDelayOnce != true) {
                         if (ProfileListPrefs.gridLayout) {
                             ItemTouchHelper.UP or ItemTouchHelper.DOWN or ItemTouchHelper.LEFT or ItemTouchHelper.RIGHT
                         } else {
@@ -3494,9 +3431,10 @@ class ConfigurationFragment @JvmOverloads constructor(
         // @author 雾晚: view-scoped listeners; no preference rewrite or service/test work.
         private var emptyListObserver: RecyclerView.AdapterDataObserver? = null
 
-        private fun updateListBottomPadding() {
+        internal fun updateListBottomPadding() {
             val list = listView ?: return
-            list.updatePadding(bottom = dp2px(12))
+            // 批 A-2：底部测速面板可见时加上它的高度，最后一行可以滚到面板之上。
+            list.updatePadding(bottom = dp2px(12) + ((parentFragment as? ConfigurationFragment)?.testPanelInset ?: 0))
         }
 
         private fun setupAdaptiveListChrome() {
@@ -4180,6 +4118,11 @@ class ConfigurationFragment @JvmOverloads constructor(
                 if (isAllGroupsTab) {
                     val groupOrder = SagerDatabase.groupDao.allGroups().mapIndexed { index, group -> group.id to index }.toMap()
                     newProfiles = newProfiles.sortedBy { groupOrder[it.groupId] ?: Int.MAX_VALUE }
+                }
+                if (pf?.sortByDelayOnce == true) {
+                    // 批 A-2：仅本次按本轮测速延迟排序（纯展示，不改 GroupOrder / 设置 / 数据库）。
+                    val byId = newProfiles.associateBy { it.id }
+                    newProfiles = pf.nodeTests.orderByDelay(newProfiles.map { it.id }).mapNotNull { byId[it] }
                 }
                 val newProfileMap = newProfiles.associateBy { it.id }
                 val newProfileIds = newProfiles.filter { entity ->
