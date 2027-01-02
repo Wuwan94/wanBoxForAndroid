@@ -99,6 +99,17 @@ class DangerConfirmContractTest {
         assertTrue(batch.contains("R.string.node_batch_delete_blocked_in_use"))
     }
 
+    // 批 B-2：链式任务执行到「删除失效节点」前弹 DangerConfirm；取消（含关闭对话框）只跳过删除。
+    @Test fun subscriptionChainDeleteUsesDangerConfirm() {
+        val chain = block(src("SubscriptionUpdateChainRunner.kt"), "private suspend fun confirmDelete(", "private suspend fun report(")
+        assertTrue(chain.contains("DangerConfirm.show("))
+        assertTrue(chain.contains("R.string.danger_delete_unavailable_title, count"))
+        assertTrue(chain.contains("R.string.danger_delete_unavailable_message, scopeLabel"))
+        assertTrue(chain.contains("R.string.delete"))
+        assertTrue(chain.contains("setOnDismissListener { if (cont.isActive) cont.resume(false) }"))
+        assertFalse(chain.contains("R.string.yes"))
+    }
+
     @Test fun everyDangerStringIsTranslatedWithMatchingPlaceholders() {
         fun strings(dir: String) = Regex("""<string name="(danger_[a-z_]+)">(.*?)</string>""")
             .findAll(res(dir)).associate { it.groupValues[1] to it.groupValues[2] }

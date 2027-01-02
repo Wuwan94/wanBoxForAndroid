@@ -173,4 +173,106 @@ class SubscriptionUpdateChainDialogUiTest {
             if (groupId > 0) runBlocking { GroupManager.deleteGroup(groupId) }
         }
     }
+
+    /**
+     * 端到端（不联网）：订阅链接是本机 FileProvider 文件，节点指向保留的 192.0.2.1（不可达）。
+     * 勾「更新 + 自动测速 + 隐藏失效 + 按延迟排序」：依次执行，结束后锁复位、节点已测、隐藏开关打开、分组按延迟排序。
+     */
+    @Test fun chainRunsUpdateTestHideAndSortInOrder() {
+        assumeTrue("subscription update chain run check runs in the debug lane only", BuildConfig.DEBUG)
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val source = File.createTempFile("subscription-chain-", ".txt", context.cacheDir)
+        val oldHide = DataStore.hideUnavailableProfiles
+        val oldTimeout = DataStore.speedTestTimeoutMs
+        var groupId = 0L
+        var activity: MainActivity? = null
+        try {
+            source.writeText("socks://192.0.2.1:1080#chain-node")
+            DataStore.hideUnavailableProfiles = false
+            DataStore.speedTestTimeoutMs = 1000
+            DataStore.runningTest = false
+            runBlocking {
+                val subscription = SubscriptionBean().apply {
+                    initializeDefaultValues()
+                    link = androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.cache", source).toString()
+                    forceResolve = false; autoUpdate = false
+                }
+                groupId = SagerDatabase.groupDao.createGroup(
+                    ProxyGroup(name = "链式执行", type = GroupType.SUBSCRIPTION, subscription = subscription, userOrder = 9401L))
+            }
+            activity = instrumentation.startActivitySync(
+                Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as MainActivity
+            val host: MainActivity = activity!!
+            fun fragment() = host.supportFragmentManager.findFragmentById(R.id.fragment_holder) as? GroupFragment
+            lateinit var chain: io.nekohasekai.sagernet.ui.SubscriptionUpdateChainViewModel
+            // 与订阅页 activityViewModels() 是同一个 Activity 级实例；在主线程取。
+            instrumentation.runOnMainSync {
+                chain = androidx.lifecycle.ViewModelProvider(host)[io.nekohasekai.sagernet.ui.SubscriptionUpdateChainViewModel::class.java]
+            }
+            fun await(step: String, tries: Int, predicate: () -> Boolean) {
+                var lastError: Throwable? = null
+                repeat(tries) {
+                    var ready = false
+                    instrumentation.runOnMainSync {
+                        ready = runCatching(predicate).onFailure { lastError = it }.getOrDefault(false)
+                    }
+                    if (ready) return
+                    Thread.sleep(100)
+                }
+                val group = runBlocking { SagerDatabase.groupDao.getById(groupId) }
+                val nodes = runBlocking { SagerDatabase.proxyDao.getByGroup(groupId) }
+                fail("Timed out at step: $step (running=${chain.running} runningTest=${DataStore.runningTest} " +
+                    "hide=${DataStore.hideUnavailableProfiles} order=${group?.order} nodes=${nodes.map { "${it.id}:${it.status}" }}; " +
+                    "lastError=${lastError?.let { "${it.javaClass.simpleName}: ${it.message}" }})")
+            }
+
+            instrumentation.runOnMainSync { host.binding.bottomNav.selectedItemId = R.id.nav_subscriptions }
+            await("subscriptions-loaded", 150) {
+                val f = fragment()
+                f?.isToolbarInitialized == true && f.groupAdapter.groupList.any { it.id == groupId }
+            }
+            instrumentation.runOnMainSync {
+                val d = checkNotNull(fragment()!!.showSubscriptionUpdateChainDialog())
+                val list = d.findViewById<LinearLayout>(R.id.chain_sub_list)!!
+                // 只更新本用例的订阅。
+                (0 until list.childCount).map { list.getChildAt(it) as CheckBox }.forEach { it.isChecked = it.tag == groupId }
+                for (id in listOf(R.id.chain_opt_test, R.id.chain_opt_hide, R.id.chain_opt_sort)) d.findViewById<CheckBox>(id)!!.isChecked = true
+                d.getButton(DialogInterface.BUTTON_POSITIVE).performClick()
+                assertFalse(d.isShowing)
+                assertTrue("链已开始", chain.running)
+            }
+            await("chain-finished", 900) { !chain.running && !DataStore.runningTest }
+            val group = runBlocking { SagerDatabase.groupDao.getById(groupId) }!!
+            val nodes = runBlocking { SagerDatabase.proxyDao.getByGroup(groupId) }
+            assertEquals("更新导入了本机订阅里的节点", 1, nodes.size)
+            assertTrue("自动测速写回了结果", nodes.single().status != 0 && nodes.single().lastTestedAt != null)
+            assertTrue("测速后隐藏失效", DataStore.hideUnavailableProfiles)
+            assertEquals("测速后按延迟排序", GroupOrder.BY_DELAY, group.order)
+            instrumentation.runOnMainSync { assertTrue("链结束后可再次打开", fragment()!!.showSubscriptionUpdateChainDialog()?.also { it.dismiss() } != null) }
+        } finally {
+            activity?.let { first ->
+                instrumentation.runOnMainSync {
+                    val live = (ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED)
+                        .filterIsInstance<MainActivity>() + first).distinct().filterNot { it.isDestroyed }
+                    live.forEach { it.finish() }
+                }
+            }
+            for (attempt in 0 until 100) {
+                var alive = false
+                instrumentation.runOnMainSync {
+                    alive = ActivityLifecycleMonitorRegistry.getInstance().let { monitor ->
+                        listOf(Stage.PRE_ON_CREATE, Stage.CREATED, Stage.STARTED, Stage.RESUMED, Stage.PAUSED, Stage.STOPPED, Stage.RESTARTED)
+                            .any { stage -> monitor.getActivitiesInStage(stage).any { it is MainActivity } }
+                    }
+                }
+                if (!alive) break
+                Thread.sleep(50)
+            }
+            if (groupId > 0) runBlocking { GroupManager.deleteGroup(groupId) }
+            DataStore.hideUnavailableProfiles = oldHide
+            DataStore.speedTestTimeoutMs = oldTimeout
+            source.delete()
+        }
+    }
 }

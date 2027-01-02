@@ -1798,4 +1798,15 @@
     <string name="subscription_update_chain_invalid_need_update">Follow-up tasks need “Update subscriptions”</string>
     <string name="subscription_update_chain_invalid_hide_delete">Choose either hide or delete for unavailable nodes</string>
     <string name="subscription_update_chain_busy">Another task is running. Try again later.</string>
+    <string name="subscription_update_chain_test_label">Subscription update</string>
+    <string name="subscription_update_chain_done">Update chain finished: %1$s</string>
+    <string name="subscription_update_chain_stopped">Update chain stopped: all %1$d subscription updates failed</string>
+    <string name="subscription_update_chain_part_update">%1$d updated, %2$d failed</string>
+    <string name="subscription_update_chain_part_test">test %1$d OK, %2$d failed</string>
+    <string name="subscription_update_chain_part_test_skipped">no nodes tested</string>
+    <string name="subscription_update_chain_part_deleted">%1$d unavailable deleted</string>
+    <string name="subscription_update_chain_delete_empty">no unavailable nodes to delete</string>
+    <string name="subscription_update_chain_part_delete_skipped">deletion skipped</string>
+    <string name="subscription_update_chain_part_hidden">unavailable nodes hidden</string>
+    <string name="subscription_update_chain_part_sorted">sorted by delay</string>
 </resources>

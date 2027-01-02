@@ -63,6 +63,8 @@ class GroupFragment : ToolbarFragment(R.layout.layout_group),
 
     /** 批 B-2：订阅更新链式任务的执行方（Activity 级，切页不取消）。 */
     private val updateChain: SubscriptionUpdateChainViewModel by activityViewModels()
+    /** 批 A 的测速执行方（同一个 Activity 级实例），链式任务的「自动测速」复用它。 */
+    private val nodeTests: NodeTestViewModel by activityViewModels()
 
     /** N6：删除被路由规则引用的组时阻断，对话框定位到该组并可跳转到引用规则。 */
     fun showGroupDeleteBlocked(groupId: Long, ruleId: Long, ruleName: String) {
@@ -270,7 +272,7 @@ class GroupFragment : ToolbarFragment(R.layout.layout_group),
                     return@setOnClickListener
                 }
                 dialog.dismiss()
-                if (!updateChain.start(options)) safeSnackbar(R.string.subscription_update_chain_busy)
+                if (!updateChain.start(options, nodeTests)) safeSnackbar(R.string.subscription_update_chain_busy)
             }
         }
         dialog.show()

@@ -1724,4 +1724,15 @@
     <string name="subscription_update_chain_invalid_need_update">后续任务需要先勾选「更新订阅」</string>
     <string name="subscription_update_chain_invalid_hide_delete">失效节点只能选择隐藏或删除其一</string>
     <string name="subscription_update_chain_busy">已有任务在进行，请稍后再试</string>
+    <string name="subscription_update_chain_test_label">订阅更新</string>
+    <string name="subscription_update_chain_done">链式更新完成：%1$s</string>
+    <string name="subscription_update_chain_stopped">链式更新已终止：%1$d 个订阅全部更新失败</string>
+    <string name="subscription_update_chain_part_update">更新成功 %1$d，失败 %2$d</string>
+    <string name="subscription_update_chain_part_test">测速成功 %1$d，失败 %2$d</string>
+    <string name="subscription_update_chain_part_test_skipped">无可测速的节点</string>
+    <string name="subscription_update_chain_part_deleted">删除失效 %1$d 个</string>
+    <string name="subscription_update_chain_delete_empty">无失效节点可删</string>
+    <string name="subscription_update_chain_part_delete_skipped">已跳过删除</string>
+    <string name="subscription_update_chain_part_hidden">已隐藏失效节点</string>
+    <string name="subscription_update_chain_part_sorted">已按延迟排序</string>
 </resources>
