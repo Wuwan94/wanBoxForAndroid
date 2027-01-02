@@ -292,6 +292,15 @@ class ConfigurationFragment @JvmOverloads constructor(
     /** 「按延迟排序（仅本次）」：只影响当前展示顺序，面板关闭或开始新一轮即失效，不写设置/数据库。 */
     @Volatile internal var sortByDelayOnce = false
         private set
+    /**
+     * 批 B-1：主节点页「多选批量」模式。与构造参数 [multiSelect]（节点选择器用）完全分开：
+     * 勾选只改这里的集合与行上的勾选图标，不切换节点、不写数据库。
+     */
+    var isNodeBatchMode = false
+        private set
+    val nodeBatch = NodeBatchSelection()
+    private var nodeBatchSavedVisibility: Map<Int, Boolean> = emptyMap()
+    private val nodeBatchHiddenItems = intArrayOf(R.id.action_add, R.id.action_misc, R.id.action_minimal_refresh)
     private var speedTestRunner: SpeedTestQueueRunner<ProxyEntity>? = null
     private var speedTestDialog: AlertDialog? = null
     private var speedTestHidden = false
@@ -748,7 +757,10 @@ class ConfigurationFragment @JvmOverloads constructor(
         val isSearching = currentSearchQuery.isNotBlank()
         // 批 A-1：仅主节点页显示；无选中时仍可点，点击给出提示而不是无响应。
         toolbar.menu.findItem(R.id.action_locate_selected)?.isVisible = !select
+        toolbar.menu.findItem(R.id.action_batch_multiselect)?.isVisible = !select
         updateTestProgressMenu()
+        // 批 B-1：搜索开合、切页签会改标题与顶栏项，多选中再按批量模式覆盖一次。
+        if (isNodeBatchMode) renderNodeBatchChrome()
         val exportItem = toolbar.menu.findItem(R.id.action_export)
         if (isSearching) {
             exportItem?.setTitle(R.string.menu_export_search_results)
@@ -1298,6 +1310,10 @@ class ConfigurationFragment @JvmOverloads constructor(
             }
         }
         nodeTests.addListener(nodeTestListener)
+        view.findViewById<View>(R.id.node_batch_select_all).setOnClickListener { nodeBatchBulk { nodeBatch.selectAll(it) } }
+        view.findViewById<View>(R.id.node_batch_clear_visible).setOnClickListener { nodeBatchBulk { nodeBatch.clearVisible(it) } }
+        view.findViewById<View>(R.id.node_batch_invert).setOnClickListener { nodeBatchBulk { nodeBatch.invert(it) } }
+        view.findViewById<View>(R.id.node_batch_exit).setOnClickListener { exitNodeBatchMode() }
         // 旋转/切页回来后恢复面板与进度。
         renderTestPanel()
     }
@@ -1338,6 +1354,9 @@ class ConfigurationFragment @JvmOverloads constructor(
         restoreSuppressedMoreSubmenu()
         cancelViewTests()
         cancelLocateHighlight()
+        // 批 B-1：多选状态属于这一份视图（顶栏与批量条随视图销毁），不跨重建保留。
+        isNodeBatchMode = false
+        nodeBatch.clear()
         testPanel = null
         testPanelInset = 0
         searchJob?.cancel()
@@ -1406,6 +1425,11 @@ class ConfigurationFragment @JvmOverloads constructor(
     }
 
     override fun onBackPressed(): Boolean {
+        // 批 B-1：多选中返回键先退出多选。
+        if (isNodeBatchMode) {
+            exitNodeBatchMode()
+            return true
+        }
         // 批 A-2：展开的测速面板先收起（批次继续）；已收起则交给正常导航。
         if (testPanel?.root?.isVisible == true && nodeTests.expanded) {
             nodeTests.expanded = false
@@ -2154,6 +2178,14 @@ class ConfigurationFragment @JvmOverloads constructor(
                 locateSelectedNode()
             }
 
+            R.id.action_batch_multiselect -> {
+                enterNodeBatchMode()
+            }
+
+            R.id.action_batch_exit -> {
+                exitNodeBatchMode()
+            }
+
             R.id.action_test_progress -> {
                 nodeTests.expanded = true
                 renderTestPanel()
@@ -2622,6 +2654,84 @@ class ConfigurationFragment @JvmOverloads constructor(
         override fun onClose() = nodeTests.dismissFinished()
     }
 
+    /** 当前页签可见的节点 id（当前分组 + 搜索过滤 + 隐藏不可用之后，按列表顺序）。 */
+    internal fun visibleNodeIds(): List<Long> = getCurrentGroupFragment()?.adapter?.configurationIdList?.toList().orEmpty()
+
+    /** 批 B-1：进入多选。不改当前页签、搜索词与滚动位置；只换顶栏动作、显示批量条与行勾选。 */
+    internal fun enterNodeBatchMode() {
+        if (select || isNodeBatchMode || !isToolbarInitialized) return
+        val menu = toolbar.menu
+        nodeBatchSavedVisibility = nodeBatchHiddenItems.associateWith { menu.findItem(it)?.isVisible ?: false }
+        isNodeBatchMode = true
+        nodeBatch.clear()
+        toolbar.inflateMenu(R.menu.node_batch_menu)
+        renderNodeBatchChrome()
+        rebindAllNodeRows()
+    }
+
+    /** 批 B-1：退出多选。清空已选，顶栏菜单项与可见性、标题、nodes_summary 恢复为进入前的样子。 */
+    internal fun exitNodeBatchMode() {
+        if (!isNodeBatchMode) return
+        isNodeBatchMode = false
+        nodeBatch.clear()
+        if (isToolbarInitialized) {
+            val menu = toolbar.menu
+            menu.removeGroup(R.id.group_node_batch)
+            nodeBatchSavedVisibility.forEach { (id, visible) -> menu.findItem(id)?.isVisible = visible }
+            // 多选期间可能开合过搜索：「+」与标题跟随当前搜索状态（与 cancelSearch / 搜索展开时的规则一致）。
+            menu.findItem(R.id.action_add)?.isVisible = !select && !isSearchActive
+            toolbar.title = if (isSearchActive) "" else getString(R.string.tab_nodes)
+        }
+        nodeBatchSavedVisibility = emptyMap()
+        view?.findViewById<View>(R.id.node_batch_bar)?.isVisible = false
+        view?.findViewById<View>(R.id.nodes_summary)?.isVisible = true
+        rebindAllNodeRows()
+    }
+
+    /** 行点击：切换勾选，只刷新该行的选择状态。 */
+    internal fun toggleNodeBatch(profileId: Long) {
+        if (!isNodeBatchMode) return
+        nodeBatch.toggle(profileId)
+        if (pagerAdapter != null) adapter.groupFragments.values.forEach { it.adapter?.refreshProfileState(setOf(profileId)) }
+        renderNodeBatchChrome()
+    }
+
+    private fun nodeBatchBulk(action: (List<Long>) -> Unit) {
+        if (!isNodeBatchMode) return
+        val visible = visibleNodeIds()
+        action(visible)
+        if (pagerAdapter != null) adapter.groupFragments.values.forEach { it.adapter?.refreshProfileState(visible.toSet()) }
+        renderNodeBatchChrome()
+    }
+
+    /** 列表内容变化（换页签、搜索、重载）后刷新「含其他分组 M」。 */
+    internal fun onVisibleNodesChanged() {
+        if (isNodeBatchMode) renderNodeBatchChrome()
+    }
+
+    private fun renderNodeBatchChrome() {
+        if (!isNodeBatchMode) return
+        if (isToolbarInitialized) {
+            toolbar.title = getString(R.string.node_batch_selected_title, nodeBatch.size)
+            nodeBatchHiddenItems.forEach { toolbar.menu.findItem(it)?.isVisible = false }
+        }
+        val root = view ?: return
+        root.findViewById<View>(R.id.nodes_summary)?.isVisible = false
+        root.findViewById<View>(R.id.node_batch_bar)?.isVisible = true
+        val others = nodeBatch.otherCount(visibleNodeIds())
+        root.findViewById<TextView>(R.id.node_batch_count)?.text = if (others > 0) {
+            getString(R.string.node_batch_count_others, nodeBatch.size, others)
+        } else getString(R.string.node_batch_count, nodeBatch.size)
+    }
+
+    /** 进入/退出多选时整行重绑（勾选图标语义与行菜单按钮可见性都变了）。 */
+    private fun rebindAllNodeRows() {
+        if (pagerAdapter == null) return
+        adapter.groupFragments.values.forEach { fragment ->
+            fragment.adapter?.let { it.notifyItemRangeChanged(0, it.itemCount) }
+        }
+    }
+
     private fun renderTestPanel() {
         val panel = testPanel ?: return
         panel.render(if (select) null else nodeTests.snapshot(), nodeTests.expanded)
@@ -2794,6 +2904,7 @@ class ConfigurationFragment @JvmOverloads constructor(
                             tabLayout.isGone = hideTab
                             toolbar.elevation = 0f
                             toolbar.setTitle(R.string.tab_nodes)
+                            if (isNodeBatchMode) renderNodeBatchChrome()
                             refreshNodeSummary()
                             if (!select) {
                                 groupPager.registerOnPageChangeCallback(updateSelectedCallback)
@@ -4160,6 +4271,7 @@ class ConfigurationFragment @JvmOverloads constructor(
                             configurationListView.scrollTo(0, true)
                         }
                         updateSubscriptionInfoCard()
+                        pf?.onVisibleNodesChanged()
                     }
                 }
             }
@@ -4232,6 +4344,9 @@ class ConfigurationFragment @JvmOverloads constructor(
                         } else {
                             (requireActivity() as SelectCallback).returnProfile(proxyEntity.id)
                         }
+                    } else if ((parentFragment as? ConfigurationFragment)?.isNodeBatchMode == true) {
+                        // 批 B-1：多选中点行只切换勾选，不切换节点。
+                        (parentFragment as ConfigurationFragment).toggleNodeBatch(proxyEntity.id)
                     } else {
                         selectProfile(proxyEntity)
                     }
@@ -4305,6 +4420,9 @@ class ConfigurationFragment @JvmOverloads constructor(
             private fun currentMark(pf: ConfigurationFragment, proxyEntity: ProxyEntity): NodeSelectionMark =
                 if (pf.multiSelect) {
                     if (pf.isSelectedProfile(proxyEntity.id)) NodeSelectionMark.SELECTED else NodeSelectionMark.NONE
+                } else if (pf.isNodeBatchMode) {
+                    // 批 B-1：多选中 profile_check 表示批量勾选（ic_minimal_selected / ic_minimal_circle）。
+                    if (pf.nodeBatch.contains(proxyEntity.id)) NodeSelectionMark.SELECTED else NodeSelectionMark.NONE
                 } else pf.selectionMark(proxyEntity.id)
 
             private fun applySelected(mark: NodeSelectionMark) {
@@ -4457,7 +4575,7 @@ class ConfigurationFragment @JvmOverloads constructor(
 
                 bindTestResult(proxyEntity, showTraffic, speedTestText, exitIpItem(pf, proxyEntity))
 
-                doubleColumnMenuButton.isVisible = !select
+                doubleColumnMenuButton.isVisible = !select && !pf.isNodeBatchMode
 
                 applySelected(currentMark(pf, proxyEntity))
 

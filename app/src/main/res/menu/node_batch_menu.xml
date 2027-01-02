@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- @author 雾晚 · 批 B-1：多选批量模式下追加到节点页顶栏的动作（退出多选时整组移除，原菜单不变）。 -->
+<menu xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+    <group android:id="@+id/group_node_batch">
+        <item
+            android:id="@+id/action_batch_exit"
+            android:title="@string/node_batch_exit"
+            app:showAsAction="never" />
+    </group>
+</menu>

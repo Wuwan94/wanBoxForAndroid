@@ -1758,4 +1758,13 @@
     <string name="test_panel_expand_desc">Expand test panel</string>
     <string name="test_panel_collapse_desc">Collapse test panel</string>
     <string name="test_panel_a11y_summary">Test progress %1$d/%2$d, %3$d OK, %4$d failed</string>
+    <!-- 批 B-1：节点页多选批量模式 -->
+    <string name="node_batch_enter">Select multiple</string>
+    <string name="node_batch_selected_title">%1$d selected</string>
+    <string name="node_batch_count">%1$d selected</string>
+    <string name="node_batch_count_others">%1$d selected (%2$d in other groups)</string>
+    <string name="node_batch_select_all">Select all</string>
+    <string name="node_batch_clear_visible">Deselect all</string>
+    <string name="node_batch_invert">Invert</string>
+    <string name="node_batch_exit">Done</string>
 </resources>

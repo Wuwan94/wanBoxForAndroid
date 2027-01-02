@@ -1684,4 +1684,13 @@
     <string name="test_panel_expand_desc">展开测速面板</string>
     <string name="test_panel_collapse_desc">收起测速面板</string>
     <string name="test_panel_a11y_summary">测速进度 %1$d/%2$d，成功 %3$d，失败 %4$d</string>
+    <!-- 批 B-1：节点页多选批量模式 -->
+    <string name="node_batch_enter">多选</string>
+    <string name="node_batch_selected_title">已选 %1$d</string>
+    <string name="node_batch_count">已选 %1$d</string>
+    <string name="node_batch_count_others">已选 %1$d（含其他分组 %2$d）</string>
+    <string name="node_batch_select_all">全选</string>
+    <string name="node_batch_clear_visible">取消全选</string>
+    <string name="node_batch_invert">反选</string>
+    <string name="node_batch_exit">退出</string>
 </resources>
