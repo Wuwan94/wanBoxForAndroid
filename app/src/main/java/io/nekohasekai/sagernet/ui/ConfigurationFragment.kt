@@ -77,7 +77,6 @@ import io.nekohasekai.sagernet.bg.BaseService
 import io.nekohasekai.sagernet.bg.proto.AndroidSpeedTestSession
 import io.nekohasekai.sagernet.bg.proto.SpeedTestQueueRunner
 import io.nekohasekai.sagernet.bg.proto.SpeedTestSnapshot
-import io.nekohasekai.sagernet.bg.proto.NodeTestRunner
 import io.nekohasekai.sagernet.bg.proto.UrlTest
 import io.nekohasekai.sagernet.bg.proto.completedSpeedTestCount
 import io.nekohasekai.sagernet.database.DataStore
@@ -138,22 +137,17 @@ import io.nekohasekai.sagernet.widget.QRCodeDialog
 import io.nekohasekai.sagernet.widget.UndoSnackbarManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.isActive
-import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import moe.matsuri.nb4a.Protocols
-import moe.matsuri.nb4a.Protocols.getProtocolColor
 import moe.matsuri.nb4a.proxy.anytls.AnyTLSSettingsActivity
 import moe.matsuri.nb4a.proxy.config.ConfigSettingActivity
 import moe.matsuri.nb4a.proxy.shadowtls.ShadowTLSSettingsActivity
 import moe.matsuri.nb4a.utils.toBytesString
-import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.collections.set
@@ -290,8 +284,6 @@ class ConfigurationFragment @JvmOverloads constructor(
     private var speedTestJob: Job? = null
     /** 批 A-2：批量测速在 Activity 级 ViewModel 里执行，旋转/切页不取消。 */
     val nodeTests: NodeTestViewModel by activityViewModels()
-    private var batchTestDialog: android.app.Dialog? = null
-    private var batchTestDialogView: TestDialog? = null
     private val nodeTestListener = NodeTestViewModel.Listener { event -> onNodeTestChanged(event) }
     private var testPanel: NodeTestPanel? = null
     /** 底部测速面板占用的高度；列表据此加底部留白，保证最后一行可滚到面板之上。 */
@@ -1367,11 +1359,8 @@ class ConfigurationFragment @JvmOverloads constructor(
     }
 
     private fun cancelViewTests() {
-        // 批 A-2：视图销毁（旋转/切页）不再取消批量测速，只收起它的进度视图。
+        // 批 A-2：视图销毁（旋转/切页）不再取消批量测速，只停止接收它的进度。
         nodeTests.removeListener(nodeTestListener)
-        batchTestDialog?.dismiss()
-        batchTestDialog = null
-        batchTestDialogView = null
         if (speedTestJob != null) {
             speedTestRunner?.cancel()
             speedTestJob?.cancel()
@@ -2546,20 +2535,6 @@ class ConfigurationFragment @JvmOverloads constructor(
                 .joinToString(", ")
             if (server.isNotBlank()) append('\n').append(getString(R.string.speed_test_server_format, server))
             if (snapshot.error.isNotBlank()) append('\n').append(snapshot.error)
-        }
-    }
-
-    inner class TestDialog {
-        val binding = LayoutProgressListBinding.inflate(layoutInflater)
-        val builder = MaterialAlertDialogBuilder(requireContext()).setView(binding.root)
-            // 最小化只关进度框，批次继续在 NodeTestViewModel 里跑。
-            .setPositiveButton(R.string.minimize, null)
-            .setNegativeButton(android.R.string.cancel) { _, _ -> nodeTests.stop() }
-            .setCancelable(false)
-
-        fun render(snapshot: NodeTestBatch.Snapshot) {
-            binding.nowTesting.text = snapshot.label
-            binding.progress.text = "${snapshot.done} / ${snapshot.total}"
         }
     }
 
