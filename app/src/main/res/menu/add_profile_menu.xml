@@ -114,6 +114,10 @@
             </group>
             <group android:id="@+id/group_actions_ops">
                 <item
+                    android:id="@+id/action_locate_selected"
+                    android:title="@string/action_locate_selected"
+                    app:showAsAction="never" />
+                <item
                     android:id="@+id/action_export"
                     android:title="@string/action_export">
                     <menu>

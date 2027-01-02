@@ -1654,4 +1654,8 @@
     <string name="danger_delete_rule_message">将删除该规则并关闭编辑页，服务运行中会自动重新加载。此操作无法撤销。</string>
     <string name="danger_dedupe_title">删除 %1$d 个重复节点？</string>
     <string name="danger_dedupe_message">将删除以下 %1$d 个重复节点，每个节点组保留一项，不可撤销：\n%2$s</string>
+    <!-- 批 A-1：节点页「定位当前节点」 -->
+    <string name="action_locate_selected">定位当前节点</string>
+    <string name="locate_selected_unavailable">当前没有选中的节点</string>
+    <string name="locate_selected_search_cleared">已清除搜索并定位当前节点</string>
 </resources>

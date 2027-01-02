@@ -1728,4 +1728,8 @@
     <string name="danger_delete_rule_message">The rule will be deleted and the editor closed. A running service reloads automatically. This cannot be undone.</string>
     <string name="danger_dedupe_title">Delete %1$d duplicate nodes?</string>
     <string name="danger_dedupe_message">These %1$d duplicate nodes will be removed, keeping one per group. This cannot be undone:\n%2$s</string>
+    <!-- 批 A-1：节点页「定位当前节点」 -->
+    <string name="action_locate_selected">Locate current node</string>
+    <string name="locate_selected_unavailable">No node is currently selected</string>
+    <string name="locate_selected_search_cleared">Search cleared to locate the node</string>
 </resources>

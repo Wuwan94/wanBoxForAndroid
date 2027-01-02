@@ -47,6 +47,8 @@ import androidx.core.widget.addTextChangedListener
 import io.nekohasekai.sagernet.utils.LandingIpManager
 import io.nekohasekai.sagernet.utils.Theme
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.android.awaitFrame
+import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import androidx.preference.PreferenceDataStore
@@ -741,6 +743,8 @@ class ConfigurationFragment @JvmOverloads constructor(
         if (!isToolbarInitialized) return
         val isAll = isCurrentAllGroups()
         val isSearching = currentSearchQuery.isNotBlank()
+        // 批 A-1：仅主节点页显示；无选中时仍可点，点击给出提示而不是无响应。
+        toolbar.menu.findItem(R.id.action_locate_selected)?.isVisible = !select
         val exportItem = toolbar.menu.findItem(R.id.action_export)
         if (isSearching) {
             exportItem?.setTitle(R.string.menu_export_search_results)
@@ -1321,6 +1325,7 @@ class ConfigurationFragment @JvmOverloads constructor(
         dispatchingStabilizedMoreMenu = false
         restoreSuppressedMoreSubmenu()
         cancelViewTests()
+        cancelLocateHighlight()
         searchJob?.cancel()
         searchJob = null
         tabMediator?.detach()
@@ -1523,6 +1528,104 @@ class ConfigurationFragment @JvmOverloads constructor(
         if (failures.isEmpty()) return ""
         return "\n\n" + ctx.getString(R.string.import_report_failed_count, failures.size) +
             "\n" + ImportReportDialog.failureLines(ctx, failures)
+    }
+
+    private var locateJob: Job? = null
+    private var locateHighlight: android.animation.Animator? = null
+
+    /**
+     * 批 A-1「定位当前节点」：滚到选中节点并短暂高亮（≤1.2s）。只动滚动位置与一次性覆盖层，
+     * 不改选中态、排序或任何持久状态。「全部」页签直接在全部列表里定位；单个分组页里找不到时切到所属分组。
+     */
+    private fun locateSelectedNode() {
+        val selectedId = selectedItem?.id ?: DataStore.selectedProxy
+        if (selectedId <= 0L) {
+            snackbar(getString(R.string.locate_selected_unavailable)).show()
+            return
+        }
+        locateJob?.cancel()
+        locateJob = viewLifecycleOwner.lifecycleScope.launch {
+            var searchCleared = false
+            if (locateIndex(selectedId) < 0 && currentSearchQuery.isNotBlank()) {
+                val searchView = (toolbar.menu.findItem(R.id.action_search)?.actionView as? SearchView)
+                    ?: toolbar.findViewById<SearchView>(R.id.action_search)
+                if (searchView != null) cancelSearch(searchView) else {
+                    currentSearchQuery = ""
+                    getCurrentGroupFragment()?.adapter?.filter("")
+                }
+                searchCleared = true
+                awaitLocateIndex(selectedId)
+            }
+            if (locateIndex(selectedId) < 0 && !isCurrentAllGroups()) {
+                val groupId = withContext(Dispatchers.IO) { SagerDatabase.proxyDao.getById(selectedId)?.groupId }
+                val target = adapter.groupList.indexOfFirst { it.id == groupId }
+                if (target >= 0 && target != groupPager.currentItem) {
+                    groupPager.setCurrentItem(target, false)
+                    awaitLocateIndex(selectedId)
+                }
+            }
+            val fragment = getCurrentGroupFragment()
+            val index = locateIndex(selectedId)
+            val list = fragment?.configurationListView
+            val layoutManager = list?.layoutManager as? LinearLayoutManager
+            val plan = NodeLocate.plan(
+                hasSelection = true,
+                indexInVisibleList = index,
+                firstVisible = layoutManager?.findFirstVisibleItemPosition() ?: -1,
+                lastVisible = layoutManager?.findLastVisibleItemPosition() ?: -1,
+            )
+            if (plan is NodeLocatePlan.Unavailable || list == null) {
+                snackbar(getString(R.string.locate_selected_unavailable)).show()
+                return@launch
+            }
+            if (plan is NodeLocatePlan.ScrollTo) {
+                list.stopScroll()
+                // 目标落在视口约 1/3 处，而不是贴边。
+                layoutManager?.scrollToPositionWithOffset(plan.index, list.height / 3) ?: list.scrollToPosition(plan.index)
+                awaitFrame()
+                awaitFrame()
+            }
+            list.findViewHolderForAdapterPosition(index)?.itemView?.let(::highlightLocatedRow)
+            if (searchCleared) snackbar(getString(R.string.locate_selected_search_cleared)).show()
+        }
+    }
+
+    private fun locateIndex(profileId: Long): Int =
+        getCurrentGroupFragment()?.adapter?.configurationIdList?.indexOf(profileId) ?: -1
+
+    /** 等目标页/搜索清空后的重载把节点放进列表（条件等待，最多约 2 秒）。 */
+    private suspend fun awaitLocateIndex(profileId: Long) {
+        repeat(40) {
+            if (locateIndex(profileId) >= 0) return
+            delay(50)
+        }
+    }
+
+    private fun highlightLocatedRow(row: View) {
+        // 只结束上一次高亮；不取消正在执行本函数的定位协程。
+        locateHighlight?.end()
+        val flash = android.graphics.drawable.ColorDrawable(
+            androidx.core.graphics.ColorUtils.setAlphaComponent(
+                ContextCompat.getColor(row.context, R.color.wb_action_primary), 0x29
+            )
+        ).apply { setBounds(0, 0, row.width, row.height) }
+        row.overlay.add(flash)
+        locateHighlight = android.animation.ObjectAnimator.ofInt(flash, "alpha", 255, 0).apply {
+            duration = 1100L
+            addListener(object : android.animation.AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: android.animation.Animator) {
+                    row.overlay.remove(flash)
+                }
+            })
+            start()
+        }
+    }
+
+    private fun cancelLocateHighlight() {
+        locateJob?.cancel()
+        locateJob = null
+        locateHighlight?.end()
+        locateHighlight = null
     }
 
     fun isCurrentAllGroups(): Boolean {
@@ -2022,6 +2125,10 @@ class ConfigurationFragment @JvmOverloads constructor(
 
             R.id.action_connection_url_test -> {
                 urlTest()
+            }
+
+            R.id.action_locate_selected -> {
+                locateSelectedNode()
             }
 
             R.id.action_hide_unavailable -> {
