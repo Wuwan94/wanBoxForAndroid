@@ -1693,4 +1693,19 @@
     <string name="node_batch_clear_visible">取消全选</string>
     <string name="node_batch_invert">反选</string>
     <string name="node_batch_exit">退出</string>
+    <string name="node_batch_export">导出所选</string>
+    <string name="node_batch_export_clipboard">到剪贴板</string>
+    <string name="node_batch_export_file">到文件</string>
+    <string name="node_batch_export_qr">二维码</string>
+    <string name="node_batch_url_test">测速所选</string>
+    <string name="node_batch_clear_test_results">清空所选的测速结果</string>
+    <string name="node_batch_clear_traffic">清空所选的流量统计</string>
+    <string name="node_batch_delete">删除所选</string>
+    <string name="node_batch_delete_blocked_in_use">所选包含正在使用的节点，请先断开连接或切换到其他节点。</string>
+    <string name="node_batch_empty">请先勾选节点</string>
+    <string name="node_batch_export_done">已将所选 %1$d 个节点导出到剪贴板</string>
+    <string name="node_batch_test_label">多选 (%1$d)</string>
+    <string name="node_batch_deleted">已删除 %1$d 个节点</string>
+    <string name="danger_delete_selected_title">删除所选的 %1$d 个节点？</string>
+    <string name="danger_delete_selected_message">将删除所选的 %1$d 个节点及其配置。此操作无法撤销。</string>
 </resources>

@@ -167,6 +167,11 @@ class NodeBatchModeUiTest {
                 val menu = fragment()!!.toolbar.menu
                 assertFalse(menu.findItem(R.id.action_misc).isVisible)
                 assertTrue(menu.findItem(R.id.action_batch_exit).isVisible)
+                for (id in listOf(R.id.action_batch_export, R.id.action_batch_export_clipboard, R.id.action_batch_export_file,
+                    R.id.action_batch_export_qr, R.id.action_batch_url_test, R.id.action_batch_clear_test_results,
+                    R.id.action_batch_clear_traffic, R.id.action_batch_delete)) {
+                    assertTrue("batch action $id", menu.findItem(id)?.isVisible == true)
+                }
             }
 
             // 点第一行：只勾选，不切换节点。
@@ -223,6 +228,36 @@ class NodeBatchModeUiTest {
                 assertEquals(beforeTitle, title())
                 assertEquals(View.VISIBLE, summary().visibility)
             }
+
+            // 删除所选：DangerConfirm 取消不删；确认后删除所选并退出多选。
+            await("back-to-fixture") { showPage(groupId, total) && firstRow() != null }
+            instrumentation.runOnMainSync {
+                val f = fragment()!!
+                assertTrue(f.onMenuItemClick(f.toolbar.menu.findItem(R.id.action_batch_multiselect)))
+                firstRow()!!.performClick()
+            }
+            await("one-selected") { fragment()!!.nodeBatch.size == 1 }
+            var doomed = 0L
+            instrumentation.runOnMainSync {
+                val f = fragment()!!
+                doomed = f.nodeBatch.ids().single()
+                val dialog = checkNotNull(f.confirmNodeBatchDelete())
+                assertEquals(context.getString(R.string.delete), dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE).text.toString())
+                dialog.getButton(android.content.DialogInterface.BUTTON_NEGATIVE).performClick()
+            }
+            instrumentation.waitForIdleSync()
+            assertTrue("取消不删除", runBlocking { SagerDatabase.proxyDao.getById(doomed) } != null)
+            instrumentation.runOnMainSync {
+                val f = fragment()!!
+                assertTrue(f.isNodeBatchMode)
+                checkNotNull(f.confirmNodeBatchDelete()).getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick()
+            }
+            await("deleted") {
+                !fragment()!!.isNodeBatchMode && bar().visibility == View.GONE &&
+                    fragment()!!.getCurrentGroupFragment()?.adapter?.itemCount == total - 1
+            }
+            assertTrue("确认后删除", runBlocking { SagerDatabase.proxyDao.getById(doomed) } == null)
+            assertEquals(total - 1, runBlocking { SagerDatabase.proxyDao.getByGroup(groupId).size })
         } finally {
             activity?.let { first ->
                 instrumentation.runOnMainSync {

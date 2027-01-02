@@ -86,6 +86,19 @@ class DangerConfirmContractTest {
         assertFalse(res("values-zh-rCN").contains("name=\"config_dedupe_confirm_header\""))
     }
 
+    // 批 B-1：「删除所选」走 DangerConfirm（标题写数量、正文写不可撤销、按钮用「删除」），不用通用「是」。
+    @Test fun batchDeleteUsesDangerConfirm() {
+        val nodes = src("ConfigurationFragment.kt")
+        val batch = block(nodes, "internal fun confirmNodeBatchDelete(", "private fun deleteNodeBatch(")
+        assertTrue(batch.contains("DangerConfirm.show("))
+        assertTrue(batch.contains("R.string.danger_delete_selected_title, count"))
+        assertTrue(batch.contains("R.string.danger_delete_selected_message, count"))
+        assertTrue(batch.contains("R.string.delete"))
+        assertFalse(batch.contains("R.string.yes"))
+        // 正在使用的节点按现有规则不可删除。
+        assertTrue(batch.contains("R.string.node_batch_delete_blocked_in_use"))
+    }
+
     @Test fun everyDangerStringIsTranslatedWithMatchingPlaceholders() {
         fun strings(dir: String) = Regex("""<string name="(danger_[a-z_]+)">(.*?)</string>""")
             .findAll(res(dir)).associate { it.groupValues[1] to it.groupValues[2] }

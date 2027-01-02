@@ -2070,28 +2070,14 @@ class ConfigurationFragment @JvmOverloads constructor(
                         }
                         return@runOnDefaultDispatcher
                     }
-                    val links = profiles.mapNotNull { p ->
-                        runCatching { p.toStdLink(compact = true) }.getOrNull()?.takeIf { it.isNotBlank() }
-                    }.joinToString("\n")
-
-                    if (links.isBlank()) {
-                        onMainDispatcher {
-                            safeSnackbar(getString(R.string.config_no_standard_link_nodes))
-                        }
-                        return@runOnDefaultDispatcher
-                    }
-
-                    onMainDispatcher {
-                        SagerNet.trySetPrimaryClip(links)
-                        val count = profiles.size
-                        val msg = if (isSearching) {
+                    exportLinksToClipboard(profiles) { count ->
+                        if (isSearching) {
                             getString(R.string.config_export_search_results, count)
                         } else if (isAll) {
                             getString(R.string.config_export_all, count)
                         } else {
                             getString(R.string.config_export_group, count)
                         }
-                        safeSnackbar(msg)
                     }
                 }
                 return true
@@ -2108,21 +2094,7 @@ class ConfigurationFragment @JvmOverloads constructor(
                         }
                         return@runOnDefaultDispatcher
                     }
-                    val links = profiles.mapNotNull { p ->
-                        runCatching { p.toStdLink(compact = true) }.getOrNull()?.takeIf { it.isNotBlank() }
-                    }.joinToString("\n")
-
-                    if (links.isBlank()) {
-                        onMainDispatcher {
-                            safeSnackbar(getString(R.string.config_no_standard_link_nodes))
-                        }
-                        return@runOnDefaultDispatcher
-                    }
-
-                    pendingExportProfilesText = links
-                    onMainDispatcher {
-                        startFilesForResult(exportProfilesToFile, "profiles_${name}.txt")
-                    }
+                    exportLinksToFile(profiles, name)
                 }
                 return true
             }
@@ -2137,31 +2109,7 @@ class ConfigurationFragment @JvmOverloads constructor(
                         }
                         return@runOnDefaultDispatcher
                     }
-                    val validProfiles = profiles.filter { it.haveStandardLink() || it.haveLink() }
-                    if (validProfiles.isEmpty()) {
-                        onMainDispatcher {
-                            safeSnackbar(getString(R.string.config_no_qr_nodes))
-                        }
-                        return@runOnDefaultDispatcher
-                    }
-                    val first = validProfiles.first()
-                    val hasStd = first.haveStandardLink()
-                    val stdLink = if (hasStd) runCatching { first.toStdLink() }.getOrNull() else null
-                    val universalLink = if (first.haveLink()) runCatching { first.requireBean().toUniversalLink() }.getOrNull() else null
-                    val title = first.displayName() ?: ""
-                    onMainDispatcher {
-                        if (validProfiles.size > 1) {
-                            safeSnackbar(getString(R.string.config_qr_first_profile, validProfiles.size))
-                        }
-                        QRCodeDialog(
-                            stdLink = stdLink,
-                            universalLink = universalLink,
-                            displayName = title,
-                            displayType = first.displayType(),
-                            typeInt = first.type,
-                            initialIsSn = false
-                        ).showAllowingStateLoss(parentFragmentManager)
-                    }
+                    exportFirstAsQr(profiles)
                 }
                 return true
             }
@@ -2184,6 +2132,61 @@ class ConfigurationFragment @JvmOverloads constructor(
 
             R.id.action_batch_exit -> {
                 exitNodeBatchMode()
+            }
+
+            R.id.action_batch_export_clipboard -> {
+                launchNodeBatch { profiles ->
+                    exportLinksToClipboard(profiles) { count -> getString(R.string.node_batch_export_done, count) }
+                }
+            }
+
+            R.id.action_batch_export_file -> {
+                launchNodeBatch { profiles -> exportLinksToFile(profiles, "selected") }
+            }
+
+            R.id.action_batch_export_qr -> {
+                launchNodeBatch { profiles -> exportFirstAsQr(profiles) }
+            }
+
+            R.id.action_batch_url_test -> {
+                val targets = nodeBatch.orderedSelected(visibleNodeIds())
+                if (targets.isEmpty()) safeSnackbar(R.string.node_batch_empty)
+                else urlTest(targets, getString(R.string.node_batch_test_label, targets.size))
+            }
+
+            R.id.action_batch_clear_test_results -> {
+                launchNodeBatch { profiles ->
+                    withContext(Dispatchers.IO) {
+                        SagerDatabase.instance.runInTransaction(Runnable {
+                            for (profile in profiles) {
+                                // 与 clearTestResults(groupId) 清理的字段相同，只作用于所选（不改 schema）。
+                                SagerDatabase.proxyDao.updatePingResult(profile.id, 0, 0, null, null)
+                                SagerDatabase.proxyDao.updateSpeedTestResult(profile.id, "", 0L, 0L)
+                            }
+                        })
+                    }
+                    onMainDispatcher { reloadAllNodePages() }
+                }
+            }
+
+            R.id.action_batch_clear_traffic -> {
+                val trafficService = (activity as? MainActivity)?.connection?.service
+                launchNodeBatch { profiles ->
+                    // 与「清空流量统计」相同：库里清零 + 通知服务重置计数，只作用于所选。
+                    val toClear = profiles.filter { it.tx != 0L || it.rx != 0L }
+                    toClear.forEach { it.tx = 0; it.rx = 0 }
+                    if (toClear.isNotEmpty()) ProfileManager.updateProfile(toClear)
+                    try {
+                        trafficService?.resetTraffic(profiles.map { it.id }.toLongArray())
+                    } catch (e: Exception) {
+                        Logs.w(e)
+                    }
+                    onMainDispatcher { reloadAllNodePages() }
+                }
+            }
+
+            R.id.action_batch_delete -> {
+                confirmNodeBatchDelete()
             }
 
             R.id.action_test_progress -> {
@@ -2603,19 +2606,19 @@ class ConfigurationFragment @JvmOverloads constructor(
     }
 
     /** 当前页签的批量 URL 测试；[targetIds] 非空时只测这些节点（供批 B 复用）。 */
-    fun urlTest(targetIds: List<Long>? = null) = startBatchTest(NodeTestBatch.Kind.URL_TEST, targetIds)
+    fun urlTest(targetIds: List<Long>? = null, label: String? = null) = startBatchTest(NodeTestBatch.Kind.URL_TEST, targetIds, label)
 
     /** 当前页签的批量 TCP Ping。 */
     fun tcpPingTest(targetIds: List<Long>? = null) = startBatchTest(NodeTestBatch.Kind.TCP_PING, targetIds)
 
-    private fun startBatchTest(kind: NodeTestBatch.Kind, targetIds: List<Long>?) {
+    private fun startBatchTest(kind: NodeTestBatch.Kind, targetIds: List<Long>?, customLabel: String? = null) {
         if (nodeTests.isRunning) {
             showBatchTestProgress()
             return
         }
         val isAll = isCurrentAllGroups()
         val group = DataStore.currentGroup()
-        val label = if (isAll) getString(R.string.group_tab_all) else group.displayName()
+        val label = customLabel ?: if (isAll) getString(R.string.group_tab_all) else group.displayName()
         val started = if (kind == NodeTestBatch.Kind.URL_TEST) {
             nodeTests.startUrlTest(label, isAll, group.id, targetIds)
         } else {
@@ -2652,6 +2655,80 @@ class ConfigurationFragment @JvmOverloads constructor(
         }
 
         override fun onClose() = nodeTests.dismissFinished()
+    }
+
+    /**
+     * 批 B-1：对所选节点执行一个批量动作。目标顺序 = 当前列表顺序，其他分组的已选追加在后（按 id）；
+     * 读库在后台，[block] 在 Default 线程执行，界面更新自行切回主线程。
+     */
+    private fun launchNodeBatch(block: suspend (List<ProxyEntity>) -> Unit) {
+        val ordered = nodeBatch.orderedSelected(visibleNodeIds())
+        if (ordered.isEmpty()) {
+            safeSnackbar(R.string.node_batch_empty)
+            return
+        }
+        viewLifecycleOwner.lifecycleScope.launch(Dispatchers.Default) {
+            val profiles = loadProfilesInOrder(ordered)
+            if (profiles.isEmpty()) onMainDispatcher { safeSnackbar(R.string.node_batch_empty) }
+            else block(profiles)
+        }
+    }
+
+    /** 按给定顺序读出节点（分块查询，避免超过 SQLite 变量上限），不存在的跳过。 */
+    private suspend fun loadProfilesInOrder(ids: List<Long>): List<ProxyEntity> = withContext(Dispatchers.IO) {
+        val byId = ids.distinct().chunked(500).flatMap { SagerDatabase.proxyDao.getEntities(it) }.associateBy { it.id }
+        ids.mapNotNull { byId[it] }
+    }
+
+    private fun reloadAllNodePages() {
+        if (pagerAdapter != null) adapter.groupFragments.values.forEach { it.adapter?.reloadProfiles() }
+    }
+
+    /** 「删除所选」：正在使用的节点按现有规则不可删；其余弹统一的危险确认（标题写数量、正文写不可撤销）。 */
+    internal fun confirmNodeBatchDelete(): AlertDialog? {
+        val ordered = nodeBatch.orderedSelected(visibleNodeIds())
+        if (ordered.isEmpty()) {
+            safeSnackbar(R.string.node_batch_empty)
+            return null
+        }
+        if (DataStore.serviceState.started && DataStore.currentProfile in ordered) {
+            safeSnackbar(R.string.node_batch_delete_blocked_in_use)
+            return null
+        }
+        val count = ordered.size
+        return DangerConfirm.show(
+            requireContext(),
+            getString(R.string.danger_delete_selected_title, count),
+            getString(R.string.danger_delete_selected_message, count),
+            R.string.delete,
+        ) { deleteNodeBatch(ordered) }
+    }
+
+    /** 确认后删除所选并退出多选；与「清理重复节点」相同的批量删除路径（删库、编辑器成员清理、重排、重载）。 */
+    private fun deleteNodeBatch(ids: List<Long>) {
+        exitNodeBatchMode()
+        viewLifecycleOwner.lifecycleScope.launch(Dispatchers.Default) {
+            val profiles = loadProfilesInOrder(ids)
+            if (profiles.isEmpty()) return@launch
+            if (DataStore.serviceState.started && profiles.any { it.id == DataStore.currentProfile }) {
+                onMainDispatcher { safeSnackbar(R.string.node_batch_delete_blocked_in_use) }
+                return@launch
+            }
+            val removed = profiles.map { it.id }.toSet()
+            withContext(Dispatchers.IO) {
+                if (DataStore.selectedProxy in removed) DataStore.selectedProxy = 0L
+                SagerDatabase.proxyDao.deleteProxy(profiles)
+                io.nekohasekai.sagernet.group.editor.GroupEditorStore.removeDeletedMembers(removed)
+            }
+            profiles.map { it.groupId }.distinct().filter { it > 0L }.forEach { gid ->
+                GroupManager.rearrange(gid)
+                GroupManager.postReload(gid)
+            }
+            onMainDispatcher {
+                reloadAllNodePages()
+                safeSnackbar((context ?: SagerNet.application).getString(R.string.node_batch_deleted, profiles.size))
+            }
+        }
     }
 
     /** 当前页签可见的节点 id（当前分组 + 搜索过滤 + 隐藏不可用之后，按列表顺序）。 */
@@ -4769,6 +4846,73 @@ class ConfigurationFragment @JvmOverloads constructor(
                 }
             }
         }
+
+    /** 导出到剪贴板（整组/搜索结果/所选共用）；[message] 接收导出的节点数。在后台线程调用。 */
+    private suspend fun exportLinksToClipboard(profiles: List<ProxyEntity>, message: (Int) -> String) {
+        val links = profiles.mapNotNull { p ->
+            runCatching { p.toStdLink(compact = true) }.getOrNull()?.takeIf { it.isNotBlank() }
+        }.joinToString("\n")
+
+        if (links.isBlank()) {
+            onMainDispatcher {
+                safeSnackbar(getString(R.string.config_no_standard_link_nodes))
+            }
+            return
+        }
+
+        onMainDispatcher {
+            SagerNet.trySetPrimaryClip(links)
+            safeSnackbar(message(profiles.size))
+        }
+    }
+
+    /** 导出到文件（整组/搜索结果/所选共用）。在后台线程调用。 */
+    private suspend fun exportLinksToFile(profiles: List<ProxyEntity>, name: String) {
+        val links = profiles.mapNotNull { p ->
+            runCatching { p.toStdLink(compact = true) }.getOrNull()?.takeIf { it.isNotBlank() }
+        }.joinToString("\n")
+
+        if (links.isBlank()) {
+            onMainDispatcher {
+                safeSnackbar(getString(R.string.config_no_standard_link_nodes))
+            }
+            return
+        }
+
+        pendingExportProfilesText = links
+        onMainDispatcher {
+            startFilesForResult(exportProfilesToFile, "profiles_${name}.txt")
+        }
+    }
+
+    /** 二维码导出第一个可导出的节点（整组/搜索结果/所选共用）。在后台线程调用。 */
+    private suspend fun exportFirstAsQr(profiles: List<ProxyEntity>) {
+        val validProfiles = profiles.filter { it.haveStandardLink() || it.haveLink() }
+        if (validProfiles.isEmpty()) {
+            onMainDispatcher {
+                safeSnackbar(getString(R.string.config_no_qr_nodes))
+            }
+            return
+        }
+        val first = validProfiles.first()
+        val hasStd = first.haveStandardLink()
+        val stdLink = if (hasStd) runCatching { first.toStdLink() }.getOrNull() else null
+        val universalLink = if (first.haveLink()) runCatching { first.requireBean().toUniversalLink() }.getOrNull() else null
+        val title = first.displayName() ?: ""
+        onMainDispatcher {
+            if (validProfiles.size > 1) {
+                safeSnackbar(getString(R.string.config_qr_first_profile, validProfiles.size))
+            }
+            QRCodeDialog(
+                stdLink = stdLink,
+                universalLink = universalLink,
+                displayName = title,
+                displayType = first.displayType(),
+                typeInt = first.type,
+                initialIsSn = false
+            ).showAllowingStateLoss(parentFragmentManager)
+        }
+    }
 
     private fun getProfilesForExport(): Pair<List<ProxyEntity>, String> {
         val isAll = isCurrentAllGroups()

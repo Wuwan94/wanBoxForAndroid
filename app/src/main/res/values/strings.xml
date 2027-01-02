@@ -1767,4 +1767,19 @@
     <string name="node_batch_clear_visible">Deselect all</string>
     <string name="node_batch_invert">Invert</string>
     <string name="node_batch_exit">Done</string>
+    <string name="node_batch_export">Export selected</string>
+    <string name="node_batch_export_clipboard">To clipboard</string>
+    <string name="node_batch_export_file">To file</string>
+    <string name="node_batch_export_qr">As QR code</string>
+    <string name="node_batch_url_test">URL test selected</string>
+    <string name="node_batch_clear_test_results">Clear test results of selected</string>
+    <string name="node_batch_clear_traffic">Clear traffic of selected</string>
+    <string name="node_batch_delete">Delete selected</string>
+    <string name="node_batch_delete_blocked_in_use">The selection includes the node in use. Disconnect or switch to another node first.</string>
+    <string name="node_batch_empty">Select nodes first</string>
+    <string name="node_batch_export_done">Exported %1$d selected nodes to the clipboard</string>
+    <string name="node_batch_test_label">Selected (%1$d)</string>
+    <string name="node_batch_deleted">Deleted %1$d nodes</string>
+    <string name="danger_delete_selected_title">Delete %1$d selected nodes?</string>
+    <string name="danger_delete_selected_message">The %1$d selected nodes and their configuration will be deleted. This cannot be undone.</string>
 </resources>

@@ -4,6 +4,38 @@
     xmlns:app="http://schemas.android.com/apk/res-auto">
     <group android:id="@+id/group_node_batch">
         <item
+            android:id="@+id/action_batch_export"
+            android:title="@string/node_batch_export"
+            app:showAsAction="never">
+            <menu>
+                <item
+                    android:id="@+id/action_batch_export_clipboard"
+                    android:title="@string/node_batch_export_clipboard" />
+                <item
+                    android:id="@+id/action_batch_export_file"
+                    android:title="@string/node_batch_export_file" />
+                <item
+                    android:id="@+id/action_batch_export_qr"
+                    android:title="@string/node_batch_export_qr" />
+            </menu>
+        </item>
+        <item
+            android:id="@+id/action_batch_url_test"
+            android:title="@string/node_batch_url_test"
+            app:showAsAction="never" />
+        <item
+            android:id="@+id/action_batch_clear_test_results"
+            android:title="@string/node_batch_clear_test_results"
+            app:showAsAction="never" />
+        <item
+            android:id="@+id/action_batch_clear_traffic"
+            android:title="@string/node_batch_clear_traffic"
+            app:showAsAction="never" />
+        <item
+            android:id="@+id/action_batch_delete"
+            android:title="@string/node_batch_delete"
+            app:showAsAction="never" />
+        <item
             android:id="@+id/action_batch_exit"
             android:title="@string/node_batch_exit"
             app:showAsAction="never" />
