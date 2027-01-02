@@ -30,4 +30,30 @@ class RuleListViewTest {
         assertEquals(RuleListView.Summary(3, 2), RuleListView.summary(rows))
         assertEquals(RuleListView.Summary(0, 0), RuleListView.summary(emptyList()))
     }
+    // preview.6 复审 P3-6：搜索小写化与默认 Locale 无关（土耳其语 I → ı 不得影响匹配）。
+    @Test fun matchingIgnoresTurkishDefaultLocale() {
+        val old = java.util.Locale.getDefault()
+        try {
+            java.util.Locale.setDefault(java.util.Locale("tr", "TR"))
+            assertTrue(RuleListView.matches("ip", RuleListView.Row("IP 规则", "", "", true)))
+            assertTrue(RuleListView.matches("dns-ip", RuleListView.Row("DNS-IP 规则", "", "", true)))
+            assertTrue(RuleListView.matches("IP", RuleListView.Row("ip 规则", "", "", true)))
+            assertEquals("ip", RuleListView.normalize(" IP "))
+            assertEquals("ip", SearchText.lower("IP"))
+            assertTrue(SearchText.nodeMatches(SearchText.lower("IP"), "JP-IPLC 01", "VLESS", "node.invalid:443"))
+            assertTrue(SearchText.nodeMatches("vless", "node", "VLESS + XHTTP", "a:1"))
+            assertTrue(SearchText.nodeMatches("invalid", "node", "VLESS", "NODE.INVALID:443"))
+            assertTrue(SearchText.nodeMatches("", "node", "VLESS", "a:1"))
+            assertFalse(SearchText.nodeMatches("trojan", "node", "VLESS", "a:1"))
+        } finally {
+            java.util.Locale.setDefault(old)
+        }
+    }
+    // preview.6 复审 P3-7：过滤中撤销删除不能按全局下标 notifyItemInserted（与过滤后的 itemCount 不一致）。
+    @Test fun undoWhileFilteredRefreshesTheWholeList() {
+        assertEquals(RuleListView.UndoNotify.INSERT, RuleListView.undoNotifyMode(null))
+        assertEquals(RuleListView.UndoNotify.INSERT, RuleListView.undoNotifyMode("   "))
+        assertEquals(RuleListView.UndoNotify.DATASET_CHANGED, RuleListView.undoNotifyMode("cn"))
+        assertEquals(RuleListView.UndoNotify.DATASET_CHANGED, RuleListView.undoNotifyMode(" 直连 "))
+    }
 }

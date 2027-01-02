@@ -1,5 +1,7 @@
 # v3.0.22 正式版发布清单
 
+> 本文为 v3.0.22 正式版发布时的历史清单；当前版本以 `docs/current-version.zh-CN.md` 为准。
+
 本版 **v3.0.22 为正式版（非预览）**：正式线元数据由 `3.0.19 / 2044` 晋升为 `3.0.22 / 2055`（APK `versionCode=10275`、Root 模块码 `2055`），内容承接 `v3.0.19` 之后的全部预览（`v3.0.20-preview.1`–`.4`、`v3.0.21-preview.1`–`.9`、`v3.0.22-preview.1`–`.9`，preview.7 从未发布）与 preview.9 之后合入的复审修复 PR #235。按 `release.yml` **两阶段**流程发布：阶段一候选构建（`publish_release=false`）→ 核对 `SHA256SUMS` → 阶段二正式上架（`publish_release=true`，带 `candidate_run_id` 与 `expected_checksums_sha256`）。**Root 真机矩阵仍未执行**，不以自动化结果代替真机签核。
 
 ## 当前基线与不可变约束
@@ -7,7 +9,7 @@
 - Android 12+ / minSdk 31 / arm64-v8a / targetSdk 35 / JDK 17 / Build Tools 37.0.0；Gradle 9.6.1 / AGP 9.5.3 / Kotlin 2.5.0 / KSP 2.3.16 / compileSdk 37.1（API 37 QPR1）/ Compose BOM 2026.12.00 / Room 2.7.2；Go 1.27.5。
 - 内核：已发布预览 `v3.0.23-preview.6`、上一预览 `v3.0.23-preview.5` / `v3.0.23-preview.4` 与主线 `main` 为官方 sing-box `v1.15.0-beta.7`（commit `1914b7044e237153661c19205a4f9f9fc525354d`，补丁 `sing-box-beta7-wanbox-compat.patch`）；正式版 `v3.0.22` 与更早的预览 `v3.0.23-preview.3` 为官方 `v1.15.0-beta.6`（commit `ad93cbc1c4088f025dcc57842f66e76cb8c29085`，补丁 `sing-box-beta6-wanbox-compat.patch`）；上一正式版 `v3.0.19` 为 `reF1nd/sing-box v1.15.0-alpha.13-reF1nd`。TUN 走 sing-box 1.15 新 Go 协议栈（生成配置省略 `stack`）。
 - 模块拥有代理生命周期；管理器为瘦 APK，不引入多内核、不恢复 VPN。不删除或改名设置键、不改默认值；TLS 默认证书验证；日志不得含备份内容、节点凭据、订阅原文。APK 与 Root 模块成套校验（`configProtocol=2` + 模块码），不配套即阻断。
-- 本版元数据：正式线 `3.0.22 / 2055`（APK `10275`、模块 `2055`，严格高于已发布预览 `3.0.22-preview.9 / 2053` 的 APK `10274`）；源码预览线改为未发布占位 `3.0.23-preview.1 / 2056`（APK `10281`、模块 `2056`）；已发布预览 `v3.0.22-preview.9` 保留。
+- 本版元数据：正式线 `3.0.22 / 2055`（APK `10275`、模块 `2055`，严格高于已发布预览 `3.0.22-preview.9 / 2053` 的 APK `10274`）；源码预览线当前为 `3.0.23-preview.6 / 2061`（APK `10311`、模块 `2061`，已发布，见 `docs/current-version.zh-CN.md`）；已发布预览 `v3.0.22-preview.9` 保留。
 
 ## 版本规则（`nb4a.properties`）
 

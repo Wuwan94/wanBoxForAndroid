@@ -71,6 +71,7 @@ class OverviewRenderTest {
                     val context = ContextThemeWrapper(base.createConfigurationContext(config), style)
                     for (name in names) {
                         val sample = samples.getValue(name)
+                        val tag = "${theme}_${scale}_${widthDp}_$name"
                         val root = LayoutInflater.from(context).inflate(R.layout.layout_dashboard, null, false)
                         root.findViewById<TextView>(R.id.nodeName).text = "日本 01 · Example long node name for wrapping"
                         root.findViewById<TextView>(R.id.nodeInfo).text = "订阅 A · Shadowsocks · " +
@@ -78,12 +79,29 @@ class OverviewRenderTest {
                         val detail = OverviewStatusBinder.detail(context, sample,
                             uptimeSeconds = 4329L, commFailures = if (name == "unreachable") 3 else 0)
                         OverviewStatusBinder.bind(root, sample, detail)
+                        if (sample.reason == OverviewStatus.Reason.CONNECTED) {
+                            // preview.6 复审 P2-2：live region 的朗读文案不含在线时长；时长每秒变化时不重写。
+                            val header = root.findViewById<View>(R.id.statusHeader)
+                            val spoken = header.contentDescription?.toString().orEmpty()
+                            val expected = context.getString(R.string.overview_status_a11y,
+                                context.getString(OverviewStatusBinder.titleRes(sample.reason)),
+                                context.getString(R.string.home_hint_connected_plain))
+                            if (Regex("""\d{2}:\d{2}:\d{2}""").containsMatchIn(spoken)) failures += "$tag: a11y speaks uptime: $spoken"
+                            if (spoken != expected) failures += "$tag: a11y '$spoken' != '$expected'"
+                            val before = header.contentDescription
+                            OverviewStatusBinder.bind(root, sample, OverviewStatusBinder.detail(context, sample,
+                                uptimeSeconds = 4330L, commFailures = 0))
+                            if (header.contentDescription !== before) failures += "$tag: a11y rewritten on uptime tick"
+                            OverviewStatusBinder.bind(root, sample, detail) // 恢复原截图文案，既有 PNG 内容不变
+                            if (root.findViewById<TextView>(R.id.statusDetail).importantForAccessibility != View.IMPORTANT_FOR_ACCESSIBILITY_NO) {
+                                failures += "$tag: statusDetail must not be read separately"
+                            }
+                        }
                         val density = context.resources.displayMetrics.density
                         val width = (widthDp * density).toInt()
                         root.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
                             View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
                         root.layout(0, 0, root.measuredWidth, root.measuredHeight)
-                        val tag = "${theme}_${scale}_${widthDp}_$name"
 
                         val button = root.findViewById<MaterialCardView>(R.id.connectButton)
                         val minTarget = (48 * density).toInt()

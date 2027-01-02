@@ -649,16 +649,11 @@ class ConfigurationFragment @JvmOverloads constructor(
 
     private var isUserInteractingWithPager = false
 
+    private var groupPagerAligner: GroupPagerAligner? = null
+
     /** 分组页空闲时若当前页没有贴齐（left≠0 或残留位移），立即对齐到当前页；拖动/惯性滚动中不干预。 */
     private fun realignGroupPager() {
-        val pager = groupPagerView ?: return
-        if (pager.scrollState != ViewPager2.SCROLL_STATE_IDLE) return
-        val list = pager.getChildAt(0) as? RecyclerView ?: return
-        if ((pager.adapter?.itemCount ?: 0) <= pager.currentItem) return
-        val page = list.layoutManager?.findViewByPosition(pager.currentItem)
-        if (page != null && page.left == 0 && page.translationX == 0f) return
-        page?.translationX = 0f
-        list.scrollToPosition(pager.currentItem)
+        groupPagerAligner?.realign()
     }
 
     val updateSelectedCallback = object : ViewPager2.OnPageChangeCallback() {
@@ -1065,7 +1060,26 @@ class ConfigurationFragment @JvmOverloads constructor(
         // PR #276 CI（03631ec1/ca1b2365/01ad25da/ae66b525 截图）：主题切换重建后分组页停在两页之间（偏移约 448px，
         // 当前页的节点卡片与菜单按钮被推出屏幕）。FragmentStateAdapter 有稳定 id，notifyDataSetChanged 会让内部
         // RecyclerView 播放移动动画；分组页本身不需要条目动画，关掉它，并在空闲/重载后把当前页对齐。
-        (groupPager.getChildAt(0) as? RecyclerView)?.itemAnimator = null
+        (groupPager.getChildAt(0) as? RecyclerView)?.apply {
+            itemAnimator = null
+            // preview.6 复审 P2-1：run 52991125245（a81de632，第 1/2 次）白色主题首次进入即停在两页之间：
+            // pager scrollState=IDLE、当前页 left=446、15 秒不恢复。内部 RecyclerView 被非拖动来源（如分页内
+            // 列表抢焦点触发的矩形可见滚动）挪动时，ViewPager2 不会经历 IDLE 状态切换，旧的对齐钩子不触发。
+            // 这里在内部列表静止/被挪动且分组页本身空闲时再对齐一次；用户拖动与惯性中不干预。
+            addOnScrollListener(object : RecyclerView.OnScrollListener() {
+                override fun onScrollStateChanged(recyclerView: RecyclerView, newState: Int) {
+                    if (newState == RecyclerView.SCROLL_STATE_IDLE) recyclerView.postOnAnimation { realignGroupPager() }
+                }
+
+                override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
+                    if (recyclerView.scrollState == RecyclerView.SCROLL_STATE_IDLE && !isUserInteractingWithPager) {
+                        recyclerView.postOnAnimation { realignGroupPager() }
+                    }
+                }
+            })
+        }
+        // preview.6 复审 P2-1 续：焦点锚定的重新布局（不产生滚动回调）也会把当前页排偏，每次布局后再巡检一次。
+        groupPagerAligner = GroupPagerAligner(groupPager).also { it.install() }
 
         val primaryTextColor = requireContext().getColorAttr(android.R.attr.textColorPrimary)
         if (!select) {
@@ -1313,6 +1327,7 @@ class ConfigurationFragment @JvmOverloads constructor(
         tabMediator = null
         groupPagerView?.unregisterOnPageChangeCallback(updateSelectedCallback)
         groupPagerView?.adapter = null
+        groupPagerAligner = null
         groupPagerView = null
         tabLayoutView = null
         if (pagerAdapter != null) {
@@ -1843,51 +1858,50 @@ class ConfigurationFragment @JvmOverloads constructor(
                         } else {
                             val ctx = context ?: MessageStore.getCurrentActivity()
                             if (ctx != null) {
-                                val promptHeader = ctx.getString(R.string.config_dedupe_confirm_header, toClear.size)
-                                MaterialAlertDialogBuilder(ctx).setTitle(R.string.confirm)
-                                    .setMessage(
-                                        promptHeader +
-                                                toClear.mapIndexedNotNull { index, proxyEntity ->
-                                                    if (index < 20) {
-                                                        proxyEntity.displayName()
-                                                    } else if (index == 20) {
-                                                        "......"
-                                                    } else {
-                                                        null
-                                                    }
-                                                }.joinToString("\n")
-                                    )
-                                    .setPositiveButton(R.string.yes) { _, _ ->
-                                        val count = toClear.size
-                                        runOnDefaultDispatcher {
-                                            // 平滑迁移选中项：若当前选中的节点在删除列表中，无缝迁移至保留节点
-                                            val currentSelected = DataStore.selectedProxy
-                                            if (keptMapping.containsKey(currentSelected)) {
-                                                DataStore.selectedProxy = keptMapping[currentSelected] ?: 0L
-                                            }
+                                val listText = toClear.mapIndexedNotNull { index, proxyEntity ->
+                                    if (index < 20) {
+                                        proxyEntity.displayName()
+                                    } else if (index == 20) {
+                                        "......"
+                                    } else {
+                                        null
+                                    }
+                                }.joinToString("\n")
+                                // preview.6 复审 P3-4：标题写对象、正文写后果、按钮用「删除」；删除逻辑原样保留。
+                                DangerConfirm.show(
+                                    ctx,
+                                    ctx.getString(R.string.danger_dedupe_title, toClear.size),
+                                    ctx.getString(R.string.danger_dedupe_message, toClear.size, listText),
+                                    R.string.delete,
+                                ) {
+                                    val count = toClear.size
+                                    runOnDefaultDispatcher {
+                                        // 平滑迁移选中项：若当前选中的节点在删除列表中，无缝迁移至保留节点
+                                        val currentSelected = DataStore.selectedProxy
+                                        if (keptMapping.containsKey(currentSelected)) {
+                                            DataStore.selectedProxy = keptMapping[currentSelected] ?: 0L
+                                        }
 
-                                            SagerDatabase.proxyDao.deleteProxy(toClear)
-                                            io.nekohasekai.sagernet.group.editor.GroupEditorStore.removeDeletedMembers(toClear.map { it.id }.toSet())
-                                            val affectedGroupIds = toClear.map { it.groupId }.distinct().filter { it > 0L }
-                                            if (isAll) {
-                                                affectedGroupIds.forEach { gid ->
-                                                    GroupManager.rearrange(gid)
-                                                    GroupManager.postReload(gid)
-                                                }
-                                            } else {
-                                                GroupManager.rearrange(targetGroupId)
-                                                GroupManager.postReload(targetGroupId)
+                                        SagerDatabase.proxyDao.deleteProxy(toClear)
+                                        io.nekohasekai.sagernet.group.editor.GroupEditorStore.removeDeletedMembers(toClear.map { it.id }.toSet())
+                                        val affectedGroupIds = toClear.map { it.groupId }.distinct().filter { it > 0L }
+                                        if (isAll) {
+                                            affectedGroupIds.forEach { gid ->
+                                                GroupManager.rearrange(gid)
+                                                GroupManager.postReload(gid)
                                             }
+                                        } else {
+                                            GroupManager.rearrange(targetGroupId)
+                                            GroupManager.postReload(targetGroupId)
+                                        }
 
-                                            onMainDispatcher {
-                                                adapter.groupFragments.values.forEach { it.adapter?.reloadProfiles() }
-                                                val res = (context ?: SagerNet.application).resources
-                                                safeSnackbar(res.getString(R.string.duplicate_profiles_removed, count))
-                                            }
+                                        onMainDispatcher {
+                                            adapter.groupFragments.values.forEach { it.adapter?.reloadProfiles() }
+                                            val res = (context ?: SagerNet.application).resources
+                                            safeSnackbar(res.getString(R.string.duplicate_profiles_removed, count))
                                         }
                                     }
-                                    .setNegativeButton(R.string.no, null)
-                                    .show()
+                                }
                             }
                         }
                     }
@@ -3070,8 +3084,56 @@ class ConfigurationFragment @JvmOverloads constructor(
             }
         }
 
+        /**
+         * preview.6 复审 P3-3：行上最近一次绑定显示的「已过期」与否（只记有测速结果的行）。
+         * 30 秒轻量巡检只对翻转的行 notifyItemChanged，不全量刷新、不写数据库。
+         */
+        private val shownStale = HashMap<Long, Boolean>()
+        private var staleTicker: Job? = null
+
+        fun recordShownStale(id: Long, label: NodeTestLabel) {
+            when (label) {
+                is NodeTestLabel.LastOk -> shownStale[id] = label.stale
+                is NodeTestLabel.LastFailed -> shownStale[id] = label.stale
+                NodeTestLabel.Untested -> shownStale.remove(id)
+            }
+        }
+
+        private fun refreshStaleRows(now: Long = System.currentTimeMillis()) {
+            val adapter = adapter ?: return
+            if (listView == null) return
+            val entries = shownStale.entries.iterator()
+            while (entries.hasNext()) {
+                val (id, shown) = entries.next()
+                val entity = adapter.configurationList[id]
+                if (entity == null) {
+                    entries.remove()
+                    continue
+                }
+                if (NodeRowState.isStale(entity.lastTestedAt, now) != shown) {
+                    val index = adapter.configurationIdList.indexOf(id)
+                    if (index >= 0) adapter.notifyItemChanged(index) else entries.remove()
+                }
+            }
+        }
+
+        override fun onPause() {
+            staleTicker?.cancel()
+            staleTicker = null
+            super.onPause()
+        }
+
         override fun onResume() {
             super.onResume()
+            if (view != null) {
+                staleTicker?.cancel()
+                staleTicker = viewLifecycleOwner.lifecycleScope.launch {
+                    while (isActive) {
+                        refreshStaleRows()
+                        delay(30_000)
+                    }
+                }
+            }
 
             if ((listView != null) && configurationListView.size == 0) {
                 configurationListView.adapter = adapter
@@ -3710,17 +3772,7 @@ class ConfigurationFragment @JvmOverloads constructor(
             var batchUpdating = false
                 private set
 
-            private fun sameDisplay(a: ProxyEntity?, b: ProxyEntity?): Boolean {
-                if (a == null || b == null) return false
-                if (a === b) return true
-                return a.status == b.status && a.ping == b.ping && a.error == b.error &&
-                        a.tx == b.tx && a.rx == b.rx && a.groupId == b.groupId && a.type == b.type &&
-                        a.speedTestMode == b.speedTestMode &&
-                        a.speedTestDownloadBitsPerSecond == b.speedTestDownloadBitsPerSecond &&
-                        a.speedTestUploadBitsPerSecond == b.speedTestUploadBitsPerSecond &&
-                        runCatching { a.displayName() == b.displayName() && a.displayAddress() == b.displayAddress() }
-                            .getOrDefault(false)
-            }
+            private fun sameDisplay(a: ProxyEntity?, b: ProxyEntity?): Boolean = sameNodeDisplay(a, b)
 
             // All publications stay on Main. Diff calculation sees immutable IDs/content flags only.
             // Any intervening adapter notification invalidates the snapshot; the newest request retries.
@@ -4066,7 +4118,7 @@ class ConfigurationFragment @JvmOverloads constructor(
                     if (generation != reloadGeneration.get() || adapter !== this || listView == null) return@post
                     ++diffGeneration
                     val revision = listRevision
-                    val search = (parentFragment as? ConfigurationFragment)?.currentSearchQuery.orEmpty().trim().lowercase()
+                    val search = SearchText.lower((parentFragment as? ConfigurationFragment)?.currentSearchQuery.orEmpty().trim())
                     runOnDefaultDispatcher { reloadProfilesNow(generation, revision, search) }
                 }
             }
@@ -4131,9 +4183,7 @@ class ConfigurationFragment @JvmOverloads constructor(
                 }
                 val newProfileMap = newProfiles.associateBy { it.id }
                 val newProfileIds = newProfiles.filter { entity ->
-                    search.isEmpty() || entity.displayName().lowercase().contains(search) ||
-                            entity.displayType().lowercase().contains(search) ||
-                            entity.displayAddress().lowercase().contains(search)
+                    search.isEmpty() || SearchText.nodeMatches(search, entity.displayName(), entity.displayType(), entity.displayAddress())
                 }.map { it.id }.distinct()
 
                 var selectedProfileIndex = -1
@@ -4153,13 +4203,13 @@ class ConfigurationFragment @JvmOverloads constructor(
                 listView?.post {
                     if (adapter !== this || listView == null) return@post
                     if (generation != reloadGeneration.get()) return@post
-                    if (revision != listRevision || search != pf?.currentSearchQuery.orEmpty().trim().lowercase()) {
+                    if (revision != listRevision || search != SearchText.lower(pf?.currentSearchQuery.orEmpty().trim())) {
                         reloadProfiles()
                         return@post
                     }
                     submitIdChange(newProfileIds, newProfileMap, isCurrent = {
                         generation == reloadGeneration.get() &&
-                                search == pf?.currentSearchQuery.orEmpty().trim().lowercase()
+                                search == SearchText.lower(pf?.currentSearchQuery.orEmpty().trim())
                     }) {
                         if (selectedProfileIndex != -1) {
                             configurationListView.scrollTo(selectedProfileIndex, true)
@@ -4378,10 +4428,12 @@ class ConfigurationFragment @JvmOverloads constructor(
                     else -> Unit
                 }
                 // UI 重设计：测速结果一律是历史值；>30 分钟或时间未知标「已过期」，不冒充实时值。
-                when (val label = NodeRowState.testLabel(
+                val label = NodeRowState.testLabel(
                     proxyEntity.status, proxyEntity.ping, proxyEntity.error,
                     proxyEntity.lastTestedAt, System.currentTimeMillis(),
-                )) {
+                )
+                recordShownStale(proxyEntity.id, label)
+                when (label) {
                     is NodeTestLabel.LastOk -> appendPart(
                         getString(if (label.stale) R.string.node_stale_test_ms else R.string.node_last_test_ms, label.ms),
                         requireContext().getColor(R.color.minimal_secondary),

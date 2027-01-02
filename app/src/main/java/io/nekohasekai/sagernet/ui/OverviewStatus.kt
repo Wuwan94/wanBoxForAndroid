@@ -24,6 +24,8 @@ data class OverviewStatus(
     /** 安全的稳定错误码（`[a-z_]` 形式，来自模块），交给 RootModuleErrors 渲染；无错误时为 null。 */
     val errorCode: String? = null,
     val showFailover: Boolean = false,
+    /** 服务处于停止中（含停止中又判定模块失联）：主操作不可点，按钮文字为「正在停止…」。 */
+    val busyStopping: Boolean = false,
 ) {
     enum class Tone { RUNNING, BUSY, STOPPED, ERROR }
 
@@ -60,7 +62,8 @@ data class OverviewStatus(
             // 未运行且处于异常：同一个「启动」请求，以「重试」呈现（语义与旧首页一致）。
             val retry = if (action == Action.CONNECT) Action.RETRY else action
             if (input.commFailures >= input.unreachableAfter) {
-                return OverviewStatus(Tone.ERROR, Reason.MODULE_UNREACHABLE, retry)
+                return OverviewStatus(Tone.ERROR, Reason.MODULE_UNREACHABLE, retry,
+                    busyStopping = state == BaseService.State.Stopping)
             }
             if (!state.started && state != BaseService.State.Stopping) {
                 val code = listOf(input.moduleError, input.moduleLastReason)
@@ -83,7 +86,7 @@ data class OverviewStatus(
             return when (state) {
                 BaseService.State.Connected -> OverviewStatus(Tone.RUNNING, Reason.CONNECTED, action)
                 BaseService.State.Connecting -> OverviewStatus(Tone.BUSY, Reason.CONNECTING, action)
-                BaseService.State.Stopping -> OverviewStatus(Tone.BUSY, Reason.STOPPING, action)
+                BaseService.State.Stopping -> OverviewStatus(Tone.BUSY, Reason.STOPPING, action, busyStopping = true)
                 BaseService.State.Suspended -> OverviewStatus(Tone.STOPPED, Reason.SUSPENDED, action)
                 BaseService.State.Idle, BaseService.State.Stopped -> OverviewStatus(Tone.STOPPED, Reason.STOPPED, action)
             }

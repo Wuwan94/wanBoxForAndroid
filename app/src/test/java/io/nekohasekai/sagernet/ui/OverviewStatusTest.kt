@@ -108,4 +108,22 @@ class OverviewStatusTest {
         val s = resolve(State.Connecting, phase = "failed", error = "startup_timeout")
         assertEquals(Action.NONE, s.action); assertFalse(s.actionEnabled)
     }
+    // preview.6 复审 P3-5：停止中且模块失联 → 标题仍是「模块失联」，按钮文字是「正在停止…」而不是「连接中」。
+    @Test fun stoppingWhileModuleUnreachableLabelsTheButtonStopping() {
+        val s = OverviewStatus.resolve(OverviewStatus.Input(state = State.Stopping, commFailures = 3, unreachableAfter = 3))
+        assertEquals(Tone.ERROR, s.tone); assertEquals(Reason.MODULE_UNREACHABLE, s.reason)
+        assertEquals(Action.NONE, s.action); assertTrue(s.busyStopping); assertFalse(s.actionEnabled)
+        assertEquals(io.nekohasekai.sagernet.R.string.home_action_stopping, OverviewStatusBinder.actionLabelRes(s))
+        // 对照：启动中失联仍是「连接中」；已停止失联是可点的「重试」；两者都不是停止中。
+        val connecting = OverviewStatus.resolve(OverviewStatus.Input(state = State.Connecting, commFailures = 3, unreachableAfter = 3))
+        assertFalse(connecting.busyStopping)
+        assertEquals(io.nekohasekai.sagernet.R.string.home_action_connecting, OverviewStatusBinder.actionLabelRes(connecting))
+        val stopped = OverviewStatus.resolve(OverviewStatus.Input(state = State.Stopped, commFailures = 3, unreachableAfter = 3))
+        assertFalse(stopped.busyStopping); assertEquals(Action.RETRY, stopped.action)
+        assertEquals(io.nekohasekai.sagernet.R.string.home_action_retry, OverviewStatusBinder.actionLabelRes(stopped))
+        // 普通停止中同样标记 busyStopping。
+        val plain = resolve(State.Stopping)
+        assertTrue(plain.busyStopping)
+        assertEquals(io.nekohasekai.sagernet.R.string.home_action_stopping, OverviewStatusBinder.actionLabelRes(plain))
+    }
 }

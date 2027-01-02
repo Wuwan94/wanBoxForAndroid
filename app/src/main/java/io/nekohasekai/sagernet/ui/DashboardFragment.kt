@@ -430,6 +430,8 @@ class DashboardFragment : ToolbarFragment(R.layout.layout_dashboard) {
         val profileId = if (state.connected && DataStore.currentProfile > 0) DataStore.currentProfile else DataStore.selectedProxy
         if (profileId != renderedProfile) {
             renderedProfile = profileId
+            renderedNode = null
+            staleBoundaryRendered = null
             nodeJob?.cancel()
             nodeJob = viewLifecycleOwner.lifecycleScope.launch {
                 val result = withContext(Dispatchers.IO) {
@@ -442,20 +444,20 @@ class DashboardFragment : ToolbarFragment(R.layout.layout_dashboard) {
                 if (nodeBound) bounce(root.findViewById(R.id.currentNodeLayout), 0.97f)
                 nodeBound = true
                 root.findViewById<TextView>(R.id.nodeName).text = profile?.displayName() ?: getString(R.string.minimal_select)
-                // 延迟是节点上一次测速的结果，不是实时值：明确标注「上次测速」，失败也如实写出。
-                root.findViewById<TextView>(R.id.nodeInfo).text = profile?.let {
-                    // >30 分钟或时间未知（v11 旧行）标「已过期」。
-                    val lastTest = when (val label = NodeRowState.testLabel(
-                        it.status, it.ping, it.error, it.lastTestedAt, System.currentTimeMillis(),
-                    )) {
-                        is NodeTestLabel.LastOk -> getString(
-                            if (label.stale) R.string.node_stale_test_ms else R.string.overview_node_last_test, label.ms)
-                        is NodeTestLabel.LastFailed -> getString(
-                            if (label.stale) R.string.overview_node_stale_test_failed else R.string.overview_node_last_test_failed)
-                        NodeTestLabel.Untested -> null
-                    }
-                    listOfNotNull(result.second?.displayName(), it.displayType(), lastTest).joinToString(" · ")
-                } ?: "—"
+                val now = System.currentTimeMillis()
+                renderedNode = profile?.let { RenderedNode(it, result.second?.displayName()) }
+                staleBoundaryRendered = profile?.let { NodeRowState.nextStaleAt(it.lastTestedAt, now) }?.takeIf { now >= it }
+                renderNodeInfo(root, renderedNode, now)
+            }
+        } else {
+            // preview.6 复审 P3-3：页面停留跨过 30 分钟边界时只重算 nodeInfo（不查库、不动 nodeName），每个边界只一次。
+            renderedNode?.let { node ->
+                val now = System.currentTimeMillis()
+                val boundary = NodeRowState.nextStaleAt(node.profile.lastTestedAt, now)
+                if (boundary != null && now >= boundary && staleBoundaryRendered != boundary) {
+                    staleBoundaryRendered = boundary
+                    renderNodeInfo(root, node, now)
+                }
             }
         }
         val stats = host.lastSpeedStats.takeIf { state.connected }
@@ -498,6 +500,28 @@ class DashboardFragment : ToolbarFragment(R.layout.layout_dashboard) {
     }
 
     private var nodeBound = false
+
+    /** 概览当前节点的渲染快照（preview.6 复审 P3-3：跨过期边界时据此重算 nodeInfo）。 */
+    private class RenderedNode(val profile: ProxyEntity, val groupName: String?)
+    private var renderedNode: RenderedNode? = null
+    private var staleBoundaryRendered: Long? = null
+
+    /** 延迟是节点上一次测速的结果，不是实时值：明确标注「上次测速」，失败也如实写出；>30 分钟或时间未知（v11 旧行）标「已过期」。 */
+    private fun renderNodeInfo(root: View, node: RenderedNode?, now: Long) {
+        root.findViewById<TextView>(R.id.nodeInfo).text = node?.let {
+            val profile = it.profile
+            val lastTest = when (val label = NodeRowState.testLabel(
+                profile.status, profile.ping, profile.error, profile.lastTestedAt, now,
+            )) {
+                is NodeTestLabel.LastOk -> getString(
+                    if (label.stale) R.string.node_stale_test_ms else R.string.overview_node_last_test, label.ms)
+                is NodeTestLabel.LastFailed -> getString(
+                    if (label.stale) R.string.overview_node_stale_test_failed else R.string.overview_node_last_test_failed)
+                NodeTestLabel.Untested -> null
+            }
+            listOfNotNull(it.groupName, profile.displayType(), lastTest).joinToString(" · ")
+        } ?: "—"
+    }
 
     private fun bounce(view: View, scale: Float) {
         view.animate().cancel()
@@ -568,6 +592,7 @@ class DashboardFragment : ToolbarFragment(R.layout.layout_dashboard) {
         landingJob?.cancel(); landingJob = null
         testResult = "—"; landingCheckedProfile = -1L
         renderedProfile = -1L; renderedState = null; actionGuard.reset()
+        renderedNode = null; staleBoundaryRendered = null
         renderedStatus = null; renderedDetail = null; nodeBound = false
         if (isToolbarInitialized) toolbar.subtitle = null
         super.onDestroyView()

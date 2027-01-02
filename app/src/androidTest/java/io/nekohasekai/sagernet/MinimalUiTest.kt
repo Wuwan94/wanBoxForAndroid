@@ -330,6 +330,43 @@ class MinimalUiTest {
             }
             captureScreen("03b-rules")
 
+            // preview.6 复审 P3-7：删除一条规则 → 输入不匹配的过滤词 → 撤销；过滤中不得按全局下标插入（否则
+            // RecyclerView 不一致崩溃）。直接调用适配器的删除/撤销（不经提示条，不提交数据库），不依赖滑删手势。
+            var rulesBefore = 0
+            instrumentation.runOnMainSync {
+                val fragment = host.supportFragmentManager.findFragmentById(R.id.fragment_holder) as io.nekohasekai.sagernet.ui.RouteFragment
+                rulesBefore = fragment.ruleAdapter.ruleList.size
+            }
+            if (rulesBefore > 0) {
+                instrumentation.runOnMainSync {
+                    val fragment = host.supportFragmentManager.findFragmentById(R.id.fragment_holder) as io.nekohasekai.sagernet.ui.RouteFragment
+                    val adapter = fragment.ruleAdapter
+                    val removed = adapter.ruleList[0]
+                    adapter.remove(1)
+                    adapter.setQuery("zz-no-such-rule-p37")
+                    adapter.undo(listOf(1 to removed))
+                }
+                awaitFrameRendered("rules-undo-filtered")
+                instrumentation.runOnMainSync {
+                    val fragment = host.supportFragmentManager.findFragmentById(R.id.fragment_holder) as io.nekohasekai.sagernet.ui.RouteFragment
+                    val adapter = fragment.ruleAdapter
+                    assertEquals(rulesBefore, adapter.ruleList.size)
+                    assertEquals("Filtered list shows only the header", 1, adapter.itemCount)
+                    assertEquals(adapter.itemCount, fragment.ruleListView.adapter!!.itemCount)
+                    adapter.setQuery("")
+                }
+                awaitFrameRendered("rules-undo-cleared")
+                instrumentation.runOnMainSync {
+                    val fragment = host.supportFragmentManager.findFragmentById(R.id.fragment_holder) as io.nekohasekai.sagernet.ui.RouteFragment
+                    val adapter = fragment.ruleAdapter
+                    assertEquals(rulesBefore + 1, adapter.itemCount)
+                    val header = adapter.onCreateViewHolder(fragment.ruleListView, adapter.getItemViewType(0))
+                    adapter.onBindViewHolder(header, 0)
+                    assertEquals(context.getString(R.string.route_summary_counts, rulesBefore, adapter.ruleList.count { it.enabled }),
+                        header.itemView.findViewById<TextView>(R.id.route_summary).text.toString())
+                }
+            }
+
             instrumentation.runOnMainSync { host.binding.bottomNav.selectedItemId = R.id.nav_settings }
             awaitReady("settings") {
                 val fragment = host.supportFragmentManager.findFragmentById(R.id.fragment_holder) as? SettingsFragment
@@ -349,6 +386,33 @@ class MinimalUiTest {
             instrumentation.runOnMainSync {
                 assertTrue(host.binding.bottomNav.menu.findItem(R.id.nav_settings).isChecked)
                 assertTrue(host.binding.fragmentHolder.bottom <= host.binding.bottomNav.top)
+            }
+
+            // preview.6 复审 P3-1：设置搜索命中「路由」首页行（HomeTarget.ROUTE）→ 进入规则栏且底栏高亮「规则」。
+            // 用「路由」而非「规则」：「规则」还命中多条偏好项，标题优先排序下路由行位置不稳定；按标题定位结果行。
+            instrumentation.runOnMainSync {
+                host.findViewById<android.widget.EditText>(R.id.home_search_input).setText(context.getString(R.string.menu_route))
+            }
+            awaitReady("settings-search-route") {
+                val list = host.findViewById<RecyclerView>(R.id.home_search_results)
+                list?.isShown == true && (0 until list.childCount).any {
+                    list.getChildAt(it).findViewById<TextView>(R.id.search_item_title)?.text?.toString() == context.getString(R.string.menu_route)
+                }
+            }
+            instrumentation.runOnMainSync {
+                val list = host.findViewById<RecyclerView>(R.id.home_search_results)
+                (0 until list.childCount).map { list.getChildAt(it) }.first {
+                    it.findViewById<TextView>(R.id.search_item_title)?.text?.toString() == context.getString(R.string.menu_route)
+                }.performClick()
+            }
+            awaitReady("settings-search-opens-rules") {
+                val fragment = host.supportFragmentManager.findFragmentById(R.id.fragment_holder) as? io.nekohasekai.sagernet.ui.RouteFragment
+                fragment?.isToolbarInitialized == true && host.binding.bottomNav.menu.findItem(R.id.nav_rules).isChecked
+            }
+            instrumentation.runOnMainSync {
+                assertTrue(host.supportFragmentManager.findFragmentById(R.id.fragment_holder) is io.nekohasekai.sagernet.ui.RouteFragment)
+                assertTrue(host.binding.bottomNav.menu.findItem(R.id.nav_rules).isChecked)
+                assertFalse(host.binding.bottomNav.menu.findItem(R.id.nav_settings).isChecked)
             }
         } finally {
             activity?.let { host -> instrumentation.runOnMainSync { host.finish() } }

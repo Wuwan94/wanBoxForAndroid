@@ -123,16 +123,7 @@ class NodeToolbarPopupLayoutTest {
                 assertTrue("Fixture group $groupId is missing from the node pager", fixtureIndex >= 0)
                 fragment.groupPager.setCurrentItem(fixtureIndex, false)
             }
-            await("$themeName node card", diagnostics = { nodeCardDiagnostics(host) }) {
-                val fragment = host.supportFragmentManager.findFragmentById(R.id.fragment_holder) as? ConfigurationFragment
-                    ?: return@await false
-                val list = fragment.getCurrentGroupFragment()?.configurationListView ?: return@await false
-                val card = list.findViewHolderForAdapterPosition(0)?.itemView ?: return@await false
-                val menu = card.findViewById<View>(R.id.double_column_menu)
-                // 菜单按钮必须真在屏幕内：PR #276 CI 中分组页停在两页之间，isShown 仍为 true 但按钮在屏幕外。
-                card.findViewById<TextView>(R.id.profile_name)?.text?.toString() == fixtureNodeName &&
-                    menu?.isShown == true && screenBounds(host.window.decorView).contains(screenBounds(menu))
-            }
+            awaitNodeCard(themeName, host, fixtureNodeName)
             await("$themeName collapsed search") {
                 val fragment = host.supportFragmentManager.findFragmentById(R.id.fragment_holder) as? ConfigurationFragment
                     ?: return@await false
@@ -663,6 +654,80 @@ class NodeToolbarPopupLayoutTest {
         return null
     }
 
+    /**
+     * preview.6 复审 P2-1：把单次「node card」等待拆成三段条件轮询（无固定 sleep），
+     * 哪一段卡住一目了然；第 3 段首轮未满足且节点列表不在顶部时，有界重试（≤2 次）滚回第 0 行。
+     * 分组页 left≠0 不在测试侧掩盖：那是产品缺陷（见 ConfigurationFragment.realignGroupPager 的巡检）。
+     */
+    private fun awaitNodeCard(themeName: String, host: MainActivity, fixtureNodeName: String) {
+        fun fragment() = host.supportFragmentManager.findFragmentById(R.id.fragment_holder) as? ConfigurationFragment
+        // 阶段 1：当前分组页的数据已 reload 到主线程。
+        await("$themeName node card (stage 1: adapter items)", diagnostics = { nodeCardDiagnostics(host) }) {
+            (fragment()?.getCurrentGroupFragment()?.adapter?.itemCount ?: 0) > 0
+        }
+        fun pagerSettled(): Boolean {
+            val fragment = fragment() ?: return false
+            val pager = fragment.groupPager
+            if (pager.scrollState != androidx.viewpager2.widget.ViewPager2.SCROLL_STATE_IDLE) return false
+            val inner = pager.getChildAt(0) as? androidx.recyclerview.widget.RecyclerView ?: return false
+            if (inner.scrollState != androidx.recyclerview.widget.RecyclerView.SCROLL_STATE_IDLE) return false
+            val page = inner.layoutManager?.findViewByPosition(pager.currentItem) ?: return false
+            val list = fragment.getCurrentGroupFragment()?.configurationListView ?: return false
+            return page.left == 0 && page.translationX == 0f &&
+                list.scrollState == androidx.recyclerview.widget.RecyclerView.SCROLL_STATE_IDLE
+        }
+        fun cardVisible(): Boolean {
+            val list = fragment()?.getCurrentGroupFragment()?.configurationListView ?: return false
+            val card = list.findViewHolderForAdapterPosition(0)?.itemView ?: return false
+            val menu = card.findViewById<View>(R.id.double_column_menu) ?: return false
+            // 菜单按钮必须真在屏幕内：PR #276 CI 中分组页停在两页之间，isShown 仍为 true 但按钮在屏幕外。
+            val menuBounds = screenBounds(menu)
+            return card.findViewById<TextView>(R.id.profile_name)?.text?.toString() == fixtureNodeName &&
+                menu.isShown && screenBounds(list).contains(menuBounds) &&
+                screenBounds(host.window.decorView).contains(menuBounds)
+        }
+        var attempt = 0
+        while (true) {
+            // 阶段 2：分组页与当前列表都已静止，当前页贴齐（left == 0、无残留位移）。
+            await("$themeName node card (stage 2: pager settled, attempt $attempt)", diagnostics = { nodeCardDiagnostics(host) }) {
+                pagerSettled()
+            }
+            // 阶段 3：第 0 行的菜单按钮完整落在列表可视区域与屏幕内。
+            val last = attempt >= 2
+            val ok = awaitOrFalse(if (last) 15_000 else 5_000) { pagerSettled() && cardVisible() }
+            if (ok) return
+            if (last) {
+                fail("Timed out waiting for $themeName node card (stage 3: menu on screen) after ${attempt + 1} attempts " +
+                    nodeCardDiagnostics(host))
+            }
+            var atTop = true
+            InstrumentationRegistry.getInstrumentation().runOnMainSync {
+                val list = fragment()?.getCurrentGroupFragment()?.configurationListView
+                atTop = list == null || (list.findViewHolderForAdapterPosition(0)?.itemView?.top ?: -1) >= 0
+                list?.scrollToPosition(0)
+            }
+            android.util.Log.w("NodeToolbarPopupLayoutTest",
+                "node card retry ${attempt + 1} (listAtTop=$atTop): ${nodeCardDiagnostics(host)}")
+            attempt++
+        }
+    }
+
+    /** 与 [await] 相同的条件轮询，超时返回 false 而不失败（供有界重试使用）。 */
+    private fun awaitOrFalse(timeoutMs: Long, predicate: () -> Boolean): Boolean {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val deadline = SystemClock.uptimeMillis() + timeoutMs
+        while (SystemClock.uptimeMillis() < deadline) {
+            var ready = false
+            runCatching { instrumentation.runOnMainSync { ready = predicate() } }
+            if (ready) {
+                instrumentation.waitForIdleSync()
+                return true
+            }
+            Thread.sleep(50)
+        }
+        return false
+    }
+
     /** 「node card」等待超时时的现场：分组页位置、各页偏移、当前分组列表与菜单按钮几何（PR #276 偶发超时取证）。 */
     private fun nodeCardDiagnostics(activity: MainActivity): String {
         var snapshot = "no-sample"
@@ -683,7 +748,9 @@ class NodeToolbarPopupLayoutTest {
             val card = list?.findViewHolderForAdapterPosition(0)?.itemView
             val menu = card?.findViewById<View>(R.id.double_column_menu)
             snapshot = "groups=${fragment.adapter.groupList.map { it.id }} current=${pager.currentItem} " +
-                "scrollState=${pager.scrollState} pages=[$pages] groupFragment=${fragment.adapter.groupFragments.entries.firstOrNull { it.value === group }?.key} " +
+                "scrollState=${pager.scrollState} innerScrollState=${inner?.scrollState} listScrollState=${list?.scrollState} " +
+                "adapterItems=${group?.adapter?.itemCount} list=${list?.let(::screenBounds)?.toShortString()} " +
+                "focus=${activity.currentFocus?.javaClass?.simpleName} pages=[$pages] groupFragment=${fragment.adapter.groupFragments.entries.firstOrNull { it.value === group }?.key} " +
                 "listChildren=${list?.childCount} cardName=${card?.findViewById<TextView>(R.id.profile_name)?.text} " +
                 "card=${card?.let(::screenBounds)?.toShortString()} menu=${menu?.let(::screenBounds)?.toShortString()} " +
                 "menuShown=${menu?.isShown} decor=${screenBounds(activity.window.decorView).toShortString()}"

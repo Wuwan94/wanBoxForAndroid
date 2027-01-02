@@ -1546,7 +1546,6 @@
     <string name="dns_trace_unreachable">• Cloudflare trace 未响应（无法据此判断 DNS 泄漏）\n</string>
     <string name="dns_diag_completed_error">• 检测完成: %1$s</string>
     <string name="dns_diag_unknown">未知</string>
-    <string name="config_dedupe_confirm_header">已找到 %1$d 个冗余的重复节点（将保留对应首个节点，仅移除重复项），是否确认删除？\n</string>
     <string name="config_search_no_match">未找到匹配的搜索结果</string>
     <string name="config_no_standard_link_nodes">当前没有支持标准链接导出的节点</string>
     <string name="config_no_qr_nodes">当前没有支持二维码导出的节点</string>
@@ -1653,4 +1652,6 @@
     <string name="danger_delete_unavailable_message">将删除「%1$s」中上次连接测试失败的节点，未测与测试通过的节点保留。此操作无法撤销。</string>
     <string name="danger_delete_rule_title">删除此路由规则？</string>
     <string name="danger_delete_rule_message">将删除该规则并关闭编辑页，服务运行中会自动重新加载。此操作无法撤销。</string>
+    <string name="danger_dedupe_title">删除 %1$d 个重复节点？</string>
+    <string name="danger_dedupe_message">将删除以下 %1$d 个重复节点，每个节点组保留一项，不可撤销：\n%2$s</string>
 </resources>
