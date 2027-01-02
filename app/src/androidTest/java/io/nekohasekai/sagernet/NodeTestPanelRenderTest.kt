@@ -15,6 +15,7 @@ import io.nekohasekai.sagernet.ui.NodeTestPanel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import java.io.File
 
@@ -30,6 +31,9 @@ class NodeTestPanelRenderTest {
     )
 
     @Test fun panelRendersRunningFinishedAndStoppedSnapshots() {
+        // 发布通道的 app 经 R8 缩减，NodeTestBatch.markOk 等仅测试调用的方法被内联/移除（NoSuchMethodError），
+        // 与 OverviewRenderTest 一样只在调试通道出渲染证据。
+        assumeTrue("node test panel render check runs in the debug lane only", BuildConfig.DEBUG)
         instrumentation.runOnMainSync {
             val context = ContextThemeWrapper(instrumentation.targetContext, R.style.Theme_SagerNet)
             val root = LayoutInflater.from(context).inflate(R.layout.layout_node_test_panel, null, false)
