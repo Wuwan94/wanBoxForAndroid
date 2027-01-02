@@ -414,6 +414,57 @@ class MinimalUiTest {
                 assertTrue(host.binding.bottomNav.menu.findItem(R.id.nav_rules).isChecked)
                 assertFalse(host.binding.bottomNav.menu.findItem(R.id.nav_settings).isChecked)
             }
+
+            // 批 C-1：日志页筛选条（全部/ERROR/WARN/INFO）+ 搜索/暂停/复制菜单项；点 WARN 后文本变化，清除后恢复。
+            instrumentation.runOnMainSync { host.displayFragment(io.nekohasekai.sagernet.ui.LogcatFragment()) }
+            awaitReady("logcat-filter-bar") {
+                val fragment = host.supportFragmentManager.findFragmentById(R.id.fragment_holder) as? io.nekohasekai.sagernet.ui.LogcatFragment
+                fragment?.isToolbarInitialized == true &&
+                    host.findViewById<View>(R.id.logcat_filter_bar)?.isShown == true &&
+                    host.findViewById<TextView>(R.id.textview)?.text?.isNotEmpty() == true
+            }
+            var beforeFilter = ""
+            instrumentation.runOnMainSync {
+                val fragment = host.supportFragmentManager.findFragmentById(R.id.fragment_holder) as? io.nekohasekai.sagernet.ui.LogcatFragment
+                assertNotNull(fragment)
+                val group = host.findViewById<com.google.android.material.button.MaterialButtonToggleGroup>(R.id.logcat_filter_group)
+                assertNotNull(group)
+                for (id in listOf(R.id.logcat_filter_all, R.id.logcat_filter_error, R.id.logcat_filter_warn, R.id.logcat_filter_info)) {
+                    assertNotNull("missing filter button $id", host.findViewById<View>(id))
+                }
+                assertEquals(R.id.logcat_filter_all, group.checkedButtonId)
+                for (menuId in listOf(R.id.action_search_logcat, R.id.action_pause_logcat, R.id.action_copy_logcat)) {
+                    assertNotNull("missing logcat menu item $menuId", fragment!!.toolbar.menu.findItem(menuId))
+                }
+                assertNotNull("missing legacy logcat menu items", fragment!!.toolbar.menu.findItem(R.id.action_refresh))
+                assertNotNull(fragment.toolbar.menu.findItem(R.id.action_send_logcat))
+                assertNotNull(fragment.toolbar.menu.findItem(R.id.action_clear_logcat))
+                beforeFilter = host.findViewById<TextView>(R.id.textview).text.toString()
+                assertTrue(beforeFilter.isNotEmpty())
+                host.findViewById<View>(R.id.logcat_filter_warn).performClick()
+            }
+            awaitReady("logcat-filter-warn") {
+                val group = host.findViewById<com.google.android.material.button.MaterialButtonToggleGroup>(R.id.logcat_filter_group)
+                val clear = host.findViewById<View>(R.id.logcat_filter_clear)
+                val status = host.findViewById<TextView>(R.id.logcat_filter_status)
+                val text = host.findViewById<TextView>(R.id.textview)?.text?.toString()
+                group?.checkedButtonId == R.id.logcat_filter_warn &&
+                    clear?.visibility == View.VISIBLE && status?.visibility == View.VISIBLE &&
+                    text != null && text != beforeFilter
+            }
+            captureScreen("logcat-filter")
+            instrumentation.runOnMainSync {
+                host.findViewById<View>(R.id.logcat_filter_clear).performClick()
+            }
+            awaitReady("logcat-filter-cleared") {
+                val group = host.findViewById<com.google.android.material.button.MaterialButtonToggleGroup>(R.id.logcat_filter_group)
+                val clear = host.findViewById<View>(R.id.logcat_filter_clear)
+                val status = host.findViewById<TextView>(R.id.logcat_filter_status)
+                val text = host.findViewById<TextView>(R.id.textview)?.text?.toString()
+                group?.checkedButtonId == R.id.logcat_filter_all &&
+                    clear?.visibility != View.VISIBLE && status?.visibility != View.VISIBLE &&
+                    text == beforeFilter
+            }
         } finally {
             activity?.let { host -> instrumentation.runOnMainSync { host.finish() } }
             ids.forEach { id -> runBlocking {

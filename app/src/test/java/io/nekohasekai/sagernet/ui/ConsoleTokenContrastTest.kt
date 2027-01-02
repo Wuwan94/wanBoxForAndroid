@@ -40,6 +40,8 @@ class ConsoleTokenContrastTest {
             need("wb_on_status_container", "wb_status_${s}_container", "title on container")
         }
         actions.forEach { a -> need("wb_action_${a}_on", "wb_action_$a", "action label") }
+        // 批 C-1：日志关键字命中文字对命中底色 ≥ 4.5:1（配对令牌，仅作高亮底上的文字色）。
+        need("wb_logcat_hit_text", "wb_logcat_hit_bg", "logcat hit")
         // 非文字：中性按钮底与页面几乎同色，靠 1dp 轮廓区分，轮廓对页面 ≥ 3:1（WCAG 1.4.11）。
         surfaces.forEach { bg ->
             val ratio = contrast(colors.getValue("wb_action_outline"), bg)
