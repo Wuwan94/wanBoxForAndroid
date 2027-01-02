@@ -1782,4 +1782,20 @@
     <string name="node_batch_deleted">Deleted %1$d nodes</string>
     <string name="danger_delete_selected_title">Delete %1$d selected nodes?</string>
     <string name="danger_delete_selected_message">The %1$d selected nodes and their configuration will be deleted. This cannot be undone.</string>
+    <!-- 批 B-2：订阅更新链式任务对话框 -->
+    <string name="subscription_update_chain_entry">Update options…</string>
+    <string name="subscription_update_chain_title">Update subscriptions</string>
+    <string name="subscription_update_chain_start">Start update</string>
+    <string name="subscription_update_chain_sub_desc">%1$s · %2$d nodes</string>
+    <string name="subscription_update_chain_note">Follow-up tasks only run after this update. Deleting unavailable nodes asks for confirmation first.</string>
+    <string name="subscription_update_chain_opt_update">Update subscriptions</string>
+    <string name="subscription_update_chain_opt_test">URL test after updating</string>
+    <string name="subscription_update_chain_opt_sort">Sort by delay after testing</string>
+    <string name="subscription_update_chain_opt_hide">Hide unavailable nodes after testing</string>
+    <string name="subscription_update_chain_opt_delete">Delete unavailable nodes after testing</string>
+    <string name="subscription_update_chain_empty">No subscriptions yet</string>
+    <string name="subscription_update_chain_invalid_empty">Choose at least one subscription</string>
+    <string name="subscription_update_chain_invalid_need_update">Follow-up tasks need “Update subscriptions”</string>
+    <string name="subscription_update_chain_invalid_hide_delete">Choose either hide or delete for unavailable nodes</string>
+    <string name="subscription_update_chain_busy">Another task is running. Try again later.</string>
 </resources>

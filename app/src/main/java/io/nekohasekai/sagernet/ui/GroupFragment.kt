@@ -22,12 +22,14 @@ import io.nekohasekai.sagernet.R
 import io.nekohasekai.sagernet.SagerNet
 import io.nekohasekai.sagernet.bg.SubscriptionUpdater
 import io.nekohasekai.sagernet.database.*
+import io.nekohasekai.sagernet.databinding.DialogSubscriptionUpdateChainBinding
 import io.nekohasekai.sagernet.databinding.LayoutGroupItemBinding
 import io.nekohasekai.sagernet.fmt.toUniversalLink
 import io.nekohasekai.sagernet.group.GroupUpdater
 import io.nekohasekai.sagernet.ktx.*
 import io.nekohasekai.sagernet.widget.QRCodeDialog
 import io.nekohasekai.sagernet.widget.UndoSnackbarManager
+import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -47,14 +49,20 @@ class GroupFragment : ToolbarFragment(R.layout.layout_group),
 
     private fun runOnDefaultDispatcher(block: suspend kotlinx.coroutines.CoroutineScope.() -> Unit) = viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO, block = block)
 
-    private suspend fun updateGroup(group: ProxyGroup): Boolean = try {
-        GroupUpdater.executeUpdate(group, false) == GroupUpdater.UpdateOutcome.SUCCESS
-    } catch (cancelled: CancellationException) {
-        throw cancelled
-    } catch (e: Throwable) {
-        Logs.w("Batch update failed for ${group.displayName()}: ${e.readableMessage}")
-        false
+    companion object {
+        /** 订阅组更新一次（两个更新按钮与批 B-2 链式任务共用）：成功返回 true，失败只记日志。 */
+        internal suspend fun updateGroup(group: ProxyGroup): Boolean = try {
+            GroupUpdater.executeUpdate(group, false) == GroupUpdater.UpdateOutcome.SUCCESS
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (e: Throwable) {
+            Logs.w("Batch update failed for ${group.displayName()}: ${e.readableMessage}")
+            false
+        }
     }
+
+    /** 批 B-2：订阅更新链式任务的执行方（Activity 级，切页不取消）。 */
+    private val updateChain: SubscriptionUpdateChainViewModel by activityViewModels()
 
     /** N6：删除被路由规则引用的组时阻断，对话框定位到该组并可跳转到引用规则。 */
     fun showGroupDeleteBlocked(groupId: Long, ruleId: Long, ruleName: String) {
@@ -200,9 +208,73 @@ class GroupFragment : ToolbarFragment(R.layout.layout_group),
             R.id.action_new_group -> {
                 startActivity(Intent(context, GroupSettingsActivity::class.java))
             }
+            R.id.action_subscription_update_chain -> {
+                showSubscriptionUpdateChainDialog()
+            }
 
         }
         return true
+    }
+
+    /**
+     * 批 B-2：「更新选项…」。订阅勾选列表（默认全选）+ 链式开关（默认只勾「更新订阅」）；
+     * 校验不通过时对话框不关闭、在框内提示；取消不发任何请求。已有任务在进行时直接提示。
+     */
+    internal fun showSubscriptionUpdateChainDialog(): androidx.appcompat.app.AlertDialog? {
+        if (updateChain.busy) {
+            safeSnackbar(R.string.subscription_update_chain_busy)
+            return null
+        }
+        val binding = DialogSubscriptionUpdateChainBinding.inflate(layoutInflater)
+        val subscriptions = groupAdapter.groupList.filter { it.type == GroupType.SUBSCRIPTION }
+        val boxes = subscriptions.map { group ->
+            com.google.android.material.checkbox.MaterialCheckBox(requireContext()).apply {
+                text = getString(R.string.subscription_update_chain_sub_desc, group.displayName(),
+                    (groupAdapter.groupCounts[group.id] ?: 0L).toInt())
+                isChecked = true
+                minHeight = resources.getDimensionPixelSize(R.dimen.ui_touch_target)
+                tag = group.id
+                binding.chainSubList.addView(this)
+            }
+        }
+        binding.chainSubEmpty.isVisible = subscriptions.isEmpty()
+        // 隐藏与删除失效节点互斥：勾选其一时自动取消另一项。
+        binding.chainOptHide.setOnCheckedChangeListener { _, checked -> if (checked) binding.chainOptDelete.isChecked = false }
+        binding.chainOptDelete.setOnCheckedChangeListener { _, checked -> if (checked) binding.chainOptHide.isChecked = false }
+        val dialog = MaterialAlertDialogBuilder(requireContext())
+            .setTitle(R.string.subscription_update_chain_title)
+            .setView(binding.root)
+            .setPositiveButton(R.string.subscription_update_chain_start, null)
+            .setNegativeButton(android.R.string.cancel, null)
+            .create()
+        dialog.setOnShowListener {
+            val start = dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE)
+            start.isEnabled = subscriptions.isNotEmpty()
+            start.setOnClickListener {
+                val options = SubscriptionUpdateChain.Options(
+                    groupIds = boxes.filter { it.isChecked }.map { it.tag as Long }.toSet(),
+                    update = binding.chainOptUpdate.isChecked,
+                    autoTest = binding.chainOptTest.isChecked,
+                    hideUnavailable = binding.chainOptHide.isChecked,
+                    deleteUnavailable = binding.chainOptDelete.isChecked,
+                    sortByDelay = binding.chainOptSort.isChecked,
+                )
+                val invalid = SubscriptionUpdateChain.validate(options)
+                if (invalid != null) {
+                    binding.chainError.setText(when (invalid) {
+                        SubscriptionUpdateChain.Invalid.EMPTY_SELECTION -> R.string.subscription_update_chain_invalid_empty
+                        SubscriptionUpdateChain.Invalid.NEED_UPDATE -> R.string.subscription_update_chain_invalid_need_update
+                        SubscriptionUpdateChain.Invalid.HIDE_DELETE_EXCLUSIVE -> R.string.subscription_update_chain_invalid_hide_delete
+                    })
+                    binding.chainError.isVisible = true
+                    return@setOnClickListener
+                }
+                dialog.dismiss()
+                if (!updateChain.start(options)) safeSnackbar(R.string.subscription_update_chain_busy)
+            }
+        }
+        dialog.show()
+        return dialog
     }
 
     // remove(D10c)：顶栏隐藏菜单项删除，按钮直接调用

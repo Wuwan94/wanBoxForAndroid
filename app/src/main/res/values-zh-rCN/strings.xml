@@ -1708,4 +1708,20 @@
     <string name="node_batch_deleted">已删除 %1$d 个节点</string>
     <string name="danger_delete_selected_title">删除所选的 %1$d 个节点？</string>
     <string name="danger_delete_selected_message">将删除所选的 %1$d 个节点及其配置。此操作无法撤销。</string>
+    <!-- 批 B-2：订阅更新链式任务对话框 -->
+    <string name="subscription_update_chain_entry">更新选项…</string>
+    <string name="subscription_update_chain_title">更新订阅</string>
+    <string name="subscription_update_chain_start">开始更新</string>
+    <string name="subscription_update_chain_sub_desc">%1$s · %2$d 个节点</string>
+    <string name="subscription_update_chain_note">后续任务只在本次更新后执行；删除失效节点会另行确认。</string>
+    <string name="subscription_update_chain_opt_update">更新订阅</string>
+    <string name="subscription_update_chain_opt_test">更新后自动测速</string>
+    <string name="subscription_update_chain_opt_sort">测速后按延迟排序</string>
+    <string name="subscription_update_chain_opt_hide">测速后隐藏失效节点</string>
+    <string name="subscription_update_chain_opt_delete">测速后删除失效节点</string>
+    <string name="subscription_update_chain_empty">还没有订阅</string>
+    <string name="subscription_update_chain_invalid_empty">请至少选择一个订阅</string>
+    <string name="subscription_update_chain_invalid_need_update">后续任务需要先勾选「更新订阅」</string>
+    <string name="subscription_update_chain_invalid_hide_delete">失效节点只能选择隐藏或删除其一</string>
+    <string name="subscription_update_chain_busy">已有任务在进行，请稍后再试</string>
 </resources>
