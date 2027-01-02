@@ -2756,45 +2756,47 @@ class ConfigurationFragment @JvmOverloads constructor(
                     }
                 }
 
-                val runFunc = if (now) activity?.let { it::runOnUiThread } else groupPager::post
-                if (runFunc != null) {
-                    val reloadAdapter = this@GroupPagerAdapter
-                    runFunc {
-                        val viewOwner = viewLifecycleOwnerLiveData.value
-                        if (generation == reloadGeneration.get() && viewOwner != null &&
-                            isCurrentGroupPagerAdapter(reloadAdapter)
-                        ) {
-                            viewOwner.lifecycleScope.launch(Dispatchers.Main.immediate) {
-                                profileStateInitialized.await()
-                                if (generation != reloadGeneration.get() ||
-                                    viewLifecycleOwnerLiveData.value !== viewOwner ||
-                                    !isCurrentGroupPagerAdapter(reloadAdapter)
-                                ) {
-                                    return@launch
-                                }
-                                refreshProfileState()
-                                if (!select && initialGroupsLoad && newGroupList.firstOrNull()?.id == ALL_GROUPS_SENTINEL_ID) {
-                                    newSelectedGroupIndex = 0
-                                }
-                                initialGroupsLoad = false
-                                newSelectedGroupIndex?.let { selectedGroupIndex = it }
-                                groupFragments.keys.retainAll(newGroupList.map { it.id }.toSet())
-                                groupList = newGroupList
-                                notifyDataSetChanged()
-                                if (!isUserInteractingWithPager && newSelectedGroupIndex != null && groupPager.currentItem != selectedGroupIndex) {
-                                    groupPager.setCurrentItem(selectedGroupIndex, false)
-                                }
-                                groupPager.post { realignGroupPager() }
-                                // Show tab if there are ≥2 real groups (or ≥3 items including sentinel)
-                                val realGroupCount = groupList.count { it.id != ALL_GROUPS_SENTINEL_ID }
-                                val hideTab = realGroupCount < 2
-                                tabLayout.isGone = hideTab
-                                toolbar.elevation = 0f
-                                toolbar.setTitle(R.string.tab_nodes)
-                                refreshNodeSummary()
-                                if (!select) {
-                                    groupPager.registerOnPageChangeCallback(updateSelectedCallback)
-                                }
+                val reloadAdapter = this@GroupPagerAdapter
+                // 页面在查询期间销毁时跳过投递（不再在后台线程解引用已置空的 groupPager）。
+                GroupReloadHandoff.dispatch(
+                    immediate = now,
+                    activityPoster = activity?.let { host -> { r: Runnable -> host.runOnUiThread(r) } },
+                    pagerPoster = { groupPagerView?.let { pager -> { r: Runnable -> pager.post(r); Unit } } },
+                ) {
+                    val viewOwner = viewLifecycleOwnerLiveData.value
+                    if (generation == reloadGeneration.get() && viewOwner != null &&
+                        isCurrentGroupPagerAdapter(reloadAdapter)
+                    ) {
+                        viewOwner.lifecycleScope.launch(Dispatchers.Main.immediate) {
+                            profileStateInitialized.await()
+                            if (generation != reloadGeneration.get() ||
+                                viewLifecycleOwnerLiveData.value !== viewOwner ||
+                                !isCurrentGroupPagerAdapter(reloadAdapter)
+                            ) {
+                                return@launch
+                            }
+                            refreshProfileState()
+                            if (!select && initialGroupsLoad && newGroupList.firstOrNull()?.id == ALL_GROUPS_SENTINEL_ID) {
+                                newSelectedGroupIndex = 0
+                            }
+                            initialGroupsLoad = false
+                            newSelectedGroupIndex?.let { selectedGroupIndex = it }
+                            groupFragments.keys.retainAll(newGroupList.map { it.id }.toSet())
+                            groupList = newGroupList
+                            notifyDataSetChanged()
+                            if (!isUserInteractingWithPager && newSelectedGroupIndex != null && groupPager.currentItem != selectedGroupIndex) {
+                                groupPager.setCurrentItem(selectedGroupIndex, false)
+                            }
+                            groupPager.post { realignGroupPager() }
+                            // Show tab if there are ≥2 real groups (or ≥3 items including sentinel)
+                            val realGroupCount = groupList.count { it.id != ALL_GROUPS_SENTINEL_ID }
+                            val hideTab = realGroupCount < 2
+                            tabLayout.isGone = hideTab
+                            toolbar.elevation = 0f
+                            toolbar.setTitle(R.string.tab_nodes)
+                            refreshNodeSummary()
+                            if (!select) {
+                                groupPager.registerOnPageChangeCallback(updateSelectedCallback)
                             }
                         }
                     }
