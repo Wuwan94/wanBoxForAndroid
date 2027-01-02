@@ -19,6 +19,52 @@
             android:layout_height="wrap_content" />
 
         <TextView android:id="@+id/nodes_summary" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingHorizontal="@dimen/ui_page_horizontal" android:paddingBottom="@dimen/ui_space_medium" android:textColor="@color/minimal_secondary" android:textSize="@dimen/ui_text_supporting"/>
+        <!-- 批 B-1：多选批量条，进入多选时替换 nodes_summary 的位置（位于顶栏下、分组页签上方）。 -->
+        <LinearLayout
+            android:id="@+id/node_batch_bar"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingStart="@dimen/ui_page_horizontal"
+            android:paddingEnd="@dimen/ui_page_horizontal"
+            android:paddingBottom="@dimen/ui_space_medium"
+            android:visibility="gone">
+
+            <TextView
+                android:id="@+id/node_batch_count"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:accessibilityLiveRegion="polite"
+                android:textAppearance="@style/TextAppearance.WanBox.Body" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/ui_space_small"
+                android:orientation="horizontal">
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/node_batch_select_all"
+                    style="@style/Widget.WanBox.NodeTestAction"
+                    android:text="@string/node_batch_select_all" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/node_batch_clear_visible"
+                    style="@style/Widget.WanBox.NodeTestAction"
+                    android:text="@string/node_batch_clear_visible" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/node_batch_invert"
+                    style="@style/Widget.WanBox.NodeTestAction"
+                    android:text="@string/node_batch_invert" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/node_batch_exit"
+                    style="@style/Widget.WanBox.NodeTestAction"
+                    android:layout_marginEnd="0dp"
+                    android:text="@string/node_batch_exit" />
+            </LinearLayout>
+        </LinearLayout>
         <com.google.android.material.tabs.TabLayout
             android:id="@+id/group_tab"
             android:layout_width="match_parent"

@@ -86,6 +86,30 @@ class DangerConfirmContractTest {
         assertFalse(res("values-zh-rCN").contains("name=\"config_dedupe_confirm_header\""))
     }
 
+    // 批 B-1：「删除所选」走 DangerConfirm（标题写数量、正文写不可撤销、按钮用「删除」），不用通用「是」。
+    @Test fun batchDeleteUsesDangerConfirm() {
+        val nodes = src("ConfigurationFragment.kt")
+        val batch = block(nodes, "internal fun confirmNodeBatchDelete(", "private fun deleteNodeBatch(")
+        assertTrue(batch.contains("DangerConfirm.show("))
+        assertTrue(batch.contains("R.string.danger_delete_selected_title, count"))
+        assertTrue(batch.contains("R.string.danger_delete_selected_message, count"))
+        assertTrue(batch.contains("R.string.delete"))
+        assertFalse(batch.contains("R.string.yes"))
+        // 正在使用的节点按现有规则不可删除。
+        assertTrue(batch.contains("R.string.node_batch_delete_blocked_in_use"))
+    }
+
+    // 批 B-2：链式任务执行到「删除失效节点」前弹 DangerConfirm；取消（含关闭对话框）只跳过删除。
+    @Test fun subscriptionChainDeleteUsesDangerConfirm() {
+        val chain = block(src("SubscriptionUpdateChainRunner.kt"), "private suspend fun confirmDelete(", "private suspend fun report(")
+        assertTrue(chain.contains("DangerConfirm.show("))
+        assertTrue(chain.contains("R.string.danger_delete_unavailable_title, count"))
+        assertTrue(chain.contains("R.string.danger_delete_unavailable_message, scopeLabel"))
+        assertTrue(chain.contains("R.string.delete"))
+        assertTrue(chain.contains("setOnDismissListener { if (cont.isActive) cont.resume(false) }"))
+        assertFalse(chain.contains("R.string.yes"))
+    }
+
     @Test fun everyDangerStringIsTranslatedWithMatchingPlaceholders() {
         fun strings(dir: String) = Regex("""<string name="(danger_[a-z_]+)">(.*?)</string>""")
             .findAll(res(dir)).associate { it.groupValues[1] to it.groupValues[2] }

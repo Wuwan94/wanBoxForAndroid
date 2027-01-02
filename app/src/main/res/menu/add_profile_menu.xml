@@ -118,6 +118,10 @@
                     android:title="@string/action_locate_selected"
                     app:showAsAction="never" />
                 <item
+                    android:id="@+id/action_batch_multiselect"
+                    android:title="@string/node_batch_enter"
+                    app:showAsAction="never" />
+                <item
                     android:id="@+id/action_export"
                     android:title="@string/action_export">
                     <menu>

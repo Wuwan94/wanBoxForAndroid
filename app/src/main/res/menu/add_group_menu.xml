@@ -7,6 +7,10 @@
         android:title="@string/group_create"
         app:showAsAction="always" />
     <item
+        android:id="@+id/action_subscription_update_chain"
+        android:title="@string/subscription_update_chain_entry"
+        app:showAsAction="never" />
+    <item
         android:id="@+id/action_policy_groups"
         android:title="@string/policy_groups"
         app:showAsAction="never" />

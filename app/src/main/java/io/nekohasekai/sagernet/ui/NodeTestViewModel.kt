@@ -115,6 +115,9 @@ class NodeTestViewModel : ViewModel() {
         notify(Event.DISMISSED)
     }
 
+    /** 本轮测速失败的节点 id（批 B-2 链式任务「删除失效节点」用）；没有批次时为空。 */
+    fun failedIds(): List<Long> = current?.failedIds().orEmpty()
+
     /** 等当前批次结束（没有批次时立即返回）；供批 B 的订阅更新链使用。 */
     suspend fun awaitCompletion() = completion.await()
 
