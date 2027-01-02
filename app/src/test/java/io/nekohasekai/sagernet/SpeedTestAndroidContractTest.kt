@@ -259,18 +259,17 @@ class SpeedTestAndroidContractTest {
     @Test
     fun urlTestQueueResultClearingAndUnavailableDeletionRemainWired() {
         val fragment = source("main/java/io/nekohasekai/sagernet/ui/ConfigurationFragment.kt")
-        val urlTest = fragment
-            .substringAfter("fun urlTest()")
-            .substringBefore("inner class GroupPagerAdapter")
+        // 批 A-2：批量 URL 测试 / TCP Ping 的执行体迁入 NodeTestViewModel；停止后由节点页整表重载。
+        val urlTest = source("main/java/io/nekohasekai/sagernet/ui/NodeTestViewModel.kt")
         val actions = fragment
             .substringAfter("R.id.action_connection_test_clear_results ->")
             .substringBefore("R.id.action_remove_duplicate ->")
 
-        assertTrue(urlTest.contains("repeat(DataStore.connectionTestConcurrent.coerceIn(1, 4))"))
-        assertTrue(urlTest.contains("val urlTest = UrlTest(targetUrl)"))
+        assertTrue(urlTest.contains("DataStore.connectionTestConcurrent.coerceIn(1, 4)"))
+        assertTrue(urlTest.contains("val urlTest = UrlTest(NodeTestRunner.DEFAULT_URL)"))
         assertTrue(urlTest.contains("profile.ping = result"))
         assertTrue(urlTest.contains("ProfileManager.postUpdate(profile, false)"))
-        assertTrue(urlTest.contains("GroupManager.postReload(DataStore.currentGroupId())"))
+        assertTrue(fragment.substringAfter("private fun onNodeTestChanged").contains("it.adapter?.reloadProfiles()"))
         assertTrue(urlTest.contains("DataStore.runningTest = false"))
 
         assertTrue(actions.contains("SagerDatabase.proxyDao.clearTestResults(DataStore.currentGroupId())"))

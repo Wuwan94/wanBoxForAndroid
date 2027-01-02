@@ -50,6 +50,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.android.awaitFrame
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
+import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.lifecycleScope
 import androidx.preference.PreferenceDataStore
 import androidx.recyclerview.widget.ItemTouchHelper
@@ -287,8 +288,11 @@ class ConfigurationFragment @JvmOverloads constructor(
     private val profileStateGeneration = AtomicLong()
     private val profileStateInitialized = CompletableDeferred<Unit>()
     private var speedTestJob: Job? = null
-    private var batchTestJob: Job? = null
+    /** 批 A-2：批量测速在 Activity 级 ViewModel 里执行，旋转/切页不取消。 */
+    internal val nodeTests: NodeTestViewModel by activityViewModels()
     private var batchTestDialog: android.app.Dialog? = null
+    private var batchTestDialogView: TestDialog? = null
+    private val nodeTestListener = NodeTestViewModel.Listener { event -> onNodeTestChanged(event) }
     private var speedTestRunner: SpeedTestQueueRunner<ProxyEntity>? = null
     private var speedTestDialog: AlertDialog? = null
     private var speedTestHidden = false
@@ -1288,6 +1292,7 @@ class ConfigurationFragment @JvmOverloads constructor(
 
         DataStore.profileCacheStore.registerChangeListener(this)
         DataStore.configurationStore.registerChangeListener(this)
+        nodeTests.addListener(nodeTestListener)
     }
 
     override fun onPrepareOptionsMenu(menu: Menu) {
@@ -1345,9 +1350,11 @@ class ConfigurationFragment @JvmOverloads constructor(
     }
 
     private fun cancelViewTests() {
-        batchTestJob?.cancel()
+        // 批 A-2：视图销毁（旋转/切页）不再取消批量测速，只收起它的进度视图。
+        nodeTests.removeListener(nodeTestListener)
         batchTestDialog?.dismiss()
         batchTestDialog = null
+        batchTestDialogView = null
         if (speedTestJob != null) {
             speedTestRunner?.cancel()
             speedTestJob?.cancel()
@@ -1362,6 +1369,8 @@ class ConfigurationFragment @JvmOverloads constructor(
 
     override fun onDestroy() {
         cancelViewTests()
+        // 只有退出应用（Activity finishing）才取消批量测速；ViewModel.onCleared 也会兜底取消。
+        if (activity?.isFinishing == true) nodeTests.stop()
         DataStore.profileCacheStore.unregisterChangeListener(this)
         DataStore.configurationStore.unregisterChangeListener(this)
 
@@ -1386,6 +1395,8 @@ class ConfigurationFragment @JvmOverloads constructor(
             speedTestHidden = false
             speedTestDialog?.show()
         }
+        // 节点选择器（其他 Activity）不持有主页的批次，不在那里兜底，免得误放主页正在用的锁。
+        if (!select) nodeTests.reconcileLock(otherOwner = speedTestJob != null)
     }
 
     override fun onBackPressed(): Boolean {
@@ -2513,90 +2524,15 @@ class ConfigurationFragment @JvmOverloads constructor(
     inner class TestDialog {
         val binding = LayoutProgressListBinding.inflate(layoutInflater)
         val builder = MaterialAlertDialogBuilder(requireContext()).setView(binding.root)
-            .setPositiveButton(R.string.minimize) { _, _ ->
-                minimize()
-            }
-            .setNegativeButton(android.R.string.cancel) { _, _ ->
-                cancel()
-            }
+            // 最小化只关进度框，批次继续在 NodeTestViewModel 里跑。
+            .setPositiveButton(R.string.minimize, null)
+            .setNegativeButton(android.R.string.cancel) { _, _ -> nodeTests.stop() }
             .setCancelable(false)
 
-        lateinit var cancel: () -> Unit
-        lateinit var minimize: () -> Unit
-
-        val dialogStatus = AtomicInteger(0) // 1: hidden 2: cancelled
-
-        val results: MutableSet<ProxyEntity> = ConcurrentHashMap.newKeySet()
-        var proxyN = 0
-        val finishedN = AtomicInteger(0)
-
-        fun update(profile: ProxyEntity) {
-            if (dialogStatus.get() != 2) {
-                results.add(profile)
-            }
-            runOnMainDispatcher {
-                val context = context ?: return@runOnMainDispatcher
-                val progress = finishedN.addAndGet(1)
-                val status = dialogStatus.get()
-                if (status >= 1) return@runOnMainDispatcher
-                if (!isAdded) return@runOnMainDispatcher
-
-                // refresh dialog
-
-                var profileStatusText: String? = null
-                var profileStatusColor = 0
-
-                when (profile.status) {
-                    -1 -> {
-                        profileStatusText = profile.error
-                        profileStatusColor = context.getColorAttr(android.R.attr.textColorSecondary)
-                    }
-
-                    0 -> {
-                        profileStatusText = getString(R.string.connection_test_testing)
-                        profileStatusColor = context.getColorAttr(android.R.attr.textColorSecondary)
-                    }
-
-                    1 -> {
-                        profileStatusText = getString(R.string.available, profile.ping)
-                        profileStatusColor = context.getColour(R.color.material_green_500)
-                    }
-
-                    2 -> {
-                        profileStatusText = profile.error
-                        profileStatusColor = context.getColour(R.color.material_red_500)
-                    }
-
-                    3 -> {
-                        val err = profile.error ?: ""
-                        val msg = Protocols.genFriendlyMsg(err)
-                        profileStatusText = if (msg != err) msg else getString(R.string.unavailable)
-                        profileStatusColor = context.getColour(R.color.material_red_500)
-                    }
-                }
-
-                val text = SpannableStringBuilder().apply {
-                    append("\n" + profile.displayName())
-                    append("\n")
-                    append(
-                        profile.displayType(),
-                        ForegroundColorSpan(context.getProtocolColor(profile.type)),
-                        SPAN_EXCLUSIVE_EXCLUSIVE
-                    )
-                    append(" ")
-                    append(
-                        profileStatusText,
-                        ForegroundColorSpan(profileStatusColor),
-                        SPAN_EXCLUSIVE_EXCLUSIVE
-                    )
-                    append("\n")
-                }
-
-                binding.nowTesting.text = text
-                binding.progress.text = "$progress / $proxyN"
-            }
+        fun render(snapshot: NodeTestBatch.Snapshot) {
+            binding.nowTesting.text = snapshot.label
+            binding.progress.text = "${snapshot.done} / ${snapshot.total}"
         }
-
     }
 
     fun urlTestSingle(profile: ProxyEntity) {
@@ -2631,209 +2567,47 @@ class ConfigurationFragment @JvmOverloads constructor(
         }
     }
 
-    @OptIn(DelicateCoroutinesApi::class)
-    fun urlTest() {
-        if (DataStore.runningTest) return else DataStore.runningTest = true
-        val test = TestDialog()
-        val dialog = test.builder.show()
-        batchTestDialog = dialog
-        val testJobs = mutableListOf<Job>()
+    /** 当前页签的批量 URL 测试；[targetIds] 非空时只测这些节点（供批 B 复用）。 */
+    fun urlTest(targetIds: List<Long>? = null) = startBatchTest(NodeTestBatch.Kind.URL_TEST, targetIds)
+
+    /** 当前页签的批量 TCP Ping。 */
+    fun tcpPingTest(targetIds: List<Long>? = null) = startBatchTest(NodeTestBatch.Kind.TCP_PING, targetIds)
+
+    private fun startBatchTest(kind: NodeTestBatch.Kind, targetIds: List<Long>?) {
+        if (nodeTests.isRunning) {
+            showBatchTestProgress()
+            return
+        }
         val isAll = isCurrentAllGroups()
         val group = DataStore.currentGroup()
-        val displayName = if (isAll) getString(R.string.group_tab_all) else group.displayName()
-        // @author 雾晚: requested batch endpoint; connected service probes remain unchanged.
-        val targetUrl = NodeTestRunner.DEFAULT_URL
-        Logs.d(
-            "URLTestTrace batch=start isAll=$isAll groupId=${group.id} group=${group.name} " +
-                    "concurrent=${DataStore.connectionTestConcurrent} timeout=${NodeTestRunner.resolveTimeoutMs()}ms " +
-                    "link=$targetUrl serviceState=${DataStore.serviceState} " +
-                    "currentProfile=${DataStore.currentProfile} network=${SagerNet.underlyingNetwork}"
-        )
-
-        val mainJob = runOnDefaultDispatcher {
-            val profilesList = if (isAll) {
-                SagerDatabase.proxyDao.getAll().filter { !DataStore.isGroupDisabled(it.groupId) }
-            } else {
-                if (DataStore.isGroupDisabled(group.id)) emptyList() else SagerDatabase.proxyDao.getByGroup(group.id)
-            }
-            test.proxyN = profilesList.size
-            val profiles = ConcurrentLinkedQueue(profilesList)
-            Logs.d("URLTestTrace batch=loaded profiles=${profilesList.size}")
-            repeat(DataStore.connectionTestConcurrent.coerceIn(1, NodeTestRunner.CONCURRENCY)) { workerId ->
-                testJobs.add(launch(Dispatchers.IO) {
-                    val urlTest = UrlTest(targetUrl) // note: this is NOT in bg process
-                    while (isActive) {
-                        val profile = profiles.poll() ?: break
-                        profile.status = 0
-                        profile.ping = 0
-                        profile.error = null
-                        Logs.d(
-                            "URLTestTrace batch=dispatch worker=$workerId profileId=${profile.id} " +
-                                    "profile=${profile.displayName()} isCurrent=${profile.id == DataStore.currentProfile}"
-                        )
-
-                        try {
-                            val result = urlTest.doTest(profile)
-                            profile.status = 1
-                            profile.ping = result
-                            profile.error = null
-                            Logs.d("URLTest ${profile.displayName()}: done, ping=${result}ms")
-                        } catch (cancel: kotlinx.coroutines.CancellationException) {
-                            throw cancel
-                        } catch (e: PluginManager.PluginNotFoundException) {
-                            profile.status = 2
-                            profile.error = e.readableMessage
-                        } catch (e: Exception) {
-                            profile.status = 3
-                            profile.error = e.readableMessage
-                            Logs.w(
-                                "URLTestTrace batch=result worker=$workerId profileId=${profile.id} " +
-                                        "profile=${profile.displayName()} failed error=${e.readableMessage}"
-                            )
-                        }
-
-                        try {
-                            profile.lastTestedAt = System.currentTimeMillis()
-                            SagerDatabase.proxyDao.updatePingResult(profile.id, profile.status, profile.ping, profile.error, profile.lastTestedAt)
-                            ProfileManager.postUpdate(profile, false)
-                        } catch (e: Exception) {
-                            Logs.w(e)
-                        }
-
-                        test.update(profile)
-                    }
-                })
-            }
-
-            testJobs.joinAll()
-            Logs.d("URLTestTrace batch=finished profiles=${profilesList.size}")
-
-            runOnMainDispatcher {
-                test.cancel()
-            }
+        val label = if (isAll) getString(R.string.group_tab_all) else group.displayName()
+        val started = if (kind == NodeTestBatch.Kind.URL_TEST) {
+            nodeTests.startUrlTest(label, isAll, group.id, targetIds)
+        } else {
+            nodeTests.startTcpPing(label, isAll, group.id, targetIds)
         }
-        trackBatchTest(mainJob, dialog)
-        test.cancel = {
-            test.dialogStatus.set(2)
-            dialog.dismiss()
-            runOnDefaultDispatcher {
-                mainJob.cancel()
-                testJobs.forEach { it.cancel() }
-                if (isAll) {
-                    onMainDispatcher {
-                        adapter.groupFragments.values.forEach { it.adapter?.reloadProfiles() }
-                    }
-                } else {
-                    GroupManager.postReload(DataStore.currentGroupId())
-                }
-            }
-        }
-        test.minimize = {
-            test.dialogStatus.set(1)
-            dialog.hide()
-        }
+        if (started) showBatchTestProgress()
     }
 
-    @OptIn(DelicateCoroutinesApi::class)
-    fun tcpPingTest() {
-        if (DataStore.runningTest) return else DataStore.runningTest = true
+    private fun showBatchTestProgress() {
+        if (batchTestDialog?.isShowing == true || !isAdded) return
         val test = TestDialog()
-        val dialog = test.builder.show()
-        batchTestDialog = dialog
-        val testJobs = mutableListOf<Job>()
-        val isAll = isCurrentAllGroups()
-        val group = DataStore.currentGroup()
-        val displayName = if (isAll) getString(R.string.group_tab_all) else group.displayName()
-        Logs.d("TcpPingTrace batch=start isAll=$isAll groupId=${group.id} group=${group.name}")
-
-        val mainJob = runOnDefaultDispatcher {
-            val profilesList = if (isAll) {
-                SagerDatabase.proxyDao.getAll().filter { !DataStore.isGroupDisabled(it.groupId) }
-            } else {
-                if (DataStore.isGroupDisabled(group.id)) emptyList() else SagerDatabase.proxyDao.getByGroup(group.id)
-            }
-            val candidates = profilesList.filter { io.nekohasekai.sagernet.bg.proto.TcpPing.supports(it) }
-            if (candidates.size != profilesList.size) runOnMainDispatcher {
-                context?.let { android.widget.Toast.makeText(it, R.string.tcp_rtt_udp_unavailable,
-                    android.widget.Toast.LENGTH_LONG).show() }
-            }
-            test.proxyN = candidates.size
-            val profiles = ConcurrentLinkedQueue(candidates)
-            val tcpPing = io.nekohasekai.sagernet.bg.proto.TcpPing()
-            repeat(DataStore.connectionTestConcurrent.coerceIn(1, 4)) { workerId ->
-                testJobs.add(launch(Dispatchers.IO) {
-                    while (isActive) {
-                        val profile = profiles.poll() ?: break
-                        profile.status = 0
-                        profile.ping = 0
-                        profile.error = null
-                        try {
-                            val result = tcpPing.doTest(profile)
-                            profile.status = 1
-                            profile.ping = result
-                            profile.error = null
-                            Logs.d("TcpPing ${profile.displayName()}: done, ping=${result}ms")
-                        } catch (e: kotlinx.coroutines.CancellationException) {
-                            throw e
-                        } catch (e: Exception) {
-                            profile.status = if (e is UnsupportedOperationException) 2 else 3
-                            profile.error = e.readableMessage
-                            Logs.w("TcpPing ${profile.displayName()} failed error=${e.readableMessage}")
-                        }
-
-                        try {
-                            profile.lastTestedAt = System.currentTimeMillis()
-                            SagerDatabase.proxyDao.updatePingResult(profile.id, profile.status, profile.ping, profile.error, profile.lastTestedAt)
-                            ProfileManager.postUpdate(profile, false)
-                        } catch (e: Exception) {
-                            Logs.w(e)
-                        }
-
-                        test.update(profile)
-                    }
-                })
-            }
-
-            testJobs.joinAll()
-            Logs.d("TcpPingTrace batch=finished profiles=${profilesList.size}")
-
-            runOnMainDispatcher {
-                test.cancel()
-            }
-        }
-        trackBatchTest(mainJob, dialog)
-        test.cancel = {
-            test.dialogStatus.set(2)
-            dialog.dismiss()
-            runOnDefaultDispatcher {
-                mainJob.cancel()
-                testJobs.forEach { it.cancel() }
-                if (isAll) {
-                    onMainDispatcher {
-                        adapter.groupFragments.values.forEach { it.adapter?.reloadProfiles() }
-                    }
-                } else {
-                    GroupManager.postReload(DataStore.currentGroupId())
-                }
-            }
-        }
-        test.minimize = {
-            test.dialogStatus.set(1)
-            dialog.hide()
-        }
+        batchTestDialogView = test
+        batchTestDialog = test.builder.show()
+        nodeTests.snapshot()?.let(test::render)
     }
 
-    // Completion runs after all workers have finished, including lifecycle cancellation.
-    // Releasing the guard in a cancelled UI coroutine could leave it stuck forever.
-    private fun trackBatchTest(job: Job, dialog: android.app.Dialog) {
-        batchTestJob = job
-        job.invokeOnCompletion {
-            DataStore.runningTest = false
-            android.os.Handler(android.os.Looper.getMainLooper()).post {
-                dialog.dismiss()
-                if (batchTestJob === job) {
-                    batchTestJob = null
-                    batchTestDialog = null
+    private fun onNodeTestChanged(event: NodeTestViewModel.Event) {
+        if (view == null) return
+        when (event) {
+            NodeTestViewModel.Event.STARTED, NodeTestViewModel.Event.PROGRESS ->
+                nodeTests.snapshot()?.let { batchTestDialogView?.render(it) }
+            NodeTestViewModel.Event.FINISHED, NodeTestViewModel.Event.STOPPED, NodeTestViewModel.Event.DISMISSED -> {
+                batchTestDialog?.dismiss()
+                batchTestDialog = null
+                batchTestDialogView = null
+                if (event == NodeTestViewModel.Event.STOPPED && pagerAdapter != null) {
+                    adapter.groupFragments.values.forEach { it.adapter?.reloadProfiles() }
                 }
             }
         }
