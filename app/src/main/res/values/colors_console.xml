@@ -20,4 +20,7 @@
     <color name="wb_action_error">#A8221B</color>
     <color name="wb_action_error_on">#FFFFFF</color>
     <color name="wb_action_outline">#7D8087</color>
+    <!-- 批 C-1：日志关键字命中底色与命中文字（底色/文字配对 ≥ 4.5:1，由 ConsoleTokenContrastTest 锁定）。 -->
+    <color name="wb_logcat_hit_bg">#FFE08A</color>
+    <color name="wb_logcat_hit_text">#2B1D00</color>
 </resources>

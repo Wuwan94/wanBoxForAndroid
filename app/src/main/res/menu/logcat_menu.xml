@@ -2,6 +2,22 @@
 <menu xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
     <item
+        android:id="@+id/action_search_logcat"
+        android:icon="@drawable/ic_minimal_search"
+        android:title="@string/logcat_search"
+        app:actionViewClass="androidx.appcompat.widget.SearchView"
+        app:showAsAction="ifRoom|collapseActionView" />
+    <item
+        android:id="@+id/action_pause_logcat"
+        android:icon="@drawable/ic_logcat_pause"
+        android:title="@string/logcat_pause"
+        app:showAsAction="ifRoom" />
+    <item
+        android:id="@+id/action_copy_logcat"
+        android:icon="@drawable/ic_content_copy"
+        android:title="@string/logcat_copy_filtered"
+        app:showAsAction="ifRoom" />
+    <item
         android:id="@+id/action_refresh"
         android:icon="@drawable/ic_minimal_refresh"
         android:title="@string/group_update"

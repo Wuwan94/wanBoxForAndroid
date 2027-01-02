@@ -1,31 +1,95 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
     tools:context=".ui.ToolsFragment">
-
     <include
         layout="@layout/layout_appbar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content" />
-
+    <!-- 批 C-1：日志级别筛选条（全部 / ERROR / WARN / INFO）+ 状态指示 + 一键清除筛选。 -->
+    <HorizontalScrollView
+        android:id="@+id/logcat_filter_bar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:fillViewport="false"
+        android:paddingStart="@dimen/ui_space_medium"
+        android:paddingTop="@dimen/ui_space_small"
+        android:paddingEnd="@dimen/ui_space_medium"
+        android:paddingBottom="@dimen/ui_space_small"
+        android:scrollbars="none">
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+            <com.google.android.material.button.MaterialButtonToggleGroup
+                android:id="@+id/logcat_filter_group"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                app:checkedButton="@id/logcat_filter_all"
+                app:selectionRequired="true"
+                app:singleSelection="true">
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/logcat_filter_all"
+                    style="@style/Widget.WanBox.Minimal.Action"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/logcat_filter_all" />
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/logcat_filter_error"
+                    style="@style/Widget.WanBox.Minimal.Action"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/logcat_level_error" />
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/logcat_filter_warn"
+                    style="@style/Widget.WanBox.Minimal.Action"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/logcat_level_warn" />
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/logcat_filter_info"
+                    style="@style/Widget.WanBox.Minimal.Action"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/logcat_level_info" />
+            </com.google.android.material.button.MaterialButtonToggleGroup>
+            <TextView
+                android:id="@+id/logcat_filter_status"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="@dimen/space_s"
+                android:textAppearance="@style/TextAppearance.WanBox.RowSummary"
+                android:visibility="gone"
+                tools:text="级别：WARN · 已隐藏 120 行"
+                tools:visibility="visible" />
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/logcat_filter_clear"
+                style="@style/Widget.WanBox.Button.Text"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="@dimen/space_xs"
+                android:text="@string/logcat_filter_clear"
+                android:visibility="gone"
+                tools:visibility="visible" />
+        </LinearLayout>
+    </HorizontalScrollView>
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:padding="@dimen/ui_space_medium">
-
         <ScrollView
             android:id="@+id/scroolview"
             android:layout_width="match_parent"
             android:layout_height="match_parent">
-
             <com.google.android.material.card.MaterialCardView
                 style="@style/Widget.WanBox.Card"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content">
-
                 <TextView
                     android:id="@+id/textview"
                     android:layout_width="match_parent"
@@ -42,6 +106,4 @@
             </com.google.android.material.card.MaterialCardView>
         </ScrollView>
     </LinearLayout>
-
-
 </LinearLayout>
